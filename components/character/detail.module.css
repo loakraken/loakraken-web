@@ -2492,6 +2492,7 @@
   color: var(--foreground);
   font-size: 12px;
   cursor: pointer;
+  touch-action: manipulation;
   transition: scale var(--duration-fast) var(--ease-out);
 }
 .specUpFree button:active {
