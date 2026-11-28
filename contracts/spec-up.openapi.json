@@ -90,7 +90,7 @@
             }
           },
           "429": {
-            "description": "CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도",
+            "description": "SPEC_UP_LIST_BUSY: 목록을 새로 만들 계산 자리가 없음(이 클라이언트가 이미 계산 중이거나 인스턴스 자리가 잠깐 기다려도 비지 않음, Retry-After 초 뒤 다시). 같은 입력의 목록을 다른 요청이 만드는 중이면 그 결과도 같은 시간까지만 기다림. 만든 목록은 60초 캐시(연마 시세를 채우는 중인 목록은 두지 않음)라 되풀이 요청에는 보통 나오지 않음 · CLIENT_RATE_LIMITED: 요청이 많음",
             "content": {
               "application/json": {
                 "schema": {
@@ -274,7 +274,7 @@
             }
           },
           "429": {
-            "description": "CLIENT_RATE_LIMITED: 요청이 많음(Retry-After 초)",
+            "description": "CLIENT_RATE_LIMITED: 요청이 많음(Retry-After 초) · SPEC_UP_LIST_BUSY: 줄 상세를 만들 계산 자리가 없음(이 클라이언트가 이미 계산 중이거나 인스턴스 자리가 잠깐 기다려도 비지 않음, Retry-After 초 뒤 다시)",
             "content": {
               "application/json": {
                 "schema": {

@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import type { Character } from "@/lib/character/model";
 import { positionOf } from "@/lib/character/detail";
-import { fetchSpecUp } from "@/lib/spec-up/client";
+import { fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import { DEFAULT_SORT, specUpLead, specUpQuery } from "@/lib/spec-up/model";
 import { Panel } from "./panel";
 import { SpecUpPathEnabled } from "./tabs";
@@ -47,7 +47,10 @@ export function SpecUpTab({ data }: { data: Character }) {
     queryKey: specUpQuery(data.characterName, data.fetchedAt, firstSort, cooldown),
     queryFn: ({ signal }) => fetchSpecUp(data.characterName, firstSort, signal, cooldown),
     staleTime: 60_000,
-    retry: false,
+    // The guide's rule for the same list (it starts this fetch first): a busy answer (SPEC_UP_LIST_BUSY, api #1146)
+    // once more after its Retry-After; anything else as before.
+    retry: listBusyRetry,
+    retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
   });
   // Once shown the guide stays: a retry clears the error while it runs, and

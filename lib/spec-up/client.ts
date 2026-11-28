@@ -22,6 +22,15 @@ export class SpecUpQueryError extends Error {
 export const SEAT_RETRIES = 3;
 export const seatRetry = (failures: number, error: unknown) =>
   failures < SEAT_RETRIES && error instanceof SpecUpQueryError && error.info.code === "SPEC_UP_BUSY";
+/**
+ * The list and a candidate's detail (api #1146): when every list build is taken, 429 SPEC_UP_LIST_BUSY with
+ * Retry-After (1 s). One more try after it, then the screen says so with its own retry: one chain per request, never
+ * a loop (a crowd of retries is what made it busy).
+ */
+export const LIST_BUSY = "SPEC_UP_LIST_BUSY";
+export const LIST_BUSY_RETRIES = 1;
+export const listBusyRetry = (failures: number, error: unknown) =>
+  failures < LIST_BUSY_RETRIES && error instanceof SpecUpQueryError && error.info.code === LIST_BUSY;
 /** Retry-After, held to 0.5–5 s (a missing header reads as 60 s in retryAfterAt; a seat frees in seconds). */
 export const seatRetryDelay = (_failures: number, error: unknown, now = Date.now()) => {
   const at = error instanceof SpecUpQueryError ? error.info.retryAt : undefined;
