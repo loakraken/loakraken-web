@@ -157,7 +157,7 @@ export default function PrivacyPage() {
         <Table
           head={["수탁자", "위탁 업무", "국외 이전"]}
           rows={[
-            ["Porkbun LLC (미국)", "문의 메일 수신·보관(메일 호스팅)", <strong key="p">있음. 아래 표 참고</strong>],
+            ["Porkbun LLC (미국)", "문의 메일 수신·보관(메일 호스팅)", <strong key="p">있음 (미국). 아래 상세 참고</strong>],
             [
               "Amazon Web Services(AWS Lightsail, 서울 리전)",
               "서비스 서버 운영(웹·데이터베이스·캐시가 한 서버에 있고, 데이터는 그 서버 디스크에 저장)",
@@ -170,14 +170,14 @@ export default function PrivacyPage() {
                 30일)
               </>,
               <>
-                <strong>있음.</strong> 프록시는 전 세계 Cloudflare 네트워크에서 처리. R2는 아시아·태평양 위치 힌트만 있고{" "}
+                <strong>있음 (미국 등).</strong> 프록시는 전 세계 Cloudflare 네트워크에서 처리. R2는 아시아·태평양 위치 힌트만 있고{" "}
                 <strong>저장 국가 보장 없음</strong>
               </>,
             ],
             [
               "브라우저 회사 푸시 서비스(Google·Mozilla·Microsoft·Apple 등, 이용자가 쓰는 브라우저에 따라 정해짐)",
               "시세 알림 전달",
-              <strong key="w">있음. 아래 상세 참고</strong>,
+              <strong key="w">있음 (미국 등). 아래 상세 참고</strong>,
             ],
           ]}
         />
