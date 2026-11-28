@@ -13,6 +13,9 @@ test("an internal-record reference is caught: the store's name, English or Korea
     `// spec lives in the ${store} (see the design notes)`,
     `// ${store.toUpperCase()}: motion guide`,
     `# 사용자 지적 회귀 점검표(${storeKo} 기록)`,
+    // With a particle, as a note would cite it.
+    `// 출처는 ${storeKo}의 대조 기록`,
+    `// 계산표는 ${storeKo}에 둠`,
     `// see ${folder("3", "P" + "M")}checklist`,
     `/* ${folder("6", "디자인 " + "시스템")}로고 */`,
     `"rule": "출처 목록은 ${folder("9", "성장 " + "도구")}대조"`,
@@ -32,6 +35,7 @@ test("ordinary text is not: numbers with units, other words, a longer number", (
     // A game word that holds the Korean name inside it, and a number with a game unit before a slash.
     `스파이크${storeKo} 장비`,
     `${storeKo}라이트 무기`,
+    `${storeKo}액션 소총`,
     "// 10 레벨/전설 장비, 20 단계/유물",
   ])
     assert.deepEqual(internalRecordHits(line), [], line);

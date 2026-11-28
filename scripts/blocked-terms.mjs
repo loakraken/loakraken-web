@@ -83,13 +83,13 @@ export const mask = (line, pattern) => line.replace(pattern, "＊＊＊");
 /**
  * A reference to the team's internal records, which are not in this public repository: the record store's own
  * name (English or Korean) or its folder shape: a two-digit number ending in 0, a space, a name, a slash and more of the
- * path (not a digit or a space, so '20 레벨/30 레벨' is not one). The Korean name is a whole word (not inside a longer word),
+ * path (not a digit or a space, so '20 레벨/30 레벨' is not one). The Korean name is a whole word, a particle after it allowed (as a note would cite it), not inside a longer word,
  * and a game unit after the number ('10 레벨/전설', '20 단계/…') is not a folder. Write
  * the fact instead ("the internal design record"). Spelled as shapes (bracketed letters), so this file and its test
  * name no real folder and do not match themselves.
  */
 export const INTERNAL_RECORD =
-  /(?<![A-Za-z])va[u]lt(?![A-Za-z])|(?<![가-힣])볼[트](?![가-힣])|(?<![0-9])[0-9]0 (?!(?:레벨|단계|등급|티어|관문|개|회|일|명|분|초|강|칸|줄|층|장)(?:[\s/·]|$))(?:P[M]|[가-힣][가-힣·]*(?: [가-힣·]+)*)\/(?=[^\s0-9])/gi;
+  /(?<![A-Za-z])va[u]lt(?![A-Za-z])|(?<![가-힣])볼[트](?:의|에서|에는|에|은|는|이|가|을|를|으로|로|와|과|도|만)?(?![가-힣])|(?<![0-9])[0-9]0 (?!(?:레벨|단계|등급|티어|관문|개|회|일|명|분|초|강|칸|줄|층|장)(?:[\s/·]|$))(?:P[M]|[가-힣][가-힣·]*(?: [가-힣·]+)*)\/(?=[^\s0-9])/gi;
 
 /** The internal-record references in one line (empty when none). */
 export const internalRecordHits = (line) => [...line.matchAll(INTERNAL_RECORD)].map((m) => m[0]);
