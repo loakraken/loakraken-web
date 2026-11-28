@@ -723,11 +723,15 @@
   .table tr:has(.charLink) > td {
     height: 44px;
   }
-  /* A class row (#2018) gets 2px to spare: the shared table collapses borders, so the head's bottom line is also the
-     first row's top, and a 44px area in a 44px row reached exactly onto it (the head cell took that tap). */
+  /* A class row (#2018): 46px high with no padding above or below, so the link sits on the row's middle and its 44px
+     area stays inside the row. With the cells' 9px padding the link sat 3px above the middle and the area reached the
+     head cell above it (measured at 320 touch: row 380-426, link centre 400, head 344-379). */
   .table tr:has(.classCell) > td,
   .table tr:has(.classCell) > th {
     height: 46px;
+    padding-top: 0;
+    padding-bottom: 0;
+    vertical-align: middle;
   }
 }
 @media (hover: hover) and (pointer: fine) {
