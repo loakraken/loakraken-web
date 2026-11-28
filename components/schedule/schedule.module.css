@@ -84,7 +84,9 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   /* Two of its own lines (lh), so a later font size or line height keeps the reserve right. No breakpoint changes
-     either: this is the only rule that sizes the names. */
+     either: this is the only rule that sizes the names. 36px (2 × 18px) first: a browser without lh (Safari before
+     16.4) drops the 2lh line and keeps that one. */
+  min-height: 36px;
   min-height: 2lh;
   font-size: 13px;
   line-height: 18px;
