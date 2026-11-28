@@ -1,5 +1,4 @@
-// Values on the privacy policy and contact pages that the operators decide
-// (PM 총괄, vault "30 PM/개인정보 처리방침 초안"). One place to change them.
+// Values on the privacy policy and contact pages that the operators decide. One place to change them.
 
 export const CONTACT_EMAIL = "contact@loakraken.gg";
 export const PRIVACY_EMAIL = "privacy@loakraken.gg";
@@ -11,7 +10,7 @@ export const REQUEST_DAYS = 7;
 
 /**
  * Still to be confirmed before launch (null shows "확정 후 기재"):
- * - EFFECTIVE_DATE: the public launch day (PM 총괄 announces it)
+ * - EFFECTIVE_DATE: the public launch day
  */
 export const EFFECTIVE_DATE: string | null = null;
 /** Server, database and cache are stored in the Seoul region. */
