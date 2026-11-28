@@ -25,6 +25,9 @@ for (const width of [320, 1280])
   test(`${width}: 누른 칩이 api 순서로 목록 요청 · 주소에 가고, 기록은 쌓이지 않고, 아무것도 움직이지 않는다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
+    // Every list request of the page, to check the param is never sent empty.
+    const lists = [];
+    page.on("request", (r) => listAsked(r) && lists.push(new URL(r.url()).searchParams));
     await page.goto(specUpListPath("전투력계산"));
     await expect(chips(page)).toBeVisible();
     const history = await page.evaluate(() => history.length);
@@ -41,14 +44,15 @@ for (const width of [320, 1280])
     await expect.poll(() => new URL(page.url()).searchParams.get("free")).toBe("SHARD,BOOK");
     expect(await page.evaluate(() => history.length), "replaceState: 기록이 쌓이지 않음").toBe(history);
     await expect(page.getByText("고른 재료를 0골드로 세어 다시 정렬했어요").first()).toBeAttached();
-    // Both off again: no key at all.
-    asked = page.waitForRequest(listAsked);
+    // Both off again: the lists for 재련 책 alone and for none were asked a moment ago, so they come from the cache
+    // (no new request); the address loses the key and no request ever carried an empty value.
     await chip(page, "운명의 파편").click();
-    expect(freeOf(await asked).get("freeCurrencies")).toBe("BOOK");
-    asked = page.waitForRequest(listAsked);
     await chip(page, "재련 책").click();
-    expect(freeOf(await asked).has("freeCurrencies"), "다 끄면 키 없음").toBe(false);
-    await expect.poll(() => new URL(page.url()).searchParams.has("free")).toBe(false);
+    await expect.poll(() => new URL(page.url()).searchParams.has("free"), "다 끄면 주소에 free 없음").toBe(false);
+    for (const button of await chips(page).getByRole("button").all()) await expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(lists.length, "목록 요청").toBeGreaterThanOrEqual(3);
+    for (const params of lists)
+      if (params.has("freeCurrencies")) expect(params.get("freeCurrencies"), "빈 값을 보내지 않음").not.toBe("");
     expect(await chips(page).boundingBox(), "칩 줄 상자 그대로").toEqual(box);
     await page.waitForTimeout(500);
     const { all, moved } = await shiftsSince(page);
