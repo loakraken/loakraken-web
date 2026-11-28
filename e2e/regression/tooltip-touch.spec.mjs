@@ -81,6 +81,23 @@ test("탭이 되지 않은 터치 누름은 열린 툴팁을 닫지 않는다 @r
   await expect(tip(page)).toHaveCount(0);
 });
 
+// web #2001: where the tap's focus counts as focus-visible (the CI browser), Base UI opened the tooltip on that focus and
+// the same tap's toggle shut it again, so it faded out at once. A tap is one toggle, whatever its focus looks like.
+test("탭이 준 초점이 focus-visible이어도 탭 한 번에 열린다 @regression", async ({ page }) => {
+  await gotoReady(page, characterPath("상세"));
+  const focusVisible = await term(page).evaluate((el) => {
+    const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 11, isPrimary: true };
+    el.dispatchEvent(new PointerEvent("pointerdown", init));
+    el.focus({ focusVisible: true });
+    const matched = el.matches(":focus-visible");
+    el.dispatchEvent(new PointerEvent("pointerup", init));
+    el.click();
+    return matched;
+  });
+  expect(focusVisible, "이 판이 재현하는 조건").toBe(true);
+  await expectStaysOpen(page);
+});
+
 test("스크롤로 끝난 터치는 열지 않고, 그 뒤 마우스 클릭으로 닫힌다 · Escape로도 닫힌다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
   await cancelledTouch(term(page));

@@ -27,14 +27,15 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
   const [own, setOwn] = useState(defaultOpen ?? false)
   const controlled = open !== undefined
   const shown = controlled ? open : own
-  // The touch taps' own events (their pointerdown and click), marked by the trigger before Base UI sees them: Base UI's
-  // press-close for one of them is left to the tap's toggle. Known by the event itself, not by time (web #2001).
+  // The touch taps' own events (their pointerdown, the focus it gives the button, and the click), marked by the trigger
+  // before Base UI sees them: whatever Base UI makes of one of them (its press-close, or a focus open where the tap
+  // counts as focus-visible) is left to the tap's toggle. Known by the event itself, not by time (web #2001).
   const tapEvents = useRef<WeakSet<Event>>(null)
   tapEvents.current ??= new WeakSet()
   const change: NonNullable<TooltipPrimitive.Root.Props["onOpenChange"]> = (next, details) => {
-    if (details.reason === "trigger-press" && details.event && tapEvents.current?.has(details.event)) {
-      // Cancelled, not just ignored (web #2001): an ignored change still closed Base UI's own state while `open` stayed
-      // true, so the popup faded out right after a tap opened it (CI) or a quick re-tap closed it again.
+    if (details.event && tapEvents.current?.has(details.event)) {
+      // Cancelled, not just ignored (web #2001): an ignored change still ran Base UI's own update, and a focus open let
+      // through was flipped shut again by the same tap's toggle, so on CI the first tap's tooltip faded out at once.
       details.cancel()
       return
     }
@@ -61,6 +62,8 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
 function TooltipTrigger({
   onPointerDownCapture,
   onPointerCancel,
+  onFocusCapture,
+  onBlur,
   onClickCapture,
   onClick,
   ...props
@@ -79,6 +82,10 @@ function TooltipTrigger({
         if (touched.current) touch?.mark(event.nativeEvent)
         onPointerDownCapture?.(event)
       }}
+      onFocusCapture={(event) => {
+        if (touched.current) touch?.mark(event.nativeEvent)
+        onFocusCapture?.(event)
+      }}
       onClickCapture={(event) => {
         if (touched.current) touch?.mark(event.nativeEvent)
         onClickCapture?.(event)
@@ -87,6 +94,11 @@ function TooltipTrigger({
       onPointerCancel={(event) => {
         touched.current = false
         onPointerCancel?.(event)
+      }}
+      // Focus leaving ends the press too: a later keyboard focus after a held touch is never taken for the tap's own.
+      onBlur={(event) => {
+        touched.current = false
+        onBlur?.(event)
       }}
       onClick={(event) => {
         onClick?.(event)
