@@ -12,7 +12,7 @@ import {
   ItemTooltipTrigger,
   type ItemGrade,
 } from "@/components/ui/item-tooltip";
-import { gradeKey, safeGameImage } from "@/lib/character/model";
+import { gemOptionLevel, gradeKey, safeGameImage } from "@/lib/character/model";
 import type { Character } from "@/lib/character/model";
 import {
   type SkillLines,
@@ -284,14 +284,19 @@ export function DetailTooltip({
   /** The trigger's spoken name when it carries more than the card's name (its label hides its text). */
   label?: string;
   card: ReactNode;
-  /** A larger touch target round a small icon: "row" (8px all round) or "tight" (taller only). */
-  hit?: "row" | "tight";
+  /**
+   * A larger touch target round a small icon: "row" (8px all round) or "tight" (taller only), or "44" (the shared
+   * 44 × 44 area, for an icon whose rows leave it room).
+   */
+  hit?: "row" | "tight" | "44";
   children: ReactNode;
 }) {
   return (
     <Tooltip>
       <ItemTooltipTrigger
-        className={[styles.trigger, hit && styles[hit === "row" ? "hitRow" : "hitTight"]].filter(Boolean).join(" ")}
+        className={[styles.trigger, hit === "44" ? "hit-44" : hit && styles[hit === "row" ? "hitRow" : "hitTight"]]
+          .filter(Boolean)
+          .join(" ")}
         aria-label={`${label ?? name} 상세 보기`}
       >
         {children}
@@ -466,7 +471,7 @@ export function GridGemCard({ gem, lines }: { gem: GridGem; lines?: GridGemLines
         {gem.options.map((option, i) => (
           <div key={i}>
             <ItemLine>
-              [{option.name}]{option.level != null ? ` Lv.${option.level}` : ""}
+              [{option.name}]{gemOptionLevel(option.level)}
             </ItemLine>
             {option.effect && <ItemLine>{option.effect}</ItemLine>}
           </div>
