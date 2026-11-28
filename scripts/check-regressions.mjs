@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Guards against regressions the user has already pointed out once
-// (vault: 30 PM/사용자 지적 회귀 점검표, rows A1 A2 A9 A11 A13 A34 B2 B3).
+// (the internal user-reported regression checklist, rows A1 A2 A9 A11 A13 A34 B2 B3).
 // Fast and dependency-free: it reads the source, strips comments (a comment
 // may name a rule; the screen may not) and fails CI with the
 // file, line and the checklist row that was broken.
@@ -20,7 +20,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockedPattern, kindOf, loadBlockedTerms, mask } from "./blocked-terms.mjs";
+import { blockedPattern, internalRecordHits, kindOf, loadBlockedTerms, mask, shownPath } from "./blocked-terms.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCAN = ["app", "components", "lib"];
@@ -261,12 +261,7 @@ if (!blockedRe) {
     // still print its pieces elsewhere on the line (public CI log). Such a
     // path or line is reported by position only.
     const pathKinds = kindsIn(path);
-    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    const shown = !pathKinds.has("character")
-      ? mask(path, blockedRe)
-      : dir && !kindsIn(dir).has("character")
-        ? `${mask(dir, blockedRe)}/(파일 이름 가림)`
-        : "(파일 이름 가림)";
+    const shown = shownPath(path, blocked.terms, blockedRe);
     if (pathKinds.size) errors.push(`${shown}  [공개 저장소] 파일 이름에 ${label([...pathKinds][0])}`);
     if (BINARY.test(path)) continue;
     let raw;
@@ -307,6 +302,29 @@ if (!blockedRe) {
   blockedNote = `금지 이름 ${blocked.terms.length}개 검사 (${blocked.source}, 파일 ${tracked.length}개)`;
 }
 
+// The team's internal records are not in this public repository: a comment or text that points at them (the record
+// store's name or a folder of it) names it as "the internal record" and keeps the fact. Checked on every tracked
+// text file without the name list; the match is not printed (position only).
+{
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
+  for (const path of tracked) {
+    if (BINARY.test(path)) continue;
+    let raw;
+    try {
+      raw = readFileSync(join(ROOT, path), "utf8");
+    } catch {
+      continue; // deleted in the working tree
+    }
+    if (raw.includes("\0")) continue;
+    // The path as the name scan prints it (a blocked name in a file name is masked, never printed raw).
+    const shown = shownPath(path, blocked.terms, blockedRe);
+    raw.split("\n").forEach((line, i) => {
+      if (internalRecordHits(line).length)
+        errors.push(`${shown}:${i + 1}  [공개 저장소] 내부 기록 위치 — 위치 없이 '내부 기록'으로 쓰고 사실만 남기기`);
+    });
+  }
+}
+
 // #1470: an address in a data file is the official site's, or null (a community
 // page: its address is in the internal record and its _note says so). Checked
 // without the name list, so it holds where the list is missing. The line is not
@@ -337,7 +355,7 @@ for (const path of dataFiles) {
 for (const w of warnings) console.warn(`warning  ${w}`);
 console.log(blockedNote);
 if (errors.length) {
-  console.error(`\n회귀 점검표 위반 ${errors.length}건 (30 PM/사용자 지적 회귀 점검표):\n`);
+  console.error(`\n회귀 점검표 위반 ${errors.length}건 (사용자 지적 회귀 점검표):\n`);
   for (const e of errors) console.error(`  ${e}`);
   process.exit(1);
 }
