@@ -1,7 +1,8 @@
 // 스펙업 후보 줄 상세 (api #550, 이슈 #887): one candidate's market listing,
 // refining materials and before/after stats, read when its row is opened.
 // Types come from the contract (contracts/spec-up.openapi.json).
-import type { components } from "../api/spec-up-schema";
+import type { components } from "../api/spec-up-schema";
+import { freeParam } from "./free-currencies";
 
 type Schemas = components["schemas"];
 export type SpecUpDetail = Schemas["SpecUpDetailResponse"];
@@ -20,7 +21,9 @@ export const specUpDetailQuery = (
   fetchedAt: string | null | undefined,
   candidateId: string,
   includeCooldownGems: boolean | null = null,
-) => ["spec-up", "detail", name, fetchedAt ?? null, candidateId, includeCooldownGems] as const;
+  // The list's 재화 가치 choice (api #1162): the detail's cost matches the row's.
+  free: readonly string[] = [],
+) => ["spec-up", "detail", name, fetchedAt ?? null, candidateId, includeCooldownGems, freeParam(free)] as const;
 
 /**
  * Materials plus the refining gold, null while any price is pending. The

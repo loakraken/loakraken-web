@@ -4,7 +4,8 @@
 import { GAME_UPDATE_COPY, isGameUpdate } from "../api/game-update";
 import type { components } from "../api/spec-up-schema";
 import type { Character } from "../character/model";
-import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
+import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
+import { freeParam } from "./free-currencies";
 
 const isGrade = (value: unknown): value is Grade => (GRADES as readonly unknown[]).includes(value);
 
@@ -65,7 +66,9 @@ export const specUpQuery = (
   fetchedAt: string | null | undefined,
   sort: Sort,
   includeCooldownGems: boolean | null = null,
-) => ["spec-up", name, fetchedAt ?? null, sort, includeCooldownGems] as const;
+  // 재화 가치 (api #1162): another choice is another list, never a stale one from the last choice.
+  free: readonly string[] = [],
+) => ["spec-up", name, fetchedAt ?? null, sort, includeCooldownGems, freeParam(free)] as const;
 
 /**
  * Kinds the screen names. A kind the web does not know yet (the api adds kinds ahead of the web, PM 총괄 11-15)

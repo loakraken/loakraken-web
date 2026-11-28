@@ -3,6 +3,14 @@ import type { Sort, SpecUpEnvelope } from "./model";
 import type { GoalEnvelope } from "./goal";
 import type { DetailEnvelope } from "./detail";
 import type { PathEnvelope, PathSort } from "./path";
+import { freeParam } from "./free-currencies";
+
+/** 재화 가치 (api #1162): the chosen groups as the request param, none = no param (the answer as without it). */
+function withFree(params: URLSearchParams, free: readonly string[]) {
+  const value = freeParam(free);
+  if (value) params.set("freeCurrencies", value);
+  return params;
+}
 
 export class SpecUpQueryError extends Error {
   info: BackendFailure;
@@ -38,8 +46,8 @@ export const seatRetryDelay = (_failures: number, error: unknown, now = Date.now
 };
 
 /** 스펙업 목표 경로 (api #455); target is sent as typed, two decimals at most. */
-export async function fetchSpecUpGoal(characterName: string, target: number, signal?: AbortSignal) {
-  const params = new URLSearchParams({ characterName, targetCombatPower: target.toFixed(2).replace(/\.?0+$/, "") });
+export async function fetchSpecUpGoal(characterName: string, target: number, signal?: AbortSignal, free: readonly string[] = []) {
+  const params = withFree(new URLSearchParams({ characterName, targetCombatPower: target.toFixed(2).replace(/\.?0+$/, "") }), free);
   try {
     const response = await fetch(`/api/characters/spec-up/goal?${params}`, { cache: "no-store", signal });
     const result: BackendResult<GoalEnvelope> = await response.json();
@@ -53,8 +61,8 @@ export async function fetchSpecUpGoal(characterName: string, target: number, sig
 }
 
 /** 추천 순서 (api #794): the backend's chained order for one pick rule. */
-export async function fetchSpecUpPath(characterName: string, sort: PathSort, signal?: AbortSignal) {
-  const params = new URLSearchParams({ characterName, sort });
+export async function fetchSpecUpPath(characterName: string, sort: PathSort, signal?: AbortSignal, free: readonly string[] = []) {
+  const params = withFree(new URLSearchParams({ characterName, sort }), free);
   try {
     const response = await fetch(`/api/characters/spec-up/path?${params}`, { cache: "no-store", signal });
     const result: BackendResult<PathEnvelope> = await response.json();
@@ -73,8 +81,9 @@ export async function fetchSpecUpDetail(
   candidateId: string,
   signal?: AbortSignal,
   includeCooldownGems: boolean | null = null,
+  free: readonly string[] = [],
 ) {
-  const params = new URLSearchParams({ characterName });
+  const params = withFree(new URLSearchParams({ characterName }), free);
   // api #588: the list's own cooldown-gem choice (a gem the list left out is not found).
   if (includeCooldownGems != null) params.set("includeCooldownGems", String(includeCooldownGems));
   try {
@@ -97,8 +106,9 @@ export async function fetchSpecUp(
   sort: Sort,
   signal?: AbortSignal,
   includeCooldownGems: boolean | null = null,
+  free: readonly string[] = [],
 ) {
-  const params = new URLSearchParams({ characterName, sort });
+  const params = withFree(new URLSearchParams({ characterName, sort }), free);
   if (includeCooldownGems != null) params.set("includeCooldownGems", String(includeCooldownGems));
   try {
     const response = await fetch(`/api/characters/spec-up?${params}`, { cache: "no-store", signal });
