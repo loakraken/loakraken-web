@@ -1,6 +1,7 @@
 // Real efficiency (backend #570·#571, user decision: 효율 = the comparison
 // sites' damage share): how much the ark grid gems and the bracelet add, by the
 // score engine's own formula. Replaces the combat-power contribution shown before.
+import { isGameUpdate } from "../api/game-update";
 import type { Character } from "./model";
 
 type ArkGridReal = NonNullable<NonNullable<Character["arkGridEfficiency"]>["real"]>;
@@ -16,8 +17,10 @@ export type ArkGridRealView =
   | { state: "hidden" }
   /** No ark grid on the character: its gems add nothing (PM-프론트 P3). */
   | { state: "none" }
-  /** A grid, but not worked out (any reason code, known or not). */
+  /** A grid, but not worked out (any other reason code, known or not). */
   | { state: "pending" }
+  /** A grid the 2부 guard held (reasonCode GAME_UPDATE_UNSUPPORTED): not worked out on purpose, never '준비 중'. */
+  | { state: "held" }
   | {
       state: "ready";
       total: string;
@@ -46,7 +49,9 @@ export const BOSS_LEVEL_NOTE =
 
 export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: boolean): ArkGridRealView {
   if (!real) return { state: "hidden" };
-  if (real.status !== "OK" || !finite(real.percent)) return hasGrid ? { state: "pending" } : { state: "none" };
+  // No grid stays '0% · 아크 그리드 없음' whatever the code; a held grid says so (reasonCode is an open string).
+  if (real.status !== "OK" || !finite(real.percent))
+    return !hasGrid ? { state: "none" } : real.status !== "OK" && isGameUpdate(real.reasonCode) ? { state: "held" } : { state: "pending" };
   const parts = [
     finite(real.optionsPercent) ? `젬 옵션 ${realPercent(real.optionsPercent)}` : null,
     finite(real.pointsPercent) ? `코어 포인트 ${realPercent(real.pointsPercent)}` : null,
@@ -71,6 +76,8 @@ export type BraceletRealView =
    * know). Not 'coming soon' but 'not worked out, and why' (PM-프론트 P3).
    */
   | { state: "unavailable" }
+  /** The 2부 guard held it (reasonCode GAME_UPDATE_UNSUPPORTED): '업데이트로 계산 안 함', never '준비 중'. */
+  | { state: "held" }
   | { state: "ready"; percent: string; devil: string | null };
 
 /**
@@ -81,6 +88,7 @@ export type BraceletRealView =
 export function braceletRealView(real: BraceletReal | null | undefined): BraceletRealView {
   if (!real) return { state: "hidden" };
   if (real.role === "SUPPORT") return { state: "grades" };
+  if (real.status !== "OK" && isGameUpdate(real.reasonCode)) return { state: "held" };
   // UNAVAILABLE comes with api #706, before the contract lists it: read as a string.
   if ((real.status as string) === "UNAVAILABLE") return { state: "unavailable" };
   if (real.status !== "OK" || !finite(real.percent)) return { state: "pending" };

@@ -181,6 +181,13 @@ const GEM_SWAP = "전투력젬바꿈";
 const GUARDED = "업데이트가드";
 const GUARD_CODE = "GAME_UPDATE_UNSUPPORTED";
 const GUARD_TEXT = "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요";
+// The character page with the guard on: 상세's gear, the bracelet's and the grid's real
+// efficiency and the 크라켄 점수 held.
+const GUARDED_EFFICIENCY = "효율업데이트가드";
+const guardedArkReal = () => ({
+  status: "UNSUPPORTED", reasonCode: GUARD_CODE, reason: GUARD_TEXT, percent: null, optionsPercent: null, pointsPercent: null,
+  options: [], series: [], ruleVersion: "ark-grid-real-v1",
+});
 const WILL_SHORT_BASIS = "젬을 바꾸면 그 코어의 의지력이 모자라 어느 젬이 꺼질지 알 수 없어 계산하지 않았어요.";
 function withGemSwap(data) {
   withArkSimulator(data);
@@ -3436,6 +3443,8 @@ createServer(async (req, res) => {
   if ([UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withUpgradeWeapon(envelope.data, name);
   if (name === "전투력코어도약") withArkSimulator(envelope.data);
   if (name === GEM_SWAP || name === GUARDED) withGemSwap(envelope.data);
+  // The guard holds the grid's real efficiency too (the simulator's '지금 아크 그리드 효율' line).
+  if (name === GUARDED) envelope.data.arkGridEfficiency.real = guardedArkReal();
   if (name === MANY_GEMS) withManyGems(envelope.data);
   if (name.startsWith("실표본")) withSampleGear(envelope.data, name.slice(3));
   if (name === "재련상급") withAdvancedGear(envelope.data);
@@ -3569,7 +3578,7 @@ createServer(async (req, res) => {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름") {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -3936,6 +3945,9 @@ createServer(async (req, res) => {
     크라켄꺼짐: kraken("DISABLED", null, null, { role: null, ruleVersion: null }),
     // api #604: on, but the calculation failed.
     크라켄실패: kraken("UNSUPPORTED", null, null, { reasonCode: "CALC_FAILED", reason: "로그용 문장", role: null }),
+    // 2부 guard (api #1127): held, the api's sentence as its reason.
+    [GUARDED]: kraken("UNSUPPORTED", null, null, { reasonCode: GUARD_CODE, reason: GUARD_TEXT, role: null }),
+    [GUARDED_EFFICIENCY]: kraken("UNSUPPORTED", null, null, { reasonCode: GUARD_CODE, reason: GUARD_TEXT, role: null }),
   };
   if (envelope.data && Object.hasOwn(KRAKEN, name)) envelope.data.krakenScore = KRAKEN[name];
   // Real efficiency states (backend #570·#571): no ark grid at all, and a
@@ -3951,6 +3963,13 @@ createServer(async (req, res) => {
       percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
       real: { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
     };
+  }
+  // 2부 guard on 상세's gear: the bracelet and the grid are there, their real efficiency held.
+  if (name === GUARDED_EFFICIENCY) {
+    envelope.data.braceletEfficiency.real = {
+      status: "UNSUPPORTED", reasonCode: GUARD_CODE, reason: GUARD_TEXT, role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1",
+    };
+    envelope.data.arkGridEfficiency.real = guardedArkReal();
   }
   send(envelope);
 }).listen(port, "127.0.0.1", () =>
