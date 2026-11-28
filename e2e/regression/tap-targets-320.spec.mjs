@@ -88,9 +88,57 @@ test("스펙업 순서: 목표 단추 · '경로 찾기' · 시세를 몰라 뺀
   await expectTap44(page.locator("summary", { hasText: "시세를 몰라 순서에서 뺀 항목" }));
 });
 
-test("통계: 직업 이름 링크 @regression", async ({ page }) => {
+test("통계: 직업 이름 링크, 그 줄은 46px @regression", async ({ page }) => {
   await page.goto("/stats");
   await page.waitForLoadState("networkidle");
   const table = page.getByRole("table", { name: "직업별 인원과 전투력 분포" });
-  for (const name of ["바드", "리퍼", "디스트로이어"]) await expectTap44(table.getByRole("link", { name, exact: true }));
+  for (const name of ["바드", "리퍼", "디스트로이어"]) {
+    const link = table.getByRole("link", { name, exact: true });
+    await expectTap44(link);
+    expect(await link.evaluate((a) => Math.round(a.closest("tr").getBoundingClientRect().height)), `${name} 줄 높이`).toBe(46);
+  }
+});
+
+// PM-프론트 11-29 (codex P2 on #2025): a group head's target button has '자세히 · 다른 단계 N개' right under it. Their
+// margins used to collapse, so the more button's centred 44px area covered about 13px of the target's lower part.
+// The centre-square check above misses it (the more button sits at the cell's left, the target is the cell's width),
+// so this leg samples the target's lower edge right above the more button, and the more button's own top.
+test("스펙업 목록: 묶음 머리의 대상 단추와 '자세히 · 다른 단계'가 서로의 44를 덮지 않는다 @regression", async ({ page }) => {
+  await page.goto(`${characterPath("방어구문닫힘", "specup")}&sort=DELTA`);
+  const table = page.getByRole("table", { name: /스펙업 후보/ });
+  const more = table.getByRole("button", { name: /^자세히 · 다른 단계/ }).first();
+  await expect(more).toBeVisible();
+  const cell = table.locator('[data-cell="target"]').filter({ has: more }).first();
+  const target = cell.getByRole("button").first();
+  await expect(target).not.toHaveText(/^자세히 · 다른 단계/);
+  await expectTap44(target);
+  await expectTap44(more);
+  await cell.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const found = await cell.evaluate((th) => {
+    const buttons = [...th.querySelectorAll("button")];
+    const m = buttons.find((b) => /^자세히 · 다른 단계/.test(b.textContent.trim()));
+    const t = buttons.find((b) => b !== m);
+    const tr = t.getBoundingClientRect();
+    const mr = m.getBoundingClientRect();
+    const label = t.firstElementChild.getBoundingClientRect();
+    const out = [];
+    const name = (hit) => (hit ? `${hit.tagName.toLowerCase()} '${(hit.textContent || "").trim().slice(0, 12)}'` : "none");
+    for (const x of [mr.left + 2, mr.left + mr.width / 2, mr.right - 2])
+      for (const dy of [1, 6, 12]) {
+        const up = document.elementFromPoint(x, tr.bottom - dy);
+        if (!(up === t || t.contains(up))) out.push(`대상 아래 ${dy}px → ${name(up)}`);
+        const down = document.elementFromPoint(x, mr.top + dy);
+        if (!(down === m || m.contains(down))) out.push(`자세히 위 ${dy}px → ${name(down)}`);
+      }
+    return {
+      out,
+      target: Math.round(tr.height),
+      more: Math.round(mr.height),
+      offCentre: Math.abs(label.top + label.height / 2 - (tr.top + tr.height / 2)),
+    };
+  });
+  expect(found.out, "서로 덮는 점").toEqual([]);
+  expect(found.target, "대상 단추 높이").toBeGreaterThanOrEqual(44);
+  expect(found.more, "'자세히' 높이").toBeGreaterThanOrEqual(44);
+  expect(found.offCentre, "대상 이름은 단추 가운데").toBeLessThanOrEqual(1);
 });

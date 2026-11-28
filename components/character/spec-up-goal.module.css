@@ -167,9 +167,11 @@
     text-decoration-thickness: 2px;
   }
 }
-/* Phones and touch (#2018): the button is 44px high, a whole tap target. */
+/* Phones and touch (#2018): the button is 44px high, a whole tap target, and the input grows with it so the two
+   still line up. */
 @media (max-width: 699px), (pointer: coarse) {
-  .form button {
+  .form button,
+  .field input {
     height: 44px;
   }
 }
