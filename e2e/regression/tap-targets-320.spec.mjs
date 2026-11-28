@@ -34,11 +34,12 @@ test("캐릭터: 크라켄 점수 · 원정대 카드 도움말 @regression", as
 });
 
 test("아크 패시브: 활성 효과 아이콘(24px, 휴대폰에서 44px 간격) @regression", async ({ page }) => {
-  await page.goto(characterPath("상세", "arkpassive"));
+  // Two 깨달음 nodes: two 24px icons in rows one under the other.
+  await page.goto(characterPath("상세서포터", "arkpassive"));
   await page.waitForLoadState("networkidle");
-  // The 활성 효과 rows: each 24px icon, rows apart enough that one row's area never covers the next icon.
-  const icons = page.getByRole("region", { name: /활성 효과$/ }).first().getByRole("button", { name: / 상세 보기$/ });
-  await expect(icons.first()).toBeVisible();
+  // Rows apart enough that one row's area never covers the next icon.
+  const icons = page.getByRole("region", { name: "깨달음 활성 효과" }).getByRole("button", { name: / 상세 보기$/ });
+  await expect(icons).toHaveCount(2);
   const count = await icons.count();
   for (let i = 0; i < count; i++) await expectTap44(icons.nth(i));
 });

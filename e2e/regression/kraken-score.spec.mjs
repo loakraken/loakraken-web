@@ -95,16 +95,21 @@ for (const width of [1280, 360])
       await expect(box).toContainText(short);
       // No bar at all: an empty one read as 0 points.
       await expect(box.locator("span[aria-hidden]")).toHaveCount(0);
-      // The drawn text past its box (a Range over the contents, not scrollWidth: the ⓘ's 44px tap area, an invisible
-      // ::after on phones, reaches past the row without cutting anything; QA live 11-28).
+      // Its text past its box, text nodes only (not scrollWidth: the ⓘ's 44px tap area, an invisible ::after on phones,
+      // reaches past the row without cutting anything; nor the ⓘ's own box; QA live 11-28).
       const cut = await box.evaluate((el) =>
         [...el.querySelectorAll("small, :scope > span")]
           .filter((n) => {
-            const range = document.createRange();
-            range.selectNodeContents(n);
-            const t = range.getBoundingClientRect();
             const r = n.getBoundingClientRect();
-            return t.right > r.right + 1 || t.left < r.left - 1;
+            const walker = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+            for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+              if (!t.textContent.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(t);
+              const b = range.getBoundingClientRect();
+              if (b.right > r.right + 1 || b.left < r.left - 1) return true;
+            }
+            return false;
           })
           .map((n) => n.textContent),
       );

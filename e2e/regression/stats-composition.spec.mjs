@@ -34,16 +34,21 @@ for (const width of [1280, 360, 320])
     await expect(page.getByRole("dialog")).toContainText("딜러로 확인된 캐릭터");
     await page.keyboard.press("Escape");
     // 숫자·이름이 잘리지 않고, 화면 밖으로 나가지 않는다.
-    // The drawn text past its box (a Range over the contents, not scrollWidth: the ⓘ's 44px tap area, an invisible
-    // ::after on phones, reaches past the cell without cutting anything; QA live 11-28).
+    // Its text past its box, text nodes only (not scrollWidth: the ⓘ's 44px tap area, an invisible ::after on phones,
+    // reaches past the cell without cutting anything; nor the ⓘ's own box; QA live 11-28).
     const cut = await block(page).evaluate((el) =>
       [...el.querySelectorAll("li > span")]
         .filter((s) => {
-          const range = document.createRange();
-          range.selectNodeContents(s);
-          const t = range.getBoundingClientRect();
           const r = s.getBoundingClientRect();
-          return t.right > r.right + 1 || t.left < r.left - 1;
+          const walker = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+          for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+            if (!t.textContent.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            const b = range.getBoundingClientRect();
+            if (b.right > r.right + 1 || b.left < r.left - 1) return true;
+          }
+          return false;
         })
         .map((s) => s.textContent.trim()),
     );
