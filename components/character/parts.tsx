@@ -9,6 +9,7 @@ import {
   type CoverageState,
 } from "@/lib/character/model";
 import { parseSourceText, sourcePlainText } from "@/lib/character/source-text";
+import { kstClockText } from "@/lib/time/kst-clock";
 import styles from "./character.module.css";
 import expand from "@/components/site/expand.module.css";
 
@@ -25,13 +26,8 @@ export const text = (value: string | null | undefined) =>
 export const numeric = (value: string | null | undefined) =>
   value && /^-?\d+(\.\d+)?$/.test(value) ? number(Number(value)) : text(value);
 
-export const kstTime = (value: string | number, withDate = true) =>
-  new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    ...(withDate && { month: "long", day: "numeric" }),
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
+/** "11월 29일 오전 5:22" in Korea time, the same text on the server and in every browser (lib/time/kst-clock). */
+export const kstTime = (value: string | number, withDate = true) => kstClockText(value, withDate);
 
 export function SourceText({ value }: { value: string | null | undefined }) {
   const segments = parseSourceText(value);
