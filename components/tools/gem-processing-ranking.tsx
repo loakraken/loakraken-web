@@ -32,8 +32,12 @@ import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-contr
 import styles from "./gem-processing-ranking.module.css";
 
 const BUSY_CODES = ["GEM_RANKING_BUSY", "CLIENT_RATE_LIMITED"] as const;
-/** The widest countdown the button shows (seats and client limits are seconds), held unseen so the button never grows. */
-const COUNTDOWN_ROOM = retryLabel(59, "순위 계산");
+/**
+ * The widest countdown the button shows, held unseen so the button never grows. A minute or more reads 'N분 SS초'
+ * (the client limit's Retry-After reaches 60 s: '1분 00초', wider than '59초', web #2005), and with tabular digits
+ * every wait under ten minutes is this wide.
+ */
+const COUNTDOWN_ROOM = retryLabel(9 * 60 + 59, "순위 계산");
 
 /** GEM_RANKING on this deployment (server flag), provided by the tool page and the character page. */
 export const GemRankingEnabled = createContext(false);
