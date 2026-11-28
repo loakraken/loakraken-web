@@ -10,6 +10,12 @@ const freeOf = (request) => new URL(request.url()).searchParams;
 const listAsked = (r) => new URL(r.url()).pathname === LIST;
 const chips = (page) => page.getByRole("group", { name: "0골드로 셀 재료" });
 const chip = (page, name) => chips(page).getByRole("button", { name, exact: true });
+// The chip row's box on the page (not the viewport): at 320 the row starts below the fold and a click scrolls it in.
+const pageBox = (page) =>
+  chips(page).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+  });
 
 test("칩 여덟, 안 고르면 목록 요청에 freeCurrencies 키가 없다 @regression", async ({ page }) => {
   const asked = page.waitForRequest(listAsked);
@@ -31,7 +37,7 @@ for (const width of [320, 1280])
     await page.goto(specUpListPath("전투력계산"));
     await expect(chips(page)).toBeVisible();
     const history = await page.evaluate(() => history.length);
-    const box = await chips(page).boundingBox();
+    const box = await pageBox(page);
     // Pressed out of order: 재련 책, then 운명의 파편 → SHARD,BOOK.
     let asked = page.waitForRequest(listAsked);
     await chip(page, "재련 책").click();
@@ -53,7 +59,7 @@ for (const width of [320, 1280])
     expect(lists.length, "목록 요청").toBeGreaterThanOrEqual(3);
     for (const params of lists)
       if (params.has("freeCurrencies")) expect(params.get("freeCurrencies"), "빈 값을 보내지 않음").not.toBe("");
-    expect(await chips(page).boundingBox(), "칩 줄 상자 그대로").toEqual(box);
+    expect(await pageBox(page), "칩 줄 상자 그대로").toEqual(box);
     await page.waitForTimeout(500);
     const { all, moved } = await shiftsSince(page);
     expect(all, `흔들림 (${moved})`).toBe(0);
