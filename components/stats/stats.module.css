@@ -733,6 +733,13 @@
     padding-bottom: 0;
     vertical-align: middle;
   }
+  /* The class cell itself is a 44px box with its icon and name in the middle: as an inline box it sat on the cell's
+     text line, whose strut put it 3px above the middle (span 390-410 in a 380-426 row). */
+  .table .classCell {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .charLink:hover {
