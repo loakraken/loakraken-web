@@ -94,6 +94,11 @@ test("크라켄 점수 정렬: 점수 변화가 있는 후보는 상태와 상�
   assert.equal(listChangeCopy("KRAKEN:false", "EFFICIENCY", true), "전투력 효율 (1만G당)으로 정렬했어요");
   assert.equal(listChangeCopy("KRAKEN:false", "KRAKEN", true), "작열 보석을 넣어 다시 정렬했어요");
   assert.equal(listChangeCopy("KRAKEN:true", "KRAKEN", false), "작열 보석을 빼고 다시 정렬했어요");
+  // 재화 가치 (api #1162): the same sort and cooldown choice, other chips.
+  assert.equal(listChangeCopy("EFFICIENCY::", "EFFICIENCY", null, ["SHARD"]), "고른 재료를 0골드로 세어 다시 정렬했어요");
+  assert.equal(listChangeCopy("EFFICIENCY::SHARD", "EFFICIENCY", null, []), "모든 재료를 시세로 세어 다시 정렬했어요");
+  assert.equal(listChangeCopy("KRAKEN:false:", "KRAKEN", false, ["BOOK"]), "고른 재료를 0골드로 세어 다시 정렬했어요");
+  assert.equal(listChangeCopy("KRAKEN:false:BOOK", "KRAKEN", true, ["BOOK"]), "작열 보석을 넣어 다시 정렬했어요");
   // The short note in the bar; its slot holds the room of every note.
   assert.equal(krakenUnavailableNote(null), null);
   assert.equal(krakenUnavailableNote("DISABLED"), "점수 정렬 준비 중 · 효율 순");

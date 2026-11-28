@@ -47,11 +47,20 @@ export const sortName = (sort: string) => {
 export const sortCaption = sortName;
 
 /**
- * Told on the status line when another list has come (#921): the sort, or for
- * the same sort the cooldown-gem choice. Keys are "SORT:cooldown" (see the guide).
+ * Told on the status line when another list has come (#921): the sort, for the same sort the cooldown-gem choice,
+ * and for the same both the 재화 가치 choice (api #1162). Keys are "SORT:cooldown:free" (see the guide).
  */
-export function listChangeCopy(fromKey: string, sort: string, cooldownGemsIncluded: boolean | null | undefined): string {
-  if (fromKey.split(":")[0] === sort)
+export function listChangeCopy(
+  fromKey: string,
+  sort: string,
+  cooldownGemsIncluded: boolean | null | undefined,
+  free: readonly string[] = [],
+): string {
+  const [fromSort, fromCooldown] = fromKey.split(":");
+  const cooldownKey = sort === "KRAKEN" ? String(cooldownGemsIncluded) : "";
+  if (fromSort === sort && fromCooldown === cooldownKey)
+    return free.length ? "고른 재료를 0골드로 세어 다시 정렬했어요" : "모든 재료를 시세로 세어 다시 정렬했어요";
+  if (fromSort === sort)
     return cooldownGemsIncluded ? "작열 보석을 넣어 다시 정렬했어요" : "작열 보석을 빼고 다시 정렬했어요";
   return `${sortName(sort)}으로 정렬했어요`;
 }

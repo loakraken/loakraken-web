@@ -45,6 +45,7 @@ import {
 import { MINUTE, useClock } from "@/components/home/clock";
 import { pathSortsFor, type PathSort } from "@/lib/spec-up/path";
 import { oneOfCodec, useUrlState } from "@/lib/tools/url-state";
+import { FREE_CURRENCIES, freeCodec, freeEcho, freeParam, type FreeCurrency } from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
 import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
@@ -161,12 +162,17 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   const now = useClock(MINUTE);
   const pathEnabled = useContext(SpecUpPathEnabled);
   const queryClient = useQueryClient();
+  // 재화 가치 (api #1162): materials the player already has, counted as 0 gold. In the address (replaceState: no
+  // remount, A7); a link's unknown group is dropped, none chosen = no param (the answer as without the feature).
+  const [free, setFree] = useUrlState<FreeCurrency[]>("free", [], freeCodec);
+  // The pressed chips show at once; the list follows when drawn (as the sort chips, #1852).
+  const [freeShown, pressFree] = useOptimistic(free);
   // The tab's first answer (a supporter's is the scored list) is here before the guide mounts.
   // It says whether 추천 순서 by score runs for this character (supportOrderAvailable, api #971):
   // the web never asks the path with sort=KRAKEN to find out (백엔드 11-15).
   const first = queryClient.getQueryData<{
     data: { krakenRuleVersion?: unknown; krakenSortUnavailableReason?: unknown; supportOrderAvailable?: boolean };
-  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null))?.data;
+  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null, free))?.data;
   const supportOrder = first?.supportOrderAvailable === true;
   // A supporter's 추천 순서 is the score one, so it exists only where that runs (PM 총괄 11-15:
   // their default once it is on).
@@ -219,8 +225,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   const requestSort: Sort = sort === "KRAKEN" && krakenKnown === false ? "EFFICIENCY" : sort;
   const includeCooldownGems = requestSort === "KRAKEN" ? cooldown : null;
   const query = useQuery({
-    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems),
-    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems),
+    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems, free),
+    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems, free),
     staleTime: 60_000,
     // A new sort keeps the old list on screen until the new one arrives.
     placeholderData: keepPreviousData,
@@ -290,11 +296,17 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   }, [told]);
   // One list = its sort and, for 크라켄 점수 정렬, whether 작열 gems are in (#908):
   // a different cooldown choice is a different list, not a reordered refresh.
-  const listKey = guide ? `${guide.sort}:${guide.sort === "KRAKEN" ? String(guide.cooldownGemsIncluded) : ""}` : null;
+  // The 재화 가치 the list was counted with: its own echo (api #1162), read as an open list (an unknown group is
+  // ignored). A different choice is a different list too.
+  const echo = guide?.freeCurrencies;
+  const listFree = useMemo(() => freeEcho(echo), [echo]);
+  const listKey = guide
+    ? `${guide.sort}:${guide.sort === "KRAKEN" ? String(guide.cooldownGemsIncluded) : ""}:${freeParam(listFree) ?? ""}`
+    : null;
   const krakenShown = guide?.sort === "KRAKEN";
   if (guide && listKey && !query.isPlaceholderData && toldKey !== listKey) {
     setToldKey(listKey);
-    if (toldKey !== null) setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded));
+    if (toldKey !== null) setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
   }
   // Known before the press: the efficiency list already says why (the reason
   // does not depend on the sort), so the bar changes in the same frame (the pressed chip's sort).
@@ -393,6 +405,7 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
                 fetchedAt={data.fetchedAt}
                 candidate={c}
                 cooldownGemsIncluded={cooldownIncluded}
+                free={listFree}
               />
               {!sub && group.more.length > 0 && (
                 <button
@@ -461,7 +474,7 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
         );
         });
       }),
-    [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, krakenShown, pulseOf, now],
+    [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, pulseOf, now],
   );
 
   return (
@@ -573,11 +586,37 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
           </span>
         </span>
       </div>
+      {/* 재화 가치 (api #1162): eight fixed chips, so the row is the same from its first paint and a press changes no
+          width (only the pressed colours). Several can be on; none = every material at its price. */}
+      <div role="group" aria-label="0골드로 셀 재료" className={styles.specUpFree}>
+        <span className={styles.specUpFreeLabel} aria-hidden="true">
+          가진 재료는 0골드로
+        </span>
+        {FREE_CURRENCIES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="hit-44"
+            aria-pressed={freeShown.includes(item.id)}
+            onClick={() =>
+              startSwitch(() => {
+                const next = freeShown.includes(item.id)
+                  ? freeShown.filter((id) => id !== item.id)
+                  : [...freeShown, item.id];
+                pressFree(next);
+                setFree(next);
+              })
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       {/* The goal path, under the chips and above the lists (PM 총괄 11-03, B): the
           lists come later and nothing but the footer sits under them, so a
           short or long answer moves nothing (no blank floor). A combat-power
           path: not for a supporter. */}
-      {!supporter && <SpecUpGoal data={data} />}
+      {!supporter && <SpecUpGoal data={data} free={free} />}
       {/* Its own line, held before the answer arrives (CLS 0). */}
       <span className={styles.sr} role="status">
         {announce ? EXPIRED_LINE : ""}
@@ -596,7 +635,7 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       </p>
 
       {pathShown ? (
-        <SpecUpPathList data={data} sort={pathSort} />
+        <SpecUpPathList data={data} sort={pathSort} free={free} />
       ) : (
       <div
         // Not a live region (#921): a new list would be read out whole. The

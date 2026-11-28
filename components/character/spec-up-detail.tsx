@@ -192,12 +192,15 @@ export function SpecUpRowDetail({
   fetchedAt,
   candidate,
   cooldownGemsIncluded = null,
+  free = [],
 }: {
   characterName: string;
   fetchedAt: string | null | undefined;
   candidate: Candidate;
   /** The list's applied cooldown-gem choice, sent with the detail (api #588). */
   cooldownGemsIncluded?: boolean | null;
+  /** The list's own 재화 가치 (its echo, api #1162), sent with the detail so its cost matches the row's. */
+  free?: readonly string[];
 }) {
   // Asked to open; the card itself opens once its detail (or an error) is in,
   // so it opens at its final size. Opening first with a one-line "loading"
@@ -205,8 +208,8 @@ export function SpecUpRowDetail({
   const [wanted, setWanted] = useState(false);
   const queryClient = useQueryClient();
   const detail = useQuery({
-    queryKey: specUpDetailQuery(characterName, fetchedAt, candidate.id, cooldownGemsIncluded),
-    queryFn: ({ signal }) => fetchSpecUpDetail(characterName, candidate.id, signal, cooldownGemsIncluded),
+    queryKey: specUpDetailQuery(characterName, fetchedAt, candidate.id, cooldownGemsIncluded, free),
+    queryFn: ({ signal }) => fetchSpecUpDetail(characterName, candidate.id, signal, cooldownGemsIncluded, free),
     enabled: wanted,
     staleTime: DETAIL_STALE_MS,
     // Busy (SPEC_UP_LIST_BUSY): once more after its Retry-After, then the line below.

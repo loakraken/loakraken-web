@@ -37,6 +37,7 @@ import styles from "./spec-up-path.module.css";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { freeParam } from "@/lib/spec-up/free-currencies";
 
 const BUSY = "SPEC_UP_BUSY";
 
@@ -129,11 +130,12 @@ function Skeleton() {
   );
 }
 
-export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort }) {
+export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sort: PathSort; free?: readonly string[] }) {
   const name = data.characterName;
   const path = useQuery({
-    queryKey: ["spec-up-path", name, data.fetchedAt, sort],
-    queryFn: ({ signal }) => fetchSpecUpPath(name, sort, signal),
+    // 재화 가치 (api #1162): the list's choice; another choice is another answer.
+    queryKey: ["spec-up-path", name, data.fetchedAt, sort, freeParam(free)],
+    queryFn: ({ signal }) => fetchSpecUpPath(name, sort, signal, free),
     // Same snapshot, prices and rule: the backend caches the answer for 10 minutes.
     staleTime: 600_000,
     // Another rule keeps the shown order until the new one arrives (A7).

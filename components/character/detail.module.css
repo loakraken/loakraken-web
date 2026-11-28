@@ -2468,6 +2468,44 @@
   background: var(--foreground);
   color: var(--background);
 }
+/* 재화 가치 chips (api #1162): the sort chips' look, quieter (a filter, not the list's choice). Eight fixed chips that
+   wrap: the row is the same height from its first paint, and a press only changes colours, never width. 36px chips with
+   8px between rows: their 44px tap areas (hit-44) meet but never overlap a chip above or below. */
+.specUpFree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 6px;
+  margin-bottom: 12px;
+}
+.specUpFreeLabel {
+  margin-right: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.specUpFree button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  cursor: pointer;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpFree button:active {
+  scale: var(--press-scale);
+}
+.specUpFree button[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.specUpFree button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
 .specUpPrices {
   /* A fixed line, empty or not: with line-height normal the empty line was
      4px taller than the text and the list moved up when it arrived. */

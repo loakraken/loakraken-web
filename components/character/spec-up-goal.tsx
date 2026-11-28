@@ -23,6 +23,7 @@ import { gearTypeOf, koreanGold, notCachedText, tryPathParam, type GearType } fr
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import styles from "./spec-up-goal.module.css";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { freeParam } from "@/lib/spec-up/free-currencies";
 
 const two = (value: number) =>
   value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -46,7 +47,7 @@ function failureText(code: string | null, limit?: "client") {
   }
 }
 
-export function SpecUpGoal({ data }: { data: Character }) {
+export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readonly string[] }) {
   const name = data.characterName;
   const inputId = useId();
   const [text, setText] = useState("");
@@ -54,8 +55,9 @@ export function SpecUpGoal({ data }: { data: Character }) {
   const current = data.combatPower ?? null;
 
   const goal = useQuery({
-    queryKey: ["spec-up-goal", name, data.fetchedAt, asked],
-    queryFn: ({ signal }) => fetchSpecUpGoal(name, asked!, signal),
+    // 재화 가치 (api #1162): the list's choice; another choice is another answer.
+    queryKey: ["spec-up-goal", name, data.fetchedAt, asked, freeParam(free)],
+    queryFn: ({ signal }) => fetchSpecUpGoal(name, asked!, signal, free),
     enabled: asked !== null,
     // Same character snapshot and target: the backend caches it for 10 minutes.
     staleTime: 600_000,
