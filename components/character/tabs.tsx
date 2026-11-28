@@ -52,6 +52,7 @@ import { useFavorite } from "./favorite";
 import {
   characterNameError,
   coverageLabel,
+  gemOptionLevel,
   gradeKey,
   normalizeCharacterName,
   type Character,
@@ -1132,7 +1133,7 @@ function ArkGridPanel({ data }: { data: Character }) {
                                       ? { text: `의지력 ${gem.requiredWillpower}`, counts: null }
                                       : null,
                                     ...gem.options.map((o) => ({
-                                      text: `${o.name}${o.level != null ? ` Lv.${o.level}` : ""}`,
+                                      text: `${o.name}${gemOptionLevel(o.level)}`,
                                       counts: gridOptionCounts(o.name ?? "", role),
                                     })),
                                   ]
