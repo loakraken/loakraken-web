@@ -96,3 +96,40 @@ for (const width of [320, 1280])
     expect(await measure(), "답 뒤").toEqual(before);
     await expectNoHorizontalOverflow(page);
   });
+
+// web #2003 (#1978 review P3): a 429 landing a second after the press put the countdown in the press button, which
+// recentred its label and moved it 11px (CLS 0.0002 at 320). Now the countdown has its own slot, held from the first
+// paint: from before the press through the countdown's ticks nothing moves, and the button keeps its box.
+for (const width of [320, 1280])
+  test(`${width}: 늦게 온 429의 남은 시간 글자가 단추 안에서 움직이지 않는다 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.route(
+      (url) => url.pathname === ROUTE,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route
+          .fulfill({
+            status: 429,
+            headers: { "Retry-After": "12" },
+            json: { ok: false, error: { code: "GEM_RANKING_BUSY", status: 429, retryAt: Date.now() + 12_000 } },
+          })
+          .catch(() => {});
+      },
+    );
+    await page.goto(path);
+    await expect(card(page)).toBeVisible();
+    await page.waitForTimeout(600);
+    const button = card(page).getByRole("button", { name: /순위 계산/ });
+    const box = () => button.evaluate((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; });
+    const before = await box();
+    const mark = await shiftMark(page);
+    await button.click();
+    await expect(card(page).getByRole("alert")).toContainText("지금은 계산하는 사람이 많아요");
+    await expect(button).toHaveAccessibleName(/^\d+초 뒤 순위 계산$/);
+    // Two ticks of the countdown.
+    await page.waitForTimeout(2200);
+    expect(await box(), "단추 상자").toEqual(before);
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `흔들림 (${moved})`).toBe(0);
+  });
