@@ -42,7 +42,9 @@ const ROLLOUT: Record<string, Record<string, () => unknown>> = {
   ArkGridEfficiencyResponse: { real: () => null },
   BraceletEfficiencyResponse: { real: () => null },
   CharacterLoadoutResponse: { skills: () => [] },
-  // Each avatar's 성향 points (backend #833): none before that api shows no line.
+  // Each avatar's 성향 points (backend #833; required in the contract since #1167, an empty list when
+  // the avatar has no 성향 line). The default stays as a net, like CharacterResponse.tendencies: none
+  // shows no line.
   AvatarResponse: { tendencies: () => [] },
   CharacterObservationCoverageResponse: {
     skills: () => "NOT_PROVIDED",

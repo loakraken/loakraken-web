@@ -111,8 +111,8 @@ export interface components {
             isInner: boolean | null;
             /** @description 아바타 기본 효과 줄(예: 민첩 +2.00%) */
             effects: string[];
-            /** @description 이 아바타가 주는 성향 점수(공식 툴팁 순서). 성향 줄이 없는 아바타(이동 효과 등)는 빈 목록. 캐릭터 성향 합계는 tendencies. 배포 순서 때문에 계약에서는 아직 선택 필드 */
-            tendencies?: components["schemas"]["AvatarTendencyResponse"][];
+            /** @description 이 아바타가 주는 성향 점수(공식 툴팁 순서). 성향 줄이 없는 아바타(이동 효과 등)는 빈 목록. 캐릭터 성향 합계는 tendencies */
+            tendencies: components["schemas"]["AvatarTendencyResponse"][];
             overlay?: boolean | null;
         };
         AvatarTendencyResponse: {
@@ -329,6 +329,7 @@ export interface components {
             value: number | null;
             description: string | null;
             karmaLevel?: number | null;
+            karmaRank?: number | null;
         };
         PassiveEffectResponse: {
             name: string | null;
