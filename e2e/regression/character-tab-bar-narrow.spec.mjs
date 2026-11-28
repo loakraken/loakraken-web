@@ -9,7 +9,7 @@ import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
  * side) under the actions; the actions' visible labels, any cut one, and the page's sideways overflow.
  * A cut label is text drawn past its control's content box, measured on the text nodes (not scrollWidth: on phones
  * the hit-44 ::after is 4px wider than the control and counts there with nothing cut, web #2025 CI).
- * `squeeze` (control leg only) narrows the last action to that many px first, to show a real cut is still caught.
+ * `squeeze` (control leg only) narrows the last action to that many px with a one-line ellipsis first, to show a real ellipsis cut is still caught.
  */
 const barState = (page, squeeze = 0) =>
   page.evaluate((squeeze) => {
@@ -18,7 +18,14 @@ const barState = (page, squeeze = 0) =>
     const actions = (nav.closest("[data-overflow-row]") ?? nav).nextElementSibling;
     const tabsTop = Math.min(...[...nav.querySelectorAll("a")].map((a) => a.getBoundingClientRect().top));
     const shown = [...actions.querySelectorAll("button, a")].filter((el) => el.getBoundingClientRect().width > 0);
-    if (squeeze) Object.assign(shown.at(-1).style, { width: `${squeeze}px`, minWidth: "0", overflow: "hidden" });
+    if (squeeze)
+      Object.assign(shown.at(-1).style, {
+        width: `${squeeze}px`,
+        minWidth: "0",
+        overflow: "hidden",
+        whiteSpace: "nowrap",
+        textOverflow: "ellipsis",
+      });
     const textPast = (el) => {
       const cs = getComputedStyle(el);
       const box = el.getBoundingClientRect();
@@ -91,5 +98,5 @@ test("320: 잘림은 글자로 잰다 — 갱신 단추의 44px 영역은 잘림
   });
   console.log(`refresh at 320: ${JSON.stringify(measured)}`);
   expect((await barState(page)).cut, "44px 영역만으로는 잘림 아님").toEqual([]);
-  expect((await barState(page, 40)).cut, "40px로 좁히면 잘림").toHaveLength(1);
+  expect((await barState(page, 40)).cut, "40px로 좁혀 말줄임이면 잘림").toHaveLength(1);
 });
