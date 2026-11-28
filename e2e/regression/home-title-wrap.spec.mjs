@@ -1,8 +1,9 @@
 // 회귀(QA 라이브 11-28 P2-2 · P2-3): 320에서 긴 이벤트 제목('8주년 기념 PC방 PARTY TIME')과 기타 일정의 긴 이름
 // ('[습격]프라이겔리-[점령]-[습격]리베르탄')이 '…'로 잘려 끝까지 읽을 수 없었다. 이제 둘째 줄로 넘어가 다 보이고, 첫 화면부터
 // 그 자리라 아무것도 움직이지 않는다(흔들림 0). 홈 · /news 이벤트, 홈 기타 일정. 1280에서는 한 줄 그대로(지키는 판).
-import { test, expect, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { test, expect, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { cutEverywhere } from "../support/first-paint.mjs";
 
 const EVENT = "8주년 기념 PC방 PARTY TIME";
 const ROUTE = "[습격]프라이겔리-[점령]-[습격]리베르탄";
@@ -44,8 +45,9 @@ for (const width of [320, 1280])
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await page.waitForLoadState("networkidle");
+    // The mock always sends 기타 일정: missing is a failure, never a skip.
     const others = page.locator("summary", { hasText: "기타 일정" }).first();
-    test.skip(!(await others.count()), "오늘 기타 일정 없음");
+    await expect(others).toBeVisible();
     await others.click();
     const name = page.locator("strong", { hasText: ROUTE }).first();
     await expect(name).toBeVisible();
@@ -54,3 +56,18 @@ for (const width of [320, 1280])
     expect(lines, "줄 수").toBe(width === 320 ? 2 : 1);
     await expectNoHorizontalOverflow(page);
   });
+
+// The long event's own row with the first HTML cut inside it (after each tag and text node, before the days-left badge):
+// the title took the badge's room, fitted one line and grew to two when the badge came (0.0002 at /news 1280). The row
+// is drawn once whole (data-fp-whole), so no cut inside it moves anything.
+test("@A7 1280 /news: 긴 이벤트 줄이 그 줄 안 어디서 끊겨도 움직이지 않는다 @regression", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoReady(page, "/news");
+  await page.evaluate(() => document.fonts.ready);
+  // Drawn: its end mark is in (a lost mark would keep the row hidden and pass the cut).
+  await expect(page.locator("strong", { hasText: EVENT }).first()).toBeVisible();
+  const cut = await cutEverywhere(page, `li|${EVENT}`);
+  expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(3);
+  expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
+});
