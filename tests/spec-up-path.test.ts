@@ -369,3 +369,35 @@ test("api #1038's own answer (karma 30 dealer) passes the contract and keeps its
   // Karma on but none picked (already 30): nothing about it; polish off: not yet.
   assert.equal(pathScopeNote(path), "장신구 연마 단계는 아직 추천 순서에 넣지 않아요.");
 });
+test("SPEC_UP_LIST_BUSY (api #1146): the list and detail ask once more after Retry-After, then stop", async () => {
+  const { SpecUpQueryError, LIST_BUSY, listBusyRetry, seatRetryDelay } = await import("../lib/spec-up/client");
+  const busy = new SpecUpQueryError({ code: LIST_BUSY, status: 429, retryAt: 11_000 });
+  assert.deepEqual([0, 1, 2].map((n) => listBusyRetry(n, busy)), [true, false, false]);
+  // Not the path's busy code, not the rate limit, not another error.
+  for (const code of ["SPEC_UP_BUSY", "CLIENT_RATE_LIMITED", "LOST_ARK_RATE_LIMITED", "CHARACTER_NOT_CACHED"])
+    assert.equal(listBusyRetry(0, new SpecUpQueryError({ code, status: 429, retryAt: 11_000 })), false, code);
+  assert.equal(listBusyRetry(0, new Error("x")), false);
+  // The wait is its Retry-After (1 s here), held to 0.5–5 s.
+  assert.equal(seatRetryDelay(0, busy, 10_000), 1_000);
+});
+
+test("SPEC_UP_LIST_BUSY keeps its code and Retry-After through the list and detail proxies", async () => {
+  const { requestSpecUp, requestSpecUpDetail } = await import("../lib/spec-up/upstream");
+  const fetcher = (async () =>
+    new Response(JSON.stringify({ code: "SPEC_UP_LIST_BUSY", message: "busy", data: null }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "1" },
+    })) as typeof fetch;
+  const origin = "http://127.0.0.1:8080";
+  for (const result of [
+    await requestSpecUp("상세", "EFFICIENCY", origin, { fetcher }),
+    await requestSpecUpDetail("상세", "EQUIPMENT_REFINE:0", origin, { fetcher }),
+  ]) {
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.error.code, "SPEC_UP_LIST_BUSY");
+      assert.equal(result.error.status, 429);
+      assert.ok(result.error.retryAt && result.error.retryAt > Date.now());
+    }
+  }
+});

@@ -48,8 +48,8 @@ export type Raid = {
   goldWithoutDesignation?: boolean;
   modes: Mode[];
 };
-/** url is null for site measurements: the comparison record lives in the
- * vault, and the screen does not link other sites. */
+/** url is null for site measurements: the comparison record is kept in the
+ * internal record, and the screen does not link other sites. */
 export type Source = { title: string; url: string | null; date: string | null };
 export type RaidData = {
   version: string;

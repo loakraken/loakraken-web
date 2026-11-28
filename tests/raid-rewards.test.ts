@@ -71,7 +71,7 @@ test("weekly gold rules come from the official guide", () => {
   const sites = unlinked.filter((s) => (s as Kinded).kind !== "COMMUNITY");
   // Titled by what was measured, never by where (the name list is not kept here).
   assert.ok(sites.length > 0 && sites.every((s) => /^실측 — /.test(s.title)));
-  // Community posts (#14 '캐릭터마다 3회'): no address here either, it is in the vault.
+  // Community posts (#14 '캐릭터마다 3회'): no address here either, it is in the internal record.
   const posts = unlinked.filter((s) => (s as Kinded).kind === "COMMUNITY");
   assert.ok(posts.every((s) => /내부 기록/.test((s as Kinded)._note ?? "")));
 });
