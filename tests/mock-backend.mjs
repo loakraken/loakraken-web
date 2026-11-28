@@ -3569,7 +3569,7 @@ createServer(async (req, res) => {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화") {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름") {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -3784,6 +3784,8 @@ createServer(async (req, res) => {
     const stone = d.loadout.equipment.find((item) => item.type === "어빌리티 스톤");
     if (stone?.detail) stone.detail.effects = [...stone.detail.effects, { title: "무작위 각인 효과", lines: ["[레벨 보너스] 기본 공격력 +1.50%"] }];
     d.analysis.arkGrid = { coreCount: 6, activeGemCount: 18, inactiveGemCount: 6, unknownGemCount: 0, orderPoints: 53, chaosPoints: 51 };
+    // 젬레벨모름 (api #1156): the first gem's first option came without a readable level (level null).
+    if (name === "젬레벨모름") d.loadout.arkGrid.slots[0].gems[0].options[0].level = null;
     // A bracelet to carry the efficiency (the fixture has weapon and helmet only).
     if (!d.loadout.equipment.some((item) => item.type === "팔찌"))
       d.loadout.equipment.push({

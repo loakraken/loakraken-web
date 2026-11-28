@@ -9,6 +9,7 @@ import {
   type PointerEvent,
 } from "react";
 import { niceTicks, valueAt, type Step } from "@/lib/character/history";
+import { kstClockText } from "@/lib/time/kst-clock";
 import styles from "./history-chart.module.css";
 
 const DEFAULT_W = 560;
@@ -21,13 +22,8 @@ const day = new Intl.DateTimeFormat("ko-KR", {
   month: "numeric",
   day: "numeric",
 });
-const stamp = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: "Asia/Seoul",
-  month: "long",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
+/** "11월 29일 오전 5:22": the same text on the server and in every browser (lib/time/kst-clock, hydration #418). */
+const stamp = { format: (at: number | Date) => kstClockText(at) };
 
 /**
  * Single-series step chart, drawn as Bencho's Balance chart draws its line

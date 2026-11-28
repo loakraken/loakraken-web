@@ -176,3 +176,9 @@ const gradeKeys: Record<string, string> = {
 export function gradeKey(grade: string | null | undefined) {
   return (grade && gradeKeys[grade.trim()]) || "unknown";
 }
+
+/**
+ * An ark grid gem option's level as both renders show it: ' Lv.N', or ' Lv.?' when the api could not read the level
+ * from the tooltip (level null, api #1156). Never 'Lv.null', and never the name alone (that read as a level-less option).
+ */
+export const gemOptionLevel = (level: number | null | undefined) => (level != null ? ` Lv.${level}` : " Lv.?");
