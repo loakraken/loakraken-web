@@ -302,6 +302,7 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
             <Link
               href={`/character/${encodeURIComponent(name)}?${new URLSearchParams({ tab: "simulator", try: tryPathParam(sim.changes) })}`}
               scroll={false}
+              className="hit-44"
             >
               이 순서를 시뮬레이터에서 열기
             </Link>

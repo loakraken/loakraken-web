@@ -246,7 +246,7 @@ export function EfficiencyRankingsView({
                   <tr key={`${row.serverName}-${row.characterName}`}>
                     <td><RankNumber rank={row.rank} /></td>
                     <th scope="row" title={row.characterName}>
-                      <Link href={`/character/${encodeURIComponent(row.characterName)}`} className={styles.charLink}>
+                      <Link href={`/character/${encodeURIComponent(row.characterName)}`} className={`${styles.charLink} hit-44`}>
                         {row.characterName}
                       </Link>
                     </th>

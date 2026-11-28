@@ -30,6 +30,13 @@
   color: var(--muted-foreground);
   cursor: pointer;
 }
+/* Its 44px tap area (hit-44, phones and touch) lies over the row's later parts, e.g. the bar under 서포터 직업 딜러: above
+   them, or a tap there landed on the bar (QA live 11-28). */
+@media (max-width: 699px), (pointer: coarse) {
+  .info {
+    z-index: 1;
+  }
+}
 .info:focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
