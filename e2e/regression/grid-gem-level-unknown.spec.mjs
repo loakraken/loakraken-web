@@ -10,9 +10,9 @@ for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(characterPath("젬레벨모름", "combat"));
     await page.getByRole("button", { name: "아크 그리드 코어 전체 펼치기" }).click();
-    const panel = page.getByRole("region", { name: "아크 그리드" });
-    const button = panel.locator(`button[aria-label="${GEM} 상세 보기"]:visible`).first();
-    const row = panel.locator("li", { has: button }).first();
+    // As the touch spec finds it on this tab: the visible gem button, then its own row.
+    const button = page.locator(`button[aria-label="${GEM} 상세 보기"]:visible`).first();
+    const row = button.locator("xpath=ancestor::li[1]");
     await expect(row).toContainText("공격력 Lv.?");
     // The other option keeps its number.
     await expect(row).toContainText("보스 피해 Lv.2");
