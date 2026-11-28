@@ -17,6 +17,12 @@ const expectStaysOpen = async (page, text = NOTE) => {
   await expect(tip(page)).toHaveAttribute("data-open", "");
   await expect(tip(page)).toBeVisible();
 };
+// Closed, and still closed a moment later: a close that the same press reopens (or an open-then-close) is caught.
+const expectStaysClosed = async (page) => {
+  await expect(tip(page)).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(tip(page)).toHaveCount(0);
+};
 
 test("캐릭터 머리 보스 피해 환산: 누르면 열리고, 다시 누르면 · 바깥을 누르면 닫힌다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
@@ -24,12 +30,12 @@ test("캐릭터 머리 보스 피해 환산: 누르면 열리고, 다시 누르�
   await term.tap();
   await expectStaysOpen(page);
   await term.tap();
-  await expect(tip(page)).toHaveCount(0);
+  await expectStaysClosed(page);
   await term.tap();
   await expectStaysOpen(page);
   // A tap away from it (the page heading area) closes it.
   await page.getByRole("heading", { level: 1 }).first().tap();
-  await expect(tip(page)).toHaveCount(0);
+  await expectStaysClosed(page);
 });
 
 test("시뮬레이터 결과 띠 보스 피해 환산: 누르면 열린다 @regression", async ({ page }) => {
@@ -66,8 +72,8 @@ test("닫히는 중에 다시 누르면 다시 열린다 @regression", async ({ 
   await expectStaysOpen(page);
 });
 
-// web #2001: a touch press that never became a tap (held, no click) leaves it as it was. Base UI's press-close for it
-// was ignored but not cancelled, so Base UI's own state closed while the tooltip's stayed open, and the popup faded out.
+// web #2001 (guard): a touch press that never became a tap (held, no click) leaves it as it was; Base UI's press-close
+// for that press is the tap's own and is cancelled.
 test("탭이 되지 않은 터치 누름은 열린 툴팁을 닫지 않는다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
   await term(page).tap();
@@ -78,40 +84,66 @@ test("탭이 되지 않은 터치 누름은 열린 툴팁을 닫지 않는다 @r
   await expectStaysOpen(page);
   // The next tap still closes it.
   await term(page).tap();
-  await expect(tip(page)).toHaveCount(0);
+  await expectStaysClosed(page);
 });
 
-// web #2001: where the tap's focus counts as focus-visible (the CI browser), Base UI opened the tooltip on that focus and
-// the same tap's toggle shut it again, so it faded out at once. A tap is one toggle, whatever its focus looks like.
-test("탭이 준 초점이 focus-visible이어도 탭 한 번에 열린다 @regression", async ({ page }) => {
+// web #2001 (CI run 46147064436, reproduced on Linux Chromium): right after a tap's click the browser sends the trigger a
+// mouseleave, and Base UI's hover closed the tooltip the tap had just opened (open, then gone within 20 ms). The same
+// leave, sent here so every browser runs it: the tap's tooltip stays open.
+test("탭 뒤 브라우저가 보내는 mouseleave는 탭으로 연 툴팁을 닫지 않는다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
-  const focusVisible = await term(page).evaluate((el) => {
-    const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 11, isPrimary: true };
-    el.dispatchEvent(new PointerEvent("pointerdown", init));
-    el.focus({ focusVisible: true });
-    const matched = el.matches(":focus-visible");
-    el.dispatchEvent(new PointerEvent("pointerup", init));
-    el.click();
-    return matched;
+  await term(page).tap();
+  await term(page).evaluate((el) => {
+    el.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }));
+    el.dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: document.body }));
   });
-  expect(focusVisible, "이 판이 재현하는 조건").toBe(true);
   await expectStaysOpen(page);
+});
+
+// web #2001: hover is off only while the last pointer on the trigger was a touch. On a touch-and-mouse device a real
+// mouse coming in turns it back on: hovering opens it and moving away closes it, as before.
+test("터치 뒤 마우스가 들어오면 마우스 올림으로 열리고 벗어나면 닫힌다 @regression", async ({ page }) => {
+  await gotoReady(page, characterPath("상세"));
+  await term(page).tap();
+  await expectStaysOpen(page);
+  await term(page).tap();
+  await expectStaysClosed(page);
+  const box = await term(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+  await expectStaysOpen(page);
+  // Away from the term and below it (the tooltip sits above).
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 160, { steps: 4 });
+  await expectStaysClosed(page);
+});
+
+// web #2001: keyboard focus is untouched by the touch handling: a keyboard-visible focus opens it, Escape closes it.
+test("키보드 초점으로 열리고 Escape로 닫힌다 @regression", async ({ page }) => {
+  await gotoReady(page, characterPath("상세"));
+  await page.keyboard.press("Shift");
+  const focusVisible = await term(page).evaluate((el) => {
+    el.focus();
+    return el.matches(":focus-visible");
+  });
+  expect(focusVisible, "키보드 초점").toBe(true);
+  await expectStaysOpen(page);
+  await page.keyboard.press("Escape");
+  await expectStaysClosed(page);
 });
 
 test("스크롤로 끝난 터치는 열지 않고, 그 뒤 마우스 클릭으로 닫힌다 · Escape로도 닫힌다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
   await cancelledTouch(term(page));
   await page.waitForTimeout(300);
-  await expect(tip(page)).toHaveCount(0);
+  await expectStaysClosed(page);
   // Open by tap, a touch that becomes a scroll, then a mouse click on the trigger closes it.
   await term(page).tap();
   await expectStaysOpen(page);
   await cancelledTouch(term(page));
   await term(page).click();
-  await expect(tip(page)).toHaveCount(0);
+  await expectStaysClosed(page);
   // Escape.
   await term(page).tap();
   await expectStaysOpen(page);
   await page.keyboard.press("Escape");
-  await expect(tip(page)).toHaveCount(0);
+  await expectStaysClosed(page);
 });
