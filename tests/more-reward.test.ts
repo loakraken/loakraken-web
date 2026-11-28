@@ -127,7 +127,7 @@ test("고통의 가시 is worth its minimum guarantee, never made-up odds (계�
   };
   const price = (name: string) => prices[name] ?? null;
   // Pouch: min(4 × 515, 12 × 461) = 2,060; box: min(…, 3 × 36 = 108, …) = 108.
-  // The better recipe's minimum, ÷ 5 thorns: 412 (18:54 market, vault 더보기 자동 값 근거).
+  // The better recipe's minimum, ÷ 5 thorns: 412 (18:54 market, from the internal 더보기 auto-value record).
   assert.equal(guaranteeValue("고통의 가시", price), 412);
   assert.equal(guaranteeRecipe("고통의 가시", price)?.into, "고통의 재련 보조 재료 주머니");
   // A recipe with an unpriced result cannot prove its minimum and drops out.
