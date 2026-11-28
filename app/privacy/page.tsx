@@ -160,7 +160,7 @@ export default function PrivacyPage() {
             ["Porkbun LLC (미국)", "문의 메일 수신·보관(메일 호스팅)", <strong key="p">있음 (미국). 아래 상세 참고</strong>],
             [
               "Amazon Web Services(AWS Lightsail, 서울 리전)",
-              "서비스 서버 운영(웹·데이터베이스·캐시가 한 서버에 있고, 데이터는 그 서버 디스크에 저장)",
+              "서비스 서버 운영(데이터 저장 포함)",
               <Pending key="a" value={AWS_TRANSFER} />,
             ],
             [
@@ -248,7 +248,7 @@ export default function PrivacyPage() {
           <li>접속 IP는 원본을 저장하지 않고 해시합니다.</li>
           <li>모든 통신은 HTTPS로 암호화합니다.</li>
           <li>
-            서버는 Cloudflare를 거친 접속만 받습니다. 데이터베이스와 캐시는 같은 서버 안의 내부 망에만 두어 외부에서 접근할 수
+            서버는 Cloudflare를 거친 접속만 받습니다. 데이터베이스와 캐시는 내부 망에만 두어 외부에서 접근할 수
             없게 하고, 운영 비밀값(API 키)은 서버의 비밀 파일로만 관리합니다.
           </li>
           <li>서버 관리는 관리자만, 허용한 접속 경로(SSH)로만 합니다.</li>
