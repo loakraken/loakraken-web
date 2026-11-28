@@ -2127,7 +2127,7 @@ export function ArkPassiveTab({ data }: { data: Character }) {
                     <ul className={styles.passiveSummaryList}>
                       {item.nodes.map((node, i) => (
                         <li key={i}>
-                          <DetailTooltip name={node.parsed.node ?? item.tree} card={card(item.tree, node)}>
+                          <DetailTooltip name={node.parsed.node ?? item.tree} card={card(item.tree, node)} hit="44">
                             <GameIcon src={node.effect.icon} size={24} />
                           </DetailTooltip>
                           <span>{node.parsed.node}</span>
