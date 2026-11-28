@@ -26,11 +26,16 @@ async function expectTap44(locator) {
   expect(misses.out, `누름 영역 44 밖 (상자 ${misses.box})`).toEqual([]);
 }
 
-test("캐릭터: 크라켄 점수 · 원정대 카드 도움말, 아크 패시브 활성 효과 아이콘 @regression", async ({ page }) => {
+test("캐릭터: 크라켄 점수 · 원정대 카드 도움말 @regression", async ({ page }) => {
   await page.goto(characterPath("상세"));
   await page.waitForLoadState("networkidle");
   await expectTap44(page.getByRole("button", { name: "크라켄 점수 안내" }).first());
   await expectTap44(page.getByRole("button", { name: "원정대 카드 기록 도움말" }).first());
+});
+
+test("아크 패시브: 활성 효과 아이콘(24px, 휴대폰에서 44px 간격) @regression", async ({ page }) => {
+  await page.goto(characterPath("상세", "arkpassive"));
+  await page.waitForLoadState("networkidle");
   // The 활성 효과 rows: each 24px icon, rows apart enough that one row's area never covers the next icon.
   const icons = page.getByRole("region", { name: /활성 효과$/ }).first().getByRole("button", { name: / 상세 보기$/ });
   await expect(icons.first()).toBeVisible();
@@ -43,12 +48,16 @@ test("통계: 역할 · 기간 도움말 @regression", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await expectTap44(page.getByRole("button", { name: "역할 설명" }));
   await expectTap44(page.getByRole("button", { name: "기간 설명" }));
+  // Inside a cell that ends its text in an ellipsis: the tap area still reaches past it.
+  await expectTap44(page.getByRole("button", { name: "서포터 직업 딜러 설명" }));
 });
 
 test("랭킹: 이름 링크 @regression", async ({ page }) => {
   await page.goto("/rankings");
   await page.waitForLoadState("networkidle");
-  for (const name of ["랭커1", "랭커2", "랭커10"]) await expectTap44(page.getByRole("link", { name, exact: true }));
+  // The table rows (the podium above names the top three too).
+  const table = page.getByRole("region", { name: /랭킹 1쪽$/ });
+  for (const name of ["랭커1", "랭커2", "랭커10"]) await expectTap44(table.getByRole("link", { name, exact: true }));
 });
 
 test("스펙업 순서: '이 순서를 시뮬레이터에서 열기' @regression", async ({ page }) => {

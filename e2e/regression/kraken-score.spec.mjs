@@ -95,8 +95,18 @@ for (const width of [1280, 360])
       await expect(box).toContainText(short);
       // No bar at all: an empty one read as 0 points.
       await expect(box.locator("span[aria-hidden]")).toHaveCount(0);
+      // The drawn text past its box (a Range over the contents, not scrollWidth: the ⓘ's 44px tap area, an invisible
+      // ::after on phones, reaches past the row without cutting anything; QA live 11-28).
       const cut = await box.evaluate((el) =>
-        [...el.querySelectorAll("small, :scope > span")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
+        [...el.querySelectorAll("small, :scope > span")]
+          .filter((n) => {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const t = range.getBoundingClientRect();
+            const r = n.getBoundingClientRect();
+            return t.right > r.right + 1 || t.left < r.left - 1;
+          })
+          .map((n) => n.textContent),
       );
       expect(cut, "잘린 줄").toEqual([]);
       await box.getByRole("button", { name: "크라켄 점수 안내" }).click();
