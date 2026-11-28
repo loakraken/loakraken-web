@@ -1,7 +1,7 @@
 // 스펙업 후보 줄 상세 (api #550, 이슈 #887): one candidate's market listing,
 // refining materials and before/after stats, read when its row is opened.
 // Types come from the contract (contracts/spec-up.openapi.json).
-import type { components } from "../api/spec-up-schema";
+import type { components } from "../api/spec-up-schema";
 import { freeParam } from "./free-currencies";
 
 type Schemas = components["schemas"];
