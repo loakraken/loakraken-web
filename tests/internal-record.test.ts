@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { INTERNAL_RECORD, internalRecordHits } from "../scripts/blocked-terms.mjs";
+import { INTERNAL_RECORD, blockedPattern, internalRecordHits, shownPath } from "../scripts/blocked-terms.mjs";
 
 // Samples are joined from pieces, so this file itself holds no internal-record reference (the scan reads it too).
 const store = "va" + "ult";
@@ -29,6 +29,10 @@ test("ordinary text is not: numbers with units, other words, a longer number", (
     "price: 100 PM/x",
     "// 15 PM/ is not a folder (not ending in 0)",
     "<p>10 G</p>",
+    // A game word that holds the Korean name inside it, and a number with a game unit before a slash.
+    `스파이크${storeKo} 장비`,
+    `${storeKo}라이트 무기`,
+    "// 10 레벨/전설 장비, 20 단계/유물",
   ])
     assert.deepEqual(internalRecordHits(line), [], line);
 });
@@ -40,4 +44,19 @@ test("the pattern's own files do not match themselves", () => {
     assert.deepEqual(hits, [], hits.join(", "));
   }
   assert.ok(INTERNAL_RECORD.global && INTERNAL_RECORD.ignoreCase);
+});
+
+test("a path is printed as the name scan prints it: a blocked name masked, a character's name hidden whole", () => {
+  // Made-up terms (the real list is not in this repository).
+  const terms = [
+    { kind: "site", term: "examplesite" },
+    { kind: "character", term: "가상캐릭터" },
+  ];
+  const pattern = blockedPattern(terms);
+  assert.equal(shownPath("docs/examplesite-notes.md", terms, pattern), "docs/＊＊＊-notes.md");
+  assert.equal(shownPath("data/가상캐릭터.json", terms, pattern), "data/(파일 이름 가림)");
+  assert.equal(shownPath("가상캐릭터/notes.md", terms, pattern), "(파일 이름 가림)");
+  assert.equal(shownPath("app/globals.css", terms, pattern), "app/globals.css");
+  // No list: the path as it is.
+  assert.equal(shownPath("app/globals.css", [], null), "app/globals.css");
 });

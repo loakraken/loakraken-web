@@ -20,7 +20,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockedPattern, internalRecordHits, kindOf, loadBlockedTerms, mask } from "./blocked-terms.mjs";
+import { blockedPattern, internalRecordHits, kindOf, loadBlockedTerms, mask, shownPath } from "./blocked-terms.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCAN = ["app", "components", "lib"];
@@ -261,12 +261,7 @@ if (!blockedRe) {
     // still print its pieces elsewhere on the line (public CI log). Such a
     // path or line is reported by position only.
     const pathKinds = kindsIn(path);
-    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    const shown = !pathKinds.has("character")
-      ? mask(path, blockedRe)
-      : dir && !kindsIn(dir).has("character")
-        ? `${mask(dir, blockedRe)}/(파일 이름 가림)`
-        : "(파일 이름 가림)";
+    const shown = shownPath(path, blocked.terms, blockedRe);
     if (pathKinds.size) errors.push(`${shown}  [공개 저장소] 파일 이름에 ${label([...pathKinds][0])}`);
     if (BINARY.test(path)) continue;
     let raw;
@@ -321,9 +316,11 @@ if (!blockedRe) {
       continue; // deleted in the working tree
     }
     if (raw.includes("\0")) continue;
+    // The path as the name scan prints it (a blocked name in a file name is masked, never printed raw).
+    const shown = shownPath(path, blocked.terms, blockedRe);
     raw.split("\n").forEach((line, i) => {
       if (internalRecordHits(line).length)
-        errors.push(`${path}:${i + 1}  [공개 저장소] 내부 기록 위치 — 위치 없이 '내부 기록'으로 쓰고 사실만 남기기`);
+        errors.push(`${shown}:${i + 1}  [공개 저장소] 내부 기록 위치 — 위치 없이 '내부 기록'으로 쓰고 사실만 남기기`);
     });
   }
 }
