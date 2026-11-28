@@ -3,6 +3,7 @@
 // 1%당 골드가, 초기화권 가격을 넣으면 초기화 줄이 생긴다(기본값 없음: 넣지 않으면 요청에 가격이 없다). 429는 다시 시도
 // 시간과 함께 알린다. 320에서 가로 넘침 없음.
 import { test, expect, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const path = `/tools/combat-power?character=${encodeURIComponent("전투력젬바꿈")}`;
 const ROUTE = "/api/combat-power/gem-ranking";
