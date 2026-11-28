@@ -372,7 +372,7 @@ export function TabBar({
           <span className={styles.refreshWrap}>
             <button
               type="button"
-              className={styles.refresh}
+              className={`${styles.refresh} hit-44`}
               // Spends official API calls: never pressed again after hydration.
               data-no-replay
               onClick={onRefresh}
@@ -1289,7 +1289,7 @@ function ArkPassiveSummary({
       title="아크 패시브"
       meta={
         detailed ? undefined : (
-          <Link href="?tab=arkpassive" replace>
+          <Link href="?tab=arkpassive" replace className="hit-44">
             자세히
           </Link>
         )
@@ -1432,7 +1432,7 @@ function EngravingsPanel({ data }: { data: Character }) {
                     colour is never the only cue. */}
                 <EngravingIcon name={effect.name} size={28} grade={gradeKey(effect.grade)} className={styles.engravingIcon} />
                 {effect.description ? (
-                  <DetailTooltip name={effect.name ?? "각인"} card={<EngravingCard description={effect.description} />}>
+                  <DetailTooltip name={effect.name ?? "각인"} card={<EngravingCard description={effect.description} />} hit="44">
                     <strong>{text(effect.name)}</strong>
                   </DetailTooltip>
                 ) : (
@@ -1736,7 +1736,7 @@ function SkillOverview({
           {!full && (
             <>
               {" · "}
-              <Link href="?tab=skills" replace>
+              <Link href="?tab=skills" replace className="hit-44">
                 자세히
               </Link>
             </>

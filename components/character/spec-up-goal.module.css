@@ -167,3 +167,9 @@
     text-decoration-thickness: 2px;
   }
 }
+/* Phones and touch (#2018): the button is 44px high, a whole tap target. */
+@media (max-width: 699px), (pointer: coarse) {
+  .form button {
+    height: 44px;
+  }
+}

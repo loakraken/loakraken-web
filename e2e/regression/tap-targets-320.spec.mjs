@@ -65,3 +65,32 @@ test("스펙업 순서: '이 순서를 시뮬레이터에서 열기' @regression
   await page.goto(characterPath("스펙순서카르마", "specup"));
   await expectTap44(page.getByRole("link", { name: "이 순서를 시뮬레이터에서 열기" }));
 });
+
+// #2018 (the small targets the 320-touch measure found past QA's list): one leg per control.
+test("캐릭터: '자세히' 링크 둘 · '패시브 각인' · '갱신' · 도감/세트 펼침 줄 @regression", async ({ page }) => {
+  await page.goto(characterPath("상세"));
+  await page.waitForLoadState("networkidle");
+  const more = page.getByRole("link", { name: "자세히", exact: true });
+  await expect(more).toHaveCount(2);
+  await expectTap44(more.nth(0));
+  await expectTap44(more.nth(1));
+  await expectTap44(page.getByRole("button", { name: "패시브 각인 상세 보기" }).first());
+  await expectTap44(page.getByRole("button", { name: /갱신$/ }).first());
+  await expectTap44(page.locator("summary", { hasText: "도감" }).first());
+  await expectTap44(page.locator("summary", { hasText: "구성 가능한 세트" }).first());
+});
+
+test("스펙업 순서: 목표 단추 · '경로 찾기' · 시세를 몰라 뺀 항목 펼침 줄 @regression", async ({ page }) => {
+  await page.goto(characterPath("스펙순서카르마", "specup"));
+  await expect(page.getByRole("link", { name: "이 순서를 시뮬레이터에서 열기" })).toBeVisible();
+  await expectTap44(page.getByRole("button", { name: "깨달음 카르마" }).first());
+  await expectTap44(page.getByRole("button", { name: /경로 찾기$/ }));
+  await expectTap44(page.locator("summary", { hasText: "시세를 몰라 순서에서 뺀 항목" }));
+});
+
+test("통계: 직업 이름 링크 @regression", async ({ page }) => {
+  await page.goto("/stats");
+  await page.waitForLoadState("networkidle");
+  const table = page.getByRole("table", { name: "직업별 인원과 전투력 분포" });
+  for (const name of ["바드", "리퍼", "디스트로이어"]) await expectTap44(table.getByRole("link", { name, exact: true }));
+});

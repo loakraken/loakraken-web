@@ -3390,3 +3390,9 @@
     margin-bottom: 10px;
   }
 }
+/* Phones and touch (#2018): a goal button is at least 44px high, a whole tap target (its text stays at the top). */
+@media (max-width: 699px), (pointer: coarse) {
+  .specUpTargetButton {
+    min-height: 44px;
+  }
+}
