@@ -32,6 +32,8 @@ test("툴팁: 누르면 열리고 그대로, 다시 누르면 닫힘, 닫히는 
   await term(page).tap();
   await expectStaysOpen(page);
   await term(page).tap();
+  // Still there and closing (its exit fade): an instant close would make the re-tap below an ordinary open.
+  await expect(tip(page)).toHaveAttribute("data-closed", "", { timeout: 1000 });
   await term(page).tap();
   await expectStaysOpen(page);
   // A tap away from it (the page heading) closes it.
