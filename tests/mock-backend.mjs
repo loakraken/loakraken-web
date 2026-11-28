@@ -2226,7 +2226,8 @@ createServer(async (req, res) => {
         ])),
         others: [
           { category: "항해", ...timed("항해 협동 : 베른", null, 1, timesAt(30, 20, 22)) },
-          { category: "로웬", ...timed("늑대들의 축제", null, 1, timesAt(20, 21)) },
+          // A long route name as the official schedule writes it (QA live 11-28: cut at 320).
+          { category: "로웬", ...timed("[습격]프라이겔리-[점령]-[습격]리베르탄", "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_12_105.png", 1, timesAt(20, 21)) },
         ],
         goldIslandDays: days.filter((d) => Number(d.slice(8, 10)) % 3 === 0).map((d) => ({ date: d, islands: ["메데이아"] })),
         weekly: days.map((d) => ({ date: d, islands: [{ name: "메데이아", rewardKinds: Number(d.slice(8, 10)) % 3 === 0 ? ["GOLD"] : ["CARD_PACK"] }] })),
@@ -2255,7 +2256,7 @@ createServer(async (req, res) => {
         events: [
           { title: "핫타임 이벤트", thumbnail: null, startAt: iso(-5), endAt: iso(2), rewardAt: null, url: null },
           { title: "황금 반월떡 찾기", thumbnail: null, startAt: iso(-15), endAt: iso(13), rewardAt: iso(20), url: null },
-          { title: "PC방 PARTY TIME", thumbnail: null, startAt: iso(-36), endAt: iso(34), rewardAt: null, url: null },
+          { title: "8주년 기념 PC방 PARTY TIME", thumbnail: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_12_105.png", startAt: iso(-36), endAt: iso(34), rewardAt: null, url: null },
         ],
       },
     });

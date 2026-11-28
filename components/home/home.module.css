@@ -489,12 +489,13 @@
   flex: 1;
   min-width: 0;
 }
+/* A long name (a 기타 일정 route such as '[습격]프라이겔리-[점령]-[습격]리베르탄') goes on to a second line instead of
+   ending in '…' that cannot be read (QA live 11-28, 320). The row is drawn once whole (data-fp-whole), so the wrap is
+   in place from its first paint. */
 .rowName strong {
-  overflow: hidden;
   font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .rowName small {
   color: var(--muted-foreground);
@@ -774,8 +775,9 @@
 .events,
 .market {
   display: grid;
-  /* One column that may shrink below its content: a long title ends in an
-     ellipsis inside the panel instead of widening the row (user, 10:41). */
+  /* One column that may shrink below its content: a long title stays inside the
+     panel instead of widening the row (user, 10:41). Notices and prices end in
+     an ellipsis; event titles wrap (QA live 11-28). */
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
@@ -841,12 +843,12 @@
   flex: 1;
   min-width: 0;
 }
+/* A long event title goes on to a second line instead of ending in '…' (QA live 11-28, 320: '8주년 기념 PC방 PARTY
+   TIME'). The row still never widens the panel. */
 .events strong {
-  overflow: hidden;
   font-size: 13px;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .events small {
   color: var(--muted-foreground);

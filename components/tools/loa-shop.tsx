@@ -443,7 +443,7 @@ export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
               {unconfirmed.length > 0 && (
                 <section className={styles.unconfirmed} aria-labelledby="unconfirmed-heading">
                   <h3 id="unconfirmed-heading" className={styles.groupTitle}>
-                    판매 여부를 확인하지 못한 패키지
+                    판매하는지 확인하지 못한 패키지
                   </h3>
                   <p className={styles.small}>공식 상점 화면에서 찾지 못했고, 판매가 끝났다는 공지도 없어요.</p>
                   <div className={styles.cards}>{unconfirmed.map(card)}</div>
