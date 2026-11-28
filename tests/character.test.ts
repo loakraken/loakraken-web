@@ -316,3 +316,12 @@ test("older responses without ark grid detail get rollout defaults", () => {
   assert.equal(grid.slots[0].optionCount, 0);
   assert.equal(grid.slots[0].gems[0].requiredWillpower, null);
 });
+
+test("a gem option's level: ' Lv.N', or ' Lv.?' when the api could not read it (api #1156), never 'Lv.null'", async () => {
+  const { gemOptionLevel } = await import("../lib/character/model");
+  assert.equal(gemOptionLevel(3), " Lv.3");
+  assert.equal(gemOptionLevel(0), " Lv.0");
+  assert.equal(gemOptionLevel(null), " Lv.?");
+  assert.equal(gemOptionLevel(undefined), " Lv.?");
+  assert.ok(!`${gemOptionLevel(null)}`.includes("null"));
+});

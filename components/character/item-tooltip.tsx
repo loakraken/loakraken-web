@@ -12,7 +12,7 @@ import {
   ItemTooltipTrigger,
   type ItemGrade,
 } from "@/components/ui/item-tooltip";
-import { gradeKey, safeGameImage } from "@/lib/character/model";
+import { gemOptionLevel, gradeKey, safeGameImage } from "@/lib/character/model";
 import type { Character } from "@/lib/character/model";
 import {
   type SkillLines,
@@ -471,7 +471,7 @@ export function GridGemCard({ gem, lines }: { gem: GridGem; lines?: GridGemLines
         {gem.options.map((option, i) => (
           <div key={i}>
             <ItemLine>
-              [{option.name}]{option.level != null ? ` Lv.${option.level}` : ""}
+              [{option.name}]{gemOptionLevel(option.level)}
             </ItemLine>
             {option.effect && <ItemLine>{option.effect}</ItemLine>}
           </div>
