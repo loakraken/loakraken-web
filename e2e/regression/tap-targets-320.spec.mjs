@@ -1,0 +1,57 @@
+// 회귀(QA 라이브 11-28 P3-1, A36): 휴대폰(320, 터치)에서 작은 누름 대상의 누름 영역이 44 × 44가 되지 않았다(크라켄 점수 ·
+// 원정대 카드 · 통계의 도움말 28 × 28, 아크 패시브 활성 효과 아이콘 24 × 24, 랭킹 이름 링크 15px 높이, '이 순서를 시뮬레이터에서
+// 열기' 14px 높이). 이제 각 대상 가운데의 44 × 44 어디를 눌러도 그 대상에 닿는다(이웃 줄이나 다른 대상에 가리지 않음).
+import { test, expect, characterPath } from "../support/fixtures.mjs";
+
+test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 800 } });
+
+/** Every point of the 44 × 44 square round the control's centre (5 × 5) lands on the control itself. */
+async function expectTap44(locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  const misses = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const out = [];
+    for (const dx of [-21, -10, 0, 10, 21])
+      for (const dy of [-21, -10, 0, 10, 21]) {
+        const hit = document.elementFromPoint(cx + dx, cy + dy);
+        if (!hit || !(hit === el || el.contains(hit))) {
+          const name = hit ? `${hit.tagName.toLowerCase()} '${(hit.getAttribute("aria-label") || hit.textContent || "").trim().slice(0, 16)}'` : "none";
+          out.push(`(${dx},${dy}) → ${name}`);
+        }
+      }
+    return { box: `${Math.round(r.width)}x${Math.round(r.height)}`, out };
+  });
+  expect(misses.out, `누름 영역 44 밖 (상자 ${misses.box})`).toEqual([]);
+}
+
+test("캐릭터: 크라켄 점수 · 원정대 카드 도움말, 아크 패시브 활성 효과 아이콘 @regression", async ({ page }) => {
+  await page.goto(characterPath("상세"));
+  await page.waitForLoadState("networkidle");
+  await expectTap44(page.getByRole("button", { name: "크라켄 점수 안내" }).first());
+  await expectTap44(page.getByRole("button", { name: "원정대 카드 기록 도움말" }).first());
+  // The 활성 효과 rows: each 24px icon, rows apart enough that one row's area never covers the next icon.
+  const icons = page.getByRole("region", { name: /활성 효과$/ }).first().getByRole("button", { name: / 상세 보기$/ });
+  await expect(icons.first()).toBeVisible();
+  const count = await icons.count();
+  for (let i = 0; i < count; i++) await expectTap44(icons.nth(i));
+});
+
+test("통계: 역할 · 기간 도움말 @regression", async ({ page }) => {
+  await page.goto("/stats");
+  await page.waitForLoadState("networkidle");
+  await expectTap44(page.getByRole("button", { name: "역할 설명" }));
+  await expectTap44(page.getByRole("button", { name: "기간 설명" }));
+});
+
+test("랭킹: 이름 링크 @regression", async ({ page }) => {
+  await page.goto("/rankings");
+  await page.waitForLoadState("networkidle");
+  for (const name of ["랭커1", "랭커2", "랭커10"]) await expectTap44(page.getByRole("link", { name, exact: true }));
+});
+
+test("스펙업 순서: '이 순서를 시뮬레이터에서 열기' @regression", async ({ page }) => {
+  await page.goto(characterPath("스펙순서카르마", "specup"));
+  await expectTap44(page.getByRole("link", { name: "이 순서를 시뮬레이터에서 열기" }));
+});

@@ -238,7 +238,7 @@ export function RosterRankingsView({ initial, types }: { initial: RosterQuery; t
                     <th scope="row">
                       <Link
                         href={`/character/${encodeURIComponent(row.characterName)}?tab=siblings`}
-                        className={styles.charLink}
+                        className={`${styles.charLink} hit-44`}
                         aria-label={`${row.characterName} 원정대 보기`}
                       >
                         {row.characterName}

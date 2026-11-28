@@ -2198,6 +2198,16 @@
   gap: 6px;
   min-width: 0;
 }
+/* Phones and touch (QA live 11-28): each 24px icon carries the shared 44px tap area (hit-44), so the rows are 44px apart
+   and one row's area never lies over the next row's icon (at 30px apart it covered the lower part of it). */
+@media (max-width: 699px), (pointer: coarse) {
+  .passiveSummaryList {
+    gap: 0;
+  }
+  .passiveSummaryList li {
+    min-height: 44px;
+  }
+}
 .passiveSummaryList span {
   overflow: hidden;
   text-overflow: ellipsis;

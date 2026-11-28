@@ -69,7 +69,7 @@ export function BasisNote({ basis, stale = false }: { basis: Basis; stale?: bool
 export function BasisInfo({ basis }: { basis: Basis }) {
   return (
     <Popover.Root>
-      <Popover.Trigger className={styles.info} aria-label="집계 기준 안내">
+      <Popover.Trigger className={`${styles.info} hit-44`} aria-label="집계 기준 안내">
         <InfoCircle size={16} aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
@@ -87,7 +87,7 @@ export function BasisInfo({ basis }: { basis: Basis }) {
 export function HelpInfo({ label, title, children }: { label: string; title: string; children: React.ReactNode }) {
   return (
     <Popover.Root>
-      <Popover.Trigger className={styles.info} aria-label={label}>
+      <Popover.Trigger className={`${styles.info} hit-44`} aria-label={label}>
         <InfoCircle size={16} aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
