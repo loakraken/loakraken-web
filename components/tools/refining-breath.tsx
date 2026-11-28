@@ -5,7 +5,6 @@
 // target card, 11-22 boundary). Each row keeps its lines from the first frame ('—' until the plans and prices
 // come), so nothing under it moves when they arrive (A7).
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { postMaterialPrices } from "@/lib/market/client";
 import { MAX_PRICE_NAMES, type PriceBasis } from "@/lib/market/model";
 import { postRefiningPlan } from "@/lib/refining/client";
@@ -82,16 +81,16 @@ export function RefiningBreathCompare({
   // last rows, dimmed, until the new prices come (no '—' flash).
   const tooMany = names.length > MAX_PRICE_NAMES;
   const priceKey = ["material-prices", basis, [...names].sort().join("|")];
-  // The shared query may already hold the result's 429 with its wait (Retry-After). Turning this side on then would ask
-  // again at once (retry: false does not stop a fetch when an observer turns on), skipping the wait the result keeps
-  // (codex #1932 re-run P2). So this side waits it out too: off until the wait has passed, then on as before.
+  // This side never asks for a query the result's own request failed (a 429 with its wait, or any error): turning on
+  // would fetch at once (retry: false does not stop a fetch when an observer turns on), and turning on again when a
+  // wait ends would poll every Retry-After, even in a hidden tab (codex #1932 re-run P2, PM-프론트 #2004 P2). The result
+  // owns the retries (its minute refresh, visible tab only); turned off, this side still gets what that brings.
   const queryClient = useQueryClient();
-  const shared = queryClient.getQueryState(priceKey);
-  const cooldown = useRateLimit(shared?.status === "error" ? shared.error : null);
+  const sharedFailed = queryClient.getQueryState(priceKey)?.status === "error";
   const prices = useQuery({
     queryKey: priceKey,
     queryFn: ({ signal }) => postMaterialPrices({ priceBasis: basis, names }, signal),
-    enabled: names.length > 0 && !tooMany && cooldown.seconds === 0,
+    enabled: names.length > 0 && !tooMany && !sharedFailed,
     staleTime: PRICE_REFRESH_MS,
     placeholderData: keepPreviousData,
     retry: false,
