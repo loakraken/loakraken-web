@@ -143,9 +143,10 @@ export default function PrivacyPage() {
         <ul>
           <li>파기 방법: 전자 파일은 복구할 수 없는 방식으로 삭제합니다.</li>
           <li>
-            데이터베이스 백업은 암호화해 외부 저장소(Cloudflare R2)에 <strong>30일</strong> 보관한 뒤 자동 삭제합니다. 그래서
-            삭제를 요청하면 서비스에서는 {REQUEST_DAYS}일 안에 지워지지만, <strong>백업에는 최대 30일 동안 남을 수 있습니다.</strong>{" "}
-            백업을 복구하면 삭제 요청을 다시 적용합니다.
+            데이터베이스 백업은 매일 암호화해 외부 저장소(Cloudflare R2)에 <strong>30일</strong> 보관한 뒤 자동 삭제합니다.
+            서버 안에도 같은 백업의 사본(<strong>7일</strong>)과 서비스를 새 버전으로 바꾸기 직전에 만드는 사본(<strong>30일</strong>)이
+            있고, 기간이 지나면 자동 삭제합니다. 그래서 삭제를 요청하면 서비스에서는 {REQUEST_DAYS}일 안에 지워지지만,{" "}
+            <strong>백업에는 최대 30일 동안 남을 수 있습니다.</strong> 백업을 복구하면 삭제 요청을 다시 적용합니다.
           </li>
         </ul>
 
@@ -157,7 +158,11 @@ export default function PrivacyPage() {
           head={["수탁자", "위탁 업무", "국외 이전"]}
           rows={[
             ["Porkbun LLC (미국)", "문의 메일 수신·보관(메일 호스팅)", <strong key="p">있음. 아래 표 참고</strong>],
-            ["Amazon Web Services(AWS Lightsail, 서울 리전)", "서비스 서버·데이터베이스 운영", <Pending key="a" value={AWS_TRANSFER} />],
+            [
+              "Amazon Web Services(AWS Lightsail, 서울 리전)",
+              "서비스 서버 운영(웹·데이터베이스·캐시가 한 서버에 있고, 데이터는 그 서버 디스크에 저장)",
+              <Pending key="a" value={AWS_TRANSFER} />,
+            ],
             [
               "Cloudflare, Inc. (미국)",
               <>
@@ -242,7 +247,12 @@ export default function PrivacyPage() {
         <ul>
           <li>접속 IP는 원본을 저장하지 않고 해시합니다.</li>
           <li>모든 통신은 HTTPS로 암호화합니다.</li>
-          <li>데이터베이스와 캐시는 외부에서 접근할 수 없게 하고, 운영 비밀값(API 키)은 서버의 비밀 파일로만 관리합니다.</li>
+          <li>
+            서버는 Cloudflare를 거친 접속만 받습니다. 데이터베이스와 캐시는 같은 서버 안의 내부 망에만 두어 외부에서 접근할 수
+            없게 하고, 운영 비밀값(API 키)은 서버의 비밀 파일로만 관리합니다.
+          </li>
+          <li>서버 관리는 관리자만, 허용한 접속 경로(SSH)로만 합니다.</li>
+          <li>외부에 보관하는 데이터베이스 백업은 암호화한 뒤 보냅니다.</li>
         </ul>
 
         <h2>8. 쿠키 등 자동 수집 장치</h2>
