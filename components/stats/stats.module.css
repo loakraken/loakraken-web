@@ -720,10 +720,14 @@
 /* Phones and touch (QA live 11-28): a row with a character link is 44px high, so the link's 44px tap area (hit-44)
    stays in its own row, not over the row below or the head above. */
 @media (max-width: 699px), (pointer: coarse) {
-  .table tr:has(.charLink) > td,
+  .table tr:has(.charLink) > td {
+    height: 44px;
+  }
+  /* A class row (#2018) gets 2px to spare: the shared table collapses borders, so the head's bottom line is also the
+     first row's top, and a 44px area in a 44px row reached exactly onto it (the head cell took that tap). */
   .table tr:has(.classCell) > td,
   .table tr:has(.classCell) > th {
-    height: 44px;
+    height: 46px;
   }
 }
 @media (hover: hover) and (pointer: fine) {
