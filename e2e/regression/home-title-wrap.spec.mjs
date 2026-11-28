@@ -13,7 +13,8 @@ const drawn = (locator) =>
     const style = getComputedStyle(el);
     const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
     return {
-      cut: el.scrollWidth > el.clientWidth + 1 || style.textOverflow === "ellipsis",
+      // Geometry only: the text runs past its box (develop: one line, clipped behind an ellipsis).
+      cut: el.scrollWidth > el.clientWidth + 1,
       lines: Math.round(el.getBoundingClientRect().height / line),
     };
   });

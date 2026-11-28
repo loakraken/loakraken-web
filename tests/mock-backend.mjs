@@ -2218,7 +2218,7 @@ createServer(async (req, res) => {
         others: [
           { category: "항해", ...timed("항해 협동 : 베른", null, 1, timesAt(30, 20, 22)) },
           // A long route name as the official schedule writes it (QA live 11-28: cut at 320).
-          { category: "로웬", ...timed("[습격]프라이겔리-[점령]-[습격]리베르탄", null, 1, timesAt(20, 21)) },
+          { category: "로웬", ...timed("[습격]프라이겔리-[점령]-[습격]리베르탄", "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_12_105.png", 1, timesAt(20, 21)) },
         ],
         goldIslandDays: days.filter((d) => Number(d.slice(8, 10)) % 3 === 0).map((d) => ({ date: d, islands: ["메데이아"] })),
         weekly: days.map((d) => ({ date: d, islands: [{ name: "메데이아", rewardKinds: Number(d.slice(8, 10)) % 3 === 0 ? ["GOLD"] : ["CARD_PACK"] }] })),
