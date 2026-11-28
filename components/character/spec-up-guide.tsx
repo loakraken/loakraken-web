@@ -12,7 +12,7 @@ import { failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
 import { NO_EDITS } from "@/lib/combat-power/model";
-import { SpecUpQueryError, fetchSpecUp } from "@/lib/spec-up/client";
+import { LIST_BUSY, SpecUpQueryError, fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   SORTS,
   editsFor,
@@ -66,6 +66,9 @@ function failureCopy(code: string) {
       return { title: "캐릭터 정보를 다시 받아 주세요", text: "받은 지 오래되었어요. 위의 갱신 버튼으로 다시 받은 뒤 열어 주세요." };
     case "CLIENT_RATE_LIMITED":
       return rateLimitCopy({ code });
+    // api #1146: every list build taken, even after one more try (Retry-After).
+    case LIST_BUSY:
+      return { title: "후보 계산이 몰려 있어요", text: "잠시 뒤 다시 불러와 주세요." };
     default:
       return { title: "스펙업 가이드를 불러오지 못했어요", text: "잠시 뒤 다시 시도해 주세요." };
   }
@@ -224,7 +227,9 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
     // The tab asked for this list a moment ago; "다시 불러오기" refetches.
     refetchOnMount: false,
     retryOnMount: false,
-    retry: false,
+    // List builds all taken (SPEC_UP_LIST_BUSY): once more after its Retry-After, then the failure below.
+    retry: listBusyRetry,
+    retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
     // Costs follow the cached prices: every minute while the tab is visible
     // (user 10-16), after a rate limit's retryAt, and not again after another
@@ -235,7 +240,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       return q.state.error ? false : 60_000;
     },
   });
-  const limit = useRateLimit(query.error);
+  // The retry button counts down a busy answer's Retry-After too (api #1146), like the rate limit's.
+  const limit = useRateLimit(query.error, [LIST_BUSY]);
   // Old once any spec-up request found the backend's copy gone; a new fetchedAt
   // (갱신) clears it, since it is kept for the snapshot it was found on.
   // The list's own minute refresh finds it too (the list shown stays, see refetchInterval).
@@ -646,7 +652,10 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
           </div>
         ) : !guide ? (
           <p className={styles.specUpLoading} role="status">
-            후보를 계산하고 있어요
+            {/* The one retry after a busy answer (api #1146): said in the same line, so nothing moves. */}
+            {query.failureReason instanceof SpecUpQueryError && query.failureReason.info.code === LIST_BUSY
+              ? "계산이 몰려 잠시 뒤 다시 계산해요"
+              : "후보를 계산하고 있어요"}
           </p>
         ) : (
           // Keyed by the list (sort and cooldown choice): another list is drawn

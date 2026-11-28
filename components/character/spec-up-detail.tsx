@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/item-tooltip";
 import { itemGrade } from "@/components/character/item-tooltip";
 import { rateLimitCopy } from "@/lib/api/rate-limit";
-import { SpecUpQueryError, fetchSpecUpDetail } from "@/lib/spec-up/client";
+import { LIST_BUSY, SpecUpQueryError, fetchSpecUpDetail, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   breathLabel,
   materialsTotal,
@@ -56,6 +56,8 @@ function failureText(error: unknown) {
   if (code === "SPEC_UP_CANDIDATE_NOT_FOUND") return "이 후보가 바뀌었어요. 목록을 새로 불러오고 있어요.";
   if (code === "CLIENT_RATE_LIMITED") return rateLimitCopy({ code }).text;
   if (code === "CHARACTER_NOT_CACHED") return notCachedText("열어");
+  // api #1146: list builds all taken, even after one more try.
+  if (code === LIST_BUSY) return "계산이 몰려 있어요. 잠시 뒤 다시 열어 주세요.";
   return "상세를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.";
 }
 
@@ -207,7 +209,9 @@ export function SpecUpRowDetail({
     queryFn: ({ signal }) => fetchSpecUpDetail(characterName, candidate.id, signal, cooldownGemsIncluded),
     enabled: wanted,
     staleTime: DETAIL_STALE_MS,
-    retry: false,
+    // Busy (SPEC_UP_LIST_BUSY): once more after its Retry-After, then the line below.
+    retry: listBusyRetry,
+    retryDelay: seatRetryDelay,
   });
   const data = detail.data?.data;
   useMarkExpired(detail.error);
