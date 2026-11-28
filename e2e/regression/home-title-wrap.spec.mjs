@@ -71,3 +71,21 @@ test("@A7 1280 /news: 긴 이벤트 줄이 그 줄 안 어디서 끊겨도 움�
   expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(3);
   expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
 });
+// /schedule's upcoming cards share grid rows, and a card was as tall as its names (up to two lines): the long route
+// name reaching its second line as the first HTML came in grew the row and moved the cards beside and below it (320,
+// 0.0023). Both name lines are held from the first paint, so a cut anywhere in that card moves nothing.
+test("@A7 320 /schedule: 긴 이름의 다가오는 일정 카드가 그 카드 안 어디서 끊겨도 움직이지 않는다 @regression", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 900 });
+  // The upcoming cards are the rounds after the browser's now: pinned to 10:00 KST on the mock's date.
+  const kstToday = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+  await page.clock.setFixedTime(Date.parse(`${kstToday}T10:00:00+09:00`));
+  await gotoReady(page, "/schedule");
+  await page.evaluate(() => document.fonts.ready);
+  const upcoming = page.getByRole("region", { name: "다가오는 일정" });
+  await expect(upcoming.locator("li", { hasText: ROUTE }).first()).toBeVisible();
+  // The whole card list: what moved were the cards beside and below the long one.
+  const cut = await cutEverywhere(page, `ul|${ROUTE}`);
+  expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(10);
+  expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
+});

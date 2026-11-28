@@ -75,12 +75,17 @@
      the text changed length moved the cards below (CLS, 320, 10-25). */
   white-space: nowrap;
 }
+/* Both lines held from the first paint: a card was as tall as its names, and cards share a grid row, so a long
+   name ('[습격]프라이겔리-[점령]-[습격]리베르탄') that reached its second line as the first HTML came in grew the row and
+   moved the cards beside and below it (320, web #2011). */
 .roundNames {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  min-height: 36px;
   font-size: 13px;
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
