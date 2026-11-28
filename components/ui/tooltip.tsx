@@ -7,7 +7,7 @@ import { cn } from "cn"
 // Touch (web #1984): Base UI's tooltip opens on hover and keyboard focus only, and a tap cancels a pending open, so a
 // term's explanation could not be read on a phone. Here a tap on the trigger toggles it; a tap outside or Escape closes
 // it. Mouse and keyboard behave as before. No trigger in the app has an action of its own (checked when this landed).
-type TouchToggle = { tapped: () => void; pressed: (touch: boolean) => void; cancelled: () => void }
+type TouchToggle = { mark: (event: Event) => void; tapped: () => void }
 const TouchToggleContext = createContext<TouchToggle | null>(null)
 
 function TooltipProvider({
@@ -27,31 +27,28 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
   const [own, setOwn] = useState(defaultOpen ?? false)
   const controlled = open !== undefined
   const shown = controlled ? open : own
-  // Set on a touch pointerdown on the trigger, cleared once its tap is handled: Base UI's own reaction to that press
-  // (closing, or cancelling an open) is left to the tap's toggle.
-  const touching = useRef(false)
+  // The touch taps' own events (their pointerdown and click), marked by the trigger before Base UI sees them: Base UI's
+  // press-close for one of them is left to the tap's toggle. Known by the event itself, not by time (web #2001).
+  const tapEvents = useRef<WeakSet<Event>>(null)
+  tapEvents.current ??= new WeakSet()
   const change: NonNullable<TooltipPrimitive.Root.Props["onOpenChange"]> = (next, details) => {
-    if (touching.current && details.reason === "trigger-press") return
+    if (details.reason === "trigger-press" && details.event && tapEvents.current?.has(details.event)) {
+      // Cancelled, not just ignored (web #2001): an ignored change still closed Base UI's own state while `open` stayed
+      // true, so the popup faded out right after a tap opened it (CI) or a quick re-tap closed it again.
+      details.cancel()
+      return
+    }
     if (!controlled) setOwn(next)
     onOpenChange?.(next, details)
   }
   const toggle: TouchToggle = {
-    // Every press sets it from its own pointer (web #1995): a mouse or pen press after a touch that never ended in a
-    // click (a scroll) clears it, so that click closes the tooltip as usual on a touch-and-mouse device.
-    pressed: (touch) => {
-      touching.current = touch
-    },
-    cancelled: () => {
-      touching.current = false
+    mark: (event) => {
+      tapEvents.current?.add(event)
     },
     // An uncontrolled tooltip only (every one in the app): a controlled one keeps its owner's open state. Flipped from
-    // the latest state, and the guard held until this click is fully handled (web #1995): cleared at once, Base UI's
-    // own press-close for the same click (still attached while the popup animates out) closed a quick re-tap again.
+    // the latest state, so a quick re-tap while it closes opens it again (web #1995).
     tapped: () => {
       if (!controlled) setOwn((was) => !was)
-      setTimeout(() => {
-        touching.current = false
-      }, 0)
     },
   }
   return (
@@ -61,21 +58,34 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
   )
 }
 
-function TooltipTrigger({ onPointerDown, onPointerCancel, onClick, ...props }: TooltipPrimitive.Trigger.Props) {
+function TooltipTrigger({
+  onPointerDownCapture,
+  onPointerCancel,
+  onClickCapture,
+  onClick,
+  ...props
+}: TooltipPrimitive.Trigger.Props) {
   const touch = useContext(TouchToggleContext)
+  // A touch press on this trigger whose click has not come yet. Every press sets it from its own pointer (web #1995):
+  // a mouse or pen press after a touch that never ended in a click (a scroll) clears it, so that click closes the
+  // tooltip as usual on a touch-and-mouse device.
   const touched = useRef(false)
   return (
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"
-      onPointerDown={(event) => {
+      // Capture phase: marked before Base UI's own handlers on this button react to the same event.
+      onPointerDownCapture={(event) => {
         touched.current = event.pointerType === "touch"
-        touch?.pressed(touched.current)
-        onPointerDown?.(event)
+        if (touched.current) touch?.mark(event.nativeEvent)
+        onPointerDownCapture?.(event)
+      }}
+      onClickCapture={(event) => {
+        if (touched.current) touch?.mark(event.nativeEvent)
+        onClickCapture?.(event)
       }}
       // A touch that turned into a scroll: no click follows, so nothing is left marked (web #1995).
       onPointerCancel={(event) => {
         touched.current = false
-        touch?.cancelled()
         onPointerCancel?.(event)
       }}
       onClick={(event) => {

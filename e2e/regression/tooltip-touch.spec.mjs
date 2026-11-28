@@ -9,16 +9,24 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 800 }
 const NOTE =
   "아크 그리드 효율을 젬 옵션 ‘보스 피해’ 레벨로 바꿔 나타낸 값이에요. 보스 피해 1레벨을 1/12%로 보고 효율에 12를 곱해 셈해요.";
 const tip = (page) => page.locator("[data-slot=tooltip-content]");
+// Open, and still open once any fade is over (web #2001): on CI a tap opened it and it faded out at once, while a
+// check right after the tap still found the fading popup.
+const expectStaysOpen = async (page, text = NOTE) => {
+  await expect(tip(page)).toHaveText(text);
+  await page.waitForTimeout(300);
+  await expect(tip(page)).toHaveAttribute("data-open", "");
+  await expect(tip(page)).toBeVisible();
+};
 
 test("캐릭터 머리 보스 피해 환산: 누르면 열리고, 다시 누르면 · 바깥을 누르면 닫힌다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
   const term = page.getByRole("button", { name: /^보스 피해 환산/ }).first();
   await term.tap();
-  await expect(tip(page)).toHaveText(NOTE);
+  await expectStaysOpen(page);
   await term.tap();
   await expect(tip(page)).toHaveCount(0);
   await term.tap();
-  await expect(tip(page)).toHaveText(NOTE);
+  await expectStaysOpen(page);
   // A tap away from it (the page heading area) closes it.
   await page.getByRole("heading", { level: 1 }).first().tap();
   await expect(tip(page)).toHaveCount(0);
@@ -28,13 +36,13 @@ test("시뮬레이터 결과 띠 보스 피해 환산: 누르면 열린다 @regr
   await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent("전투력젬바꿈")}`);
   const term = page.getByText(/^지금 아크 그리드 효율/).getByRole("button", { name: /^보스 피해 환산/ });
   await term.tap();
-  await expect(tip(page)).toHaveText(NOTE);
+  await expectStaysOpen(page);
 });
 
 test("팔찌 효율: 누르면 열린다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
   await page.getByRole("button", { name: /^팔찌 효율/ }).tap();
-  await expect(tip(page)).toBeVisible();
+  await expectStaysOpen(page, /\S/);
 });
 
 // web #1995 (#1987 review P3s): a quick re-tap while it closes opens it again; a touch that became a scroll (pointerdown
@@ -51,13 +59,26 @@ const cancelledTouch = (locator) =>
 test("닫히는 중에 다시 누르면 다시 열린다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
   await term(page).tap();
-  await expect(tip(page)).toHaveText(NOTE);
+  await expectStaysOpen(page);
   // Close, then tap again at once, during the close animation.
   await term(page).tap();
   await term(page).tap();
-  await page.waitForTimeout(500);
-  await expect(tip(page)).toHaveText(NOTE);
-  await expect(tip(page)).toBeVisible();
+  await expectStaysOpen(page);
+});
+
+// web #2001: a touch press that never became a tap (held, no click) leaves it as it was. Base UI's press-close for it
+// was ignored but not cancelled, so Base UI's own state closed while the tooltip's stayed open, and the popup faded out.
+test("탭이 되지 않은 터치 누름은 열린 툴팁을 닫지 않는다 @regression", async ({ page }) => {
+  await gotoReady(page, characterPath("상세"));
+  await term(page).tap();
+  await expectStaysOpen(page);
+  await term(page).evaluate((el) => {
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 9, isPrimary: true }));
+  });
+  await expectStaysOpen(page);
+  // The next tap still closes it.
+  await term(page).tap();
+  await expect(tip(page)).toHaveCount(0);
 });
 
 test("스크롤로 끝난 터치는 열지 않고, 그 뒤 마우스 클릭으로 닫힌다 · Escape로도 닫힌다 @regression", async ({ page }) => {
@@ -67,13 +88,13 @@ test("스크롤로 끝난 터치는 열지 않고, 그 뒤 마우스 클릭으�
   await expect(tip(page)).toHaveCount(0);
   // Open by tap, a touch that becomes a scroll, then a mouse click on the trigger closes it.
   await term(page).tap();
-  await expect(tip(page)).toHaveText(NOTE);
+  await expectStaysOpen(page);
   await cancelledTouch(term(page));
   await term(page).click();
   await expect(tip(page)).toHaveCount(0);
   // Escape.
   await term(page).tap();
-  await expect(tip(page)).toHaveText(NOTE);
+  await expectStaysOpen(page);
   await page.keyboard.press("Escape");
   await expect(tip(page)).toHaveCount(0);
 });
