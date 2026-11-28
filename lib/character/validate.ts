@@ -141,6 +141,8 @@ export function isCharacterEnvelope(
     fill(effect, "PassiveEffectResponse");
   for (const item of data.loadout.equipment) if (item.detail) fill(item.detail, "EquipmentDetailResponse");
   for (const gem of data.loadout.gems?.items ?? []) fill(gem, "GemResponse");
+  // After CharacterResponse's own fill, so a response without avatars at all has [] here.
+  for (const avatar of data.avatars) fill(avatar, "AvatarResponse");
   for (const skill of data.loadout.skills) {
     fill(skill, "SkillResponse");
     for (const tripod of skill.tripods) fill(tripod, "TripodResponse");
