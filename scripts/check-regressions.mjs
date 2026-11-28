@@ -204,7 +204,7 @@ for (const top of SCAN) {
     if (!DAY_PERIOD_HOME.test(path)) {
       for (const hit of twelveHourClocks(src)) {
         errors.push(
-          `${path}:${lineOf(src, hit.offset)}  [H1] 시각의 오전 · 오후를 엔진에 맡김 — hourCycle "h23"(hour12: false) 또는 lib/time/kst-clock의 kstClockText\n    ${hit.text}`,
+          `${path}:${lineOf(src, hit.offset)}  [H1] 시각의 오전 · 오후를 엔진에 맡김(${hit.why}) — hourCycle "h23"(hour12: false) 또는 lib/time/kst-clock의 kstClockText\n    ${hit.text}`,
         );
       }
     }
