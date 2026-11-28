@@ -32,6 +32,12 @@ import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-contr
 import styles from "./gem-processing-ranking.module.css";
 
 const BUSY_CODES = ["GEM_RANKING_BUSY", "CLIENT_RATE_LIMITED"] as const;
+/**
+ * The widest countdown the button shows, held unseen so the button never grows. A minute or more reads 'N분 SS초'
+ * (the client limit's Retry-After reaches 60 s: '1분 00초', wider than '59초', web #2005), and with tabular digits
+ * every wait under ten minutes is this wide.
+ */
+const COUNTDOWN_ROOM = retryLabel(9 * 60 + 59, "순위 계산");
 
 /** GEM_RANKING on this deployment (server flag), provided by the tool page and the character page. */
 export const GemRankingEnabled = createContext(false);
@@ -95,6 +101,7 @@ export function GemProcessingRanking({ name, fetchedAt }: { name: string; fetche
   // Seats full (GEM_RANKING_BUSY, Retry-After) counts down on the button like a rate limit.
   const limit = useRateLimit(query.error, BUSY_CODES);
   const busy = query.isFetching;
+  const waiting = !busy && limit.seconds > 0;
   const blocked = busy || limit.seconds > 0 || invalid;
   const failure =
     query.error instanceof CombatPowerQueryError ? query.error.info : query.error ? { code: "LOST_ARK_API_ERROR", status: 502 } : null;
@@ -163,8 +170,14 @@ export function GemProcessingRanking({ name, fetchedAt }: { name: string; fetche
           {/* Both labels are always there in one cell, only one seen: the answer landing a second after the press
               swapped the centred text and moved it (A7, web #1977). The hidden one is not read out. */}
           <span className={styles.pressLabels}>
-            <span data-on={!busy || undefined}>{retryLabel(limit.seconds, "순위 계산")}</span>
+            <span data-on={(!busy && !waiting) || undefined}>순위 계산</span>
+            {/* The 429 countdown has its own slot, held from the first paint at its widest text and started at the
+                same edge: arriving a second after the press it recentred and moved the label 11px (web #2003). */}
+            <span className={styles.countdown} data-on={waiting || undefined}>
+              {waiting ? retryLabel(limit.seconds, "순위 계산") : ""}
+            </span>
             <span data-on={busy || undefined}>계산하는 중…</span>
+            <span aria-hidden="true">{COUNTDOWN_ROOM}</span>
           </span>
         </button>
       </div>

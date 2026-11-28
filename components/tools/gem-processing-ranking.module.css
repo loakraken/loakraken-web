@@ -75,6 +75,11 @@
 .pressLabels {
   display: inline-grid;
   justify-items: center;
+  font-variant-numeric: tabular-nums;
+}
+/* Started at the cell's edge (web #2003): as the seconds tick its text never moves, only grows or shrinks at the end. */
+.pressLabels > .countdown {
+  justify-self: start;
 }
 .pressLabels > span {
   grid-area: 1 / 1;
