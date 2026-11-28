@@ -2506,7 +2506,8 @@ createServer(async (req, res) => {
       const n = data.equipment.characters.length;
       data.coverage = { rosterCharacters: n, ready: 0, pending: 0, unavailable: n, nextAvailableAt: null };
       data.equipment.gold = 0;
-      data.gems = { ...data.gems, gold: 0 };
+      // As the api's killed receipt (#1129): nothing fetched, so no gems either.
+      data.gems = { ...data.gems, gold: 0, tradable: 0, priced: 0, unpriced: 0, bound: 0, items: [] };
       data.total = { ...data.total, gold: 0, status: "UNAVAILABLE", nonGold: [] };
     }
     // 영수증시세없음 (backend #665): every price missing, nothing counted → UNAVAILABLE, no amount.

@@ -114,7 +114,12 @@ test.describe("원정대 영수증 합계 @smoke", () => {
     await expect(total(page)).toHaveAttribute("data-status", "UNAVAILABLE");
     await expect(total(page).getByText("합계 없음")).toBeVisible();
     await expect(total(page)).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 원정대 재련 비용을 계산하지 않아요.");
-    await expect(total(page)).not.toContainText(/\dG/);
+    // Nowhere in the panel an amount: not the total, not the 장비 재련 · 보석 headings (PM-프론트 #1997 P2).
+    const panel = page.getByRole("region", { name: "원정대 영수증" });
+    await expect(panel.getByRole("heading", { name: /장비 재련/ })).toContainText("업데이트로 계산 안 함");
+    await expect(panel.getByRole("heading", { name: /보석/ })).toContainText("업데이트로 계산 안 함");
+    await expect(panel).not.toContainText(/\d\s?G\b|\dG/);
+    await expect(panel).not.toContainText("거래 가능");
   });
 
   for (const width of [null, 320]) {

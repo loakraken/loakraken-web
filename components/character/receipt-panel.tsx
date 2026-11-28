@@ -126,6 +126,7 @@ function Body({
   const now = useClock(MINUTE);
   const notIncluded = notIncludedText(data);
   const status = totalStatus(data);
+  const held = allHeld(data);
   const left = excludedSummary(data);
   const [leftShown, setLeftShown] = useState(false);
   if (left && !leftShown) setLeftShown(true);
@@ -209,9 +210,11 @@ function Body({
         </span>
       </div>
 
+      {/* Every member held (2부 guard): nothing was counted, so no part shows an amount — the api's 0 would read as
+          '0G' under '합계 없음' (PM-프론트 #1997 P2). */}
       <section className={styles.block} aria-label="장비 재련">
         <h3>
-          장비 재련 <b>{gold(data.equipment.gold)}</b>
+          장비 재련 <b className={held ? styles.pending : undefined}>{held ? GAME_UPDATE_COPY.receiptRow : gold(data.equipment.gold)}</b>
         </h3>
         <ul className={styles.characters}>
           {data.equipment.characters.map((row) => (
@@ -222,12 +225,14 @@ function Body({
 
       <section className={styles.block} aria-label="보석">
         <h3>
-          보석 <b>{gold(data.gems.gold)}</b>
+          보석 <b className={held ? styles.pending : undefined}>{held ? GAME_UPDATE_COPY.receiptRow : gold(data.gems.gold)}</b>
         </h3>
-        <p className={styles.muted}>
-          거래 가능 {data.gems.tradable}개 중 {data.gems.priced}개 환산 · 귀속 {data.gems.bound}개 제외
-          {data.gems.unpriced > 0 && ` · 환산 못 함 ${data.gems.unpriced}개`}
-        </p>
+        {!held && (
+          <p className={styles.muted}>
+            거래 가능 {data.gems.tradable}개 중 {data.gems.priced}개 환산 · 귀속 {data.gems.bound}개 제외
+            {data.gems.unpriced > 0 && ` · 환산 못 함 ${data.gems.unpriced}개`}
+          </p>
+        )}
         {data.gems.items.length > 0 && (
           <ul className={styles.gems}>
             {data.gems.items.map((gem, i) => (
