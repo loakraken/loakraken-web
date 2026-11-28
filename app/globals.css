@@ -943,8 +943,8 @@
     BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", sans-serif;
 }
 
-/* LOAKraken design values. One source for every screen; spec lives in the
-   vault (60 디자인 시스템/디자인 값 명세). Grade/quality colours and the type
+/* LOAKraken design values. One source for every screen; the spec is kept in the
+   internal design record. Grade/quality colours and the type
    range follow measured conventions; the rest is our light finish.
    Screens adopt these by swapping literals in their own modules. */
 :root {
@@ -1052,7 +1052,7 @@
   --press-scale: 0.97;
 
   /* Entrance motion: plays once when an element first appears (chart, key
-     number, card list), never on data refresh. Vault: 60 디자인 시스템/모션 가이드. */
+     number, card list), never on data refresh. Rules: the internal motion guide. */
   --duration-reveal: 240ms;
   --reveal-distance: 8px;
   --stagger: 30ms; /* 8 steps x 30ms = 240ms at most */
@@ -1099,7 +1099,7 @@
 
 /* Contrast-checked values that differ from today's literals (WCAG 2.x:
    4.5:1 for text, 3:1 for control states). Ratios are against #fff unless
-   noted; the calculation table is in the vault spec. */
+   noted; the calculation table is in the internal design record. */
 :root {
   --primary-hover: #006edb; /* white text 4.94 (was #0077ed, 4.32) */
   --success: #1e7b34; /* 5.33, 4.90 on #f5f5f7 (was #248a3d, 4.40) */

@@ -10,7 +10,8 @@ import type { DetailEnvelope } from "./detail";
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
   404: ["SPEC_UP_DISABLED", "CHARACTER_NOT_CACHED"],
-  429: ["CLIENT_RATE_LIMITED"],
+  // SPEC_UP_LIST_BUSY (api #1146): the list builds are all taken; Retry-After (1 s). Kept apart from the rate limit.
+  429: ["CLIENT_RATE_LIMITED", "SPEC_UP_LIST_BUSY"],
   503: ["CHARACTER_STORAGE_UNAVAILABLE"],
 };
 
@@ -76,7 +77,8 @@ export async function requestSpecUpPath(
 const detailErrorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
   404: ["SPEC_UP_DISABLED", "CHARACTER_NOT_CACHED", "SPEC_UP_CANDIDATE_NOT_FOUND"],
-  429: ["CLIENT_RATE_LIMITED"],
+  // SPEC_UP_LIST_BUSY (api #1146): the list builds are all taken; Retry-After (1 s). Kept apart from the rate limit.
+  429: ["CLIENT_RATE_LIMITED", "SPEC_UP_LIST_BUSY"],
   503: ["CHARACTER_STORAGE_UNAVAILABLE"],
 };
 

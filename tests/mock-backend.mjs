@@ -1606,6 +1606,15 @@ createServer(async (req, res) => {
     const who = url.searchParams.get("characterName");
     if (who === "스펙업꺼짐") return send(specUp("character-spec-up-disabled.json"), 404);
     if (who === "미존재") return send(specUp("character-spec-up-not-cached.json"), 404);
+    // SPEC_UP_LIST_BUSY (api #1146: list builds all taken, 429 + Retry-After 1). 스펙업몰림한번: busy on the first
+    // request for that name, the list after; 스펙업몰림: busy every time (the web's one retry fails too). A name starting
+    // with either is its own visitor (parallel test projects).
+    const listBusy = { code: "SPEC_UP_LIST_BUSY", message: "스펙업 목록 요청이 몰려 지금 계산하지 못했습니다. 잠시 뒤 다시 요청해 주세요.", data: null };
+    if (who?.startsWith("스펙업몰림한번")) {
+      counts.specUpBusyOnce = counts.specUpBusyOnce || {};
+      counts.specUpBusyOnce[who] = (counts.specUpBusyOnce[who] || 0) + 1;
+      if (counts.specUpBusyOnce[who] === 1) return send(listBusy, 429, { "Retry-After": "1" });
+    } else if (who?.startsWith("스펙업몰림")) return send(listBusy, 429, { "Retry-After": "1" });
     // The 2부 guard (api B2 after #1127, PM 총괄 02:57), any sort: no candidate at all (rows built from today's tables
     // would carry numbers), the one top-level reason in krakenSortUnavailableReason.
     if (who === GUARDED) {

@@ -212,6 +212,38 @@ test.describe("스펙업 가이드 @smoke", () => {
     expect(requests).toBeLessThanOrEqual(2);
   });
 
+  // api #1146 SPEC_UP_LIST_BUSY (429, Retry-After 1): one more try after the wait, then the screen's own line — one
+  // chain, never a loop.
+  test("목록 계산이 몰리면(429) 잠시 뒤 한 번 더 묻고, 그 뒤 목록이 나온다", async ({ page }) => {
+    const name = `스펙업몰림한번${Date.now() % 100000}`;
+    const asked = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/characters/spec-up?")) asked.push(Date.now());
+    });
+    await page.goto(specUpListPath(name));
+    await expect(page.getByRole("table", { name: /스펙업 후보/ })).toBeVisible();
+    expect(asked).toHaveLength(2);
+    // The second came after the Retry-After (1 s), not at once.
+    expect(asked[1] - asked[0]).toBeGreaterThanOrEqual(900);
+    await expect(page.getByText("후보 계산이 몰려 있어요")).toHaveCount(0);
+  });
+
+  test("계속 몰리면 한 번 더 물은 뒤 멈추고, 몰렸다고 말한다", async ({ page }) => {
+    const name = `스펙업몰림${Date.now() % 100000}`;
+    let asked = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/characters/spec-up?")) asked++;
+    });
+    await page.goto(specUpListPath(name));
+    const alert = page.getByRole("alert").filter({ hasText: "후보 계산이 몰려 있어요" });
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("잠시 뒤 다시 불러와 주세요.");
+    await expect(alert.getByRole("button", { name: /다시 불러오기/ })).toBeVisible();
+    // No loop: the first request and its one retry, nothing more while the failure is shown.
+    await page.waitForTimeout(3000);
+    expect(asked).toBe(2);
+  });
+
   // api #592(spec-up-goal-v2): 보석 단계 비용은 단계마다 따로 계산한 '지금부터 그 레벨까지',
   // 합계는 응답 그대로(웹에서 더하지 않음). 백엔드 CI의 실제 응답.
   // PM-프론트 판정 10-18: 비용 0(OK) 단계·줄은 '추가 비용 없음', 효율 칸은 '—'(읽기: 비용이 없어 계산하지 않아요).
