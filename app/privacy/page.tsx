@@ -54,7 +54,7 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 
 const mail = (address: string) => <EmailLink address={address} />;
 
-/** The policy as drafted by PM 총괄 (vault "개인정보 처리방침 초안", 본문). */
+/** The privacy policy page. */
 export default function PrivacyPage() {
   return (
     <div className={styles.page}>

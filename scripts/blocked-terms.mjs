@@ -1,7 +1,7 @@
 // Terms that must not appear anywhere in this public repository (other
 // sites' names, real characters' names). The list itself would give away
-// what it guards, so it is not in the repository — not even encoded
-// (PM 총괄 10-12). It is read from:
+// what it guards, so it is not in the repository — not even encoded.
+// It is read from:
 //
 //   CI     the Actions secret BLOCKED_TERMS (env), one term per line or comma
 //   local  .blocked-terms at the repository root, kept out of Git by
@@ -79,3 +79,15 @@ export function kindOf(terms, matched) {
 
 /** A line with every blocked term masked, safe for a public CI log. */
 export const mask = (line, pattern) => line.replace(pattern, "＊＊＊");
+
+/**
+ * A reference to the team's internal records, which are not in this public repository: the record store's own
+ * name (English or Korean) or its folder shape: a two-digit number ending in 0, a space, a name, a slash and more of the
+ * path (not a digit or a space, so '20 레벨/30 레벨' is not one). Write
+ * the fact instead ("the internal design record"). Spelled as shapes (bracketed letters), so this file and its test
+ * name no real folder and do not match themselves.
+ */
+export const INTERNAL_RECORD = /(?<![A-Za-z])va[u]lt(?![A-Za-z])|볼[트]|(?<![0-9])[0-9]0 (?:P[M]|[가-힣][가-힣·]*(?: [가-힣·]+)*)\/(?=[^\s0-9])/gi;
+
+/** The internal-record references in one line (empty when none). */
+export const internalRecordHits = (line) => [...line.matchAll(INTERNAL_RECORD)].map((m) => m[0]);
