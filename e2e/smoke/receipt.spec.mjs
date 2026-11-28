@@ -119,7 +119,8 @@ test.describe("원정대 영수증 합계 @smoke", () => {
     await expect(panel.getByRole("heading", { name: /장비 재련/ })).toContainText("업데이트로 계산 안 함");
     await expect(panel.getByRole("heading", { name: /보석/ })).toContainText("업데이트로 계산 안 함");
     await expect(panel).not.toContainText(/\d\s?G\b|\dG/);
-    await expect(panel).not.toContainText("거래 가능");
+    // The gem count line ("거래 가능 N개 중 M개 환산 …") is hidden; the method note under the panel keeps its own words.
+    await expect(panel).not.toContainText(/거래 가능 \d+개 중/);
   });
 
   for (const width of [null, 320]) {
