@@ -106,9 +106,10 @@ test("통계: 직업 이름 링크, 그 줄은 46px @regression", async ({ page 
 test("스펙업 목록: 묶음 머리의 대상 단추와 '자세히 · 다른 단계'가 서로의 44를 덮지 않는다 @regression", async ({ page }) => {
   await page.goto(`${characterPath("방어구문닫힘", "specup")}&sort=DELTA`);
   const table = page.getByRole("table", { name: /스펙업 후보/ });
-  const more = table.getByRole("button", { name: /^자세히 · 다른 단계/ }).first();
+  // `has` is relative to the cell, so it takes a page-rooted locator (a table-rooted one never matches inside a cell).
+  const cell = table.locator('[data-cell="target"]').filter({ has: page.getByRole("button", { name: /^자세히 · 다른 단계/ }) }).first();
+  const more = cell.getByRole("button", { name: /^자세히 · 다른 단계/ });
   await expect(more).toBeVisible();
-  const cell = table.locator('[data-cell="target"]').filter({ has: more }).first();
   const target = cell.getByRole("button").first();
   await expect(target).not.toHaveText(/^자세히 · 다른 단계/);
   await expectTap44(target);
