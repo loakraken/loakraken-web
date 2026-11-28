@@ -14,7 +14,7 @@ export const REQUEST_DAYS = 7;
  * - EFFECTIVE_DATE: the public launch day (PM 총괄 announces it)
  */
 export const EFFECTIVE_DATE: string | null = null;
-/** PM 총괄 11-29 03:5x, from 배포·운영's hosting facts (11-28): server, DB and cache stored in Seoul. */
+/** Server, database and cache are stored in the Seoul region. */
 export const AWS_TRANSFER: string | null = "없음 (서버·데이터베이스·캐시는 대한민국 서울 리전에 저장)";
 /** Traffic-limit IP hash (backend ClientLimiter): 1-minute window + 1s TTL (PM-백엔드 11:07). */
 export const RATE_LIMIT_IP_RETENTION: string | null = "61초";
