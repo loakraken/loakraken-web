@@ -3,7 +3,7 @@
 // 간다. 하나도 안 고르면 그 키 자체가 없다(빈 값 없음). 주소의 모르는 값은 버리고, 목록이 돌려준 모르는 묶음은 무시한다.
 // 누르는 동안과 새 목록이 와도 아무것도 움직이지 않는다. 320 터치에서 칩마다 44 × 44.
 import { test, expect, characterPath, specUpListPath } from "../support/fixtures.mjs";
-import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftsDuring, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const LIST = "/api/characters/spec-up";
 const freeOf = (request) => new URL(request.url()).searchParams;
@@ -124,22 +124,141 @@ test("추천 순서 요청에 같은 값, 칩을 바꾸면 그 값으로 다시 
 
 test.describe("320 터치", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 800 } });
+  /** Every point of the 44 × 44 round the control's centre (3 × 3) lands on the control itself. */
+  const expectTap44 = async (button) => {
+    await button.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const misses = await button.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const out = [];
+      for (const dx of [-21, 0, 21])
+        for (const dy of [-21, 0, 21]) {
+          const hit = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy);
+          if (!hit || !(hit === el || el.contains(hit))) out.push(`(${dx},${dy}) → ${hit?.tagName} '${(hit?.textContent ?? "").trim().slice(0, 8)}'`);
+        }
+      return out;
+    });
+    expect(misses, await button.textContent()).toEqual([]);
+  };
   test("칩마다 가운데 44 × 44 어디를 눌러도 그 칩 @regression", async ({ page }) => {
     await page.goto(specUpListPath("전투력계산"));
     await expect(chips(page)).toBeVisible();
-    for (const button of await chips(page).getByRole("button").all()) {
-      await button.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      const misses = await button.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const out = [];
-        for (const dx of [-21, 0, 21])
-          for (const dy of [-21, 0, 21]) {
-            const hit = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy);
-            if (!hit || !(hit === el || el.contains(hit))) out.push(`(${dx},${dy}) → ${hit?.tagName} '${(hit?.textContent ?? "").trim().slice(0, 8)}'`);
-          }
-        return out;
-      });
-      expect(misses, await button.textContent()).toEqual([]);
-    }
+    for (const button of await chips(page).getByRole("button").all()) await expectTap44(button);
   });
+  // #2033 P2-3: the chip row sat right under the bar, so the 32px rule buttons' area (6px below) and the chips'
+  // (4px above) overlapped. Now 12px apart: each rule button and each chip has its own 44.
+  test("추천 순서 기준 단추와 칩의 44가 겹치지 않는다 @regression", async ({ page }) => {
+    await page.goto(characterPath("점수순서딜러", "specup"));
+    await expect(rule(page).getByRole("button")).toHaveCount(3);
+    for (const button of await rule(page).getByRole("button").all()) await expectTap44(button);
+    for (const button of await chips(page).getByRole("button").all()) await expectTap44(button);
+  });
+});
+
+// #2033 P2-2: whether 추천 순서 by score runs (supportOrderAvailable) comes from the tab's first answer. Read with
+// the new choice, it was missing until that choice's list came, so a supporter's 추천 순서 went to the 서포터 점수
+// list and back (the path drawn anew), and a dealer on 점수 효율 lost that rule and asked an EFFICIENCY path for
+// nothing. And the tab asked its hidden first list again on every press (a list seat each, #2033 P3).
+const rule = (page) => page.getByRole("group", { name: "추천 순서 고르는 기준" });
+const answer = (page) => page.getByRole("region", { name: "추천 순서", exact: true });
+const pathAsked = (r) => r.url().includes("/api/characters/spec-up/path?");
+
+/**
+ * Presses 재련 책 (a choice not asked for yet) under 추천 순서 and waits for its path. Returns every view and rule
+ * state the page showed meanwhile, whether the 추천 순서 answer was drawn anew, the requests and the shifts.
+ */
+async function pressUncached(page) {
+  await answer(page).evaluate((el) => {
+    el.__kept = true;
+  });
+  await page.evaluate(() => {
+    const states = new Set();
+    const snap = () => {
+      const pressed = (sel) =>
+        [...document.querySelectorAll(`${sel} button`)].map((b) => `${b.textContent.trim()}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`).join("|");
+      states.add(`${pressed('[role=group][aria-label="정렬"]')} / ${pressed('[role=group][aria-label="추천 순서 고르는 기준"]')}`);
+    };
+    snap();
+    new MutationObserver(snap).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed"] });
+    window.__states = states;
+  });
+  const sent = [];
+  page.on("request", (r) => {
+    if (pathAsked(r)) sent.push(`path ${freeOf(r).get("sort")} ${freeOf(r).get("freeCurrencies")}`);
+    else if (listAsked(r)) sent.push(`list ${freeOf(r).get("sort")} ${freeOf(r).get("freeCurrencies")}`);
+  });
+  const asked = page.waitForRequest((r) => pathAsked(r) && freeOf(r).get("freeCurrencies") === "BOOK");
+  const shifts = await shiftsDuring(
+    page,
+    async () => {
+      await chip(page, "재련 책").click();
+      await asked;
+      await expect(answer(page)).not.toHaveAttribute("aria-busy", "true");
+    },
+    1500,
+  );
+  return {
+    states: await page.evaluate(() => [...window.__states]),
+    kept: await answer(page).evaluate((el) => el.__kept === true),
+    sent,
+    shifts,
+  };
+}
+
+test("딜러 · 점수 효율: 처음 고르는 값이어도 기준 · 보기가 그대로, 경로는 KRAKEN 한 번, 목록 요청 없음 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await watchShifts(page);
+  await page.goto(characterPath("점수순서딜러", "specup"));
+  const kraken = rule(page).getByRole("button", { name: "점수 효율" });
+  const first = page.waitForRequest((r) => pathAsked(r) && freeOf(r).get("sort") === "KRAKEN");
+  await kraken.click();
+  await first;
+  await expect(answer(page)).not.toHaveAttribute("aria-busy", "true");
+  const { states, kept, sent, shifts } = await pressUncached(page);
+  expect(states, "보기 · 기준이 한 번도 바뀌지 않음").toHaveLength(1);
+  expect(states[0]).toMatch(/^추천 순서\*.* \/ .*점수 효율\*$/);
+  expect(kept, "추천 순서를 다시 그리지 않음").toBe(true);
+  expect(sent, "KRAKEN 경로 하나, 목록 요청 없음").toEqual(["path KRAKEN BOOK"]);
+  expect(shifts.all, `흔들림 (${shifts.moved})`).toBe(0);
+});
+
+test("서포터: 처음 고르는 값이어도 추천 순서 그대로(서포터 점수 목록으로 갔다 오지 않음), 목록 요청 없음 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await watchShifts(page);
+  await page.goto(characterPath("점수순서서폿", "specup"));
+  await expect(page.getByRole("group", { name: "정렬" }).getByRole("button", { name: "추천 순서" })).toHaveAttribute("aria-pressed", "true");
+  await expect(answer(page)).not.toHaveAttribute("aria-busy", "true");
+  await expect(answer(page).getByRole("table")).toBeVisible();
+  const { states, kept, sent, shifts } = await pressUncached(page);
+  expect(states, "보기 · 기준이 한 번도 바뀌지 않음").toHaveLength(1);
+  expect(states[0]).toMatch(/^추천 순서\*.* \/ 점수 효율\*$/);
+  expect(kept, "추천 순서를 다시 그리지 않음").toBe(true);
+  expect(sent, "KRAKEN 경로 하나, 목록 요청 없음").toEqual(["path KRAKEN BOOK"]);
+  expect(shifts.all, `흔들림 (${shifts.moved})`).toBe(0);
+});
+
+// #2033 P2-1: a 추천 순서 step's detail is counted with the path's own choice, as the step's cost was.
+test("추천 순서 단계 상세 요청에 경로와 같은 값 @regression", async ({ page }) => {
+  await page.goto(`${characterPath("스펙순서", "specup")}&free=FUSION`);
+  await expect(answer(page).getByRole("table")).toBeVisible();
+  await expect(answer(page)).not.toHaveAttribute("aria-busy", "true");
+  const asked = page.waitForRequest((r) => r.url().includes("/api/characters/spec-up/candidates/"));
+  await answer(page).locator("tbody tr").first().locator('[data-cell="target"]').getByRole("button").first().click();
+  expect(freeOf(await asked).get("freeCurrencies")).toBe("FUSION");
+});
+
+// #2033 P3: on another sort a press asks the list on screen only, not the tab's hidden first list (DELTA) again.
+test("다른 정렬에서 칩을 눌러도 보이는 목록만 다시 묻는다 @regression", async ({ page }) => {
+  await page.goto(`${specUpListPath("전투력계산")}`);
+  await expect(chips(page)).toBeVisible();
+  const sorts = page.getByRole("group", { name: "정렬" });
+  let asked = page.waitForRequest((r) => listAsked(r) && freeOf(r).get("sort") === "EFFICIENCY");
+  await sorts.getByRole("button", { name: /^전투력 \/ 1만G/ }).click();
+  await asked;
+  const sent = [];
+  page.on("request", (r) => listAsked(r) && sent.push(`${freeOf(r).get("sort")} ${freeOf(r).get("freeCurrencies")}`));
+  asked = page.waitForRequest((r) => listAsked(r) && freeOf(r).get("freeCurrencies") === "GUARDIAN");
+  await chip(page, "수호석").click();
+  await asked;
+  await page.waitForTimeout(800);
+  expect(sent, "보이는 목록(EFFICIENCY) 하나").toEqual(["EFFICIENCY GUARDIAN"]);
 });
