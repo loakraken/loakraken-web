@@ -114,12 +114,13 @@ for (const width of [320, 1280])
     await expectNoHorizontalOverflow(page);
   });
 
-// 320 with the text at 200% (the rate field's case, codex P3 on #1899): the price's line takes more lines than when
-// empty, yet its slot is already that tall (codex P2 on #2043), so the result below does not move.
-test("320 · 글자 200%: 잘못된 값 줄이 여러 줄이 돼도 결과 칸이 밀리지 않는다 @regression", async ({ page }) => {
+// 320 zoomed to 200% (the rate field's case, codex P3 on #1899; the caption size is in px, so only a zoom grows it): the
+// price's line takes more lines than when empty, yet its slot is already that tall (codex P2 on #2043), so the result
+// below does not move.
+test("320 · 화면 확대 200%: 잘못된 값 줄이 여러 줄이 돼도 결과 칸이 밀리지 않는다 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await gotoReady(page, "/tools/loa-shop");
-  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await page.evaluate(() => (document.documentElement.style.zoom = "2"));
   const errorLine = calc(page).getByRole("status").first();
   const top = () => result(page).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   await calc(page).getByRole("textbox", { name: "개수" }).fill("30");
