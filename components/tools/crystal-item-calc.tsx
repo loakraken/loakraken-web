@@ -11,8 +11,11 @@ import { MINUTE } from "@/components/home/clock";
 import { goldText, signedGold } from "@/lib/tools/format";
 import { UNTRADEABLE, type UnitPrice } from "@/lib/tools/loa-shop";
 import { CRYSTAL_ITEMS, crystalItemValue, isCrystalItem, parseWhole, type CrystalItem } from "@/lib/tools/crystal-item";
+import { Select } from "@/components/ui/select";
 import shop from "./loa-shop.module.css";
 import styles from "./crystal-item.module.css";
+
+const ITEM_OPTIONS = CRYSTAL_ITEMS.map((name) => ({ value: name, label: name }));
 
 // The shop tool's rounding (half away from zero, PM 총괄 2026-10-14).
 const count = (value: number) => goldText(value, "awayFromZero");
@@ -84,18 +87,14 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
       <div className={styles.fields}>
         <label className={shop.field} htmlFor={ids.item}>
           <span>품목</span>
-          <select
+          {/* The shared select (A1): a labelable button, so the label's htmlFor names it; 44px like the inputs. */}
+          <Select
             id={ids.item}
-            className={styles.select}
+            size="lg"
             value={item}
-            onChange={(event) => isCrystalItem(event.target.value) && setItem(event.target.value)}
-          >
-            {CRYSTAL_ITEMS.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+            items={ITEM_OPTIONS}
+            onValueChange={(next) => isCrystalItem(next) && setItem(next)}
+          />
         </label>
         <label className={shop.field} htmlFor={ids.count}>
           <span>개수</span>

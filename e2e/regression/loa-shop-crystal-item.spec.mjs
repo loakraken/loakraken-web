@@ -3,7 +3,7 @@
 // 크리스탈 비용을 견줘 골드 손익과 손익분기 시세를 보여 준다. 상점 자료는 가져오지 않고, 교환소 시세는 게임 안 시세만.
 // 개수를 넣기 전에는 시세를 묻지 않고, 결과 칸은 두 줄 그대로라 입력 · 시세가 와도 움직이지 않는다(320 · 1280).
 // 목 서버 시세: 운명의 파편 주머니(대) 232, 빙하의 숨결 430, 용암의 숨결은 시세 없음.
-import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { test, expect, gotoReady, expectNoHorizontalOverflow, chooseOption } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const RATE = /게임 안 크리스탈 교환소 시세\(블루 크리스탈 100개당 골드\)/;
@@ -28,13 +28,9 @@ for (const width of [320, 1280])
     await watchShifts(page);
     await gotoReady(page, "/tools/loa-shop");
     await expect(calc(page).getByRole("heading", { name: "크리스탈 상품 골드 손익" })).toBeVisible();
-    await expect(calc(page).getByRole("combobox", { name: "품목" }).locator("option")).toHaveText([
-      "용암의 숨결",
-      "빙하의 숨결",
-      "운명의 파편 주머니(소)",
-      "운명의 파편 주머니(중)",
-      "운명의 파편 주머니(대)",
-    ]);
+    // The shared select (A1): a combobox named by its label, showing the first item.
+    const item = calc(page).getByRole("combobox", { name: "품목" });
+    await expect(item).toHaveText("용암의 숨결");
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
     await expect(result(page)).toContainText("게임 안 상점에 보이는 개수와 블루 크리스탈 가격이에요.");
     expect((await shiftsSince(page)).all, "첫 화면 흔들림").toBe(0);
@@ -42,7 +38,18 @@ for (const width of [320, 1280])
     const box = await result(page).boundingBox();
 
     // 운명의 파편 주머니(대) [35] for 44 crystals, no rate yet: the market value and the break-even rate.
-    await calc(page).getByRole("combobox", { name: "품목" }).selectOption("운명의 파편 주머니(대)");
+    // Its list: the five market-tradable items, in this order.
+    await item.click();
+    await expect(page.getByRole("listbox").getByRole("option")).toHaveText([
+      "용암의 숨결",
+      "빙하의 숨결",
+      "운명의 파편 주머니(소)",
+      "운명의 파편 주머니(중)",
+      "운명의 파편 주머니(대)",
+    ]);
+    await page.getByRole("option", { name: "운명의 파편 주머니(대)", exact: true }).click();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(item).toHaveText("운명의 파편 주머니(대)");
     await calc(page).getByRole("textbox", { name: "개수" }).fill("35");
     await calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" }).fill("44");
     await expect(result(page)).toContainText("거래소에서 사면 8,120G");
@@ -54,14 +61,14 @@ for (const width of [320, 1280])
     await expect(result(page)).toContainText("골드 손익 −3,892G");
 
     // 빙하의 숨결 [30] for 45: 12,900G against 12,285G.
-    await calc(page).getByRole("combobox", { name: "품목" }).selectOption("빙하의 숨결");
+    await chooseOption(page, item, "빙하의 숨결");
     await calc(page).getByRole("textbox", { name: "개수" }).fill("30");
     await calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" }).fill("45");
     await expect(result(page)).toContainText("골드 손익 +615G");
     await expect(result(page)).toContainText("교환소 시세 28,666골드 이하면 이득");
 
     // No market price now: said, never 0.
-    await calc(page).getByRole("combobox", { name: "품목" }).selectOption("용암의 숨결");
+    await chooseOption(page, item, "용암의 숨결");
     await expect(result(page)).toContainText("용암의 숨결의 지금 거래소 시세가 없어 계산하지 않았어요.");
 
     // A wrong entry: said on its own line, the field marked.
