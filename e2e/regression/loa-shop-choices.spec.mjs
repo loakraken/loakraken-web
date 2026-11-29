@@ -104,7 +104,12 @@ test("거래 불가 줄은 넣기 칸이 없고 주소로도 안 빠지고, 빼�
   await expect(card(page, LIFE).getByRole("checkbox")).toHaveCount(0);
   await expect(card(page, LIFE).getByText("뺀 구성품", { exact: false })).toHaveCount(0);
   expect((await shiftsSince(page)).all, "첫 화면 흔들림(시세가 와서 칸이 빠져도)").toBe(0);
+});
 
+test("#2039: 크리스탈이나 구성품을 빼도 아무것도 움직이지 않는다(크리스탈 비교 줄은 그대로, 뺌이라고) @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await watchShifts(page);
+  await gotoReady(page, "/tools/loa-shop");
   // The crystal line out: its comparison line stays, saying so; nothing moves.
   const LEVEL = "[한정] 아이템 레벨 1,700 달성";
   await include(page, LEVEL, "크리스탈").scrollIntoViewIfNeeded();
@@ -131,7 +136,10 @@ test("거래 불가 줄은 넣기 칸이 없고 주소로도 안 빠지고, 빼�
     1000,
   );
   expect(market.all, `구성품 빼기 흔들림 (${market.moved})`).toBe(0);
+});
 
+test("#2039: 페온만 든 패키지는 횟수를 바꾸면 '0G'가 아니라 그 말로 읽어 준다 @regression", async ({ page }) => {
+  await gotoReady(page, "/tools/loa-shop");
   // 페온 only: a count change reads a plain sentence.
   const PEON = "[할인] 한가위 페온 [50개]";
   await counts(page, PEON).getByRole("radio", { name: "2회" }).click();
