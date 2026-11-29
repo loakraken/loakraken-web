@@ -65,3 +65,98 @@ test("스펙업 순서: '이 순서를 시뮬레이터에서 열기' @regression
   await page.goto(characterPath("스펙순서카르마", "specup"));
   await expectTap44(page.getByRole("link", { name: "이 순서를 시뮬레이터에서 열기" }));
 });
+
+// #2018 (the small targets the 320-touch measure found past QA's list): one leg per control.
+test("캐릭터: '자세히' 링크 둘 · '패시브 각인' · '갱신' · 도감/세트 펼침 줄 @regression", async ({ page }) => {
+  await page.goto(characterPath("상세"));
+  await page.waitForLoadState("networkidle");
+  const more = page.getByRole("link", { name: "자세히", exact: true });
+  await expect(more).toHaveCount(2);
+  await expectTap44(more.nth(0));
+  await expectTap44(more.nth(1));
+  await expectTap44(page.getByRole("button", { name: "패시브 각인 상세 보기" }).first());
+  await expectTap44(page.getByRole("button", { name: /갱신$/ }).first());
+  await expectTap44(page.locator("summary", { hasText: "도감" }).first());
+  await expectTap44(page.locator("summary", { hasText: "구성 가능한 세트" }).first());
+});
+
+test("스펙업 순서: 목표 단추 · '경로 찾기' · 시세를 몰라 뺀 항목 펼침 줄 @regression", async ({ page }) => {
+  await page.goto(characterPath("스펙순서카르마", "specup"));
+  await expect(page.getByRole("link", { name: "이 순서를 시뮬레이터에서 열기" })).toBeVisible();
+  await expectTap44(page.getByRole("button", { name: "깨달음 카르마" }).first());
+  await expectTap44(page.getByRole("button", { name: /경로 찾기$/ }));
+  await expectTap44(page.locator("summary", { hasText: "시세를 몰라 순서에서 뺀 항목" }));
+});
+
+test("통계: 직업 이름 링크, 그 줄은 46px @regression", async ({ page }) => {
+  await page.goto("/stats");
+  await page.waitForLoadState("networkidle");
+  const table = page.getByRole("table", { name: "직업별 인원과 전투력 분포" });
+  for (const name of ["바드", "리퍼", "디스트로이어"]) {
+    const link = table.getByRole("link", { name, exact: true });
+    await expectTap44(link);
+    expect(await link.evaluate((a) => Math.round(a.closest("tr").getBoundingClientRect().height)), `${name} 줄 높이`).toBe(46);
+  }
+  // Only rows with a link get the 46px row (PM-프론트 11-29): the '직업별 최고 전투력' table has class names but no links,
+  // so its rows keep the cells' 9px padding and the inline class cell (a rule on every class row would pass the leg above).
+  // It is on the 분포 tab.
+  await page.goto("/stats?tab=distribution");
+  const best = page.getByRole("table", { name: "직업별 최고 전투력" });
+  await expect(best).toBeVisible();
+  const plain = await best.locator("tbody tr").first().evaluate((tr) => {
+    const th = tr.querySelector("th");
+    const cs = getComputedStyle(th);
+    return {
+      link: tr.querySelector("a") !== null,
+      padding: `${cs.paddingTop} ${cs.paddingBottom}`,
+      classCell: getComputedStyle(th.firstElementChild).display,
+      tall: Math.round(tr.getBoundingClientRect().height) === 46,
+    };
+  });
+  expect(plain, "링크 없는 직업 줄은 그대로").toEqual({ link: false, padding: "9px 9px", classCell: "inline-flex", tall: false });
+});
+
+// PM-프론트 11-29 (codex P2 on #2025): a group head's target button has '자세히 · 다른 단계 N개' right under it. Their
+// margins used to collapse, so the more button's centred 44px area covered about 13px of the target's lower part.
+// The centre-square check above misses it (the more button sits at the cell's left, the target is the cell's width),
+// so this leg samples the target's lower edge right above the more button, and the more button's own top.
+test("스펙업 목록: 묶음 머리의 대상 단추와 '자세히 · 다른 단계'가 서로의 44를 덮지 않는다 @regression", async ({ page }) => {
+  await page.goto(`${characterPath("방어구문닫힘", "specup")}&sort=DELTA`);
+  const table = page.getByRole("table", { name: /스펙업 후보/ });
+  // `has` is relative to the cell, so it takes a page-rooted locator (a table-rooted one never matches inside a cell).
+  const cell = table.locator('[data-cell="target"]').filter({ has: page.getByRole("button", { name: /^자세히 · 다른 단계/ }) }).first();
+  const more = cell.getByRole("button", { name: /^자세히 · 다른 단계/ });
+  await expect(more).toBeVisible();
+  const target = cell.getByRole("button").first();
+  await expect(target).not.toHaveText(/^자세히 · 다른 단계/);
+  await expectTap44(target);
+  await expectTap44(more);
+  await cell.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const found = await cell.evaluate((th) => {
+    const buttons = [...th.querySelectorAll("button")];
+    const m = buttons.find((b) => /^자세히 · 다른 단계/.test(b.textContent.trim()));
+    const t = buttons.find((b) => b !== m);
+    const tr = t.getBoundingClientRect();
+    const mr = m.getBoundingClientRect();
+    const label = t.firstElementChild.getBoundingClientRect();
+    const out = [];
+    const name = (hit) => (hit ? `${hit.tagName.toLowerCase()} '${(hit.textContent || "").trim().slice(0, 12)}'` : "none");
+    for (const x of [mr.left + 2, mr.left + mr.width / 2, mr.right - 2])
+      for (const dy of [1, 6, 12]) {
+        const up = document.elementFromPoint(x, tr.bottom - dy);
+        if (!(up === t || t.contains(up))) out.push(`대상 아래 ${dy}px → ${name(up)}`);
+        const down = document.elementFromPoint(x, mr.top + dy);
+        if (!(down === m || m.contains(down))) out.push(`자세히 위 ${dy}px → ${name(down)}`);
+      }
+    return {
+      out,
+      target: Math.round(tr.height),
+      more: Math.round(mr.height),
+      offCentre: Math.abs(label.top + label.height / 2 - (tr.top + tr.height / 2)),
+    };
+  });
+  expect(found.out, "서로 덮는 점").toEqual([]);
+  expect(found.target, "대상 단추 높이").toBeGreaterThanOrEqual(44);
+  expect(found.more, "'자세히' 높이").toBeGreaterThanOrEqual(44);
+  expect(found.offCentre, "대상 이름은 단추 가운데").toBeLessThanOrEqual(1);
+});

@@ -364,3 +364,10 @@
     order: 1;
   }
 }
+/* Phones and touch (QA live 11-28, #2018): the fold rows are 44px high, a whole tap target. */
+@media (max-width: 699px), (pointer: coarse) {
+  .fold summary {
+    min-height: 44px;
+    align-items: center;
+  }
+}
