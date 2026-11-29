@@ -988,8 +988,11 @@ function ResultBand({
 }: {
   base: number | null;
   itemLevel: number | null;
-  /** Today's 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), when worked out and shown on this deployment. */
-  ark: { total: string; bossLevel: string } | null;
+  /**
+   * Today's 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), when worked out and shown on this deployment;
+   * "held" when the 2부 guard held it (the line says so instead of a value).
+   */
+  ark: { total: string; bossLevel: string } | "held" | null;
   data: Simulation | null;
   changed: number;
   stale: boolean;
@@ -1047,7 +1050,12 @@ function ResultBand({
         </p>
       )}
       {/* X2: today's value too (a gem swap's own share is in 바꿔 본 젬 순위); drawn with the band, so it never moves it. */}
-      {ark && (
+      {ark === "held" && (
+        <p className={styles.bandSub}>
+          지금 아크 그리드 효율 <span className={styles.pending}>{GAME_UPDATE_COPY.efficiency}</span>
+        </p>
+      )}
+      {ark && ark !== "held" && (
         <p className={styles.bandSub}>
           지금 아크 그리드 효율 <b>{ark.total}</b> ·{" "}
           {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
@@ -1219,7 +1227,12 @@ export function CombatPowerSimulator({
     efficiency ? data?.arkGridEfficiency?.real : null,
     !!data?.loadout.arkGrid && data.loadout.arkGrid.slots.length > 0,
   );
-  const ark = arkView.state === "ready" ? { total: arkView.total, bossLevel: arkView.bossLevel } : null;
+  const ark =
+    arkView.state === "ready"
+      ? { total: arkView.total, bossLevel: arkView.bossLevel }
+      : arkView.state === "held"
+        ? ("held" as const)
+        : null;
   // Same changes → same key → no new request (PM-프론트 18:49).
   const simulation = useQuery({
     queryKey: ["combat-power", name, data?.fetchedAt, debounced],

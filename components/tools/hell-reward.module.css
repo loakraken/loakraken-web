@@ -212,10 +212,16 @@
   padding: 0;
   list-style: none;
 }
+/* Fixed slots (CLS, e2e #2026): Chrome can paint a line while its HTML is half in (the name alone). Centred in
+   the row, the name then moved when the note and the 44px unit slot arrived (tablet: 4px). So the row's parts
+   align to the top, the slot's height is known from the first paint (--slot), and the name and the amount sit
+   at fixed offsets that centre them in the finished row (--row), whatever has arrived. */
 .lines li {
+  --slot: 32px;
+  --row: max(36px, var(--slot));
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20ch 11ch;
-  align-items: center;
+  align-items: start;
   gap: 4px 12px;
   padding: 8px 0;
   border-top: 1px solid var(--border);
@@ -229,9 +235,12 @@
 .lines li[data-not-chosen] .amount {
   color: var(--muted-foreground);
 }
+/* Name (19px) and note (17px): 36px even before the note arrives. */
 .item {
   display: grid;
   min-width: 0;
+  min-height: 36px;
+  margin-top: calc((var(--row) - 36px) / 2);
 }
 .item b {
   font-variant-numeric: tabular-nums;
@@ -245,7 +254,7 @@
    input), so a price landing or missing never moves the row. */
 .unit {
   display: flex;
-  min-height: 32px;
+  min-height: var(--slot);
   align-items: center;
   color: var(--muted-foreground);
   font-size: 12px;
@@ -286,6 +295,7 @@
 .amount {
   grid-column: -2 / -1;
   grid-row: 1;
+  margin-top: calc((var(--row) - 19px) / 2);
   font-weight: 700;
 }.table {
   width: 100%;
@@ -334,8 +344,19 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Beside the name (wider than 600px) the slot is 20ch: '시세 없음 · 1개 값' next to its field takes two 19px
+   lines there, while the wait note and a unit price take one. The room for two from the first paint, so a price
+   (or none) landing never grows a line and the hidden box list keeps its height (CLS, e2e #2026). At 600px and
+   below the slot has its own full-width row and stays one line. A touch screen's slot is 44px either way. */
+@media (min-width: 601px) {
+  .lines li {
+    --slot: 38px;
+  }
+}
 @media (pointer: coarse) {
-  .unit,
+  .lines li {
+    --slot: 44px;
+  }
   .unit input,
   .stage select {
     min-height: 44px;
@@ -359,6 +380,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lines li {
+    /* The slot has its own row below: the name's row is the name and note alone. */
+    --row: 36px;
     grid-template-columns: minmax(0, 1fr) 11ch;
   }
   .unit {

@@ -27,4 +27,14 @@ export const GAME_UPDATE_COPY = {
   receiptRoster: "게임 업데이트로 바뀐 장비 정보라 아직 원정대 재련 비용을 계산하지 않아요.",
   /** The coverage line's count for held members, apart from the ones not found. */
   receiptCount: (n: number) => `업데이트로 계산 안 함 ${n}명`,
+  /** 팔찌 효율 · 아크 그리드 효율 (reasonCode on their real): the receipt row's word in place of '준비 중'. */
+  efficiency: "업데이트로 계산 안 함",
+  /**
+   * 크라켄 점수 banner (KrakenScoreResponse.reasonCode): the same word where the score goes, and behind ⓘ the
+   * sentence PM 총괄 set (11-29). Never 'refresh': a refresh brings the same answer while the guard holds.
+   */
+  kraken: {
+    value: "업데이트로 계산 안 함",
+    long: "게임 업데이트로 계산 방식이 바뀌어 지금은 계산하지 않아요. 새 방식이 확인되면 다시 보여 드려요.",
+  },
 } as const;
