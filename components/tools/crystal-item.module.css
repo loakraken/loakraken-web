@@ -13,6 +13,26 @@
   gap: var(--space-3);
   margin-top: var(--space-3);
 }
+/* Retry after a failed price ask: a text button in the result's second line (no box of its own, so no new height). */
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.retry:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.retry[aria-disabled] {
+  color: var(--muted-foreground);
+  cursor: default;
+}
 /* A wrong entry's line: one line kept whether empty or not. */
 .error {
   min-height: 1lh;

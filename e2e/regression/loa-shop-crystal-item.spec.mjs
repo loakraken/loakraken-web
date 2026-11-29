@@ -36,8 +36,10 @@ for (const width of [320, 1280])
     expect((await shiftsSince(page)).all, "첫 화면 흔들림").toBe(0);
     expect(asked, "개수를 넣기 전에는 품목 시세를 묻지 않음").toEqual([]);
     const box = await result(page).boundingBox();
+    // The result keeps its room in every state: a price arriving (not the player's own key) moves nothing below.
+    const sameRoom = async (state) =>
+      expect((await result(page).boundingBox())?.height, `결과 칸 높이 그대로: ${state}`).toBe(box?.height);
 
-    // 운명의 파편 주머니(대) [35] for 44 crystals, no rate yet: the market value and the break-even rate.
     // Its list: the five market-tradable items, in this order.
     await item.click();
     await expect(page.getByRole("listbox").getByRole("option")).toHaveText([
@@ -50,15 +52,18 @@ for (const width of [320, 1280])
     await page.getByRole("option", { name: "운명의 파편 주머니(대)", exact: true }).click();
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(item).toHaveText("운명의 파편 주머니(대)");
+    // 운명의 파편 주머니(대) [35] for 44 crystals, no rate yet: the market value and the break-even rate.
     await calc(page).getByRole("textbox", { name: "개수" }).fill("35");
     await calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" }).fill("44");
     await expect(result(page)).toContainText("거래소에서 사면 8,120G");
     await expect(result(page)).toContainText("교환소 시세가 18,454골드 이하면 크리스탈로 사는 게 이득이에요.");
     expect(asked).toEqual(["운명의 파편 주머니(대)"]);
+    await sameRoom("시세 없이");
     // With the page's rate (27,300): 44 crystals cost 12,012G, a loss.
     await page.getByRole("textbox", { name: RATE }).fill("27300");
     await expect(result(page)).toContainText("크리스탈 비용 12,012G");
     await expect(result(page)).toContainText("골드 손익 −3,892G");
+    await sameRoom("손해");
 
     // 빙하의 숨결 [30] for 45: 12,900G against 12,285G.
     await chooseOption(page, item, "빙하의 숨결");
@@ -66,17 +71,62 @@ for (const width of [320, 1280])
     await calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" }).fill("45");
     await expect(result(page)).toContainText("골드 손익 +615G");
     await expect(result(page)).toContainText("교환소 시세 28,666골드 이하면 이득");
+    await sameRoom("이득");
 
     // No market price now: said, never 0.
     await chooseOption(page, item, "용암의 숨결");
     await expect(result(page)).toContainText("용암의 숨결의 지금 거래소 시세가 없어 계산하지 않았어요.");
+    await sameRoom("시세 없음");
 
     // A wrong entry: said on its own line, the field marked.
     await calc(page).getByRole("textbox", { name: "개수" }).fill("0");
     await expect(calc(page).getByText("개수는 1 이상의 정수로 넣어 주세요.")).toBeVisible();
     await expect(calc(page).getByRole("textbox", { name: "개수" })).toHaveAttribute("aria-invalid", "true");
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
-    // The result keeps its two-line room throughout.
-    expect((await result(page).boundingBox())?.height, "결과 칸 높이 그대로").toBe(box?.height);
+    await sameRoom("잘못된 값");
     await expectNoHorizontalOverflow(page);
   });
+
+/** Every point of the 44 × 44 square round the control's centre lands on it (tap-targets-320's check). */
+async function expectTap44(locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  const misses = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const out = [];
+    for (const dx of [-21, -10, 0, 10, 21])
+      for (const dy of [-21, -10, 0, 10, 21]) {
+        const hit = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy);
+        if (!hit || !(hit === el || el.contains(hit))) out.push(`(${dx},${dy})`);
+      }
+    return out;
+  });
+  expect(misses, "44 × 44 밖").toEqual([]);
+}
+
+// The price ask fails (retry is off): the result says so in its own two-line room, never stays on '불러오고 있어요', and
+// its retry button (44px to tap at 320) asks again and calculates.
+test("320: 품목 시세를 못 불러오면 그렇게 말하고, 다시 불러오기로 계산한다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  let failOnce = true;
+  await page.route("**/api/markets/material-prices", async (route) => {
+    if (failOnce && itemAsked(route.request())) {
+      failOnce = false;
+      return route.fulfill({ status: 502, json: { ok: false, error: { code: "LOST_ARK_API_ERROR", status: 502 } } });
+    }
+    return route.continue();
+  });
+  await gotoReady(page, "/tools/loa-shop");
+  const box = await result(page).boundingBox();
+  const item = calc(page).getByRole("combobox", { name: "품목" });
+  await chooseOption(page, item, "운명의 파편 주머니(대)");
+  await calc(page).getByRole("textbox", { name: "개수" }).fill("35");
+  await calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" }).fill("44");
+  await expect(result(page)).toContainText("거래소 시세를 불러오지 못했어요.");
+  const retry = result(page).getByRole("button", { name: "시세 다시 불러오기" });
+  await expect(retry).toBeVisible();
+  expect((await result(page).boundingBox())?.height, "결과 칸 높이 그대로: 실패").toBe(box?.height);
+  await expectTap44(retry);
+  await retry.click();
+  await expect(result(page)).toContainText("거래소에서 사면 8,120G");
+  expect((await result(page).boundingBox())?.height, "결과 칸 높이 그대로: 다시 불러온 뒤").toBe(box?.height);
+});

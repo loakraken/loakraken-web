@@ -7,6 +7,8 @@ import { useId, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { postMaterialPrices } from "@/lib/market/client";
 import type { PriceBasis } from "@/lib/market/model";
+import { retryLabel } from "@/lib/api/rate-limit";
+import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { MINUTE } from "@/components/home/clock";
 import { goldText, signedGold } from "@/lib/tools/format";
 import { UNTRADEABLE, type UnitPrice } from "@/lib/tools/loa-shop";
@@ -38,6 +40,8 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // A failed ask is said (retry is off): never left reading as still loading. A rate limit's wait, as on the shop page.
+  const limit = useRateLimit(prices.error);
   const line = prices.data?.data.items.find((p) => p.name === item);
   const unitPrice: UnitPrice =
     line?.status === "PRICED" && line.unitPriceGold != null ? line.unitPriceGold : line?.status === "UNTRADEABLE" ? UNTRADEABLE : null;
@@ -51,7 +55,22 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
     : lot == null || crystalPrice == null
       ? ["개수와 크리스탈 가격을 넣으면 계산해요.", "게임 안 상점에 보이는 개수와 블루 크리스탈 가격이에요."]
       : value.gold == null
-        ? prices.isFetching || !prices.data
+        ? prices.isError && !prices.isFetching
+          ? [
+              // Short, so it fits the line's room at 320; a rate limit's wait is in the button's own label.
+              "거래소 시세를 불러오지 못했어요.",
+              // A text button on the second line, so the two-line room stays; 44px to tap through hit-44.
+              <button
+                key="retry"
+                type="button"
+                className={`${styles.retry} hit-44`}
+                aria-disabled={limit.seconds > 0 || undefined}
+                onClick={() => limit.seconds === 0 && prices.refetch()}
+              >
+                {retryLabel(limit.seconds, "시세 다시 불러오기")}
+              </button>,
+            ]
+          : prices.isFetching || !prices.data
           ? ["거래소 시세를 불러오고 있어요.", ""]
           : [`${item}의 지금 거래소 시세가 없어 계산하지 않았어요.`, "시세가 생기면 다시 계산해요."]
         : value.gain == null
@@ -81,7 +100,7 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
         크리스탈 상품 골드 손익
       </h2>
       <p id={ids.hint} className={shop.small}>
-        게임 안 상점에서 블루 크리스탈로 파는 재료가, 거래소에서 같은 재료를 사는 것보다 이득인지 재요. 개수와 가격은 게임에
+        게임 안 상점에서 블루 크리스탈로 파는 재료가, 거래소에서 같은 재료를 사는 것보다 이득인지 알려 줘요. 개수와 가격은 게임에
         보이는 대로 넣어 주세요. 크리스탈 비용은 위에 넣은 교환소 시세로 셈해요.
       </p>
       <div className={styles.fields}>
