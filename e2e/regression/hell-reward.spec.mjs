@@ -397,3 +397,88 @@ test("1280 지옥 · 나락 보상: 값 칸에 있어도 입력하지 않았으�
   await expect(orderNote(page)).toHaveText("시세가 바뀌어 지금 값과 순서가 달라요.");
   await expect(bracelet).toBeFocused();
 });
+
+// The price lands after the first paint (e2e #2026 run, tablet-768 at 1280: an item line grew 19 → 26px when it
+// came). The box list waits hidden at its full height, so every line must keep its box when a price (or none)
+// lands: a line with no price gets the '시세 없음 · 1개 값' field, which must fit the wait note's room (CLS).
+// Held until the wait note is drawn, then let go.
+for (const width of [1280, 768, 320])
+  test(`${width} 지옥 · 나락 보상: 시세가 첫 화면 뒤에 와도 줄 높이 그대로, 흔들림 0 @regression @smoke`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/markets/material-prices", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await watchShifts(page);
+    await page.goto("/tools/hell-reward");
+    const base = page.getByRole("list", { name: "기본 보상(어느 상자든 함께)" });
+    await expect(base.getByText("시세 대기…").first()).toBeVisible();
+    // Every item line by its list and name (the boxes are ranked when prices land), and the box list's height.
+    const rows = () =>
+      page.evaluate(() => {
+        const lines = {};
+        for (const li of document.querySelectorAll("ul[aria-label] > li")) {
+          const name = `${li.parentElement.getAttribute("aria-label")} / ${li.querySelector("strong")?.textContent}`;
+          lines[name] = Math.round(li.getBoundingClientRect().height);
+        }
+        const boxes = document.querySelector("ol[aria-label]");
+        return { lines, boxes: Math.round(boxes.getBoundingClientRect().height) };
+      });
+    const before = await rows();
+    const mark = await page.evaluate(() => performance.now());
+    release();
+    await expect(page.locator("dl").filter({ hasText: "가장 좋은 상자" }).getByRole("definition").nth(1)).toHaveText("21,416G");
+    await expect(base.getByText("시세 대기…")).toHaveCount(0);
+    // A line with no price now holds its field (the mock has no 용암의 숨결 price).
+    await expect(page.getByRole("spinbutton", { name: "용암의 숨결 1개 값(골드)" }).first()).toBeVisible();
+    await page.waitForTimeout(600);
+    const after = await rows();
+    const changed = Object.keys(before.lines)
+      .filter((name) => before.lines[name] !== after.lines[name])
+      .map((name) => `${name} ${before.lines[name]} → ${after.lines[name]}`);
+    expect(changed, "줄 높이").toEqual([]);
+    expect(after.boxes, "상자 목록 높이").toBe(before.boxes);
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `시세 도착 흔들림 (${moved})`).toBe(0);
+  });
+// The first HTML can arrive in parts (e2e #2026 run, tablet-768 at 1280, before waking: a 기본 보상 line painted with
+// its name alone moved 4px when the note and the 44px unit slot came). Replay it: for each part of the first lines
+// (name, note, unit slot, amount), take that part's later nodes out in document order (each ancestor's following
+// siblings), put them back in order, and every part already there keeps its place.
+for (const width of [1280, 768, 320])
+  test(`${width} 지옥 · 나락 보상: 줄이 나뉘어 그려져도 먼저 그려진 이름 · 값이 그대로 @regression @smoke`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/tools/hell-reward");
+    await expect(page.locator("dl").filter({ hasText: "가장 좋은 상자" }).getByRole("definition").nth(1)).toHaveText("21,416G");
+    const moves = await page.evaluate(() => {
+      const out = [];
+      // The first line of the base list and of the first box (a priced line and, in 재련 보조, one without a price).
+      const lines = [...document.querySelectorAll("ul[aria-label] > li")].slice(0, 6);
+      for (const li of lines) {
+        const parts = [...li.querySelectorAll(":scope > span, :scope > span > strong, :scope > span > small")];
+        for (const cut of parts) {
+          const earlier = parts.filter((p) => p === cut || p.compareDocumentPosition(cut) & Node.DOCUMENT_POSITION_FOLLOWING || p.contains(cut));
+          const rect = () => earlier.map((p) => { const r = p.getBoundingClientRect(); return [Math.round(r.left * 2) / 2, Math.round((r.top + scrollY) * 2) / 2]; });
+          const removed = [];
+          for (let n = cut; n && n !== document.body; n = n.parentNode) {
+            const after = [];
+            while (n.nextSibling) after.push(n.parentNode.removeChild(n.nextSibling));
+            removed.push({ parent: n.parentNode, after });
+          }
+          const partial = rect();
+          for (const { parent, after } of removed) for (const node of after) parent.appendChild(node);
+          const whole = rect();
+          earlier.forEach((p, i) => {
+            const [x0, y0] = partial[i];
+            const [x1, y1] = whole[i];
+            if (x0 !== x1 || y0 !== y1)
+              out.push(`${li.querySelector("strong")?.textContent} · ${cut.tagName.toLowerCase()} 뒤 · ${p.tagName.toLowerCase()} ${x0},${y0} → ${x1},${y1}`);
+          });
+        }
+      }
+      return out;
+    });
+    expect(moves, "나뉘어 그려질 때 움직인 것").toEqual([]);
+  });
