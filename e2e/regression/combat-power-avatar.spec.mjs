@@ -1,0 +1,145 @@
+// 전투력 시뮬레이터 아바타 등급(api #1169, AVATAR_GRADE). api 스위치(combat-power-sim.avatar-grade.enabled)가 꺼져 있으면
+// 선택지의 avatarParts · avatarTargetGrades가 빈 목록이라 카드도 자리도 없고 AVATAR_GRADE 요청도 나가지 않는다. 켜지면 부위별
+// 지금 등급과 바꿀 등급(전설 · 영웅 · 없음), '모두'는 ALL 하나로 보낸다. 웹이 모르는 등급은 코드 대신 '다른 등급'.
+// 목 '아바타등급': 무기 덧입기만(없음) · 머리 웹이 모르는 등급 · 상의 전설 · 하의 희귀. 목의 선택지는 꺼진 상태라, 켠 다리는
+// 화면이 받는 선택지 응답에 두 목록을 더한다(이름 없이 열고 이름을 넣어, 선택지를 화면이 받게).
+import { test, expect, gotoReady, expectNoHorizontalOverflow, chooseOption } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const NAME = "아바타등급";
+const simulate = (r) => r.url().includes("/api/combat-power/simulate") && r.method() === "POST";
+const PARTS = ["WEAPON", "HEAD", "TOP", "BOTTOM", "ALL"];
+const TARGETS = ["LEGENDARY", "HERO", "NONE"];
+
+/** The api with its switch on: the options answer offers the parts and the target grades. */
+async function switchOn(page) {
+  await page.route("**/api/combat-power/options", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.envelope.data.avatarParts = PARTS;
+    json.envelope.data.avatarTargetGrades = TARGETS;
+    await route.fulfill({ response, json });
+  });
+}
+
+/** Opens the simulator with no name (so the options come from the screen) and loads one. */
+async function load(page, name) {
+  await gotoReady(page, "/tools/combat-power");
+  await page.getByRole("textbox", { name: "캐릭터 이름" }).fill(name);
+  await page.getByRole("button", { name: "불러오기" }).click();
+}
+
+/** Every point of the 44 × 44 square round the control's centre lands on it (tap-targets-320's check). */
+async function expectTap44(locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  const misses = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const out = [];
+    for (const dx of [-21, -10, 0, 10, 21])
+      for (const dy of [-21, -10, 0, 10, 21]) {
+        const hit = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy);
+        if (!hit || !(hit === el || el.contains(hit))) out.push(`(${dx},${dy})`);
+      }
+    return out;
+  });
+  expect(misses, "44 × 44 밖").toEqual([]);
+}
+
+for (const width of [320, 1280]) {
+  test(`${width} 스위치 꺼짐: 아바타 카드 · 자리 없음, AVATAR_GRADE 요청 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const sent = [];
+    page.on("request", (r) => {
+      if (simulate(r)) sent.push(r.postData() ?? "");
+    });
+    // As production opens it: the name in the address, the options (empty lists) in the first HTML.
+    await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent(NAME)}`);
+    await expect(page.getByRole("region", { name: "보석", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "아바타 등급" })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: /아바타/ })).toHaveCount(0);
+    // Another edit goes out on its own: no AVATAR_GRADE beside it.
+    const asked = page.waitForRequest(simulate);
+    await chooseOption(page, page.getByRole("combobox", { name: "보석 모두 같은 레벨로" }), "10레벨");
+    await asked;
+    await expect(page.getByRole("region", { name: "바꾼 것" })).toBeVisible();
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.filter((body) => body.includes("AVATAR_GRADE"))).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test(`${width} 스위치 켜짐: 부위별 등급 · 모두 · 바꾼 것 줄 · 저장한 입력, 모르는 등급은 '다른 등급', 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await switchOn(page);
+    await watchShifts(page);
+    await load(page, NAME);
+    const card = page.getByRole("region", { name: "아바타 등급" });
+    await expect(card).toBeVisible();
+    const row = (part) => card.getByRole("listitem").filter({ hasText: part });
+    await expect(row("무기")).toContainText("없음 · 덧입기만");
+    await expect(row("머리")).toContainText("다른 등급");
+    await expect(row("상의")).toContainText("전설");
+    await expect(row("하의")).toContainText("희귀");
+    // Never a code on screen (the api's grade field is open).
+    await expect(card).not.toContainText(/MYTHIC|LEGENDARY|HERO|RARE|NONE/);
+    const top = card.getByRole("combobox", { name: "상의 아바타 등급", exact: true });
+    const head = card.getByRole("combobox", { name: "머리 아바타 등급", exact: true });
+    const all = card.getByRole("combobox", { name: "아바타 모두 같은 등급으로" });
+    await expect(head).toHaveText("다른 등급(지금)");
+    if (width === 320) for (const control of [top, head, all]) await expectTap44(control);
+    const mark = await page.evaluate(() => performance.now());
+
+    // One part: only that change, in the api's shape.
+    let asked = page.waitForRequest((r) => simulate(r) && r.postData()?.includes("AVATAR_GRADE"));
+    await chooseOption(page, top, "영웅");
+    expect((await asked).postDataJSON()).toEqual({ characterName: NAME, changes: [{ kind: "AVATAR_GRADE", part: "TOP", grade: "HERO" }] });
+    const changes = page.getByRole("region", { name: "바꾼 것" });
+    await expect(changes).toContainText("아바타 등급");
+    await expect(changes).toContainText("상의 아바타");
+    await expect(changes).toContainText("2% → 영웅 1%");
+
+    // 모두: ALL alone (never beside parts).
+    asked = page.waitForRequest((r) => simulate(r) && r.postData()?.includes('"part":"ALL"'));
+    await chooseOption(page, all, "없음");
+    expect((await asked).postDataJSON().changes).toEqual([{ kind: "AVATAR_GRADE", part: "ALL", grade: "NONE" }]);
+    await expect(top).toHaveText("없음");
+    // One part after 모두: 모두 spreads to the rows, so each row's grade is what goes out.
+    asked = page.waitForRequest((r) => simulate(r) && r.postData()?.includes('"part":"HEAD"'));
+    await chooseOption(page, head, "전설");
+    // 무기 already wears 없음 (덧입기만): no change for it.
+    expect((await asked).postDataJSON().changes).toEqual([
+      { kind: "AVATAR_GRADE", part: "HEAD", grade: "LEGENDARY" },
+      { kind: "AVATAR_GRADE", part: "TOP", grade: "NONE" },
+      { kind: "AVATAR_GRADE", part: "BOTTOM", grade: "NONE" },
+    ]);
+    await expect(changes).toContainText("머리 아바타");
+    await page.waitForTimeout(400);
+    const { quiet, moved } = await shiftsSince(page, mark);
+    expect(quiet, `흔들림 (${moved})`).toBe(0);
+    await expectNoHorizontalOverflow(page);
+
+    // Saved inputs come back for the same avatars worn.
+    await page.getByRole("button", { name: "입력 저장" }).click();
+    await expect(page.getByText(/입력을 저장했어요/)).toBeVisible();
+    await load(page, NAME);
+    await expect(card).toBeVisible();
+    await expect(head).toHaveText("다른 등급(지금)");
+    asked = page.waitForRequest((r) => simulate(r) && r.postData()?.includes('"part":"HEAD"'));
+    await page.getByRole("button", { name: "저장한 입력 불러오기" }).click();
+    // 무기 already wears 없음 (덧입기만): no change for it.
+    expect((await asked).postDataJSON().changes).toEqual([
+      { kind: "AVATAR_GRADE", part: "HEAD", grade: "LEGENDARY" },
+      { kind: "AVATAR_GRADE", part: "TOP", grade: "NONE" },
+      { kind: "AVATAR_GRADE", part: "BOTTOM", grade: "NONE" },
+    ]);
+    await expect(head).toHaveText("전설");
+  });
+}
+
+test("1280 스위치 켜짐이어도 등급을 받지 못한 캐릭터는 아바타 카드가 없다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await switchOn(page);
+  // An api before #1169 (no avatarGrades) or the 2부 guard (an empty list): nothing to edit.
+  await load(page, "전투력계산");
+  await expect(page.getByRole("region", { name: "보석", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "아바타 등급" })).toHaveCount(0);
+});
