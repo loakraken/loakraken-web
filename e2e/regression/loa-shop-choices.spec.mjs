@@ -97,6 +97,9 @@ test.describe("320 터치", () => {
     await gotoReady(page, "/tools/loa-shop");
     for (const item of ["운명의 파괴석 결정", "용암의 숨결", "빙하의 숨결"]) {
       // A page-rooted `has`: it is looked up inside each label.
+      const label = card(page, GROWTH)
+        .locator("label")
+        .filter({ has: page.getByRole("checkbox", { name: `${item} 계산에 넣기` }) });
       await label.evaluate((el) => el.scrollIntoView({ block: "center" }));
       const misses = await label.evaluate((el) => {
         const r = el.getBoundingClientRect();
