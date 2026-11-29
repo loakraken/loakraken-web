@@ -295,12 +295,15 @@ function PackageCard({
                 <th scope="row">
                   {canExclude(item) ? (
                     // The name is the box's label (the whole name is the tap area): checked = counted (backlog row 15).
+                    // Named after the line ("용암의 숨결 계산에 넣기"), so the row's own name still starts with the line.
                     <label className={styles.include}>
-                      <input type="checkbox" checked={!item.excluded} onChange={() => onToggle(index)} />
-                      <span>
-                        <span className={styles.sr}>계산에 넣기: </span>
-                        {item.name}
-                      </span>
+                      <input
+                        type="checkbox"
+                        aria-label={`${item.name} 계산에 넣기`}
+                        checked={!item.excluded}
+                        onChange={() => onToggle(index)}
+                      />
+                      <span>{item.name}</span>
                     </label>
                   ) : (
                     item.name

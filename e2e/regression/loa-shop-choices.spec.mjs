@@ -10,8 +10,8 @@ const RATE = /게임 안 크리스탈 교환소 시세\(블루 크리스탈 100�
 const GROWTH = "[3+1] 월간 운명의 성장 패키지+";
 const card = (page, name) => page.getByRole("region", { name, exact: true });
 const counts = (page, name) => card(page, name).getByRole("radiogroup", { name: `${name} 구매 횟수` });
-const row = (page, name, item) => card(page, name).getByRole("row", { name: new RegExp(`^(계산에 넣기: )?${item}`) });
-const include = (page, name, item) => card(page, name).getByRole("checkbox", { name: `계산에 넣기: ${item}` });
+const row = (page, name, item) => card(page, name).getByRole("row", { name: new RegExp(`^${item}`) });
+const include = (page, name, item) => card(page, name).getByRole("checkbox", { name: `${item} 계산에 넣기` });
 
 test.beforeEach(async ({ page }) => {
   // Inside the 한가위 sale week, as the shop smoke test (the packages are the official notices').
@@ -96,7 +96,7 @@ test.describe("320 터치", () => {
   test("구성품 넣기 칸은 이름까지 44 높이, 가운데 위아래 21px 안이 그 칸 @regression", async ({ page }) => {
     await gotoReady(page, "/tools/loa-shop");
     for (const item of ["운명의 파괴석 결정", "용암의 숨결", "빙하의 숨결"]) {
-      const label = card(page, GROWTH).locator("label").filter({ has: include(page, GROWTH, item) });
+      // A page-rooted `has`: it is looked up inside each label.
       await label.evaluate((el) => el.scrollIntoView({ block: "center" }));
       const misses = await label.evaluate((el) => {
         const r = el.getBoundingClientRect();
