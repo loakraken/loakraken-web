@@ -143,6 +143,8 @@ export interface components {
             /** @description 추천 순서(/spec-up/path) sort=KRAKEN을 이 캐릭터에 쓸 수 있는지: 스위치 spec-up.support-order.enabled가 켜졌고 크라켄 점수를 낼 수 있으면 true. 웹은 이 값으로 KRAKEN 순서 버튼을 보인다(시험 요청으로 알아보지 않음). 배포 순서 때문에 계약에서는 선택 필드 */
             supportOrderAvailable?: boolean;
             krakenScoreRole?: string | null;
+            /** @description 요청 freeCurrencies에 있던 값만 정렬해 되돌려 줌(0골드로 센 재련 재료 묶음, 문자열, 값이 늘 수 있음). 요청에 없으면 이 필드가 없다 */
+            freeCurrencies?: string[];
         };
         CandidateResponse: {
             /**
@@ -559,6 +561,8 @@ export interface operations {
                 limit?: number;
                 /** @description 작열(쿨) 보석 후보를 넣을지. 주지 않으면 KRAKEN은 빼고 다른 정렬은 넣음 */
                 includeCooldownGems?: boolean;
+                /** @description 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다 */
+                freeCurrencies?: string;
             };
             header?: never;
             path?: never;
@@ -620,6 +624,8 @@ export interface operations {
                 characterName: string;
                 /** @description 목표 전투력(0 초과, 소수 둘째 자리까지, 지금 전투력의 2배 이하) */
                 targetCombatPower: number;
+                /** @description 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다 */
+                freeCurrencies?: string;
             };
             header?: never;
             path?: never;
@@ -681,6 +687,8 @@ export interface operations {
                 characterName: string;
                 /** @description 목록과 같은 작열(쿨) 보석 포함 여부. false면 작열 후보는 404(목록 cooldownGemsIncluded가 false였다면 false로). 주지 않으면 모든 후보에서 찾음 */
                 includeCooldownGems?: boolean;
+                /** @description 목록과 같은 값을 준다. 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다 */
+                freeCurrencies?: string;
             };
             header?: never;
             path: {
@@ -750,6 +758,8 @@ export interface operations {
                 sort?: string;
                 /** @description 단계 수(1~30, 기본 30) */
                 limit?: number;
+                /** @description 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다 */
+                freeCurrencies?: string;
             };
             header?: never;
             path?: never;

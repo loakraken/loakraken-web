@@ -1232,6 +1232,14 @@ createServer(async (req, res) => {
   // moved onto the mock character's power, gem on slot 1 (extraCost as #794
   // @8bb6ee1 sends it). '스펙순서긴' repeats it to 14 steps (more than the first
   // 10 rows), '스펙순서몰림' is SPEC_UP_BUSY, '상세서포터' the role reason with no steps.
+  // 재화 가치 (api #1162): freeCurrencies as the api takes it — 1~8 known groups, once each, comma-joined. Anything else
+  // (an empty value too) is a 400, so a request the web should never send fails the test.
+  if (url.pathname.startsWith("/api/v1/characters/spec-up") && url.searchParams.has("freeCurrencies")) {
+    const FREE = ["SHARD", "LAVA_BREATH", "GLACIER_BREATH", "BOOK", "FUSION", "DESTRUCTION", "GUARDIAN", "LEAPSTONE"];
+    const asked = url.searchParams.get("freeCurrencies").split(",");
+    if (!asked.length || asked.length > 8 || new Set(asked).size !== asked.length || asked.some((v) => !FREE.includes(v)))
+      return send({ code: "INVALID_REQUEST", message: "freeCurrencies", data: null }, 400);
+  }
   if (url.pathname === "/api/v1/characters/spec-up/path") {
     counts.specUpPath = (counts.specUpPath || 0) + 1;
     const who = url.searchParams.get("characterName");
@@ -1611,6 +1619,16 @@ createServer(async (req, res) => {
     const specUp = (name) =>
       JSON.parse(readFileSync(new URL(`./spec-up-fixtures/${name}`, import.meta.url), "utf8"));
     const who = url.searchParams.get("characterName");
+    // The list's echo (api #1162): the groups asked for, in the api's order; 재화새값 also gets a group this web does not
+    // know yet (the web must ignore it).
+    const freeEchoOf = () => {
+      const FREE = ["SHARD", "LAVA_BREATH", "GLACIER_BREATH", "BOOK", "FUSION", "DESTRUCTION", "GUARDIAN", "LEAPSTONE"];
+      const raw = url.searchParams.get("freeCurrencies");
+      if (!raw) return undefined;
+      const asked = raw.split(",");
+      const echo = FREE.filter((v) => asked.includes(v));
+      return who === "재화새값" ? [...echo, "FUTURE_GROUP"] : echo;
+    };
     if (who === "스펙업꺼짐") return send(specUp("character-spec-up-disabled.json"), 404);
     if (who === "미존재") return send(specUp("character-spec-up-not-cached.json"), 404);
     // SPEC_UP_LIST_BUSY (api #1146: list builds all taken, 429 + Retry-After 1). 스펙업몰림한번: busy on the first
@@ -1685,6 +1703,7 @@ createServer(async (req, res) => {
           Object.assign(c, { deltaCombatPower: null, combatPowerPer10kGold: null, deltaPercent: null });
       if (who === "점수순서딜러" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
         Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
+      if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
       return send(kraken);
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
@@ -1818,6 +1837,7 @@ createServer(async (req, res) => {
       ok.sort((a, b) => b.deltaCombatPower - a.deltaCombatPower);
       envelope.data.candidates = [...ok, ...envelope.data.candidates.filter((c) => c.status !== "OK")];
     }
+    if (freeEchoOf()) envelope.data.freeCurrencies = freeEchoOf();
     return send(envelope);
   }
   if (url.pathname === "/api/v1/characters/combat-power/options")

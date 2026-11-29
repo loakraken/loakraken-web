@@ -6,19 +6,21 @@ export const getSpecUp = (
   sort: string | null,
   signal?: AbortSignal,
   includeCooldownGems: string | null = null,
-) => requestSpecUp(characterName, sort, process.env.LOAKRAKEN_API_ORIGIN, { signal }, includeCooldownGems);
+  freeCurrencies: string | null = null,
+) => requestSpecUp(characterName, sort, process.env.LOAKRAKEN_API_ORIGIN, { signal }, includeCooldownGems, freeCurrencies);
 
-export const getSpecUpGoal = (characterName: string, target: string | null, signal?: AbortSignal) =>
-  requestSpecUpGoal(characterName, target, process.env.LOAKRAKEN_API_ORIGIN, { signal });
+export const getSpecUpGoal = (characterName: string, target: string | null, signal?: AbortSignal, freeCurrencies: string | null = null) =>
+  requestSpecUpGoal(characterName, target, process.env.LOAKRAKEN_API_ORIGIN, { signal }, freeCurrencies);
 
-export const getSpecUpPath = (characterName: string, sort: string | null, signal?: AbortSignal) =>
-  requestSpecUpPath(characterName, sort, process.env.LOAKRAKEN_API_ORIGIN, { signal });
+export const getSpecUpPath = (characterName: string, sort: string | null, signal?: AbortSignal, freeCurrencies: string | null = null) =>
+  requestSpecUpPath(characterName, sort, process.env.LOAKRAKEN_API_ORIGIN, { signal }, freeCurrencies);
 
 export const getSpecUpDetail = (
   characterName: string,
   candidateId: string,
   signal?: AbortSignal,
   includeCooldownGems: string | null = null,
-) => requestSpecUpDetail(characterName, candidateId, process.env.LOAKRAKEN_API_ORIGIN, { signal }, includeCooldownGems);
+  freeCurrencies: string | null = null,
+) => requestSpecUpDetail(characterName, candidateId, process.env.LOAKRAKEN_API_ORIGIN, { signal }, includeCooldownGems, freeCurrencies);
 
 export { toResponse } from "../api/respond";

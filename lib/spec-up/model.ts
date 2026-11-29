@@ -5,6 +5,7 @@ import { GAME_UPDATE_COPY, isGameUpdate } from "../api/game-update";
 import type { components } from "../api/spec-up-schema";
 import type { Character } from "../character/model";
 import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
+import { freeNames, freeParam } from "./free-currencies";
 
 const isGrade = (value: unknown): value is Grade => (GRADES as readonly unknown[]).includes(value);
 
@@ -45,12 +46,38 @@ export const sortName = (sort: string) => {
 };
 export const sortCaption = sortName;
 
+/** The line for another 재화 가치 choice; the screen reader hears the chosen names in place of '고른 재료를'. */
+export const FREE_CHANGE_LINE = "고른 재료를 0골드로 세어 다시 정렬했어요";
+export const FREE_CHANGE_LEAD = "고른 재료를";
+
 /**
- * Told on the status line when another list has come (#921): the sort, or for
- * the same sort the cooldown-gem choice. Keys are "SORT:cooldown" (see the guide).
+ * The chosen names read out in that line (#2033: two choices then read differently), or null when the line is
+ * not the 재화 가치 one. Only read out: the line is one fixed 12px line, and names do not fit it at 320.
  */
-export function listChangeCopy(fromKey: string, sort: string, cooldownGemsIncluded: boolean | null | undefined): string {
-  if (fromKey.split(":")[0] === sort)
+export function listChangeNames(
+  fromKey: string,
+  sort: string,
+  cooldownGemsIncluded: boolean | null | undefined,
+  free: readonly string[] = [],
+): string | null {
+  return listChangeCopy(fromKey, sort, cooldownGemsIncluded, free) === FREE_CHANGE_LINE ? freeNames(free) || null : null;
+}
+
+/**
+ * Told on the status line when another list has come (#921): the sort, for the same sort the cooldown-gem choice,
+ * and for the same both the 재화 가치 choice (api #1162). Keys are "SORT:cooldown:free" (see the guide).
+ */
+export function listChangeCopy(
+  fromKey: string,
+  sort: string,
+  cooldownGemsIncluded: boolean | null | undefined,
+  free: readonly string[] = [],
+): string {
+  const [fromSort, fromCooldown] = fromKey.split(":");
+  const cooldownKey = sort === "KRAKEN" ? String(cooldownGemsIncluded) : "";
+  if (fromSort === sort && fromCooldown === cooldownKey)
+    return free.length ? FREE_CHANGE_LINE : "모든 재료를 시세로 세어 다시 정렬했어요";
+  if (fromSort === sort)
     return cooldownGemsIncluded ? "작열 보석을 넣어 다시 정렬했어요" : "작열 보석을 빼고 다시 정렬했어요";
   return `${sortName(sort)}으로 정렬했어요`;
 }
@@ -65,7 +92,9 @@ export const specUpQuery = (
   fetchedAt: string | null | undefined,
   sort: Sort,
   includeCooldownGems: boolean | null = null,
-) => ["spec-up", name, fetchedAt ?? null, sort, includeCooldownGems] as const;
+  // 재화 가치 (api #1162): another choice is another list, never a stale one from the last choice.
+  free: readonly string[] = [],
+) => ["spec-up", name, fetchedAt ?? null, sort, includeCooldownGems, freeParam(free)] as const;
 
 /**
  * Kinds the screen names. A kind the web does not know yet (the api adds kinds ahead of the web, PM 총괄 11-15)

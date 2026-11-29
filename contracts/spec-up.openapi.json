@@ -56,6 +56,16 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
+            }
           }
         ],
         "responses": {
@@ -141,6 +151,16 @@
             "schema": {
               "type": "number",
               "exclusiveMinimum": 0
+            }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
             }
           }
         ],
@@ -240,6 +260,16 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "목록과 같은 값을 준다. 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
+            }
           }
         ],
         "responses": {
@@ -337,6 +367,16 @@
               "format": "int32",
               "maximum": 30,
               "minimum": 1
+            }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
             }
           }
         ],
@@ -559,6 +599,13 @@
                 "type": "null"
               }
             ]
+          },
+          "freeCurrencies": {
+            "type": "array",
+            "description": "요청 freeCurrencies에 있던 값만 정렬해 되돌려 줌(0골드로 센 재련 재료 묶음, 문자열, 값이 늘 수 있음). 요청에 없으면 이 필드가 없다",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
