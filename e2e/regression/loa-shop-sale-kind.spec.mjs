@@ -9,7 +9,8 @@ const kinds = (page) => page.getByRole("radiogroup", { name: "판매 방식" });
 const kind = (page, name) => kinds(page).getByRole("radio", { name, exact: true });
 const list = (page) => page.getByRole("region", { name: "판매 중인 패키지" });
 const unconfirmed = (page) => page.getByRole("region", { name: "판매하는지 확인하지 못한 패키지" });
-const pastSummary = (page) => list(page).locator("details > summary");
+// The folded past group's summary (the page's '자세히' note is a details too).
+const pastSummary = (page) => list(page).locator("summary", { hasText: /^지난 상품 \d+개$/ });
 const boxOf = (locator) =>
   locator.evaluate((el) => {
     const r = el.getBoundingClientRect();
