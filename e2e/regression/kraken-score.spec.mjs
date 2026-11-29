@@ -139,3 +139,23 @@ for (const width of [1280, 360])
       await page.keyboard.press("Escape");
     }
   });
+// 2부 guard (api #1127): '업데이트로 계산 안 함' where the score goes, PM 총괄's sentence behind ⓘ (11-29). Never
+// '준비 중' (reads as 'soon'), never a line asking for a refresh, never a 0 or an empty bar; its line keeps its box.
+for (const width of [320, 1280])
+  test(`@크라켄점수 ${width} 2부 막기: 업데이트로 계산 안 함, 갱신하라는 말 없음, 잘림·흔들림 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, characterPath("효율업데이트가드"));
+    const box = item(page);
+    await expect(box).toContainText("업데이트로 계산 안 함");
+    await expect(box).not.toContainText(/준비 중|갱신|\d점/);
+    await expect(box.locator("span[aria-hidden]")).toHaveCount(0);
+    expect(await cutParts(box), "잘린 줄").toEqual([]);
+    await page.waitForTimeout(800);
+    expect((await shiftsSince(page)).all, "첫 로드 흔들림").toBe(0);
+    await box.getByRole("button", { name: "크라켄 점수 안내" }).click();
+    const help = page.getByRole("dialog");
+    await expect(help).toContainText("게임 업데이트로 계산 방식이 바뀌어 지금은 계산하지 않아요. 새 방식이 확인되면 다시 보여 드려요.");
+    await expect(help).not.toContainText("갱신");
+    await page.keyboard.press("Escape");
+  });
