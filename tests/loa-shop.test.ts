@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { breakEvenRate, SHOP_DATA, UNTRADEABLE, checkShopData, filterBySaleKind, lineGold, marketNames, onSale, packageValue, parseRate, purchasePlan, saleKindLabel, saleKindOf, saleResultCopy, shopEmptyCopy, splitBySale, staleShopData, type SaleKind, type ShopData } from "../lib/tools/loa-shop";
+import { breakEvenRate, SHOP_DATA, UNTRADEABLE, checkShopData, filterBySaleKind, formatExclusions, formatPurchases, lineGold, marketNames, onSale, packageValue, parseRate, purchaseChoices, purchaseLabel, purchasePlan, readExclusions, readPurchases, toggleExcluded, saleKindLabel, saleKindOf, saleResultCopy, shopEmptyCopy, splitBySale, staleShopData, type SaleKind, type ShopData } from "../lib/tools/loa-shop";
 import { goldText, signedGold } from "../lib/tools/format";
 
 const pkg = (id: string) => SHOP_DATA.packages.find((p) => p.id === id)!;
@@ -34,6 +34,144 @@ test("the 3+1 package reproduces the calc verification sample (L45, 2026-10-12)"
   );
   assert.equal(Math.round(value.gold), 1963880);
   assert.equal(Math.round(value.gain!), 98827);
+});
+
+// Backlog row 15 (PR2): the purchase count and the lines the player leaves out. With neither chosen, every figure is
+// the one above (the calc verification sample); the samples below go to 계산 검증 with this PR.
+const growthPrices: Record<string, number> = {
+  "운명의 파괴석 결정": 8.8,
+  "운명의 수호석 결정": 1.97,
+  "상급 아비도스 융화 재료": 271,
+  "용암의 숨결": 508,
+  "빙하의 숨결": 455,
+};
+const growthPrice = (n: string) => growthPrices[n] ?? null;
+
+test("maxPurchases is the notice's limit as a number (the words are never parsed; this only checks they agree)", () => {
+  for (const p of SHOP_DATA.packages) assert.ok(p.limit.includes(`${p.maxPurchases}회`), `${p.id}: ${p.maxPurchases} in '${p.limit}'`);
+  assert.deepEqual(
+    SHOP_DATA.packages.map((p) => [p.id, p.maxPurchases]),
+    [
+      ["monthly-growth-plus", 3],
+      ["item-level-1700", 1],
+      ["region-clear-kadarum", 1],
+      ["hangawi-battle", 5],
+      ["hangawi-life", 3],
+      ["hangawi-card", 1],
+      ["hangawi-peon", 3],
+    ],
+  );
+  const broken = structuredClone(SHOP_DATA) as ShopData;
+  broken.packages[0].maxPurchases = 2; // the 3+1 bonus could not be bought
+  broken.packages[1].maxPurchases = 0;
+  const problems = checkShopData(broken);
+  assert.ok(problems.some((p) => p.includes("monthly-growth-plus: bonus beyond maxPurchases")));
+  assert.ok(problems.some((p) => p.includes("item-level-1700: bad maxPurchases")));
+});
+
+test("purchase count: sets = n + ⌊n / every⌋, price = n × the price, held to 1..maxPurchases", () => {
+  const growth = pkg("monthly-growth-plus");
+  assert.deepEqual(purchaseChoices(growth), [1, 2, 3]);
+  assert.deepEqual([1, 2, 3].map((n) => purchaseLabel(growth, n)), ["1회", "2회", "3+1"]);
+  assert.deepEqual(purchasePlan(growth, 1), { purchases: 1, sets: 1, priceRoyal: 33000 });
+  assert.deepEqual(purchasePlan(growth, 2), { purchases: 2, sets: 2, priceRoyal: 66000 });
+  assert.deepEqual(purchasePlan(growth, 3), { purchases: 3, sets: 4, priceRoyal: 99000 });
+  // The default is the full bonus round, as before; out of range is held to the range, a non-integer is the default.
+  assert.deepEqual(purchasePlan(growth), purchasePlan(growth, 3));
+  assert.deepEqual(purchasePlan(growth, 9), purchasePlan(growth, 3));
+  assert.deepEqual(purchasePlan(growth, 0), purchasePlan(growth, 1));
+  assert.deepEqual(purchasePlan(growth, 1.5), purchasePlan(growth, 3));
+  const battle = pkg("hangawi-battle");
+  assert.deepEqual(purchaseChoices(battle), [1, 2, 3, 4, 5]);
+  assert.equal(purchaseLabel(battle, 5), "5회");
+  assert.deepEqual(purchasePlan(battle), { purchases: 1, sets: 1, priceRoyal: 3300 });
+  assert.deepEqual(purchasePlan(battle, 5), { purchases: 5, sets: 5, priceRoyal: 16500 });
+  assert.deepEqual(purchaseChoices(pkg("item-level-1700")), [1]);
+});
+
+test("the 3+1 sample by purchase count (계산 검증): one set 490,970G, the bonus round is the better buy", () => {
+  const growth = pkg("monthly-growth-plus");
+  const at = (purchases: number) => packageValue(growth, growthPrice, 27300, undefined, { purchases });
+  // Per set: 132,000 + 88,650 + 135,500 + 71,120 + 63,700 = 490,970G.
+  assert.deepEqual([1, 2, 3].map((n) => at(n).gold), [490970, 981940, 1963880]);
+  assert.deepEqual([1, 2, 3].map((n) => Math.round(at(n).gain!)), [16457, 32913, 98827]);
+  // Break-even rate: the same for 1 and 2 (no bonus yet), higher with the bonus set.
+  const rate = (purchases: number) => breakEvenRate(growth, growthPrice, undefined, { purchases });
+  assert.deepEqual([1, 2, 3].map(rate), [
+    { kind: "rate", rate: 40914 },
+    { kind: "rate", rate: 40914 },
+    { kind: "rate", rate: 54552 },
+  ]);
+  // No bonus: n purchases are n sets at n × the price.
+  const battle = (purchases: number) => packageValue(pkg("hangawi-battle"), () => 100, 27300, undefined, { purchases });
+  assert.deepEqual([1, 2, 5].map((n) => [battle(n).sets, battle(n).priceRoyal, battle(n).gold]), [
+    [1, 3300, 35000],
+    [2, 6600, 70000],
+    [5, 16500, 175000],
+  ]);
+});
+
+test("a line the player leaves out (계산 검증): out of the gold and the crystals, never blocks the gain", () => {
+  const growth = pkg("monthly-growth-plus");
+  const value = packageValue(growth, growthPrice, 27300, undefined, { excluded: [0] });
+  assert.deepEqual(value.items.map((i) => i.excluded), [true, false, false, false, false]);
+  assert.equal(value.items[0].gold, null);
+  assert.equal(value.gold, 1963880 - 528000);
+  assert.equal(Math.round(value.gain!), 45640);
+  assert.deepEqual(breakEvenRate(growth, growthPrice, undefined, { excluded: [0] }), { kind: "rate", rate: 39885 });
+  // With a count too: one purchase, 파괴석 and 빙하 out.
+  const both = packageValue(growth, growthPrice, 27300, undefined, { purchases: 1, excluded: [0, 4] });
+  assert.equal(both.gold, 295270);
+  assert.equal(Math.round(both.gain!), -3257);
+  assert.deepEqual(breakEvenRate(growth, growthPrice, undefined, { purchases: 1, excluded: [0, 4] }), { kind: "rate", rate: 24605 });
+  // An unpriced line left out no longer blocks the gain.
+  const noLava = (n: string) => (n === "용암의 숨결" ? null : growthPrice(n));
+  assert.equal(packageValue(growth, noLava, 27300).gain, null);
+  const lavaOut = packageValue(growth, noLava, 27300, undefined, { excluded: [3] });
+  assert.deepEqual(lavaOut.unknown, []);
+  assert.equal(Math.round(lavaOut.gain!), 70170);
+  // 계산 검증 11-29 confirmed every sample here independently, and gave this break-even and the one above.
+  assert.deepEqual(breakEvenRate(growth, noLava, undefined, { excluded: [3] }), { kind: "rate", rate: 46650 });
+  // Everything left out: nothing to value, no gain and no break-even (never a loss of the whole price).
+  const none = packageValue(growth, growthPrice, 27300, undefined, { excluded: [0, 1, 2, 3, 4] });
+  assert.equal(none.nothingLeft, true);
+  assert.equal(none.gain, null);
+  assert.equal(breakEvenRate(growth, growthPrice, undefined, { excluded: [0, 1, 2, 3, 4] }), null);
+  // A crystal line left out: out of the crystals too.
+  const crystal = packageValue(pkg("item-level-1700"), () => null, 27300, undefined, { excluded: [0] });
+  assert.equal(crystal.crystals, 0);
+  assert.equal(crystal.nothingLeft, true);
+  // An untradeable line stays '거래 불가' even when the address asks to leave it out (#2039 P2-1): same gold either way.
+  const life = pkg("hangawi-life");
+  const untradeable = (n: string) => (n === "고급 생명의 기운 회복물약" ? UNTRADEABLE : 50);
+  const asked = packageValue(life, untradeable, 27300, undefined, { excluded: [0] });
+  assert.deepEqual(asked.items.map((i) => [i.untradeable, i.excluded]), [[true, false], [false, false]]);
+  assert.deepEqual([asked.excluded.length, asked.untradeable.length, asked.nothingLeft], [0, 1, false]);
+  assert.equal(asked.gold, packageValue(life, untradeable, 27300).gold);
+  // 페온 cannot be left out (it is always out); an unknown line number is ignored.
+  const peon = packageValue(pkg("hangawi-peon"), () => null, 27300, undefined, { excluded: [0, 7] });
+  assert.deepEqual([peon.excluded.length, peon.onlyPheon], [0, true]);
+});
+
+test("the address forms of the choices: canonical order, the defaults and anything unknown left out", () => {
+  assert.deepEqual(readPurchases("hangawi-battle:5,monthly-growth-plus:1"), { "monthly-growth-plus": 1, "hangawi-battle": 5 });
+  assert.equal(formatPurchases(readPurchases("hangawi-battle:5,monthly-growth-plus:1")), "monthly-growth-plus:1,hangawi-battle:5");
+  // The default count, out of range, not a number, an unknown package, a repeat (first wins): left out.
+  assert.deepEqual(readPurchases("monthly-growth-plus:3,hangawi-battle:6,hangawi-life:x,nowhere:2,hangawi-life:2,hangawi-life:3"), {
+    "hangawi-life": 2,
+  });
+  assert.deepEqual(readPurchases(""), {});
+  assert.deepEqual(readPurchases(null), {});
+  assert.deepEqual(readExclusions("monthly-growth-plus:4_0_4,item-level-1700:0"), {
+    "monthly-growth-plus": [0, 4],
+    "item-level-1700": [0],
+  });
+  assert.equal(formatExclusions(readExclusions("item-level-1700:0,monthly-growth-plus:4_0")), "monthly-growth-plus:0_4,item-level-1700:0");
+  // A line past the end, 페온, junk, an empty list: left out.
+  assert.deepEqual(readExclusions("monthly-growth-plus:9_a,hangawi-peon:0,hangawi-battle:"), {});
+  assert.deepEqual(toggleExcluded([0, 4], 4), [0]);
+  assert.deepEqual(toggleExcluded([4], 1), [1, 4]);
+  assert.deepEqual(toggleExcluded(undefined, 2), [2]);
 });
 
 test("no exchange rate or an unpriced content: shown side by side, never a gain", () => {

@@ -100,7 +100,7 @@ export interface components {
         /** @description 바꾼 항목 하나. kind마다 쓰는 필드가 다르다 */
         ChangeRequest: {
             /** @enum {string} */
-            kind: "GEM_LEVEL_ALL" | "GEM_LEVEL" | "EQUIPMENT_REFINE" | "EQUIPMENT_ADVANCED_REFINE" | "EQUIPMENT_QUALITY" | "POLISH" | "BRACELET_EFFECT" | "ENGRAVING_LEVEL" | "STONE_ENGRAVING" | "ARK_PASSIVE_POINT" | "ARK_GRID_CORE" | "ARM_GUARD" | "ARK_GRID_GEM";
+            kind: "GEM_LEVEL_ALL" | "GEM_LEVEL" | "EQUIPMENT_REFINE" | "EQUIPMENT_ADVANCED_REFINE" | "EQUIPMENT_QUALITY" | "POLISH" | "BRACELET_EFFECT" | "ENGRAVING_LEVEL" | "STONE_ENGRAVING" | "ARK_PASSIVE_POINT" | "ARK_GRID_CORE" | "ARM_GUARD" | "ARK_GRID_GEM" | "AVATAR_GRADE";
             /**
              * Format: int32
              * @description 보석 slot(GEM_LEVEL, 0~10). 보석이 없는 빈 칸이면 그 칸에 4티어 보석을 새로 끼우는 변화로 계산한다(before = 0)
@@ -133,7 +133,7 @@ export interface components {
             quality?: number;
             /** @description 연마 옵션 이름(POLISH, options의 polishValues.options[].option). 같은 부위에 같은 이름의 %·고정값이 둘 다 있으면(귀걸이 공격력·무기 공격력) % 쪽은 끝에 " %"를 붙인다(예: "공격력 %"). "NONE"은 점수 옵션이 없는 줄(전투력 몫 0, grade 없음): 스펙업 추천 순서의 연마 단계가 사는 장신구에서 빠지는 줄(지금 고정값 줄)을 나타낸다. */
             option?: string;
-            /** @description LOW·MID·HIGH(POLISH·BRACELET_EFFECT, POLISH option NONE이면 없음), 코어 등급(ARK_GRID_CORE) */
+            /** @description LOW·MID·HIGH(POLISH·BRACELET_EFFECT, POLISH option NONE이면 없음), 코어 등급(ARK_GRID_CORE), 아바타 등급(AVATAR_GRADE: LEGENDARY·HERO·NONE, NONE은 아바타 벗기 0%. options의 avatarTargetGrades가 받는 값) */
             grade?: string;
             /** @description 팔찌 효과·각인·스톤 각인 이름 */
             name?: string;
@@ -173,6 +173,8 @@ export interface components {
             willEfficiency?: number;
             /** @description 새 젬 옵션 두 줄(ARK_GRID_GEM): 그 종류의 옵션 4종 중 서로 다른 둘, 레벨 1~5 */
             effects?: components["schemas"]["GemOptionRequest"][];
+            /** @description 아바타 부위(AVATAR_GRADE에만, 필수): WEAPON·HEAD·TOP·BOTTOM·ALL(네 부위 모두). 지금 %는 적용 중인 아바타의 공식 툴팁 주스탯 %(덧입기 아바타는 0)이고, 한벌 아바타를 입었으면 TOP·BOTTOM은 상의·하의를 함께 바꾼다. 같은 part 두 번, ALL과 다른 부위를 함께 쓰면 400. 전설 한벌 목표·읽지 못한 %·스위치 꺼짐은 UNSUPPORTED */
+            part?: string;
         };
         /** @description 젬 옵션 한 줄(ARK_GRID_GEM) */
         GemOptionRequest: {
@@ -287,6 +289,10 @@ export interface components {
             /** @description 팔찌 효과 교체에 쓰는 옵션 계열. name을 BRACELET_EFFECT의 name으로, grades는 LOW·MID·HIGH별 공식 문구. 줄을 빼려면 name "없음" */
             braceletOptions: components["schemas"]["BraceletOptionResponse"][];
             notes: string[];
+            /** @description AVATAR_GRADE의 part로 쓰는 아바타 부위(WEAPON·HEAD·TOP·BOTTOM·ALL). 아바타 등급 편집이 꺼져 있으면 빈 목록. 배포 순서 때문에 계약에서는 선택 필드 */
+            avatarParts?: string[];
+            /** @description AVATAR_GRADE의 grade로 계산하는 목표 등급(지금 LEGENDARY·HERO·NONE, 값이 늘 수 있음). 꺼져 있으면 빈 목록. 배포 순서 때문에 계약에서는 선택 필드 */
+            avatarTargetGrades?: string[];
         };
         PolishValuesResponse: {
             /** @description 수치 표 버전 */
@@ -383,7 +389,7 @@ export interface components {
              * @enum {string}
              */
             grade: "HERO" | "RARE";
-            /** @description 정책(생략하면 네 가지 모두). 같은 값을 두 번 쓰면 400 */
+            /** @description 정책(생략하면 네 가지 모두). 같은 값을 두 번 쓰거나 빈 값(null)이 있으면 400 */
             policies?: ("ALL" | "A_OR_B" | "A" | "A_AND_B")[];
             /** @description 초기화 끔·켬(생략하면 둘 다). 켬(true)은 prices.resetTicketGold가 있을 때만 계산(없으면 그 줄은 빠짐) */
             reset?: boolean[];
