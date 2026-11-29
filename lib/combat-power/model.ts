@@ -147,7 +147,83 @@ export const KIND_LABEL: Record<string, string> = {
   ARK_GRID_CORE: "아크 그리드",
   ARK_GRID_GEM: "아크 그리드 젬",
   ARM_GUARD: "팔 보호구",
+  AVATAR_GRADE: "아바타 등급",
 };
+
+/**
+ * 아바타 등급 (api #1169, its switch combat-power-sim.avatar-grade.enabled): a part, or ALL, set to a target grade.
+ * The parts and the target grades are the options' avatarParts / avatarTargetGrades (empty while the switch is off,
+ * and then nothing shows and nothing is sent). TOP on a one-piece avatar changes 상의 and 하의 together (the api's
+ * rule), so that row stands for both.
+ */
+export const AVATAR_ALL = "ALL";
+export const AVATAR_PARTS: readonly string[] = ["WEAPON", "HEAD", "TOP", "BOTTOM", AVATAR_ALL];
+/** The part names as the game's avatar slots read (무기 아바타 …). */
+export const AVATAR_PART_LABEL: Readonly<Record<string, string>> = { WEAPON: "무기", HEAD: "머리", TOP: "상의", BOTTOM: "하의" };
+/** The game's own grade names; UNKNOWN is the api's 'could not read the tooltip %'. */
+export const AVATAR_GRADE_LABEL: Readonly<Record<string, string>> = {
+  LEGENDARY: "전설",
+  HERO: "영웅",
+  RARE: "희귀",
+  NONE: "없음",
+  UNKNOWN: "읽지 못함",
+};
+/** A grade in words; one this screen does not know yet (the api's field is open) reads neutrally, never the code. */
+export const avatarGradeName = (grade: string) =>
+  Object.hasOwn(AVATAR_GRADE_LABEL, grade) ? AVATAR_GRADE_LABEL[grade] : "다른 등급";
+export const avatarPartName = (part: string) =>
+  Object.hasOwn(AVATAR_PART_LABEL, part) ? AVATAR_PART_LABEL[part] : "다른 부위";
+/** A grade code as the api names one (api #1169: grade ≤ 10; the worn grade is an open string). */
+export const isAvatarGradeCode = (grade: unknown): grade is string => typeof grade === "string" && /^[A-Z]{1,10}$/.test(grade);
+/**
+ * The grades AVATAR_GRADE takes (api #1169: LEGENDARY · HERO · NONE; RARE and anything else is its 400). The proxy
+ * refuses the rest itself (PM-프론트 #2037 P3); the screen offers only the options' avatarTargetGrades.
+ */
+export const AVATAR_TARGET_GRADES: readonly string[] = ["LEGENDARY", "HERO", "NONE"];
+
+export type AvatarRow = { part: string; grade: string; overlay: boolean; onePiece: boolean };
+/**
+ * The avatar card's state: only when the options offer parts and target grades and the character has rows.
+ * `locked`: a part the api could not read (UNKNOWN; api #1169's final rule: then it refuses every avatar edit for this
+ * character), so the card shows the grades as text with AVATAR_LOCKED_NOTE and nothing is sent (PM-프론트 #2037 P2).
+ */
+export type CurrentAvatar = { rows: AvatarRow[]; parts: string[]; grades: string[]; locked: boolean };
+export const AVATAR_UNKNOWN = "UNKNOWN";
+/** Why a locked card cannot change (plain words; the rows say which part reads '읽지 못함'). */
+export const AVATAR_LOCKED_NOTE = "아바타 효과를 읽지 못한 부위가 있어 이 캐릭터는 아바타 등급을 바꿔 볼 수 없어요.";
+
+/**
+ * The rows the card shows and edits: the parts the options offer, in the api's order, and on a one-piece avatar only
+ * TOP (it changes 하의 too). null while the options or the character have none (switch off): nothing to show.
+ */
+export function currentAvatar(
+  grades: readonly AvatarRow[] | null | undefined,
+  options: { avatarParts?: readonly string[] | null; avatarTargetGrades?: readonly string[] | null } | null | undefined,
+): CurrentAvatar | null {
+  const parts = (options?.avatarParts ?? []).filter((part) => AVATAR_PARTS.includes(part));
+  const targets = (options?.avatarTargetGrades ?? []).filter(isAvatarGradeCode);
+  const onePiece = (grades ?? []).some((row) => row.part === "TOP" && row.onePiece);
+  const rows = (grades ?? []).filter(
+    (row) => parts.includes(row.part) && row.part !== AVATAR_ALL && !(onePiece && row.part === "BOTTOM"),
+  );
+  // Any part unread (a hidden BOTTOM row included): the api takes no avatar edit for this character.
+  const locked = (grades ?? []).some((row) => row.grade === AVATAR_UNKNOWN);
+  return rows.length && targets.length ? { rows, parts, grades: targets, locked } : null;
+}
+
+/** The grade a row shows while editing: its own edit, then 전체, then the grade worn. */
+export const avatarGradeOf = (edits: Edits, row: { part: string; grade: string }) =>
+  edits.avatar[row.part] ?? edits.avatar[AVATAR_ALL] ?? row.grade;
+
+/**
+ * One part set while 전체 is set: 전체 spreads to the other rows first (the request takes ALL or parts, never both),
+ * so what each row shows stays what is sent.
+ */
+export function setAvatarGrade(edits: Edits, rows: readonly { part: string }[], part: string, grade: string): Edits {
+  const all = edits.avatar[AVATAR_ALL];
+  const spread = all == null ? { ...edits.avatar } : Object.fromEntries(rows.map((row) => [row.part, all]));
+  return { ...edits, avatar: { ...spread, [part]: grade } };
+}
 /** A change's kind in Korean; a kind this screen does not know yet is '기타 항목', never the code (web #1979). */
 export const kindName = (kind: string) => (Object.hasOwn(KIND_LABEL, kind) ? KIND_LABEL[kind] : "기타 항목");
 
@@ -181,6 +257,8 @@ export type Edits = {
   arkGem: Record<string, GemEdit>;
   /** 팔 보호구(완갑) step and grade (backend #342). */
   armGuard: { level?: number; grade?: string };
+  /** 아바타 등급 per part, or ALL (api #1169): the target grade code. */
+  avatar: Record<string, string>;
 };
 export const NO_EDITS: Edits = {
   gemAll: null,
@@ -199,6 +277,7 @@ export const NO_EDITS: Edits = {
   core: {},
   arkGem: {},
   armGuard: {},
+  avatar: {},
 };
 
 /** The POLISH option of a line with no scoring option (0 combat power, no grade; api #951). */
@@ -257,6 +336,8 @@ export type Current = {
   armGuard?: { level: number; grade: string } | null;
   /** Armour 재련 · 상급 재련 open on this screen (ARMOR_CP_SIM). Unset: as before, the weapon's refine only. */
   armor?: boolean;
+  /** 아바타 등급 (api #1169; currentAvatar): null or unset while the options offer none (switch off). */
+  avatar?: CurrentAvatar | null;
 };
 
 /**
@@ -506,6 +587,23 @@ export function toChanges(edits: Edits, current: Current, range?: RefineRange): 
     const grade = edits.armGuard.grade ?? guard.grade;
     if (level !== guard.level || grade !== guard.grade) changes.push({ kind: "ARM_GUARD", level, grade });
   }
+  // 아바타 등급 (api #1169): only parts and grades the options offer (none while the switch is off, so nothing goes
+  // out), only real differences, and ALL or parts, never both (the api's 400).
+  const avatar = current.avatar;
+  // A locked card (a part unread) sends nothing: the api would refuse every avatar edit for this character.
+  if (avatar && !avatar.locked) {
+    const offered = (part: string, grade: string) => avatar.parts.includes(part) && avatar.grades.includes(grade);
+    const all = edits.avatar[AVATAR_ALL];
+    if (all != null) {
+      if (offered(AVATAR_ALL, all) && avatar.rows.some((row) => row.grade !== all))
+        changes.push({ kind: "AVATAR_GRADE", part: AVATAR_ALL, grade: all });
+    } else
+      for (const row of avatar.rows) {
+        const grade = edits.avatar[row.part];
+        if (grade != null && grade !== row.grade && offered(row.part, grade))
+          changes.push({ kind: "AVATAR_GRADE", part: row.part, grade });
+      }
+  }
   return changes.slice(0, MAX_CHANGES);
 }
 
@@ -635,10 +733,28 @@ export function parseSimulateRequest(
     return null;
   if (!Array.isArray(changes) || changes.length > MAX_CHANGES) return null;
   const clean: Change[] = [];
+  const avatarParts = new Set<string>();
   for (const raw of changes) {
     if (!raw || typeof raw !== "object") return null;
     const change = raw as Record<string, unknown>;
     if (typeof change.kind !== "string" || !KINDS.has(change.kind)) return null;
+    // 아바타 등급 (api #1169): exactly part and grade, a part the request names, a grade this kind takes; a part twice,
+    // or ALL beside other parts, is the api's 400, refused here first.
+    if (change.kind === "AVATAR_GRADE") {
+      const { part, grade } = change;
+      if (
+        !only(change, ["part", "grade"]) ||
+        typeof part !== "string" ||
+        !AVATAR_PARTS.includes(part) ||
+        typeof grade !== "string" ||
+        !AVATAR_TARGET_GRADES.includes(grade)
+      )
+        return null;
+      if (avatarParts.has(part) || (avatarParts.size > 0 && (part === AVATAR_ALL || avatarParts.has(AVATAR_ALL)))) return null;
+      avatarParts.add(part);
+      clean.push({ kind: "AVATAR_GRADE", part, grade });
+      continue;
+    }
     if (change.kind === "ARK_GRID_GEM") {
       const fields = gemFields(change, gem);
       if (!fields) return null;

@@ -1,7 +1,7 @@
 // Simulator input history and saved inputs (PM-프론트 10-11 16:37 ②·L6).
 // Pure: the screen keeps the state in a reducer and the browser storage
 // behind try/catch. Nothing here is sent to the server.
-import { KARMA_MAX, KARMA_TREE, NO_EDITS, arkPassiveMax, type Edits } from "./model";
+import { AVATAR_ALL, AVATAR_PARTS, KARMA_MAX, KARMA_TREE, NO_EDITS, arkPassiveMax, isAvatarGradeCode, type Edits } from "./model";
 import { gemKey, gemText, type GemEdit } from "./ark-gems";
 
 /** How many steps 이전 can go back. */
@@ -84,6 +84,17 @@ export type Identity = {
   cores: { slotIndex: number; name: string }[];
   /** The gems worn (ARK_GEM_SIM on): a saved swap is aimed at its core and the gem it replaces. */
   arkGems?: { slotIndex: number; index: number; core: string; edit: GemEdit }[];
+  /**
+   * 아바타 등급 (api #1169, the switch on): the rows (a saved grade is aimed at the part as it was worn) and what the
+   * options offer now (a saved part or grade they no longer offer is not restored).
+   */
+  avatar?: {
+    rows: { part: string; grade: string; onePiece: boolean }[];
+    parts: readonly string[];
+    grades: readonly string[];
+    /** A part unread (UNKNOWN): no avatar edit is restored for this character (PM-프론트 #2037 P2). */
+    locked?: boolean;
+  } | null;
 };
 
 /** Every key an edit can use, mapped to what it names on this character. */
@@ -109,6 +120,17 @@ export function targetsOf(identity: Identity): Required<Targets> {
     core: Object.fromEntries(identity.cores.map((c) => [String(c.slotIndex), c.name])),
     // A gem swap (api #1079) is aimed at its core and the gem worn there: a re-rolled gem is another target.
     arkGem: Object.fromEntries((identity.arkGems ?? []).map((g) => [gemKey(g), `${g.core}|${gemText(g.edit)}`])),
+    // 아바타 등급 (api #1169): each part at the grade worn (and one-piece or not); 전체 at every part's.
+    avatar: avatarTargets(identity.avatar?.rows ?? []),
+  };
+}
+
+function avatarTargets(rows: readonly { part: string; grade: string; onePiece: boolean }[]): Record<string, string> {
+  if (!rows.length) return {};
+  const at = (row: (typeof rows)[number]) => `${row.grade}${row.onePiece ? "|한벌" : ""}`;
+  return {
+    ...Object.fromEntries(rows.map((row) => [row.part, at(row)])),
+    [AVATAR_ALL]: rows.map((row) => `${row.part}:${at(row)}`).join(","),
   };
 }
 
@@ -128,6 +150,7 @@ const GROUPS = [
   "core",
   "arkGem",
   "armGuard",
+  "avatar",
 ] as const;
 
 /**
@@ -139,13 +162,18 @@ const GROUPS = [
 export function applySaved(saved: Saved, identity: Identity): { edits: Edits; skipped: number } | { legacy: true } {
   if (!saved.targets) return { legacy: true };
   const now = targetsOf(identity);
+  // 아바타 등급: only a part and a grade the options offer now (PM-프론트 #2037 P3: a grade shown in its row but
+  // never sent would say something the result does not).
+  const offered = (group: (typeof GROUPS)[number], key: string, value: unknown) =>
+    group !== "avatar" ||
+    (!!identity.avatar && !identity.avatar.locked && identity.avatar.parts.includes(key) && identity.avatar.grades.includes(value as string));
   let skipped = 0;
   const edits: Edits = { ...saved.edits };
   for (const group of GROUPS) {
     const kept: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(saved.edits[group])) {
       const was = saved.targets[group]?.[key];
-      if (was !== undefined && was === now[group][key]) kept[key] = value;
+      if (was !== undefined && was === now[group][key] && offered(group, key, value)) kept[key] = value;
       else skipped++;
     }
     (edits as Record<string, unknown>)[group] = kept;
@@ -242,6 +270,9 @@ export function parseSaved(text: string | null): Saved | null {
           ...(typeof source.armGuard.grade === "string" && { grade: source.armGuard.grade }),
         }
       : {},
+    // An older save has none; only a part the request names and a grade code (api #1169). 전체 with parts beside
+    // it keeps 전체 alone, as the screen never saves both.
+    avatar: avatarEdits(source.avatar),
   };
   let targets: Targets | undefined;
   if (isRecord(raw.targets)) {
@@ -255,6 +286,14 @@ export function parseSaved(text: string | null): Saved | null {
     }
   }
   return { edits, savedAt: raw.savedAt, targets };
+}
+
+function avatarEdits(value: unknown): Edits["avatar"] {
+  if (!isRecord(value)) return {};
+  const kept = Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, string] => AVATAR_PARTS.includes(entry[0]) && isAvatarGradeCode(entry[1])),
+  );
+  return AVATAR_ALL in kept ? { [AVATAR_ALL]: kept[AVATAR_ALL] } : kept;
 }
 
 /** Saves the edits with what each one is aimed at on this character now. */

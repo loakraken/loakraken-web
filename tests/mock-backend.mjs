@@ -181,6 +181,38 @@ const GEM_SWAP = "전투력젬바꿈";
 const GUARDED = "업데이트가드";
 const GUARD_CODE = "GAME_UPDATE_UNSUPPORTED";
 const GUARD_TEXT = "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요";
+// 아바타 등급 (api #1169, switch combat-power-sim.avatar-grade.enabled): the api answers avatarGrades for every character
+// once its switch is on; here only '아바타등급' has rows (everyone else: no field, as an api before #1169). The options'
+// avatarParts / avatarTargetGrades stay empty here (switch off): the switch-on specs add them on the options answer.
+// Rows: 무기 덧입기만 (NONE, overlay), 머리 a grade the web does not know yet, 상의 전설, 하의 희귀 (not a target).
+const AVATAR_NAME = "아바타등급";
+const AVATAR_ROWS = [
+  { part: "WEAPON", grade: "NONE", overlay: true, onePiece: false },
+  { part: "HEAD", grade: "MYTHIC", overlay: false, onePiece: false },
+  { part: "TOP", grade: "LEGENDARY", overlay: false, onePiece: false },
+  { part: "BOTTOM", grade: "RARE", overlay: false, onePiece: false },
+];
+// '아바타한벌': a one-piece 영웅 avatar (상의 · 하의 together). TOP changes both (one row, target '한벌 아바타(상의·하의)');
+// a 전설 one-piece target is the api's UNSUPPORTED (MODEL_UNCONFIRMED) with its sentence.
+const AVATAR_ONE_PIECE = "아바타한벌";
+const AVATAR_ONE_PIECE_ROWS = [
+  { part: "WEAPON", grade: "HERO", overlay: false, onePiece: false },
+  { part: "HEAD", grade: "HERO", overlay: false, onePiece: false },
+  { part: "TOP", grade: "HERO", overlay: false, onePiece: true },
+  { part: "BOTTOM", grade: "HERO", overlay: false, onePiece: true },
+];
+const AVATAR_ONE_PIECE_BASIS = "전설 한벌 아바타는 계산식을 확인하고 있어 아직 계산하지 않습니다.";
+// '아바타읽지못함': the 상의 % odd or missing (api #1169's final rule): TOP and BOTTOM UNKNOWN, not one-piece. The api
+// then refuses every avatar edit for the character; the web shows the card read-only and sends none.
+const AVATAR_UNREAD = "아바타읽지못함";
+const AVATAR_UNREAD_ROWS = [
+  { part: "WEAPON", grade: "HERO", overlay: false, onePiece: false },
+  { part: "HEAD", grade: "LEGENDARY", overlay: false, onePiece: false },
+  { part: "TOP", grade: "UNKNOWN", overlay: false, onePiece: false },
+  { part: "BOTTOM", grade: "UNKNOWN", overlay: false, onePiece: false },
+];
+const AVATAR_PERCENT = { LEGENDARY: "2%", HERO: "1%", RARE: "0.5%", NONE: "0%" };
+const AVATAR_TARGET = { WEAPON: "무기 아바타", HEAD: "머리 아바타", TOP: "상의 아바타", BOTTOM: "하의 아바타", ALL: "아바타 전체" };
 // The character page with the guard on: 상세's gear, the bracelet's and the grid's real
 // efficiency and the 크라켄 점수 held.
 const GUARDED_EFFICIENCY = "효율업데이트가드";
@@ -1160,6 +1192,12 @@ createServer(async (req, res) => {
     const item = loadout.equipment[change.index];
     switch (change.kind) {
       case "GEM_LEVEL_ALL": return ["보석 전체", null];
+      // api #1169: the part's own name, from its % now (전체: the sum, as the api says it).
+      case "AVATAR_GRADE": {
+        if (change.part === "ALL") return [AVATAR_TARGET.ALL, "합계 2.5%"];
+        const row = AVATAR_ROWS.find((r) => r.part === change.part);
+        return [AVATAR_TARGET[change.part] ?? change.part, AVATAR_PERCENT[row?.grade] ?? "읽지 못함"];
+      }
       case "GEM_LEVEL": {
         const gem = loadout.gems.items.find((g) => g.slot === change.slot);
         // A character without that gem (e.g. "상세" on the spec-up goal path) still answers.
@@ -1219,6 +1257,8 @@ createServer(async (req, res) => {
     : change.kind === "ARK_GRID_CORE" ? `${change.grade} ${change.point}P`
     : change.kind === "ARK_GRID_GEM" ? `${change.gemType} ${change.point}P ${change.effects.map((e) => `${e.name} ${e.level}`).join(" · ")}`
     : change.kind === "ARM_GUARD" ? `+${change.level} ${change.grade}`
+    // api #1169: "영웅 1%", "없음".
+    : change.kind === "AVATAR_GRADE" ? (change.grade === "NONE" ? "없음" : `${{ LEGENDARY: "전설", HERO: "영웅" }[change.grade] ?? change.grade} ${AVATAR_PERCENT[change.grade] ?? ""}`.trim())
     : String(change.level ?? change.refine ?? change.quality ?? change.points ?? change.karmaLevel ?? "");
   const powerRead = (name) =>
     JSON.parse(readFileSync(new URL(`./combat-power-fixtures/${name}`, import.meta.url), "utf8"));
@@ -1894,7 +1934,10 @@ createServer(async (req, res) => {
     const envelope = powerRead("character-combat-power-simulate.json");
     const d = envelope.data;
     const search = read("character-full-data.json");
-    const computed = ["전투력계산", "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON].includes(request.characterName);
+    const computed = ["전투력계산", "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON, AVATAR_NAME, AVATAR_ONE_PIECE].includes(request.characterName);
+    // An api with the avatar switch off (everyone but '아바타등급'): AVATAR_GRADE is never expected here. Counted, so a
+    // switch-off spec can say the web sent none.
+    counts.avatarGrade = (counts.avatarGrade || 0) + request.changes.filter((change) => change.kind === "AVATAR_GRADE").length;
     // 서포터(backend #332): every change comes back unsupported with the role reason.
     const supporter = request.characterName === "상세서포터";
     // The same gear the character answer has, so each change's "from" is the worn step.
@@ -1941,6 +1984,14 @@ createServer(async (req, res) => {
         Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, basis: WILL_SHORT_BASIS, reasonCode: "ARK_GRID_WILL_SHORT" });
       else Object.assign(d.contributions[i], { delta: gemSwapDelta(change), basis: "합성 값(목 서버)" });
     });
+    // 아바타 등급 on a one-piece avatar (api #1169): one row for 상의 · 하의; a 전설 target is not computed.
+    if (request.characterName === AVATAR_ONE_PIECE)
+      request.changes.forEach((change, i) => {
+        if (change.kind !== "AVATAR_GRADE" || change.part !== "TOP") return;
+        Object.assign(d.contributions[i], { target: "한벌 아바타(상의·하의)", from: "합계 2%" });
+        if (change.grade === "LEGENDARY")
+          Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, reasonCode: "MODEL_UNCONFIRMED", basis: AVATAR_ONE_PIECE_BASIS });
+      });
     // Outside the armour CP gate: the armour rows are held with the gate's reason, the rest computed.
     if (request.characterName === ARMOR_CLOSED)
       request.changes.forEach((change, i) => {
@@ -3463,6 +3514,9 @@ createServer(async (req, res) => {
   if ([UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withUpgradeWeapon(envelope.data, name);
   if (name === "전투력코어도약") withArkSimulator(envelope.data);
   if (name === GEM_SWAP || name === GUARDED) withGemSwap(envelope.data);
+  if (name === AVATAR_NAME) envelope.data.avatarGrades = AVATAR_ROWS.map((row) => ({ ...row }));
+  if (name === AVATAR_ONE_PIECE) envelope.data.avatarGrades = AVATAR_ONE_PIECE_ROWS.map((row) => ({ ...row }));
+  if (name === AVATAR_UNREAD) envelope.data.avatarGrades = AVATAR_UNREAD_ROWS.map((row) => ({ ...row }));
   // The guard holds the grid's real efficiency too (the simulator's '지금 아크 그리드 효율' line).
   if (name === GUARDED) envelope.data.arkGridEfficiency.real = guardedArkReal();
   if (name === MANY_GEMS) withManyGems(envelope.data);
