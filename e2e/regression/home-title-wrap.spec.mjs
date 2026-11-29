@@ -92,7 +92,10 @@ test("@A7 320 /schedule: 긴 이름의 다가오는 일정 카드가 그 카드 
     (url) => url.pathname === "/api/home/schedule" && !url.searchParams.has("date"),
     (route) => route.continue({ url: `${route.request().url()}${route.request().url().includes("?") ? "&" : "?"}date=${pinned}` }),
   );
+  // Cut only once the pinned day's answer is in: before it, the cards may still be the server's (real hour and date).
+  const answered = page.waitForResponse((r) => r.url().includes("/api/home/schedule") && r.url().includes(`date=${pinned}`));
   await gotoReady(page, "/schedule");
+  await answered;
   await page.evaluate(() => document.fonts.ready);
   const upcoming = page.getByRole("region", { name: "다가오는 일정" });
   await expect(upcoming.locator("li", { hasText: ROUTE }).first()).toBeVisible();
