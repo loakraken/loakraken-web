@@ -123,12 +123,15 @@ test("a line the player leaves out (계산 검증): out of the gold and the crys
   const both = packageValue(growth, growthPrice, 27300, undefined, { purchases: 1, excluded: [0, 4] });
   assert.equal(both.gold, 295270);
   assert.equal(Math.round(both.gain!), -3257);
+  assert.deepEqual(breakEvenRate(growth, growthPrice, undefined, { purchases: 1, excluded: [0, 4] }), { kind: "rate", rate: 24605 });
   // An unpriced line left out no longer blocks the gain.
   const noLava = (n: string) => (n === "용암의 숨결" ? null : growthPrice(n));
   assert.equal(packageValue(growth, noLava, 27300).gain, null);
   const lavaOut = packageValue(growth, noLava, 27300, undefined, { excluded: [3] });
   assert.deepEqual(lavaOut.unknown, []);
   assert.equal(Math.round(lavaOut.gain!), 70170);
+  // 계산 검증 11-29 confirmed every sample here independently, and gave this break-even and the one above.
+  assert.deepEqual(breakEvenRate(growth, noLava, undefined, { excluded: [3] }), { kind: "rate", rate: 46650 });
   // Everything left out: nothing to value, no gain and no break-even (never a loss of the whole price).
   const none = packageValue(growth, growthPrice, 27300, undefined, { excluded: [0, 1, 2, 3, 4] });
   assert.equal(none.nothingLeft, true);
