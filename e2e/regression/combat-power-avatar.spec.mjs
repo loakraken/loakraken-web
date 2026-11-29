@@ -113,8 +113,9 @@ for (const width of [320, 1280]) {
     ]);
     await expect(changes).toContainText("머리 아바타");
     await page.waitForTimeout(400);
-    const { quiet, moved } = await shiftsSince(page, mark);
-    expect(quiet, `흔들림 (${moved})`).toBe(0);
+    // Every shift counts, a pick's own included (PM-프론트 #2037 P3).
+    const { all: shifts, moved } = await shiftsSince(page, mark);
+    expect(shifts, `흔들림 (${moved})`).toBe(0);
     await expectNoHorizontalOverflow(page);
 
     // Saved inputs come back for the same avatars worn.
@@ -142,4 +143,51 @@ test("1280 스위치 켜짐이어도 등급을 받지 못한 캐릭터는 아바
   await load(page, "전투력계산");
   await expect(page.getByRole("region", { name: "보석", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "아바타 등급" })).toHaveCount(0);
+});
+
+// A one-piece avatar (api #1169): one '상의·하의(한벌)' row that sends TOP (it changes both); a 전설 one-piece target
+// is the api's UNSUPPORTED (MODEL_UNCONFIRMED), said in its own sentence, never a code.
+for (const width of [320, 1280])
+  test(`${width} 스위치 켜짐: 한벌 아바타는 한 줄, TOP 하나로 보내고, 계산하지 않는 줄은 문장으로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await switchOn(page);
+    await load(page, "아바타한벌");
+    const card = page.getByRole("region", { name: "아바타 등급" });
+    await expect(card.getByRole("listitem")).toHaveText([/^무기/, /^머리/, /^상의·하의\(한벌\)/]);
+    await expect(card.getByRole("combobox", { name: "하의 아바타 등급" })).toHaveCount(0);
+    const onePiece = card.getByRole("combobox", { name: "상의·하의(한벌) 아바타 등급", exact: true });
+    if (width === 320) await expectTap44(onePiece);
+    let asked = page.waitForRequest((r) => simulate(r) && r.postData()?.includes("AVATAR_GRADE"));
+    await chooseOption(page, onePiece, "없음");
+    expect((await asked).postDataJSON().changes).toEqual([{ kind: "AVATAR_GRADE", part: "TOP", grade: "NONE" }]);
+    const changes = page.getByRole("region", { name: "바꾼 것" });
+    await expect(changes).toContainText("한벌 아바타(상의·하의)");
+    await expect(changes).toContainText("합계 2% → 없음");
+    asked = page.waitForRequest((r) => simulate(r) && r.postData()?.includes('"grade":"LEGENDARY"'));
+    await chooseOption(page, onePiece, "전설");
+    expect((await asked).postDataJSON().changes).toEqual([{ kind: "AVATAR_GRADE", part: "TOP", grade: "LEGENDARY" }]);
+    const row = changes.getByRole("listitem").filter({ hasText: "한벌 아바타(상의·하의)" });
+    await expect(row).toContainText("전설 한벌 아바타는 계산식을 확인하고 있어 아직 계산하지 않습니다.");
+    await expect(row).toContainText("계산 준비 중");
+    await expect(changes).not.toContainText(/MODEL_UNCONFIRMED|AVATAR_GRADE|LEGENDARY/);
+    await expectNoHorizontalOverflow(page);
+  });
+
+// A hand-made request with a grade this kind does not take, or a malformed change, is refused by the proxy (400),
+// before it reaches the api (PM-프론트 #2037 P3).
+test("손으로 만든 아바타 등급 요청: 받지 않는 등급 · 형식은 프록시가 거절 @regression", async ({ request }) => {
+  const post = (changes) => request.post("/api/combat-power/simulate", { data: { characterName: NAME, changes } });
+  for (const changes of [
+    [{ kind: "AVATAR_GRADE", part: "TOP", grade: "RARE" }],
+    [{ kind: "AVATAR_GRADE", part: "TOP", grade: "전설" }],
+    [{ kind: "AVATAR_GRADE", part: "CAPE", grade: "HERO" }],
+    [{ kind: "AVATAR_GRADE", part: "TOP", grade: "HERO", level: 3 }],
+    [{ kind: "AVATAR_GRADE", part: "ALL", grade: "HERO" }, { kind: "AVATAR_GRADE", part: "TOP", grade: "NONE" }],
+  ]) {
+    const response = await post(changes);
+    expect(response.status(), JSON.stringify(changes)).toBe(400);
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: "INVALID_REQUEST" } });
+  }
+  // A well-formed one goes through.
+  expect((await post([{ kind: "AVATAR_GRADE", part: "TOP", grade: "HERO" }])).status()).toBe(200);
 });

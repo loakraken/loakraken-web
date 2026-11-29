@@ -121,6 +121,10 @@ test("the proxy guard takes AVATAR_GRADE as the api does and refuses what the ap
     [{ kind: "AVATAR_GRADE", part: "TOP", grade: "hero" }],
     [{ kind: "AVATAR_GRADE", part: "TOP", grade: "영웅" }],
     [{ kind: "AVATAR_GRADE", part: "TOP", grade: "LEGENDARYXX" }],
+    // Only the grades this kind takes (PM-프론트 #2037 P3): RARE is a worn grade, never a target.
+    [{ kind: "AVATAR_GRADE", part: "TOP", grade: "RARE" }],
+    [{ kind: "AVATAR_GRADE", part: "TOP", grade: "UNKNOWN" }],
+    [{ kind: "AVATAR_GRADE", part: "TOP", grade: "MYTHIC" }],
     [{ kind: "AVATAR_GRADE", part: "TOP", grade: "HERO", level: 1 }],
     [{ kind: "AVATAR_GRADE", part: "TOP", grade: "HERO" }, { kind: "AVATAR_GRADE", part: "TOP", grade: "NONE" }],
     [{ kind: "AVATAR_GRADE", part: "ALL", grade: "HERO" }, { kind: "AVATAR_GRADE", part: "TOP", grade: "NONE" }],
@@ -132,7 +136,11 @@ test("the proxy guard takes AVATAR_GRADE as the api does and refuses what the ap
 });
 
 test("saved inputs keep the avatar grades, aimed at the part as worn; another avatar worn is left out", () => {
-  const identity = (rows: { part: string; grade: string; onePiece: boolean }[]): Identity => ({
+  const identity = (
+    rows: { part: string; grade: string; onePiece: boolean }[],
+    parts: readonly string[] = on.avatarParts,
+    grades: readonly string[] = on.avatarTargetGrades,
+  ): Identity => ({
     gems: [],
     gear: [],
     polish: [],
@@ -141,7 +149,7 @@ test("saved inputs keep the avatar grades, aimed at the part as worn; another av
     stones: [],
     arkPassive: [],
     cores: [],
-    avatar: { rows },
+    avatar: { rows, parts, grades },
   });
   const was = identity(worn);
   const saved = parseSaved(serializeSaved(edit({ TOP: "HERO", WEAPON: "NONE" }), new Date("2026-11-29T12:00:00Z"), was))!;
@@ -162,6 +170,11 @@ test("saved inputs keep the avatar grades, aimed at the part as worn; another av
   const text = (avatar: unknown) => JSON.stringify({ edits: { ...NO_EDITS, avatar }, savedAt: "2026-11-29T12:00:00Z" });
   assert.deepEqual(parseSaved(text({ TOP: "HERO", CAPE: "HERO", HEAD: "영웅", WEAPON: 2 }))?.edits.avatar, { TOP: "HERO" });
   assert.deepEqual(parseSaved(text({ ALL: "NONE", TOP: "HERO" }))?.edits.avatar, { ALL: "NONE" });
+  // A part or grade the options no longer offer is not restored, and is counted (PM-프론트 #2037 P3).
+  const narrower = applySaved(saved, identity(worn, ["WEAPON", "HEAD", "BOTTOM", "ALL"], ["LEGENDARY", "NONE"]));
+  assert.deepEqual(!("legacy" in narrower) && [narrower.edits.avatar, narrower.skipped], [{ WEAPON: "NONE" }, 1]);
+  const noneOffered = applySaved(saved, identity(worn, ["WEAPON", "HEAD", "TOP", "BOTTOM"], ["LEGENDARY"]));
+  assert.deepEqual(!("legacy" in noneOffered) && [noneOffered.edits.avatar, noneOffered.skipped], [{}, 2]);
   // An older save has none.
   assert.deepEqual(parseSaved(JSON.stringify({ edits: { gemAll: 7 }, savedAt: "2026-11-01T00:00:00Z" }))?.edits.avatar, {});
   // A save made with the switch off (no rows) has no avatar targets, so an avatar edit in it never applies.

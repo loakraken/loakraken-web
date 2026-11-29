@@ -173,8 +173,13 @@ export const avatarGradeName = (grade: string) =>
   Object.hasOwn(AVATAR_GRADE_LABEL, grade) ? AVATAR_GRADE_LABEL[grade] : "다른 등급";
 export const avatarPartName = (part: string) =>
   Object.hasOwn(AVATAR_PART_LABEL, part) ? AVATAR_PART_LABEL[part] : "다른 부위";
-/** A grade code as the request takes it (api #1169: grade ≤ 10; the api itself holds which ones it computes). */
+/** A grade code as the api names one (api #1169: grade ≤ 10; the worn grade is an open string). */
 export const isAvatarGradeCode = (grade: unknown): grade is string => typeof grade === "string" && /^[A-Z]{1,10}$/.test(grade);
+/**
+ * The grades AVATAR_GRADE takes (api #1169: LEGENDARY · HERO · NONE; RARE and anything else is its 400). The proxy
+ * refuses the rest itself (PM-프론트 #2037 P3); the screen offers only the options' avatarTargetGrades.
+ */
+export const AVATAR_TARGET_GRADES: readonly string[] = ["LEGENDARY", "HERO", "NONE"];
 
 export type AvatarRow = { part: string; grade: string; overlay: boolean; onePiece: boolean };
 /** The avatar card's state: only when the options offer parts and target grades and the character has rows. */
@@ -723,11 +728,17 @@ export function parseSimulateRequest(
     if (!raw || typeof raw !== "object") return null;
     const change = raw as Record<string, unknown>;
     if (typeof change.kind !== "string" || !KINDS.has(change.kind)) return null;
-    // 아바타 등급 (api #1169): exactly part and grade, a part the request names, a grade code; a part twice, or ALL
-    // beside other parts, is the api's 400, refused here first. Which grades it computes is the api's own check.
+    // 아바타 등급 (api #1169): exactly part and grade, a part the request names, a grade this kind takes; a part twice,
+    // or ALL beside other parts, is the api's 400, refused here first.
     if (change.kind === "AVATAR_GRADE") {
       const { part, grade } = change;
-      if (!only(change, ["part", "grade"]) || typeof part !== "string" || !AVATAR_PARTS.includes(part) || !isAvatarGradeCode(grade))
+      if (
+        !only(change, ["part", "grade"]) ||
+        typeof part !== "string" ||
+        !AVATAR_PARTS.includes(part) ||
+        typeof grade !== "string" ||
+        !AVATAR_TARGET_GRADES.includes(grade)
+      )
         return null;
       if (avatarParts.has(part) || (avatarParts.size > 0 && (part === AVATAR_ALL || avatarParts.has(AVATAR_ALL)))) return null;
       avatarParts.add(part);

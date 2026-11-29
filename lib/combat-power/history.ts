@@ -84,8 +84,11 @@ export type Identity = {
   cores: { slotIndex: number; name: string }[];
   /** The gems worn (ARK_GEM_SIM on): a saved swap is aimed at its core and the gem it replaces. */
   arkGems?: { slotIndex: number; index: number; core: string; edit: GemEdit }[];
-  /** 아바타 등급 rows (api #1169, the switch on): a saved grade is aimed at the part as it was worn. */
-  avatar?: { rows: { part: string; grade: string; onePiece: boolean }[] } | null;
+  /**
+   * 아바타 등급 (api #1169, the switch on): the rows (a saved grade is aimed at the part as it was worn) and what the
+   * options offer now (a saved part or grade they no longer offer is not restored).
+   */
+  avatar?: { rows: { part: string; grade: string; onePiece: boolean }[]; parts: readonly string[]; grades: readonly string[] } | null;
 };
 
 /** Every key an edit can use, mapped to what it names on this character. */
@@ -153,13 +156,17 @@ const GROUPS = [
 export function applySaved(saved: Saved, identity: Identity): { edits: Edits; skipped: number } | { legacy: true } {
   if (!saved.targets) return { legacy: true };
   const now = targetsOf(identity);
+  // 아바타 등급: only a part and a grade the options offer now (PM-프론트 #2037 P3: a grade shown in its row but
+  // never sent would say something the result does not).
+  const offered = (group: (typeof GROUPS)[number], key: string, value: unknown) =>
+    group !== "avatar" || (!!identity.avatar?.parts.includes(key) && identity.avatar.grades.includes(value as string));
   let skipped = 0;
   const edits: Edits = { ...saved.edits };
   for (const group of GROUPS) {
     const kept: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(saved.edits[group])) {
       const was = saved.targets[group]?.[key];
-      if (was !== undefined && was === now[group][key]) kept[key] = value;
+      if (was !== undefined && was === now[group][key] && offered(group, key, value)) kept[key] = value;
       else skipped++;
     }
     (edits as Record<string, unknown>)[group] = kept;
