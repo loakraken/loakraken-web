@@ -46,6 +46,23 @@ export const sortName = (sort: string) => {
 };
 export const sortCaption = sortName;
 
+/** The line for another 재화 가치 choice; the screen reader hears the chosen names in place of '고른 재료를'. */
+export const FREE_CHANGE_LINE = "고른 재료를 0골드로 세어 다시 정렬했어요";
+export const FREE_CHANGE_LEAD = "고른 재료를";
+
+/**
+ * The chosen names read out in that line (#2033: two choices then read differently), or null when the line is
+ * not the 재화 가치 one. Only read out: the line is one fixed 12px line, and names do not fit it at 320.
+ */
+export function listChangeNames(
+  fromKey: string,
+  sort: string,
+  cooldownGemsIncluded: boolean | null | undefined,
+  free: readonly string[] = [],
+): string | null {
+  return listChangeCopy(fromKey, sort, cooldownGemsIncluded, free) === FREE_CHANGE_LINE ? freeNames(free) || null : null;
+}
+
 /**
  * Told on the status line when another list has come (#921): the sort, for the same sort the cooldown-gem choice,
  * and for the same both the 재화 가치 choice (api #1162). Keys are "SORT:cooldown:free" (see the guide).
@@ -59,7 +76,7 @@ export function listChangeCopy(
   const [fromSort, fromCooldown] = fromKey.split(":");
   const cooldownKey = sort === "KRAKEN" ? String(cooldownGemsIncluded) : "";
   if (fromSort === sort && fromCooldown === cooldownKey)
-    return freeNames(free) ? `${freeNames(free)} 0골드로 세어 다시 정렬했어요` : "모든 재료를 시세로 세어 다시 정렬했어요";
+    return free.length ? FREE_CHANGE_LINE : "모든 재료를 시세로 세어 다시 정렬했어요";
   if (fromSort === sort)
     return cooldownGemsIncluded ? "작열 보석을 넣어 다시 정렬했어요" : "작열 보석을 빼고 다시 정렬했어요";
   return `${sortName(sort)}으로 정렬했어요`;

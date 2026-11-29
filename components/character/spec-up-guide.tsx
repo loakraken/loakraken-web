@@ -26,7 +26,9 @@ import {
   krakenUnavailableCopy,
   krakenUnavailableNote,
   isFreeCost,
+  FREE_CHANGE_LEAD,
   listChangeCopy,
+  listChangeNames,
   sortCaption,
   splitKrakenCandidates,
   costPriceNote,
@@ -298,6 +300,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   // line for a moment, focus left on the pressed button. Not on the first list.
   const [told, setTold] = useState<string | null>(null);
   const [toldKey, setToldKey] = useState<string | null>(null);
+  // The chosen 재화 가치 names, read out in place of '고른 재료를' (#2033); the line itself stays short.
+  const [toldNames, setToldNames] = useState<string | null>(null);
   useEffect(() => {
     if (!told) return;
     const timer = window.setTimeout(() => setTold(null), 3_000);
@@ -315,7 +319,10 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   const krakenShown = guide?.sort === "KRAKEN";
   if (guide && listKey && !query.isPlaceholderData && toldKey !== listKey) {
     setToldKey(listKey);
-    if (toldKey !== null) setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
+    if (toldKey !== null) {
+      setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
+      setToldNames(listChangeNames(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
+    }
   }
   // Known before the press: the efficiency list already says why (the reason
   // does not depend on the sort), so the bar changes in the same frame (the pressed chip's sort).
@@ -680,6 +687,14 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
             </>
           ) : sorted ? (
             "새 순서로 정렬했어요"
+          ) : told && toldNames && told.startsWith(FREE_CHANGE_LEAD) ? (
+            // One fixed 12px line: names do not fit it at 320, so they are only read out (two choices then sound
+            // different and each is told, #2033); what shows stays the short line.
+            <>
+              <span aria-hidden="true">{FREE_CHANGE_LEAD}</span>
+              <span className={styles.sr}>{toldNames}</span>
+              {told.slice(FREE_CHANGE_LEAD.length)}
+            </>
           ) : (
             (told ?? "")
           )}
