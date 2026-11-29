@@ -76,3 +76,58 @@ test("스펙업 추천 순서 · 목표 경로는 api 문장을 그대로 @regre
   await goal.getByRole("button", { name: "경로 찾기" }).click();
   await expect(goal).toContainText(API_TEXT);
 });
+
+// The character page with the guard on (팔찌 효율 · 아크 그리드 효율, real reasonCode GAME_UPDATE_UNSUPPORTED):
+// web #1997's word in place of '준비 중', never 0% nor a refresh line, no cut text, no shift.
+const HELD = "업데이트로 계산 안 함";
+/** Text nodes that run past their own box (an ellipsis or a clip), as kraken-score.spec's check. */
+const cutText = (locator) =>
+  locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const cut = [];
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      const b = range.getBoundingClientRect();
+      if (b.right > r.right + 1 || b.left < r.left - 1) cut.push(t.textContent);
+    }
+    const style = getComputedStyle(el);
+    if (style.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) cut.push(el.textContent);
+    return cut;
+  });
+
+for (const width of [320, 1280])
+  test(`${width}: 캐릭터 — 팔찌 효율 · 아크 그리드 효율은 업데이트로 계산 안 함, 0%·준비 중 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, characterPath("효율업데이트가드"));
+    const bracelet = page.getByRole("button", { name: /^팔찌 효율/ }).locator("xpath=ancestor::p[1]");
+    const ark = page.getByRole("button", { name: /^아크 그리드 효율/ }).locator("xpath=ancestor::p[1]");
+    for (const [name, row] of [["팔찌", bracelet], ["아크 그리드", ark]]) {
+      await expect(row, name).toContainText(HELD);
+      await expect(row, name).not.toContainText(/준비 중|갱신|\d%|보스 피해 환산/);
+      const reason = row.getByText(HELD, { exact: true });
+      await expect(reason, name).toBeVisible();
+      expect(await cutText(reason), `${name} 잘림`).toEqual([]);
+    }
+    await page.waitForTimeout(800);
+    const { all, moved } = await shiftsSince(page);
+    expect(all, `첫 로드 흔들림 (${moved})`).toBe(0);
+    await expectNoHorizontalOverflow(page);
+  });
+
+for (const width of [320, 1280])
+  test(`${width}: 시뮬레이터 — 지금 아크 그리드 효율은 업데이트로 계산 안 함 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent(NAME)}`);
+    const line = page.getByText(/^지금 아크 그리드 효율/);
+    await expect(line).toHaveText(`지금 아크 그리드 효율 ${HELD}`);
+    expect(await cutText(line), "잘림").toEqual([]);
+    await page.waitForTimeout(800);
+    const { all, moved } = await shiftsSince(page);
+    expect(all, `첫 로드 흔들림 (${moved})`).toBe(0);
+    await expectNoHorizontalOverflow(page);
+  });

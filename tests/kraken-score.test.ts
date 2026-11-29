@@ -105,3 +105,23 @@ test("크라켄 점수 in the character response: sent, not public, or missing (
   const later = envelope({ ...fixture(), krakenScore: { ...ok, tier: { ...ok.tier!, code: "LATER" } } });
   assert.equal(isCharacterEnvelope(later), true);
 });
+
+// 2부 guard (api #1127): '업데이트로 계산 안 함' where the score goes and PM 총괄's sentence behind ⓘ (11-29). Never
+// a line that asks for a refresh, never 0; other codes keep today's '준비 중' and their reasons.
+test("크라켄 점수 2부 막기: held, 갱신하라는 말 없음, 다른 코드는 그대로", () => {
+  const held = krakenScoreView(unsupported("GAME_UPDATE_UNSUPPORTED"));
+  assert.deepEqual(held, {
+    state: "held",
+    value: "업데이트로 계산 안 함",
+    long: "게임 업데이트로 계산 방식이 바뀌어 지금은 계산하지 않아요. 새 방식이 확인되면 다시 보여 드려요.",
+  });
+  assert.doesNotMatch(JSON.stringify(held), /갱신|0점|준비 중/);
+  for (const code of ["GAME_UPDATE_UNSUPPORTED_V2", "A_CODE_FROM_LATER"]) {
+    const view = krakenScoreView(unsupported(code));
+    assert.equal(view.state, "pending", code);
+    assert.equal(view.state === "pending" && view.reason.short, "지금은 보여 드릴 수 없어요", code);
+  }
+  assert.equal(krakenScoreView(unsupported("INPUT_PENDING")).state, "pending");
+  // Only UNSUPPORTED carries the code; DISABLED stays hidden.
+  assert.deepEqual(krakenScoreView({ ...disabled, reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "hidden" });
+});
