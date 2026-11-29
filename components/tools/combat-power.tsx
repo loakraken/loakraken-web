@@ -473,7 +473,7 @@ function AvatarCard({
       <header className={styles.cardHead}>
         <h2 id="cp-avatar">아바타 등급</h2>
         {avatar.parts.includes(AVATAR_ALL) && (
-          <label className={styles.bulk}>
+          <label className={`${styles.bulk} ${styles.avatarBulk}`}>
             <span>모두</span>
             <ChoiceSelect
               value={edits.avatar[AVATAR_ALL] ?? ""}
@@ -486,7 +486,7 @@ function AvatarCard({
           </label>
         )}
       </header>
-      <ul className={styles.rows}>
+      <ul className={`${styles.rows} ${styles.avatarRows}`}>
         {avatar.rows.map((row) => {
           const name = row.onePiece ? "상의·하의(한벌)" : avatarPartName(row.part);
           const worn = avatarGradeName(row.grade);

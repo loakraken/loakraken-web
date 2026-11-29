@@ -86,6 +86,9 @@ for (const width of [320, 1280]) {
     const all = card.getByRole("combobox", { name: "아바타 모두 같은 등급으로" });
     await expect(head).toHaveText("다른 등급(지금)");
     if (width === 320) for (const control of [top, head, all]) await expectTap44(control);
+    // One width per select (the longest name fits): nothing cut, at either width (A37).
+    for (const control of [top, head, all])
+      expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth), "선택 상자 글자 잘림").toBe(true);
     const mark = await page.evaluate(() => performance.now());
 
     // One part: only that change, in the api's shape.
@@ -176,7 +179,9 @@ for (const width of [320, 1280])
 // A hand-made request with a grade this kind does not take, or a malformed change, is refused by the proxy (400),
 // before it reaches the api (PM-프론트 #2037 P3).
 test("손으로 만든 아바타 등급 요청: 받지 않는 등급 · 형식은 프록시가 거절 @regression", async ({ request }) => {
-  const post = (changes) => request.post("/api/combat-power/simulate", { data: { characterName: NAME, changes } });
+  // As this site's own page sends it (the proxy refuses other sites first, 403).
+  const post = (changes) =>
+    request.post("/api/combat-power/simulate", { data: { characterName: NAME, changes }, headers: { "Sec-Fetch-Site": "same-origin" } });
   for (const changes of [
     [{ kind: "AVATAR_GRADE", part: "TOP", grade: "RARE" }],
     [{ kind: "AVATAR_GRADE", part: "TOP", grade: "전설" }],

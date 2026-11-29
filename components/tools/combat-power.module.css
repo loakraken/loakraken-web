@@ -494,6 +494,15 @@
   align-items: center;
   gap: 6px;
 }
+/* 아바타 등급 (api #1169): the grade names differ in length (전설 · 없음 · 다른 등급(지금) · 읽지 못함(지금)), so a pick
+   resized its select and moved the row (e2e, PM-프론트 #2037 P3). One width for the longest, with room for a wider
+   fallback face; the 모두 select likewise (그대로 · 전설 · 영웅 · 없음). */
+.avatarRows .select [data-slot="select"] {
+  width: calc(8.5em + 48px);
+}
+.avatarBulk [data-slot="select"] {
+  width: calc(3.5em + 48px);
+}
 .caption {
   color: var(--muted-foreground);
   font-size: var(--text-caption);
