@@ -113,6 +113,14 @@ test("#2039: 크리스탈이나 구성품을 빼도 아무것도 움직이지 �
   // The crystal line out: its comparison line stays, saying so; nothing moves.
   const LEVEL = "[한정] 아이템 레벨 1,700 달성";
   await include(page, LEVEL, "크리스탈").scrollIntoViewIfNeeded();
+  // The card's source line below, in page coordinates: layout-shift reports only what moves on screen.
+  const source = card(page, LEVEL).getByText(/^공식 상점 공지 /);
+  const pageBox = () =>
+    source.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + scrollX, y: r.y + scrollY, height: r.height };
+    });
+  const before = await pageBox();
   const crystal = await shiftsDuring(
     page,
     async () => {
@@ -122,6 +130,7 @@ test("#2039: 크리스탈이나 구성품을 빼도 아무것도 움직이지 �
     1000,
   );
   expect(crystal.all, `크리스탈 빼기 흔들림 (${crystal.moved})`).toBe(0);
+  expect(await pageBox(), "크리스탈을 빼도 아래 줄 자리 그대로").toEqual(before);
   // The shown sentence (the unused one shares its cell, unseen).
   await expect(card(page, LEVEL).getByText("이 상품은 2,600개예요(계산에서 뺌).", { exact: false })).toBeVisible();
   await expect(card(page, LEVEL).getByText(/이 상품은 2,600개예요\.$/)).toBeHidden();
