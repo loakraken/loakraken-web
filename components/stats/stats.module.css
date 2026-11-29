@@ -723,6 +723,23 @@
   .table tr:has(.charLink) > td {
     height: 44px;
   }
+  /* A class row (#2018): 46px high with no padding above or below, so the link sits on the row's middle and its 44px
+     area stays inside the row. With the cells' 9px padding the link sat 3px above the middle and the area reached the
+     head cell above it (measured at 320 touch: row 380-426, link centre 400, head 344-379). */
+  .table tr:has(.classCell a) > td,
+  .table tr:has(.classCell a) > th {
+    height: 46px;
+    padding-top: 0;
+    padding-bottom: 0;
+    vertical-align: middle;
+  }
+  /* The class cell itself is a 44px box with its icon and name in the middle: as an inline box it sat on the cell's
+     text line, whose strut put it 3px above the middle (span 390-410 in a 380-426 row). */
+  .table .classCell:has(a) {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .charLink:hover {
