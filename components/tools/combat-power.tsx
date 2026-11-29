@@ -50,6 +50,13 @@ import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-rankin
 import type { GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
   ARM_GUARD_GRADES,
+  AVATAR_ALL,
+  avatarGradeName,
+  avatarGradeOf,
+  avatarPartName,
+  currentAvatar,
+  setAvatarGrade,
+  type CurrentAvatar,
   ARM_GUARD_MAX,
   notComputedHere,
   ROLE_REASONS,
@@ -148,7 +155,13 @@ const withCurrent = (values: number[], current: number) =>
   values.includes(current) ? values : [...values, current].sort((x, y) => x - y);
 
 /** The parts of the character the first cut can change. */
-function currentOf(data: Character, karmaSim = false, armorSim = false, gemSim = false) {
+function currentOf(
+  data: Character,
+  karmaSim = false,
+  armorSim = false,
+  gemSim = false,
+  options: Pick<Options, "avatarParts" | "avatarTargetGrades"> | null = null,
+) {
   const worn = (data.loadout.gems?.items ?? []).flatMap((gem) =>
     gem.slot != null && gem.level != null
       ? [{ slot: gem.slot, level: gem.level, name: gem.name ?? `보석 ${gem.slot + 1}` }]
@@ -219,8 +232,10 @@ function currentOf(data: Character, karmaSim = false, armorSim = false, gemSim =
   const karma = karmaSim ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
   // 아크 그리드 젬 (ARK_GEM_SIM, api #1079): the gems a swap starts from, in the cores that are open.
   const arkGems = gemSim ? currentGems(data.loadout.arkGrid?.slots ?? [], isCoreOpen) : [];
+  // 아바타 등급 (api #1169): only while the options offer parts and grades (empty lists while its switch is off).
+  const avatar = currentAvatar(data.avatarGrades, options);
   // Armour 재련 · 상급 재련 (ARMOR_CP_SIM): the rows open and their edits go out.
-  return { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim };
+  return { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim, avatar };
 }
 
 function Choice({
@@ -437,6 +452,63 @@ function GemRow({
   );
 }
 
+/**
+ * 아바타 등급 (api #1169): each part's grade worn and the grade to try, from the options' parts and target grades.
+ * 모두 sets every part (the request's ALL); a one-piece avatar is one row, as TOP changes 상의 and 하의 together. A
+ * grade worn that is not a target (희귀, 읽지 못함, one the api adds later) stays pickable as 지금, so picking it back
+ * is no change.
+ */
+function AvatarCard({
+  avatar,
+  edits,
+  setEdits,
+}: {
+  avatar: CurrentAvatar;
+  edits: Edits;
+  setEdits: (update: (prev: Edits) => Edits) => void;
+}) {
+  const targets = avatar.grades.map((grade) => ({ value: grade, label: avatarGradeName(grade) }));
+  return (
+    <section className={styles.card} aria-labelledby="cp-avatar">
+      <header className={styles.cardHead}>
+        <h2 id="cp-avatar">아바타 등급</h2>
+        {avatar.parts.includes(AVATAR_ALL) && (
+          <label className={styles.bulk}>
+            <span>모두</span>
+            <ChoiceSelect
+              value={edits.avatar[AVATAR_ALL] ?? ""}
+              onValueChange={(grade) =>
+                setEdits((prev) => ({ ...prev, avatar: grade ? { [AVATAR_ALL]: grade } : ({} as Edits["avatar"]) }))
+              }
+              aria-label="아바타 모두 같은 등급으로"
+              items={[{ value: "", label: "그대로" }, ...targets]}
+            />
+          </label>
+        )}
+      </header>
+      <ul className={styles.rows}>
+        {avatar.rows.map((row) => {
+          const name = row.onePiece ? "상의·하의(한벌)" : avatarPartName(row.part);
+          const worn = avatarGradeName(row.grade);
+          return (
+            <li key={row.part}>
+              <span className={styles.rowName}>{name}</span>
+              <span className={styles.rowFrom}>{row.overlay ? `${worn} · 덧입기만` : worn}</span>
+              <Choice
+                label={`${name} 아바타 등급`}
+                value={avatarGradeOf(edits, row)}
+                original={row.grade}
+                values={avatar.grades.includes(row.grade) ? targets : [{ value: row.grade, label: `${worn}(지금)` }, ...targets]}
+                onChange={(grade) => setEdits((prev) => setAvatarGrade(prev, avatar.rows, row.part, grade))}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function Editors({
   options,
   current,
@@ -614,6 +686,10 @@ function Editors({
           </li>
         </Card>
       )}
+
+      {/* 아바타 등급 (api #1169): drawn only while the options offer parts and grades, so with its switch off there
+          is no card and no room kept for one. */}
+      {current.avatar && <AvatarCard avatar={current.avatar} edits={edits} setEdits={setEdits} />}
 
       {current.polish.length > 0 && (
         <Card id="cp-polish" title="연마" locked={!isOpen("POLISH")}>
@@ -1197,7 +1273,11 @@ export function CombatPowerSimulator({
     retry: false,
   });
   const data = character.data?.data ?? initial ?? null;
-  const current = useMemo(() => (data ? currentOf(data, karma, armor, gem) : null), [data, karma, armor, gem]);
+  const optionData = options.data?.data ?? null;
+  const current = useMemo(
+    () => (data ? currentOf(data, karma, armor, gem, optionData) : null),
+    [data, karma, armor, gem, optionData],
+  );
   const refineMin = options.data?.data.refineMin;
   const refineMax = options.data?.data.refineMax;
   // No changes until the options are here (codex #1572 P3): they carry the refine range, and a refine

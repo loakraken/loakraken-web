@@ -284,7 +284,8 @@
               "ARK_PASSIVE_POINT",
               "ARK_GRID_CORE",
               "ARM_GUARD",
-              "ARK_GRID_GEM"
+              "ARK_GRID_GEM",
+              "AVATAR_GRADE"
             ]
           },
           "slot": {
@@ -325,8 +326,8 @@
           },
           "grade": {
             "type": "string",
-            "description": "LOW·MID·HIGH(POLISH·BRACELET_EFFECT, POLISH option NONE이면 없음), 코어 등급(ARK_GRID_CORE)",
-            "maxLength": 8,
+            "description": "LOW·MID·HIGH(POLISH·BRACELET_EFFECT, POLISH option NONE이면 없음), 코어 등급(ARK_GRID_CORE), 아바타 등급(AVATAR_GRADE: LEGENDARY·HERO·NONE, NONE은 아바타 벗기 0%. options의 avatarTargetGrades가 받는 값)",
+            "maxLength": 10,
             "minLength": 0
           },
           "name": {
@@ -385,6 +386,12 @@
             },
             "maxItems": 2,
             "minItems": 0
+          },
+          "part": {
+            "type": "string",
+            "description": "아바타 부위(AVATAR_GRADE에만, 필수): WEAPON·HEAD·TOP·BOTTOM·ALL(네 부위 모두). 지금 %는 적용 중인 아바타의 공식 툴팁 주스탯 %(덧입기 아바타는 0)이고, 한벌 아바타를 입었으면 TOP·BOTTOM은 상의·하의를 함께 바꾼다. 같은 part 두 번, ALL과 다른 부위를 함께 쓰면 400. 전설 한벌 목표·읽지 못한 %·스위치 꺼짐은 UNSUPPORTED",
+            "maxLength": 8,
+            "minLength": 0
           }
         },
         "required": [
@@ -752,6 +759,20 @@
             "items": {
               "type": "string"
             }
+          },
+          "avatarParts": {
+            "type": "array",
+            "description": "AVATAR_GRADE의 part로 쓰는 아바타 부위(WEAPON·HEAD·TOP·BOTTOM·ALL). 아바타 등급 편집이 꺼져 있으면 빈 목록. 배포 순서 때문에 계약에서는 선택 필드",
+            "items": {
+              "type": "string"
+            }
+          },
+          "avatarTargetGrades": {
+            "type": "array",
+            "description": "AVATAR_GRADE의 grade로 계산하는 목표 등급(지금 LEGENDARY·HERO·NONE, 값이 늘 수 있음). 꺼져 있으면 빈 목록. 배포 순서 때문에 계약에서는 선택 필드",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -995,7 +1016,7 @@
           },
           "policies": {
             "type": "array",
-            "description": "정책(생략하면 네 가지 모두). 같은 값을 두 번 쓰면 400",
+            "description": "정책(생략하면 네 가지 모두). 같은 값을 두 번 쓰거나 빈 값(null)이 있으면 400",
             "items": {
               "type": "string",
               "enum": [
