@@ -114,6 +114,23 @@ for (const width of [320, 1280])
     await expectNoHorizontalOverflow(page);
   });
 
+// 320 with the text at 200% (the rate field's case, codex P3 on #1899): the price's line takes more lines than when
+// empty, yet its slot is already that tall (codex P2 on #2043), so the result below does not move.
+test("320 · 글자 200%: 잘못된 값 줄이 여러 줄이 돼도 결과 칸이 밀리지 않는다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await gotoReady(page, "/tools/loa-shop");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const errorLine = calc(page).getByRole("status").first();
+  const top = () => result(page).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  await calc(page).getByRole("textbox", { name: "개수" }).fill("30");
+  const before = await top();
+  await calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" }).fill("0");
+  await expect(errorLine).toHaveText("블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.");
+  const lines = await errorLine.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+  expect(lines, "이 판은 줄이 넘칠 때를 잰다").toBeGreaterThan(1);
+  expect(await top(), "결과 칸 위치 그대로").toBe(before);
+});
+
 /** Every point of the 44 × 44 square round the control's centre lands on it (tap-targets-320's check). */
 async function expectTap44(locator) {
   await locator.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
