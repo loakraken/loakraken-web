@@ -1,0 +1,39 @@
+/* 크리스탈 상품 골드 손익 (backlog row 15 PR2b): its own block at the end of the package column, with the shop
+   tool's fields and verdict (loa-shop.module.css) and only what they lack here. */
+.calc {
+  min-width: 0;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+/* Item, count and price side by side where they fit, one under another at 320 (each field keeps 44px). */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--steel);
+  border-radius: var(--radius-pill);
+  background: var(--background);
+  color: var(--ink);
+  font-size: var(--text-field);
+}
+.select:focus-visible {
+  outline: none;
+  border-color: var(--action);
+  box-shadow: var(--ring-halo);
+}
+/* A wrong entry's line: one line kept whether empty or not. */
+.error {
+  min-height: 1lh;
+  margin-top: 6px;
+  color: var(--destructive);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
