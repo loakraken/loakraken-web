@@ -244,6 +244,29 @@ test("서포터: 처음 고르는 값이어도 추천 순서 그대로(서포터
   expect(shifts.all, `흔들림 (${shifts.moved})`).toBe(0);
 });
 
+// #2033 (delta): the guide reads whether 추천 순서 runs under the tab's kept key, not the address again. The 스펙업
+// tab link pressed while the first list loads drops `free` from the address before the guide mounts; read from the
+// address, that key had no answer and a supporter opened on 서포터 점수 기준.
+test("첫 목록을 기다리는 동안 스펙업 탭을 다시 눌러 free가 빠져도, 서포터는 추천 순서로 연다 @regression", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route((url) => url.pathname === LIST, async (route) => {
+    await held;
+    await route.continue();
+  });
+  // The tab's first list request: the page is hydrated and the guide waits for that answer.
+  const first = page.waitForRequest(listAsked);
+  await page.goto(`${characterPath("점수순서서폿", "specup")}&free=BOOK`);
+  expect(freeOf(await first).get("freeCurrencies")).toBe("BOOK");
+  await page.getByRole("navigation", { name: "캐릭터 정보 탭" }).getByRole("link", { name: "스펙업", exact: true }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.has("free"), "탭 링크가 free를 뺌").toBe(false);
+  release();
+  await expect(page.getByRole("group", { name: "정렬" }).getByRole("button", { name: "추천 순서" })).toHaveAttribute("aria-pressed", "true");
+  await expect(answer(page).getByRole("table")).toBeVisible();
+});
+
 // #2033 P2-1: a 추천 순서 step's detail is counted with the path's own choice, as the step's cost was.
 test("추천 순서 단계 상세 요청에 경로와 같은 값 @regression", async ({ page }) => {
   await page.goto(`${characterPath("스펙순서", "specup")}&free=FUSION`);

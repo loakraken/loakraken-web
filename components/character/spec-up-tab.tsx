@@ -89,7 +89,7 @@ export function SpecUpTab({ data }: { data: Character }) {
       <div className={styles.specUpBody}>
         {lead && <p className={styles.simulatorLead}>{lead}</p>}
         {shown ? (
-          <Guide data={data} supporter={supporter} />
+          <Guide data={data} supporter={supporter} firstFree={free} />
         ) : (
           <p className={styles.specUpLoading} role="status">
             스펙업 가이드를 준비하고 있어요…

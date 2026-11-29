@@ -157,7 +157,16 @@ const PATH_CHIP = { id: "PATH", label: "추천 순서" } as const;
 const VIEWS = [PATH_CHIP.id, ...SORTS.map((s) => s.id)] as const;
 const viewCodec = oneOfCodec<View>(VIEWS);
 
-export default function SpecUpGuide({ data, supporter = false }: { data: Character; supporter?: boolean }) {
+export default function SpecUpGuide({
+  data,
+  supporter = false,
+  firstFree: tabFree,
+}: {
+  data: Character;
+  supporter?: boolean;
+  /** The 재화 가치 the tab asked its first list with, kept since the tab opened (the key that list is under). */
+  firstFree?: readonly FreeCurrency[];
+}) {
   const name = data.characterName;
   const sortsId = useId();
   // For gem price times ("21:05 시세" / a date when not today).
@@ -174,8 +183,10 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   // the web never asks the path with sort=KRAKEN to find out (백엔드 11-15).
   // Read with the choice the tab opened with, as the tab keeps it (#2033): what runs does not depend on the choice,
   // and a choice not asked for yet has no answer, which read as 'not available' until it came (the supporter's
-  // 추천 순서 and a KRAKEN rule went away and back).
-  const [firstFree] = useState(free);
+  // 추천 순서 and a KRAKEN rule went away and back). The tab's own kept value, not the address again: the address
+  // can change before the guide mounts (the 스펙업 tab link clicked while the first list loads drops `free`).
+  const [ownFirst] = useState(free);
+  const firstFree = tabFree ?? ownFirst;
   const first = queryClient.getQueryData<{
     data: { krakenRuleVersion?: unknown; krakenSortUnavailableReason?: unknown; supportOrderAvailable?: boolean };
   }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null, firstFree))?.data;
