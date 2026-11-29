@@ -181,3 +181,26 @@ test("saved inputs keep the avatar grades, aimed at the part as worn; another av
   const offSave = parseSaved(serializeSaved(edit({ [AVATAR_ALL]: "HERO" }), new Date("2026-11-29T12:00:00Z"), identity([])))!;
   assert.deepEqual((applySaved(offSave, was) as { edits: Edits }).edits.avatar, {});
 });
+
+test("a part the api could not read (UNKNOWN): the card is read-only, nothing is sent, saved avatar edits are skipped", () => {
+  // #1169's final rule: an odd or missing 상의 % gives TOP and BOTTOM UNKNOWN (not one-piece); the api then refuses
+  // every avatar edit for this character (PM-프론트 #2037 P2).
+  const unread = [row("WEAPON", "HERO"), row("HEAD", "LEGENDARY"), row("TOP", "UNKNOWN"), row("BOTTOM", "UNKNOWN")];
+  const avatar = currentAvatar(unread, on);
+  assert.equal(avatar?.locked, true);
+  assert.deepEqual(avatar?.rows.map((r) => r.part), ["WEAPON", "HEAD", "TOP", "BOTTOM"]);
+  assert.equal(currentAvatar(worn, on)?.locked, false);
+  // A hidden row counts too (a one-piece BOTTOM is not a row of its own).
+  assert.equal(currentAvatar([row("TOP", "HERO", { onePiece: true }), row("BOTTOM", "UNKNOWN", { onePiece: true })], on)?.locked, true);
+  const current: Current = { ...base, avatar };
+  for (const avatarEdit of [{ WEAPON: "NONE" }, { ALL: "HERO" }, { TOP: "LEGENDARY", HEAD: "NONE" }] as Record<string, string>[])
+    assert.deepEqual(toChanges(edit(avatarEdit), current, range), [], JSON.stringify(avatarEdit));
+  // A saved avatar edit for this character is not restored, and is counted as skipped.
+  const identity: Identity = {
+    gems: [], gear: [], polish: [], bracelet: [], engravings: [], stones: [], arkPassive: [], cores: [],
+    avatar: { ...avatar!, rows: unread },
+  };
+  const saved = parseSaved(serializeSaved(edit({ WEAPON: "NONE" }), new Date("2026-11-29T12:00:00Z"), identity))!;
+  const applied = applySaved(saved, identity);
+  assert.deepEqual(!("legacy" in applied) && [applied.edits.avatar, applied.skipped], [{}, 1]);
+});

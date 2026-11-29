@@ -182,8 +182,15 @@ export const isAvatarGradeCode = (grade: unknown): grade is string => typeof gra
 export const AVATAR_TARGET_GRADES: readonly string[] = ["LEGENDARY", "HERO", "NONE"];
 
 export type AvatarRow = { part: string; grade: string; overlay: boolean; onePiece: boolean };
-/** The avatar card's state: only when the options offer parts and target grades and the character has rows. */
-export type CurrentAvatar = { rows: AvatarRow[]; parts: string[]; grades: string[] };
+/**
+ * The avatar card's state: only when the options offer parts and target grades and the character has rows.
+ * `locked`: a part the api could not read (UNKNOWN; api #1169's final rule: then it refuses every avatar edit for this
+ * character), so the card shows the grades as text with AVATAR_LOCKED_NOTE and nothing is sent (PM-프론트 #2037 P2).
+ */
+export type CurrentAvatar = { rows: AvatarRow[]; parts: string[]; grades: string[]; locked: boolean };
+export const AVATAR_UNKNOWN = "UNKNOWN";
+/** Why a locked card cannot change (plain words; the rows say which part reads '읽지 못함'). */
+export const AVATAR_LOCKED_NOTE = "아바타 효과를 읽지 못한 부위가 있어 이 캐릭터는 아바타 등급을 바꿔 볼 수 없어요.";
 
 /**
  * The rows the card shows and edits: the parts the options offer, in the api's order, and on a one-piece avatar only
@@ -199,7 +206,9 @@ export function currentAvatar(
   const rows = (grades ?? []).filter(
     (row) => parts.includes(row.part) && row.part !== AVATAR_ALL && !(onePiece && row.part === "BOTTOM"),
   );
-  return rows.length && targets.length ? { rows, parts, grades: targets } : null;
+  // Any part unread (a hidden BOTTOM row included): the api takes no avatar edit for this character.
+  const locked = (grades ?? []).some((row) => row.grade === AVATAR_UNKNOWN);
+  return rows.length && targets.length ? { rows, parts, grades: targets, locked } : null;
 }
 
 /** The grade a row shows while editing: its own edit, then 전체, then the grade worn. */
@@ -581,7 +590,8 @@ export function toChanges(edits: Edits, current: Current, range?: RefineRange): 
   // 아바타 등급 (api #1169): only parts and grades the options offer (none while the switch is off, so nothing goes
   // out), only real differences, and ALL or parts, never both (the api's 400).
   const avatar = current.avatar;
-  if (avatar) {
+  // A locked card (a part unread) sends nothing: the api would refuse every avatar edit for this character.
+  if (avatar && !avatar.locked) {
     const offered = (part: string, grade: string) => avatar.parts.includes(part) && avatar.grades.includes(grade);
     const all = edits.avatar[AVATAR_ALL];
     if (all != null) {

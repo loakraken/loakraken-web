@@ -202,6 +202,15 @@ const AVATAR_ONE_PIECE_ROWS = [
   { part: "BOTTOM", grade: "HERO", overlay: false, onePiece: true },
 ];
 const AVATAR_ONE_PIECE_BASIS = "전설 한벌 아바타는 계산식을 확인하고 있어 아직 계산하지 않습니다.";
+// '아바타읽지못함': the 상의 % odd or missing (api #1169's final rule): TOP and BOTTOM UNKNOWN, not one-piece. The api
+// then refuses every avatar edit for the character; the web shows the card read-only and sends none.
+const AVATAR_UNREAD = "아바타읽지못함";
+const AVATAR_UNREAD_ROWS = [
+  { part: "WEAPON", grade: "HERO", overlay: false, onePiece: false },
+  { part: "HEAD", grade: "LEGENDARY", overlay: false, onePiece: false },
+  { part: "TOP", grade: "UNKNOWN", overlay: false, onePiece: false },
+  { part: "BOTTOM", grade: "UNKNOWN", overlay: false, onePiece: false },
+];
 const AVATAR_PERCENT = { LEGENDARY: "2%", HERO: "1%", RARE: "0.5%", NONE: "0%" };
 const AVATAR_TARGET = { WEAPON: "무기 아바타", HEAD: "머리 아바타", TOP: "상의 아바타", BOTTOM: "하의 아바타", ALL: "아바타 전체" };
 // The character page with the guard on: 상세's gear, the bracelet's and the grid's real
@@ -3507,6 +3516,7 @@ createServer(async (req, res) => {
   if (name === GEM_SWAP || name === GUARDED) withGemSwap(envelope.data);
   if (name === AVATAR_NAME) envelope.data.avatarGrades = AVATAR_ROWS.map((row) => ({ ...row }));
   if (name === AVATAR_ONE_PIECE) envelope.data.avatarGrades = AVATAR_ONE_PIECE_ROWS.map((row) => ({ ...row }));
+  if (name === AVATAR_UNREAD) envelope.data.avatarGrades = AVATAR_UNREAD_ROWS.map((row) => ({ ...row }));
   // The guard holds the grid's real efficiency too (the simulator's '지금 아크 그리드 효율' line).
   if (name === GUARDED) envelope.data.arkGridEfficiency.real = guardedArkReal();
   if (name === MANY_GEMS) withManyGems(envelope.data);

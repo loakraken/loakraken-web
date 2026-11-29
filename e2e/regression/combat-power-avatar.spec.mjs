@@ -202,3 +202,49 @@ test("손으로 만든 아바타 등급 요청: 받지 않는 등급 · 형식�
   // A well-formed one goes through.
   expect((await post([{ kind: "AVATAR_GRADE", part: "TOP", grade: "HERO" }])).status()).toBe(200);
 });
+// A part the api could not read (UNKNOWN 상의 · 하의, api #1169's final rule): it refuses every avatar edit for the
+// character, so the card is read-only with one line saying why, no select, no AVATAR_GRADE in any request, and a
+// saved avatar edit is skipped (PM-프론트 #2037 P2). The rows keep their height; nothing moves.
+for (const width of [320, 1280])
+  test(`${width} 스위치 켜짐: 읽지 못한 부위가 있으면 카드는 보기만, 보내지 않음, 저장한 아바타 입력은 건너뜀 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const sent = [];
+    page.on("request", (r) => {
+      if (simulate(r)) sent.push(r.postData() ?? "");
+    });
+    await switchOn(page);
+    await watchShifts(page);
+    await gotoReady(page, "/tools/combat-power");
+    // A saved input from an earlier day, aimed at the 무기 avatar as worn now.
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "loakraken:combat-power:saved:아바타읽지못함",
+        JSON.stringify({ edits: { avatar: { WEAPON: "NONE" } }, savedAt: "2026-11-29T12:00:00Z", targets: { avatar: { WEAPON: "HERO" } } }),
+      ),
+    );
+    await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("아바타읽지못함");
+    await page.getByRole("button", { name: "불러오기" }).click();
+    const card = page.getByRole("region", { name: "아바타 등급" });
+    await expect(card).toContainText("아바타 효과를 읽지 못한 부위가 있어 이 캐릭터는 아바타 등급을 바꿔 볼 수 없어요.");
+    await expect(card.getByRole("listitem")).toHaveText([/^무기\s*영웅$/, /^머리\s*전설$/, /^상의\s*읽지 못함$/, /^하의\s*읽지 못함$/]);
+    await expect(card.getByRole("combobox")).toHaveCount(0);
+    await expect(card).not.toContainText(/UNKNOWN|HERO|LEGENDARY/);
+    // The rows keep the editable card's height (a select row is 44px at least).
+    for (const height of await card.getByRole("listitem").evaluateAll((items) => items.map((li) => li.getBoundingClientRect().height)))
+      expect(height).toBeGreaterThanOrEqual(44);
+    const mark = await page.evaluate(() => performance.now());
+    // The saved 무기 edit is not restored, and is counted.
+    await page.getByRole("button", { name: "저장한 입력 불러오기" }).click();
+    await expect(page.getByText(/1개는 불러오지 않았어요/)).toBeVisible();
+    // Another edit still goes out, with no AVATAR_GRADE beside it.
+    const asked = page.waitForRequest(simulate);
+    await chooseOption(page, page.getByRole("combobox", { name: "보석 모두 같은 레벨로" }), "10레벨");
+    await asked;
+    await expect(page.getByRole("region", { name: "바꾼 것" })).toBeVisible();
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.filter((body) => body.includes("AVATAR_GRADE"))).toEqual([]);
+    await page.waitForTimeout(400);
+    const { all: shifts, moved } = await shiftsSince(page, mark);
+    expect(shifts, `흔들림 (${moved})`).toBe(0);
+    await expectNoHorizontalOverflow(page);
+  });

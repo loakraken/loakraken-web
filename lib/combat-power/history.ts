@@ -88,7 +88,13 @@ export type Identity = {
    * 아바타 등급 (api #1169, the switch on): the rows (a saved grade is aimed at the part as it was worn) and what the
    * options offer now (a saved part or grade they no longer offer is not restored).
    */
-  avatar?: { rows: { part: string; grade: string; onePiece: boolean }[]; parts: readonly string[]; grades: readonly string[] } | null;
+  avatar?: {
+    rows: { part: string; grade: string; onePiece: boolean }[];
+    parts: readonly string[];
+    grades: readonly string[];
+    /** A part unread (UNKNOWN): no avatar edit is restored for this character (PM-프론트 #2037 P2). */
+    locked?: boolean;
+  } | null;
 };
 
 /** Every key an edit can use, mapped to what it names on this character. */
@@ -159,7 +165,8 @@ export function applySaved(saved: Saved, identity: Identity): { edits: Edits; sk
   // 아바타 등급: only a part and a grade the options offer now (PM-프론트 #2037 P3: a grade shown in its row but
   // never sent would say something the result does not).
   const offered = (group: (typeof GROUPS)[number], key: string, value: unknown) =>
-    group !== "avatar" || (!!identity.avatar?.parts.includes(key) && identity.avatar.grades.includes(value as string));
+    group !== "avatar" ||
+    (!!identity.avatar && !identity.avatar.locked && identity.avatar.parts.includes(key) && identity.avatar.grades.includes(value as string));
   let skipped = 0;
   const edits: Edits = { ...saved.edits };
   for (const group of GROUPS) {

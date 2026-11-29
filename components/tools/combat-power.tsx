@@ -51,6 +51,7 @@ import type { GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
   ARM_GUARD_GRADES,
   AVATAR_ALL,
+  AVATAR_LOCKED_NOTE,
   avatarGradeName,
   avatarGradeOf,
   avatarPartName,
@@ -472,7 +473,7 @@ function AvatarCard({
     <section className={styles.card} aria-labelledby="cp-avatar">
       <header className={styles.cardHead}>
         <h2 id="cp-avatar">아바타 등급</h2>
-        {avatar.parts.includes(AVATAR_ALL) && (
+        {!avatar.locked && avatar.parts.includes(AVATAR_ALL) && (
           <label className={`${styles.bulk} ${styles.avatarBulk}`}>
             <span>모두</span>
             <ChoiceSelect
@@ -486,6 +487,9 @@ function AvatarCard({
           </label>
         )}
       </header>
+      {/* A part the api could not read: it takes no avatar edit for this character, so the grades are text only and
+          the reason is said once (PM-프론트 #2037 P2). The rows keep their height (min 44px). */}
+      {avatar.locked && <p className={styles.none}>{AVATAR_LOCKED_NOTE}</p>}
       <ul className={`${styles.rows} ${styles.avatarRows}`}>
         {avatar.rows.map((row) => {
           const name = row.onePiece ? "상의·하의(한벌)" : avatarPartName(row.part);
@@ -494,13 +498,15 @@ function AvatarCard({
             <li key={row.part}>
               <span className={styles.rowName}>{name}</span>
               <span className={styles.rowFrom}>{row.overlay ? `${worn} · 덧입기만` : worn}</span>
-              <Choice
-                label={`${name} 아바타 등급`}
-                value={avatarGradeOf(edits, row)}
-                original={row.grade}
-                values={avatar.grades.includes(row.grade) ? targets : [{ value: row.grade, label: `${worn}(지금)` }, ...targets]}
-                onChange={(grade) => setEdits((prev) => setAvatarGrade(prev, avatar.rows, row.part, grade))}
-              />
+              {!avatar.locked && (
+                <Choice
+                  label={`${name} 아바타 등급`}
+                  value={avatarGradeOf(edits, row)}
+                  original={row.grade}
+                  values={avatar.grades.includes(row.grade) ? targets : [{ value: row.grade, label: `${worn}(지금)` }, ...targets]}
+                  onChange={(grade) => setEdits((prev) => setAvatarGrade(prev, avatar.rows, row.part, grade))}
+                />
+              )}
             </li>
           );
         })}
