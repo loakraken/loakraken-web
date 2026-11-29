@@ -223,6 +223,22 @@
 .table tr[data-left-out] td {
   color: var(--muted-foreground);
 }
+/* An untradeable line: the box's room without a box (#2039), so its name sits where the others' do. */
+.includeSlot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* The crystal comparison line, with its 'left out' sentence in the same cell (#2039): one height either way. */
+.noteStack {
+  display: grid;
+}
+.noteStack > span {
+  grid-area: 1 / 1;
+}
+.noteStack > [data-unused] {
+  visibility: hidden;
+}
 /* The purchase count under the plan line (1 · 2 · 3+1). */
 .purchases {
   margin-top: var(--space-2);

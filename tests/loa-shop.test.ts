@@ -141,6 +141,13 @@ test("a line the player leaves out (계산 검증): out of the gold and the crys
   const crystal = packageValue(pkg("item-level-1700"), () => null, 27300, undefined, { excluded: [0] });
   assert.equal(crystal.crystals, 0);
   assert.equal(crystal.nothingLeft, true);
+  // An untradeable line stays '거래 불가' even when the address asks to leave it out (#2039 P2-1): same gold either way.
+  const life = pkg("hangawi-life");
+  const untradeable = (n: string) => (n === "고급 생명의 기운 회복물약" ? UNTRADEABLE : 50);
+  const asked = packageValue(life, untradeable, 27300, undefined, { excluded: [0] });
+  assert.deepEqual(asked.items.map((i) => [i.untradeable, i.excluded]), [[true, false], [false, false]]);
+  assert.deepEqual([asked.excluded.length, asked.untradeable.length, asked.nothingLeft], [0, 1, false]);
+  assert.equal(asked.gold, packageValue(life, untradeable, 27300).gold);
   // 페온 cannot be left out (it is always out); an unknown line number is ignored.
   const peon = packageValue(pkg("hangawi-peon"), () => null, 27300, undefined, { excluded: [0, 7] });
   assert.deepEqual([peon.excluded.length, peon.onlyPheon], [0, true]);

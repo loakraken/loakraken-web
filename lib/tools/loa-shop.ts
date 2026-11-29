@@ -97,7 +97,10 @@ export function purchasePlan(pkg: ShopPackage, purchases: number = defaultPurcha
  * in the package) are left out. Left-out lines are out of the gold like an untradeable one and do not block the gain.
  */
 export type PackageChoice = { purchases?: number; excluded?: readonly number[] };
-/** A content line the player may leave out: not 페온, which is always out (an untradeable one is out once prices say so). */
+/**
+ * A content line the player may leave out, by the data: not 페온, which is always out. One the prices call untradeable
+ * is out anyway: packageValue keeps it '거래 불가' and the screen offers no box for it.
+ */
 export const canExclude = (item: ShopItem) => item.kind !== "pheon";
 
 /**
@@ -234,9 +237,10 @@ export function packageValue(
     const total = item.qty * sets;
     const none = { ...item, total, untradeable: false, pheon: false, excluded: false, unit: null, gold: null };
     if (item.kind === "pheon") return { ...none, pheon: true };
-    if (out.has(index) && canExclude(item)) return { ...none, excluded: true };
     const price = item.kind === "crystal" ? (goldPer100 == null ? null : goldPer100 / 100) : unitPrice(item.name);
+    // Untradeable first (#2039 P2-1): it is out anyway and stays '거래 불가', whatever the address asked to leave out.
     if (price === UNTRADEABLE) return { ...none, untradeable: true };
+    if (out.has(index) && canExclude(item)) return { ...none, excluded: true };
     // A unit price of 0 or less is unknown, never counted as 0.
     const unit = price != null && Number.isFinite(price) && price > 0 ? price : null;
     return { ...none, unit, gold: unit == null ? null : lineGold(total * unit) };

@@ -208,6 +208,8 @@ function PackageCard({
   const ended = now != null && !onSale(pkg, now);
   const headingId = `pkg-${pkg.id}`;
   const choices = purchaseChoices(pkg);
+  // The crystals the plan holds, left out or not (the comparison line's own number).
+  const crystalsIn = value.items.filter((i) => i.kind === "crystal").reduce((sum, i) => sum + i.total, 0);
   return (
     <section className={styles.card} aria-labelledby={headingId}>
       <div className={styles.cardHead}>
@@ -293,7 +295,14 @@ function PackageCard({
             {value.items.map((item, index) => (
               <tr key={item.name} data-left-out={item.excluded || undefined}>
                 <th scope="row">
-                  {canExclude(item) ? (
+                  {canExclude(item) && item.untradeable ? (
+                    // Out anyway (#2039 P2-1): no box to offer, but the box's room is kept so the name does not move
+                    // when the prices say so.
+                    <span className={styles.include}>
+                      <span className={styles.includeSlot} aria-hidden="true" />
+                      <span>{item.name}</span>
+                    </span>
+                  ) : canExclude(item) ? (
                     // The name is the box's label (the whole name is the tap area): checked = counted (backlog row 15).
                     // Named after the line ("용암의 숨결 계산에 넣기"), so the row's own name still starts with the line.
                     <label className={styles.include}>
@@ -344,10 +353,19 @@ function PackageCard({
           </tfoot>
         </table>
       </div>
-      {value.crystals > 0 && (
-        <p className={styles.note}>
-          같은 로열 크리스탈로 공식 상점에서 크리스탈을 사면 {count(value.crystalsForPrice)}개, 이 상품은{" "}
-          {count(value.crystals)}개예요.
+      {/* Whenever the package holds crystals, left out or not (#2039 P2-2): the line staying keeps the verdict and the
+          cards below in place; left out, it says so with the same number. */}
+      {crystalsIn > 0 && (
+        // Both sentences in one cell, the unused one unseen: the line is as tall as the longer either way, so leaving
+        // the crystals out never wraps it anew.
+        <p className={`${styles.note} ${styles.noteStack}`}>
+          {[false, true].map((out) => (
+            <span key={String(out)} data-unused={out !== value.crystals < crystalsIn || undefined} aria-hidden={out !== value.crystals < crystalsIn || undefined}>
+              {`같은 로열 크리스탈로 공식 상점에서 크리스탈을 사면 ${count(value.crystalsForPrice)}개, 이 상품은 ${count(crystalsIn)}개예요${
+                out ? "(계산에서 뺌)" : ""
+              }.`}
+            </span>
+          ))}
         </p>
       )}
       <Verdict value={value} rate={rate} priced={priced} breakEven={breakEven} />
@@ -369,13 +387,15 @@ const exclusionsCodec: UrlCodec<Exclusions> = { parse: (raw) => readExclusions(r
 /** Read out after a count or a line changes: the plan, how many lines are out, and the result in one sentence. */
 function choiceCopy(pkg: ShopPackage, value: PackageValue, priced: boolean) {
   const out = value.excluded.length ? `, 뺀 구성품 ${value.excluded.length}개` : "";
-  const result = value.nothingLeft
-    ? "구성품을 모두 뺐어요"
-    : value.gain != null
-      ? `판매가보다 ${signed(value.gain)} 로열 크리스탈`
-      : priced && !value.unknown.length
-        ? `구성품 가치 ${count(value.gold)}G`
-        : "시세를 불러오면 계산해요";
+  const result = value.onlyPheon
+    ? "페온만 들어 있어 골드로 매기지 않아요"
+    : value.nothingLeft
+      ? "구성품을 모두 뺐어요"
+      : value.gain != null
+        ? `판매가보다 ${signed(value.gain)} 로열 크리스탈`
+        : priced && !value.unknown.length
+          ? `구성품 가치 ${count(value.gold)}G`
+          : "시세를 불러오면 계산해요";
   return `${pkg.name} ${planText(pkg, value)}${out}: ${result}`;
 }
 

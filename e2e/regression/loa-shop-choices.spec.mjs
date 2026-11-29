@@ -4,7 +4,7 @@
 // 결과를 읽어 준다. 한 번만 살 수 있는 패키지는 횟수 단추가 없다. 첫 화면 흔들림 0, 320 터치에서 넣기 칸 44.
 // 목 서버 시세는 합성 시세라 값이 아니라 관계(세트 · 판매가 · 수량 · 미확인 → 계산)를 본다. 목 서버에서 용암의 숨결은 시세가 없다.
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
-import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftsDuring, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const RATE = /게임 안 크리스탈 교환소 시세\(블루 크리스탈 100개당 골드\)/;
 const GROWTH = "[3+1] 월간 운명의 성장 패키지+";
@@ -89,6 +89,53 @@ test("주소의 buy · drop으로 다시 열면 첫 HTML부터 그 선택, 모�
   // The unknown package and the line past the end were dropped from the address.
   await expect.poll(() => new URL(page.url()).searchParams.get("buy")).toBe("monthly-growth-plus:2");
   await expect.poll(() => new URL(page.url()).searchParams.get("drop")).toBe("monthly-growth-plus:0");
+});
+
+// #2039 (PM-프론트 11-29): an untradeable line has no box and stays '거래 불가' even if the address leaves it out;
+// leaving out a crystal line or a market line moves nothing (the crystal comparison line stays, saying so); a 페온-only
+// package reads a plain sentence, not '0G'.
+test("거래 불가 줄은 넣기 칸이 없고 주소로도 안 빠지고, 빼도 움직임 0, 페온만 든 패키지는 그 말로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await watchShifts(page);
+  // Both 생명의 기운 회복물약 are untradeable here.
+  await gotoReady(page, "/tools/loa-shop?drop=hangawi-life:0");
+  const LIFE = "[주간] 한가위 미니 생활 패키지";
+  await expect(row(page, LIFE, "고급 생명의 기운 회복물약")).toContainText("거래 불가");
+  await expect(card(page, LIFE).getByRole("checkbox")).toHaveCount(0);
+  await expect(card(page, LIFE).getByText("뺀 구성품", { exact: false })).toHaveCount(0);
+  expect((await shiftsSince(page)).all, "첫 화면 흔들림(시세가 와서 칸이 빠져도)").toBe(0);
+
+  // The crystal line out: its comparison line stays, saying so; nothing moves.
+  const LEVEL = "[한정] 아이템 레벨 1,700 달성";
+  await include(page, LEVEL, "크리스탈").scrollIntoViewIfNeeded();
+  const crystal = await shiftsDuring(
+    page,
+    async () => {
+      await include(page, LEVEL, "크리스탈").uncheck();
+      await expect(card(page, LEVEL).getByText("구성품을 모두 뺐어요.")).toBeVisible();
+    },
+    1000,
+  );
+  expect(crystal.all, `크리스탈 빼기 흔들림 (${crystal.moved})`).toBe(0);
+  // The shown sentence (the unused one shares its cell, unseen).
+  await expect(card(page, LEVEL).getByText("이 상품은 2,600개예요(계산에서 뺌).", { exact: false })).toBeVisible();
+  await expect(card(page, LEVEL).getByText(/이 상품은 2,600개예요\.$/)).toBeHidden();
+  // A market line out: nothing moves either.
+  await include(page, GROWTH, "운명의 파괴석 결정").scrollIntoViewIfNeeded();
+  const market = await shiftsDuring(
+    page,
+    async () => {
+      await include(page, GROWTH, "운명의 파괴석 결정").uncheck();
+      await expect(row(page, GROWTH, "운명의 파괴석 결정")).toContainText("뺌");
+    },
+    1000,
+  );
+  expect(market.all, `구성품 빼기 흔들림 (${market.moved})`).toBe(0);
+
+  // 페온 only: a count change reads a plain sentence.
+  const PEON = "[할인] 한가위 페온 [50개]";
+  await counts(page, PEON).getByRole("radio", { name: "2회" }).click();
+  await expect(card(page, PEON).getByRole("status")).toHaveText(`${PEON} 2회 구매 기준 (1회 5,500): 페온만 들어 있어 골드로 매기지 않아요`);
 });
 
 test.describe("320 터치", () => {
