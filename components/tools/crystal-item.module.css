@@ -33,11 +33,22 @@
   color: var(--muted-foreground);
   cursor: default;
 }
-/* A wrong entry's line: one line kept whether empty or not. */
-.error {
-  min-height: 1lh;
+/* A wrong entry's slot: sized by an unseen copy of the longer message (so no 1lh, which older Safari lacks), the
+   live line over it. Its height never changes, empty or not. */
+.errorSlot {
+  display: grid;
   margin-top: 6px;
-  color: var(--destructive);
   font-size: var(--text-caption);
   line-height: 1.5;
+}
+.errorSizer,
+.error {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.errorSizer {
+  visibility: hidden;
+}
+.error {
+  color: var(--destructive);
 }

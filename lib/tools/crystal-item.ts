@@ -7,6 +7,7 @@
 //   gain       = item gold − cost gold
 //   break-even = ⌊item gold × 100 ÷ crystal price⌋: at or below that rate, buying with crystals wins
 import { lineGold, UNTRADEABLE, type UnitPrice } from "./loa-shop";
+import { WHOLE } from "./crystal-rate";
 
 /**
  * Items the game's crystal shop has sold that the market also trades (a 2026-11-29 look at the official shop page:
@@ -26,11 +27,15 @@ export const isCrystalItem = (value: unknown): value is CrystalItem => (CRYSTAL_
 /** Largest count or crystal price the fields take (as the market tool's quantity). */
 export const MAX_COUNT = 999_999;
 
-/** A typed count or crystal price: a positive whole number (commas allowed), else null. */
+/**
+ * A typed count or crystal price: a positive whole number, else null. The exchange rate's rule (crystal-rate WHOLE):
+ * commas only every three places, so a malformed entry is invalid, never read as another number ('1,5' is not 15,
+ * codex P2 on #2043). Spaces around it are ignored.
+ */
 export function parseWhole(raw: string): number | null {
-  const text = raw.replace(/[,\s]/g, "");
-  if (!/^\d+$/.test(text)) return null;
-  const value = Number(text);
+  const text = raw.trim();
+  if (!WHOLE.test(text)) return null;
+  const value = Number(text.replace(/,/g, ""));
   return value >= 1 && value <= MAX_COUNT ? value : null;
 }
 
@@ -52,7 +57,10 @@ export function crystalItemValue(input: {
   crystalPrice: number | null;
   goldPer100: number | null;
 }): CrystalItemValue {
-  const { unitPrice, count, crystalPrice, goldPer100 } = input;
+  const { unitPrice, goldPer100 } = input;
+  // The fields never give 0 or less, but the helper does not rely on that: break-even divides by the price.
+  const count = input.count != null && input.count > 0 ? input.count : null;
+  const crystalPrice = input.crystalPrice != null && input.crystalPrice > 0 ? input.crystalPrice : null;
   if (unitPrice === UNTRADEABLE) return { untradeable: true, gold: null, cost: null, gain: null, breakEven: null };
   // A unit price of 0 or less is unknown, never counted as 0 (as for the packages).
   const unit = unitPrice != null && Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice : null;

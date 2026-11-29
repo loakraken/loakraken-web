@@ -78,12 +78,28 @@ for (const width of [320, 1280])
     await expect(result(page)).toContainText("용암의 숨결의 지금 거래소 시세가 없어 계산하지 않았어요.");
     await sameRoom("시세 없음");
 
-    // A wrong entry: said on its own line, the field marked.
-    await calc(page).getByRole("textbox", { name: "개수" }).fill("0");
+    // A wrong entry: said on its own line, the field marked and pointed at it; the result does not move down (codex P2
+    // on #2043: the longer message wrapped at 320 and pushed it), so its top is measured, not only its height.
+    const top = () => result(page).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const before = await top();
+    const countBox = calc(page).getByRole("textbox", { name: "개수" });
+    const priceBox = calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" });
+    await countBox.fill("0");
     await expect(calc(page).getByText("개수는 1 이상의 정수로 넣어 주세요.")).toBeVisible();
-    await expect(calc(page).getByRole("textbox", { name: "개수" })).toHaveAttribute("aria-invalid", "true");
+    await expect(countBox).toHaveAttribute("aria-invalid", "true");
+    await expect(countBox).toHaveAccessibleDescription(/개수는 1 이상의 정수로 넣어 주세요\./);
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
     await sameRoom("잘못된 값");
+    expect(await top(), "결과 칸 위치 그대로: 개수 잘못").toBe(before);
+    // A malformed price ('1,5') is invalid, never read as 15 (codex P2 on #2043), and its longer line moves nothing.
+    await countBox.fill("30");
+    await priceBox.fill("1,5");
+    await expect(calc(page).getByText("블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.")).toBeVisible();
+    await expect(priceBox).toHaveAttribute("aria-invalid", "true");
+    await expect(priceBox).toHaveAccessibleDescription(/블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요\./);
+    await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
+    await sameRoom("가격 잘못");
+    expect(await top(), "결과 칸 위치 그대로: 가격 잘못").toBe(before);
     await expectNoHorizontalOverflow(page);
   });
 
@@ -129,4 +145,40 @@ test("320: 품목 시세를 못 불러오면 그렇게 말하고, 다시 불러�
   await retry.click();
   await expect(result(page)).toContainText("거래소에서 사면 8,120G");
   expect((await result(page).boundingBox())?.height, "결과 칸 높이 그대로: 다시 불러온 뒤").toBe(box?.height);
+});
+
+// A rate-limited ask (429): the button shows the wait ticking, but the result is a live region, so what a screen reader
+// hears must not change every second (codex P2 on #2043): only when the wait starts and ends.
+test("@429 320: 품목 시세가 막히면 남은 시간은 보이되 결과 칸이 매초 다시 읽히지 않는다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  let limitOnce = true;
+  await page.route("**/api/markets/material-prices", async (route) => {
+    if (limitOnce && itemAsked(route.request())) {
+      limitOnce = false;
+      return route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "4", "Cache-Control": "no-store" },
+        json: { ok: false, error: { code: "LOST_ARK_RATE_LIMITED", status: 429, retryAt: Date.now() + 4000 } },
+      });
+    }
+    return route.continue();
+  });
+  await gotoReady(page, "/tools/loa-shop");
+  await chooseOption(page, calc(page).getByRole("combobox", { name: "품목" }), "운명의 파편 주머니(대)");
+  await calc(page).getByRole("textbox", { name: "개수" }).fill("35");
+  await calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" }).fill("44");
+  const waiting = result(page).getByRole("button", { name: "잠시 뒤 시세 다시 불러오기", exact: true });
+  await expect(waiting).toHaveAttribute("aria-disabled", "true");
+  await expect(waiting).toContainText(/초 뒤 시세 다시 불러오기/);
+  // Across a tick the shown wait changes, what the live region exposes does not.
+  const tick = waiting.locator('[aria-hidden="true"]');
+  const shown = (await tick.textContent()) ?? "";
+  const heard = await result(page).ariaSnapshot();
+  await expect(tick).not.toHaveText(shown);
+  expect(await result(page).ariaSnapshot(), "결과 칸이 읽히는 내용은 매초 바뀌지 않음").toBe(heard);
+  // When the wait ends: the plain name, and it asks again.
+  const retry = result(page).getByRole("button", { name: "시세 다시 불러오기", exact: true });
+  await expect(retry).not.toHaveAttribute("aria-disabled", { timeout: 8_000 });
+  await retry.click();
+  await expect(result(page)).toContainText("거래소에서 사면 8,120G");
 });

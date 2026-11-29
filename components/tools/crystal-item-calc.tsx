@@ -22,13 +22,15 @@ const ITEM_OPTIONS = CRYSTAL_ITEMS.map((name) => ({ value: name, label: name }))
 // The shop tool's rounding (half away from zero, PM 총괄 2026-10-14).
 const count = (value: number) => goldText(value, "awayFromZero");
 const signed = (value: number) => signedGold(value, "awayFromZero");
-const INVALID = "1 이상의 정수로 넣어 주세요.";
+const COUNT_INVALID = "개수는 1 이상의 정수로 넣어 주세요.";
+// The longer of the two: it sizes the error slot (it wraps at 320).
+const PRICE_INVALID = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
 
 export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: number | null }) {
   const [item, setItem] = useState<CrystalItem>(CRYSTAL_ITEMS[0]);
   const [countText, setCountText] = useState("");
   const [priceText, setPriceText] = useState("");
-  const ids = { item: useId(), count: useId(), price: useId(), hint: useId() };
+  const ids = { item: useId(), count: useId(), price: useId(), hint: useId(), error: useId() };
   const lot = parseWhole(countText);
   const crystalPrice = parseWhole(priceText);
   // Asked only once a count is typed: an untouched calculator costs no request.
@@ -48,6 +50,9 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
   const value = crystalItemValue({ unitPrice, count: lot, crystalPrice, goldPer100: rate });
   const countInvalid = countText.trim() !== "" && lot == null;
   const priceInvalid = priceText.trim() !== "" && crystalPrice == null;
+  // One line names one field (the count first); that field's input points at it.
+  const error = countInvalid ? COUNT_INVALID : priceInvalid ? PRICE_INVALID : "";
+  const describedBy = (invalid: boolean) => (invalid ? `${ids.error} ${ids.hint}` : ids.hint);
 
   // Always two lines (as the package cards' verdict), so typing or a price arriving only changes text.
   const [first, second]: [ReactNode, ReactNode] = value.untradeable
@@ -67,7 +72,10 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
                 aria-disabled={limit.seconds > 0 || undefined}
                 onClick={() => limit.seconds === 0 && prices.refetch()}
               >
-                {retryLabel(limit.seconds, "시세 다시 불러오기")}
+                {/* The wait ticks every second inside the result's live region, so it is shown but not read (codex P2
+                    on #2043): the name a screen reader hears changes only when the wait starts and ends. */}
+                <span aria-hidden="true">{retryLabel(limit.seconds, "시세 다시 불러오기")}</span>
+                <span className="sr-only">{limit.seconds > 0 ? "잠시 뒤 시세 다시 불러오기" : "시세 다시 불러오기"}</span>
               </button>,
             ]
           : prices.isFetching || !prices.data
@@ -125,7 +133,7 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
             maxLength={9}
             placeholder="예: 30"
             aria-invalid={countInvalid || undefined}
-            aria-describedby={ids.hint}
+            aria-describedby={describedBy(countInvalid)}
             value={countText}
             onChange={(event) => setCountText(event.target.value)}
           />
@@ -140,16 +148,23 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
             maxLength={9}
             placeholder="예: 39"
             aria-invalid={priceInvalid || undefined}
-            aria-describedby={ids.hint}
+            aria-describedby={describedBy(priceInvalid && !countInvalid)}
             value={priceText}
             onChange={(event) => setPriceText(event.target.value)}
           />
         </label>
       </div>
-      {/* One fixed line for a wrong entry (empty otherwise), so a message never moves the result below. */}
-      <p className={styles.error} role="status">
-        {countInvalid || priceInvalid ? `${countInvalid ? "개수는" : "블루 크리스탈 가격은"} ${INVALID}` : ""}
-      </p>
+      {/* A wrong entry's slot is as tall as the longer message would be here, wrapped or not (an unseen copy sizes
+          it, as the exchange rate's; codex P2 on #2043: it wrapped at 320 and pushed the result down). The live line
+          sits over the copy and is always in the page, so a message is read when it appears. */}
+      <div className={styles.errorSlot}>
+        <span className={styles.errorSizer} aria-hidden="true">
+          {PRICE_INVALID}
+        </span>
+        <p id={ids.error} className={styles.error} role="status">
+          {error}
+        </p>
+      </div>
       <div className={shop.verdict} role="status">
         <p>{first}</p>
         <p>{second}</p>

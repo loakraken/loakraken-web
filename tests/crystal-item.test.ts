@@ -45,8 +45,19 @@ test("the fields take a positive whole number (commas allowed) up to the limit",
   assert.equal(parseWhole("39"), 39);
   assert.equal(parseWhole("1,200"), 1200);
   assert.equal(parseWhole(" 45 "), 45);
-  for (const bad of ["", "0", "-3", "1.5", "abc", "1e3", String(MAX_COUNT + 1)]) assert.equal(parseWhole(bad), null, bad);
+  assert.equal(parseWhole("999,999"), 999_999);
+  // Malformed commas or inner spaces are invalid, never read as another number (codex P2 on #2043: '1,5' was 15).
+  for (const bad of ["", "0", "-3", "1.5", "abc", "1e3", "1,5", "12,34", "1,2345", ",300", "300,", "1 200", String(MAX_COUNT + 1)])
+    assert.equal(parseWhole(bad), null, bad);
   assert.equal(parseWhole(String(MAX_COUNT)), MAX_COUNT);
+});
+
+test("the helper takes no count or crystal price of 0 or less (break-even divides by the price)", () => {
+  for (const bad of [0, -39]) {
+    const out = crystalItemValue({ unitPrice: 508, count: 30, crystalPrice: bad, goldPer100: 27_300 });
+    assert.deepEqual(out, { untradeable: false, gold: 15_240, cost: null, gain: null, breakEven: null }, `price ${bad}`);
+    assert.equal(crystalItemValue({ unitPrice: 508, count: bad, crystalPrice: 39, goldPer100: 27_300 }).gold, null, `count ${bad}`);
+  }
 });
 
 test("the items are market-tradable crystal-shop goods, nothing else", () => {
