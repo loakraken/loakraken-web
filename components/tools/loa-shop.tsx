@@ -2,7 +2,7 @@
 
 import { HubTabs } from "@/components/site/hub-tabs";
 
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Box } from "@/components/ui/icons";
@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/site/site-header";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import { MarketQueryError, postMaterialPrices } from "@/lib/market/client";
 import { marketFailureCopy, priceBases, type MaterialPrice, type PriceBasis } from "@/lib/market/model";
-import { oneOfCodec, useUrlState } from "@/lib/tools/url-state";
+import { oneOfCodec, useUrlState, type UrlCodec } from "@/lib/tools/url-state";
 import { retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { MINUTE, useClock } from "@/components/home/clock";
@@ -32,6 +32,18 @@ import {
   type PackageValue,
   type UnitPrice,
   type ShopPackage,
+  canExclude,
+  defaultPurchases,
+  formatExclusions,
+  formatPurchases,
+  purchaseChoices,
+  purchaseLabel,
+  readExclusions,
+  readPurchases,
+  toggleExcluded,
+  type Exclusions,
+  type PackageChoice,
+  type Purchases,
 } from "@/lib/tools/loa-shop";
 import quote from "./material-quote.module.css";
 import { goldText, signedGold } from "@/lib/tools/format";
@@ -48,14 +60,32 @@ const signed = (value: number) => signedGold(value, "awayFromZero");
 const UNKNOWN = "미확인";
 const NOT_TRADED = "거래 불가";
 const EXCLUDED = "제외";
-/** "거래 불가 2개 제외 · 페온 1개 제외" under the total: said in words, not by colour alone. 페온 is known before prices arrive. */
+/** A line the player left out (backlog row 15). */
+const LEFT_OUT = "뺌";
+/**
+ * "뺀 구성품 1개 · 거래 불가 2개 제외 · 페온 1개 제외" under the total: said in words, not by colour alone. 페온 and the
+ * player's own choice are known before prices arrive.
+ */
 const excludedNote = (value: PackageValue, priced: boolean) =>
   [
+    value.excluded.length ? `뺀 구성품 ${value.excluded.length}개` : "",
     priced && value.untradeable.length ? `거래 불가 ${value.untradeable.length}개 제외` : "",
     value.pheon.length ? `페온 ${value.pheon.length}개 제외` : "",
   ]
     .filter(Boolean)
     .join(" · ");
+
+/** A unit or gold cell: 페온 and the player's left-out lines are said in words before and after prices arrive. */
+const cellText = (item: PackageValue["items"][number], priced: boolean, figure: string | null) =>
+  item.pheon ? EXCLUDED : item.excluded ? LEFT_OUT : !priced ? "—" : item.untradeable ? NOT_TRADED : (figure ?? UNKNOWN);
+
+/** The plan line after the sale kind: purchases, the sets they give and the price of one (backlog row 15). */
+const planText = (pkg: ShopPackage, value: PackageValue) =>
+  value.sets > value.purchases
+    ? `${value.purchases}회 구매 + 보너스 = ${value.sets}세트 기준 (1회 ${count(pkg.priceRoyal)})`
+    : value.purchases > 1
+      ? `${value.purchases}회 구매 기준 (1회 ${count(pkg.priceRoyal)})`
+      : "1회 구매 기준";
 
 const unitText = (value: number) => value.toLocaleString("ko-KR", { maximumFractionDigits: value < 1 ? 4 : 2 });
 const agoText = (now: number, iso: string) => {
@@ -96,6 +126,13 @@ function Verdict({
       <div className={styles.verdict}>
         <p>페온만 들어 있어 골드로 매길 구성품이 없어요.</p>
         <p>페온의 골드 값은 정하지 않아 이득을 계산하지 않아요.</p>
+      </div>
+    );
+  if (value.nothingLeft)
+    return (
+      <div className={styles.verdict}>
+        <p>구성품을 모두 뺐어요.</p>
+        <p>하나 이상 넣으면 가치와 이득을 계산해요.</p>
       </div>
     );
   if (value.gain != null)
@@ -150,6 +187,9 @@ function PackageCard({
   priced,
   now,
   breakEven,
+  onPurchases,
+  onToggle,
+  told,
 }: {
   pkg: ShopPackage;
   value: PackageValue;
@@ -157,10 +197,19 @@ function PackageCard({
   priced: boolean;
   now: number | null;
   breakEven: BreakEven | null;
+  /** The purchase count picked (backlog row 15). */
+  onPurchases: (purchases: number) => void;
+  /** A content line, by its place, put in or left out (backlog row 15). */
+  onToggle: (index: number) => void;
+  /** What the card now says after the player's last change, read out (empty until then). */
+  told: string;
 }) {
   const source = SHOP_DATA.sources[pkg.source];
   const ended = now != null && !onSale(pkg, now);
   const headingId = `pkg-${pkg.id}`;
+  const choices = purchaseChoices(pkg);
+  // The crystals the plan holds, left out or not (the comparison line's own number).
+  const crystalsIn = value.items.filter((i) => i.kind === "crystal").reduce((sum, i) => sum + i.total, 0);
   return (
     <section className={styles.card} aria-labelledby={headingId}>
       <div className={styles.cardHead}>
@@ -173,9 +222,27 @@ function PackageCard({
       </div>
       <p className={styles.plan}>
         {/* One text node: 기간 판매 / 상시 판매 first, then the purchase plan. */}
-        {`${saleKindLabel(pkg)} · ${
-          pkg.bonus ? `${value.purchases}회 구매 + 보너스 = ${value.sets}세트 기준 (1회 ${count(pkg.priceRoyal)})` : "1회 구매 기준"
-        }`}
+        {`${saleKindLabel(pkg)} · ${planText(pkg, value)}`}
+      </p>
+      {/* How many purchases (backlog row 15: 1 · 2 · 3+1), up to the notice's limit; one purchase only: no choice. In
+          the first HTML with its fixed labels, so a press changes only the figures. */}
+      {choices.length > 1 && (
+        <SegmentedControl
+          aria-label={`${pkg.name} 구매 횟수`}
+          className={styles.purchases}
+          value={String(value.purchases)}
+          onValueChange={(next) => onPurchases(Number(next))}
+        >
+          {choices.map((n) => (
+            <SegmentedItem key={n} value={String(n)}>
+              {purchaseLabel(pkg, n)}
+            </SegmentedItem>
+          ))}
+        </SegmentedControl>
+      )}
+      {/* The card's figures after the player's own change (count or a line in or out), read out; out of the layout. */}
+      <p className={styles.sr} role="status">
+        {told}
       </p>
       <dl className={styles.facts}>
         <div>
@@ -225,18 +292,39 @@ function PackageCard({
             </tr>
           </thead>
           <tbody>
-            {value.items.map((item) => (
-              <tr key={item.name}>
+            {value.items.map((item, index) => (
+              <tr key={item.name} data-left-out={item.excluded || undefined}>
                 <th scope="row">
-                  {item.name}
+                  {canExclude(item) && item.untradeable ? (
+                    // Out anyway (#2039 P2-1): no box to offer, but the box's room is kept so the name does not move
+                    // when the prices say so.
+                    <span className={styles.include}>
+                      <span className={styles.includeSlot} aria-hidden="true" />
+                      <span>{item.name}</span>
+                    </span>
+                  ) : canExclude(item) ? (
+                    // The name is the box's label (the whole name is the tap area): checked = counted (backlog row 15).
+                    // Named after the line ("용암의 숨결 계산에 넣기"), so the row's own name still starts with the line.
+                    <label className={styles.include}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${item.name} 계산에 넣기`}
+                        checked={!item.excluded}
+                        onChange={() => onToggle(index)}
+                      />
+                      <span>{item.name}</span>
+                    </label>
+                  ) : (
+                    item.name
+                  )}
                   {item.detail && <small>{item.detail}</small>}
                 </th>
                 <td className={styles.num}>{count(item.total)}</td>
                 <td className={styles.num} data-empty={(priced && item.unit == null) || undefined}>
-                  <Figure text={item.pheon ? EXCLUDED : !priced ? "—" : item.untradeable ? NOT_TRADED : item.unit == null ? UNKNOWN : unitText(item.unit)} />
+                  <Figure text={cellText(item, priced, item.unit == null ? null : unitText(item.unit))} />
                 </td>
                 <td className={styles.num} data-empty={(priced && item.gold == null) || undefined}>
-                  <Figure text={item.pheon ? EXCLUDED : !priced ? "—" : item.untradeable ? NOT_TRADED : item.gold == null ? UNKNOWN : count(item.gold)} />
+                  <Figure text={cellText(item, priced, item.gold == null ? null : count(item.gold))} />
                 </td>
               </tr>
             ))}
@@ -245,7 +333,13 @@ function PackageCard({
             <tr>
               {/* Two columns each: the total is the widest figure (360: 1,664,800G). */}
               <th scope="row" colSpan={2}>
-                {value.unknown.length ? "확인된 구성품 합계" : value.untradeable.length || value.pheon.length ? "거래 가능한 구성품 가치" : "합계"}
+                {value.unknown.length
+                  ? "확인된 구성품 합계"
+                  : value.excluded.length
+                    ? "넣은 구성품 가치"
+                    : value.untradeable.length || value.pheon.length
+                      ? "거래 가능한 구성품 가치"
+                      : "합계"}
                 {/* Said in words, not by colour alone; the line is held from the first
                     paint so prices arriving never push the card (A6). */}
                 <small className={styles.footNote}>
@@ -259,10 +353,19 @@ function PackageCard({
           </tfoot>
         </table>
       </div>
-      {value.crystals > 0 && (
-        <p className={styles.note}>
-          같은 로열 크리스탈로 공식 상점에서 크리스탈을 사면 {count(value.crystalsForPrice)}개, 이 상품은{" "}
-          {count(value.crystals)}개예요.
+      {/* Whenever the package holds crystals, left out or not (#2039 P2-2): the line staying keeps the verdict and the
+          cards below in place; left out, it says so with the same number. */}
+      {crystalsIn > 0 && (
+        // Both sentences in one cell, the unused one unseen: the line is as tall as the longer either way, so leaving
+        // the crystals out never wraps it anew.
+        <p className={`${styles.note} ${styles.noteStack}`}>
+          {[false, true].map((out) => (
+            <span key={String(out)} data-unused={out !== value.crystals < crystalsIn || undefined} aria-hidden={out !== value.crystals < crystalsIn || undefined}>
+              {`같은 로열 크리스탈로 공식 상점에서 크리스탈을 사면 ${count(value.crystalsForPrice)}개, 이 상품은 ${count(crystalsIn)}개예요${
+                out ? "(계산에서 뺌)" : ""
+              }.`}
+            </span>
+          ))}
         </p>
       )}
       <Verdict value={value} rate={rate} priced={priced} breakEven={breakEven} />
@@ -276,12 +379,36 @@ function PackageCard({
   );
 }
 
+const NO_PURCHASES: Purchases = {};
+const NO_EXCLUSIONS: Exclusions = {};
+const purchasesCodec: UrlCodec<Purchases> = { parse: (raw) => readPurchases(raw), format: (value) => formatPurchases(value) };
+const exclusionsCodec: UrlCodec<Exclusions> = { parse: (raw) => readExclusions(raw), format: (value) => formatExclusions(value) };
+
+/** Read out after a count or a line changes: the plan, how many lines are out, and the result in one sentence. */
+function choiceCopy(pkg: ShopPackage, value: PackageValue, priced: boolean) {
+  const out = value.excluded.length ? `, 뺀 구성품 ${value.excluded.length}개` : "";
+  const result = value.onlyPheon
+    ? "페온만 들어 있어 골드로 매기지 않아요"
+    : value.nothingLeft
+      ? "구성품을 모두 뺐어요"
+      : value.gain != null
+        ? `판매가보다 ${signed(value.gain)} 로열 크리스탈`
+        : priced && !value.unknown.length
+          ? `구성품 가치 ${count(value.gold)}G`
+          : "시세를 불러오면 계산해요";
+  return `${pkg.name} ${planText(pkg, value)}${out}: ${result}`;
+}
+
 /** `renderedAt`: the server render time (epoch ms), the clock until the client one starts. */
 export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
   // Kept in the address (M51, PM 총괄 11-21); the typed rate is not (it stays in this browser, useCrystalRate).
   const [basis, setBasis] = useUrlState<PriceBasis>("price", "CURRENT_MIN_PRICE", oneOfCodec(priceBases.map((b) => b.value)));
   // Which packages: every one, 기간 판매 or 상시 판매 (backlog row 15). In the address as the price basis.
   const [sale, setSale] = useUrlState<SaleKind>("sale", "ALL", oneOfCodec(SALE_KINDS.map((k) => k.value)));
+  // Each package's purchase count and left-out lines (backlog row 15), in the address too; the defaults are not written.
+  const [buy, setBuy] = useUrlState<Purchases>("buy", NO_PURCHASES, purchasesCodec);
+  const [drop, setDrop] = useUrlState<Exclusions>("drop", NO_EXCLUSIONS, exclusionsCodec);
+  const [told, setTold] = useState<{ id: string; text: string } | null>(null);
   const { text: rateText, change: changeRate, rate, invalid: rateInvalid } = useCrystalRate();
   const rateId = useId();
   const hintId = useId();
@@ -303,15 +430,39 @@ export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
   // away and nothing moves after it (A6).
   // 기간 판매 / 상시 판매 (backlog row 15): filtered first, so the on-sale, unconfirmed and past groups all follow it.
   const { current, unconfirmed, past } = splitBySale(filterBySaleKind(SHOP_DATA.packages, sale), now ?? renderedAt);
+  const unitPrice = (name: string) => market.get(name) ?? null;
+  const choiceOf = (pkg: ShopPackage, b: Purchases = buy, d: Exclusions = drop): PackageChoice => ({
+    purchases: b[pkg.id],
+    excluded: d[pkg.id],
+  });
+  // After the player's own change only (not when prices or the rate move): the card's new figures, read out.
+  const tell = (pkg: ShopPackage, choice: PackageChoice) =>
+    setTold({ id: pkg.id, text: choiceCopy(pkg, packageValue(pkg, unitPrice, rate, undefined, choice), priced) });
   const card = (pkg: ShopPackage) => (
     <PackageCard
       key={pkg.id}
       pkg={pkg}
-      value={packageValue(pkg, (name) => market.get(name) ?? null, rate)}
-      breakEven={breakEvenRate(pkg, (name) => market.get(name) ?? null)}
+      value={packageValue(pkg, unitPrice, rate, undefined, choiceOf(pkg))}
+      breakEven={breakEvenRate(pkg, unitPrice, undefined, choiceOf(pkg))}
       rate={rate}
       priced={priced}
       now={now ?? renderedAt}
+      told={told?.id === pkg.id ? told.text : ""}
+      onPurchases={(purchases) => {
+        const next: Record<string, number> = { ...buy };
+        if (purchases === defaultPurchases(pkg)) delete next[pkg.id];
+        else next[pkg.id] = purchases;
+        setBuy(next);
+        tell(pkg, choiceOf(pkg, next));
+      }}
+      onToggle={(index) => {
+        const lines = toggleExcluded(drop[pkg.id], index);
+        const next: Record<string, readonly number[]> = { ...drop };
+        if (lines.length) next[pkg.id] = lines;
+        else delete next[pkg.id];
+        setDrop(next);
+        tell(pkg, choiceOf(pkg, buy, next));
+      }}
     />
   );
   const limit = useRateLimit(prices.error);
