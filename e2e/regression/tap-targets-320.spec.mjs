@@ -99,6 +99,8 @@ test("통계: 직업 이름 링크, 그 줄은 46px @regression", async ({ page 
   }
   // Only rows with a link get the 46px row (PM-프론트 11-29): the '직업별 최고 전투력' table has class names but no links,
   // so its rows keep the cells' 9px padding and the inline class cell (a rule on every class row would pass the leg above).
+  // It is on the 분포 tab.
+  await page.goto("/stats?tab=distribution");
   const best = page.getByRole("table", { name: "직업별 최고 전투력" });
   await expect(best).toBeVisible();
   const plain = await best.locator("tbody tr").first().evaluate((tr) => {
