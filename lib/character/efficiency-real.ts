@@ -51,7 +51,7 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
   if (!real) return { state: "hidden" };
   // No grid stays '0% · 아크 그리드 없음' whatever the code; a held grid says so (reasonCode is an open string).
   if (real.status !== "OK" || !finite(real.percent))
-    return !hasGrid ? { state: "none" } : real.status !== "OK" && isGameUpdate(real.reasonCode) ? { state: "held" } : { state: "pending" };
+    return !hasGrid ? { state: "none" } : real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode) ? { state: "held" } : { state: "pending" };
   const parts = [
     finite(real.optionsPercent) ? `젬 옵션 ${realPercent(real.optionsPercent)}` : null,
     finite(real.pointsPercent) ? `코어 포인트 ${realPercent(real.pointsPercent)}` : null,
@@ -88,7 +88,8 @@ export type BraceletRealView =
 export function braceletRealView(real: BraceletReal | null | undefined): BraceletRealView {
   if (!real) return { state: "hidden" };
   if (real.role === "SUPPORT") return { state: "grades" };
-  if (real.status !== "OK" && isGameUpdate(real.reasonCode)) return { state: "held" };
+  // UNSUPPORTED + the guard code only, as the 크라켄 helper (another status keeps its own state).
+  if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
   // UNAVAILABLE comes with api #706, before the contract lists it: read as a string.
   if ((real.status as string) === "UNAVAILABLE") return { state: "unavailable" };
   if (real.status !== "OK" || !finite(real.percent)) return { state: "pending" };

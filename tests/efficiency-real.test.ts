@@ -104,4 +104,12 @@ test("2부 막기: 팔찌 · 아크 그리드 효율이 막히면 held, 다른 �
   // A supporter shows the grades only, as before.
   assert.deepEqual(braceletRealView({ ...held, role: "SUPPORT", reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "grades" });
   assert.equal(braceletRealView({ ...braceletOk, reasonCode: "GAME_UPDATE_UNSUPPORTED" }).state, "ready");
+  // Held only for UNSUPPORTED + the code: another status with it keeps its own state (as the 크라켄 helper).
+  const other = (status: string) => status as unknown as "OK";
+  assert.deepEqual(braceletRealView({ ...held, status: other("UNAVAILABLE"), reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "unavailable" });
+  assert.deepEqual(braceletRealView({ ...held, status: other("A_STATUS_FROM_LATER"), reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "pending" });
+  assert.deepEqual(
+    arkGridRealView({ ...arkUnsupported("GAME_UPDATE_UNSUPPORTED"), status: other("A_STATUS_FROM_LATER") }, true),
+    { state: "pending" },
+  );
 });
