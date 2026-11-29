@@ -82,24 +82,31 @@ for (const width of [320, 1280])
     // on #2043: the longer message wrapped at 320 and pushed it), so its top is measured, not only its height.
     const top = () => result(page).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     const before = await top();
+    // The live line (an unseen copy of the longer message sizes its slot, so match the status, not the text).
+    const errorLine = calc(page).getByRole("status").first();
     const countBox = calc(page).getByRole("textbox", { name: "개수" });
     const priceBox = calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" });
+    const COUNT_BAD = "개수는 1 이상의 정수로 넣어 주세요.";
+    const PRICE_BAD = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
     await countBox.fill("0");
-    await expect(calc(page).getByText("개수는 1 이상의 정수로 넣어 주세요.")).toBeVisible();
+    await expect(errorLine).toHaveText(COUNT_BAD);
     await expect(countBox).toHaveAttribute("aria-invalid", "true");
-    await expect(countBox).toHaveAccessibleDescription(/개수는 1 이상의 정수로 넣어 주세요\./);
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
-    await sameRoom("잘못된 값");
+    await sameRoom("개수 잘못");
     expect(await top(), "결과 칸 위치 그대로: 개수 잘못").toBe(before);
-    // A malformed price ('1,5') is invalid, never read as 15 (codex P2 on #2043), and its longer line moves nothing.
+    await expect(countBox).toHaveAccessibleDescription(new RegExp(COUNT_BAD));
+    // The price's longer line (two lines at 320) moves nothing either.
     await countBox.fill("30");
-    await priceBox.fill("1,5");
-    await expect(calc(page).getByText("블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.")).toBeVisible();
-    await expect(priceBox).toHaveAttribute("aria-invalid", "true");
-    await expect(priceBox).toHaveAccessibleDescription(/블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요\./);
-    await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
+    await priceBox.fill("0");
+    await expect(errorLine).toHaveText(PRICE_BAD);
     await sameRoom("가격 잘못");
     expect(await top(), "결과 칸 위치 그대로: 가격 잘못").toBe(before);
+    // A malformed price ('1,5') is invalid, never read as 15 (codex P2 on #2043).
+    await priceBox.fill("1,5");
+    await expect(errorLine).toHaveText(PRICE_BAD);
+    await expect(priceBox).toHaveAttribute("aria-invalid", "true");
+    await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
+    await expect(priceBox).toHaveAccessibleDescription(new RegExp(PRICE_BAD));
     await expectNoHorizontalOverflow(page);
   });
 
