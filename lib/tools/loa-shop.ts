@@ -49,6 +49,11 @@ export type ShopPackage = {
   saleUnconfirmed?: string;
   /** Purchase limit, the notice's words. */
   limit: string;
+  /**
+   * The most purchases that limit allows (per its period), read from the same notice (`source`) and kept as a number
+   * here: the words are never parsed (backlog row 15, PM 총괄 11-29).
+   */
+  maxPurchases: number;
   /** A bonus set every `every` purchases; `text` is the notice's words. */
   bonus: { every: number; text: string } | null;
   source: string;
@@ -65,12 +70,89 @@ export type ShopData = {
 
 export const SHOP_DATA = raw as ShopData;
 
-/** Purchases and the sets they give: a bonus package is valued as a full bonus round. */
-export function purchasePlan(pkg: ShopPackage) {
-  const purchases = pkg.bonus ? pkg.bonus.every : 1;
-  const sets = pkg.bonus ? purchases + 1 : 1;
-  return { purchases, sets, priceRoyal: pkg.priceRoyal * purchases };
+/** The purchases shown first: a full bonus round for a bonus package (3+1), else one. */
+export const defaultPurchases = (pkg: ShopPackage) => (pkg.bonus ? Math.min(pkg.bonus.every, pkg.maxPurchases) : 1);
+
+/** The purchase counts the player can pick, 1 to the limit (backlog row 15: 1 · 2 · 3+1). */
+export const purchaseChoices = (pkg: ShopPackage) => Array.from({ length: pkg.maxPurchases }, (_, i) => i + 1);
+
+/** A count's short label: "2회", and with its bonus sets "3+1" (every `every` purchases one more set). */
+export const purchaseLabel = (pkg: ShopPackage, purchases: number) => {
+  const bonus = pkg.bonus ? Math.floor(purchases / pkg.bonus.every) : 0;
+  return bonus ? `${purchases}+${bonus}` : `${purchases}회`;
+};
+
+/**
+ * Purchases and the sets they give. `purchases` (default: a full bonus round, or one) is held to 1..maxPurchases;
+ * every `bonus.every` purchases add one bonus set, so sets = n + ⌊n / every⌋ (3 → 4, 2 → 2).
+ */
+export function purchasePlan(pkg: ShopPackage, purchases: number = defaultPurchases(pkg)) {
+  const n = Number.isInteger(purchases) ? Math.min(Math.max(purchases, 1), pkg.maxPurchases) : defaultPurchases(pkg);
+  const sets = n + (pkg.bonus ? Math.floor(n / pkg.bonus.every) : 0);
+  return { purchases: n, sets, priceRoyal: pkg.priceRoyal * n };
 }
+
+/**
+ * The player's choice for one package (backlog row 15): how many purchases, and which content lines (by their place
+ * in the package) are left out. Left-out lines are out of the gold like an untradeable one and do not block the gain.
+ */
+export type PackageChoice = { purchases?: number; excluded?: readonly number[] };
+/** A content line the player may leave out: not 페온, which is always out (an untradeable one is out once prices say so). */
+export const canExclude = (item: ShopItem) => item.kind !== "pheon";
+
+/**
+ * The address forms of those choices (backlog row 15, kept as the other choices are): `buy=<id>:<n>,…` for a count
+ * other than the default, `drop=<id>:<i>_<j>,…` for the left-out lines by their place. Read back against the data: an
+ * unknown package, a count out of 1..maxPurchases, the default count, a line that does not exist or cannot be left
+ * out, or a repeat is dropped, and the rest is written in the data's order, so one choice has one address.
+ */
+export type Purchases = Readonly<Record<string, number>>;
+export type Exclusions = Readonly<Record<string, readonly number[]>>;
+const byId = (packages: readonly ShopPackage[]) => new Map(packages.map((p) => [p.id, p]));
+const pairs = (raw: string) =>
+  raw.split(",").flatMap((part) => {
+    const at = part.lastIndexOf(":");
+    return at > 0 ? [[part.slice(0, at), part.slice(at + 1)] as const] : [];
+  });
+
+export function readPurchases(raw: string | null | undefined, packages: readonly ShopPackage[] = SHOP_DATA.packages): Purchases {
+  if (!raw) return {};
+  const known = byId(packages);
+  const out: Record<string, number> = {};
+  for (const [id, value] of pairs(raw)) {
+    const pkg = known.get(id);
+    const n = /^\d+$/.test(value) ? Number(value) : NaN;
+    if (pkg && !(id in out) && n >= 1 && n <= pkg.maxPurchases && n !== defaultPurchases(pkg)) out[id] = n;
+  }
+  return writeOrder(out, packages);
+}
+export const formatPurchases = (value: Purchases, packages: readonly ShopPackage[] = SHOP_DATA.packages) =>
+  packages.filter((p) => p.id in value).map((p) => `${p.id}:${value[p.id]}`).join(",");
+
+export function readExclusions(raw: string | null | undefined, packages: readonly ShopPackage[] = SHOP_DATA.packages): Exclusions {
+  if (!raw) return {};
+  const known = byId(packages);
+  const out: Record<string, number[]> = {};
+  for (const [id, value] of pairs(raw)) {
+    const pkg = known.get(id);
+    if (!pkg || id in out) continue;
+    const lines = [...new Set(value.split("_").filter((v) => /^\d+$/.test(v)).map(Number))]
+      .filter((i) => i < pkg.items.length && canExclude(pkg.items[i]))
+      .sort((a, b) => a - b);
+    if (lines.length) out[id] = lines;
+  }
+  return writeOrder(out, packages);
+}
+export const formatExclusions = (value: Exclusions, packages: readonly ShopPackage[] = SHOP_DATA.packages) =>
+  packages.filter((p) => value[p.id]?.length).map((p) => `${p.id}:${value[p.id].join("_")}`).join(",");
+
+function writeOrder<T>(value: Record<string, T>, packages: readonly ShopPackage[]): Record<string, T> {
+  return Object.fromEntries(packages.filter((p) => p.id in value).map((p) => [p.id, value[p.id]]));
+}
+
+/** One line in or out: the package's new list of left-out lines, in order. */
+export const toggleExcluded = (lines: readonly number[] = [], index: number) =>
+  lines.includes(index) ? lines.filter((i) => i !== index) : [...lines, index].sort((a, b) => a - b);
 
 /** Market item names a package list needs prices for. */
 export const marketNames = (packages: ShopPackage[]) => [
@@ -86,6 +168,8 @@ export type ItemValue = ShopItem & {
   untradeable: boolean;
   /** 페온: left out of the gold, does not block the gain. */
   pheon: boolean;
+  /** Left out by the player (backlog row 15): out of the gold and the crystals, does not block the gain. */
+  excluded: boolean;
   /** Units across the whole plan (sets × qty). */
   total: number;
   /** Gold per unit, or null when unknown (no market price, or no exchange rate for crystals). */
@@ -107,6 +191,10 @@ export type PackageValue = {
   pheon: ItemValue[];
   /** Nothing but 페온: no gold to value, so no gain either. */
   onlyPheon: boolean;
+  /** Contents the player left out. */
+  excluded: ItemValue[];
+  /** The player left out every content that could be valued: nothing to value, so no gain either. */
+  nothingLeft: boolean;
   /** Crystals the same royal crystals would buy at the official shop. */
   crystalsForPrice: number;
   /** Crystals inside the package. */
@@ -130,32 +218,41 @@ export function lineGold(x: number): number | null {
 /**
  * Values one package. `unitPrice(name)` is the market gold per unit, null when
  * unknown, or UNTRADEABLE when it cannot be traded at all; `goldPer100` is the in-game crystal exchange rate, or null when
- * the player has not entered it.
+ * the player has not entered it. `choice` (backlog row 15): the purchases (default a full bonus round, or one) and the
+ * lines left out; with neither, the value is the same as before that choice existed.
  */
 export function packageValue(
   pkg: ShopPackage,
   unitPrice: (name: string) => UnitPrice,
   goldPer100: number | null,
   royalPer100 = SHOP_DATA.crystal.royalPer100,
+  choice: PackageChoice = {},
 ): PackageValue {
-  const { purchases, sets, priceRoyal } = purchasePlan(pkg);
-  const items = pkg.items.map((item): ItemValue => {
+  const { purchases, sets, priceRoyal } = purchasePlan(pkg, choice.purchases);
+  const out = new Set(choice.excluded ?? []);
+  const items = pkg.items.map((item, index): ItemValue => {
     const total = item.qty * sets;
-    if (item.kind === "pheon") return { ...item, total, untradeable: false, pheon: true, unit: null, gold: null };
+    const none = { ...item, total, untradeable: false, pheon: false, excluded: false, unit: null, gold: null };
+    if (item.kind === "pheon") return { ...none, pheon: true };
+    if (out.has(index) && canExclude(item)) return { ...none, excluded: true };
     const price = item.kind === "crystal" ? (goldPer100 == null ? null : goldPer100 / 100) : unitPrice(item.name);
-    if (price === UNTRADEABLE) return { ...item, total, untradeable: true, pheon: false, unit: null, gold: null };
+    if (price === UNTRADEABLE) return { ...none, untradeable: true };
     // A unit price of 0 or less is unknown, never counted as 0.
     const unit = price != null && Number.isFinite(price) && price > 0 ? price : null;
-    return { ...item, total, untradeable: false, pheon: false, unit, gold: unit == null ? null : lineGold(total * unit) };
+    return { ...none, unit, gold: unit == null ? null : lineGold(total * unit) };
   });
   const known = items.filter((i) => i.gold != null);
-  const unknown = items.filter((i) => i.gold == null && !i.untradeable && !i.pheon);
+  const unknown = items.filter((i) => i.gold == null && !i.untradeable && !i.pheon && !i.excluded);
   const untradeable = items.filter((i) => i.untradeable);
   const pheon = items.filter((i) => i.pheon);
+  const excluded = items.filter((i) => i.excluded);
   const onlyPheon = pheon.length > 0 && pheon.length === items.length;
+  // Every line that could be valued was left out by the player (pheon and untradeable ones were out anyway).
+  const nothingLeft = excluded.length > 0 && items.every((i) => i.excluded || i.pheon || i.untradeable);
   const gold = known.reduce((sum, i) => sum + (i.gold as number), 0);
-  const crystals = items.filter((i) => i.kind === "crystal").reduce((sum, i) => sum + i.total, 0);
-  const royalValue = goldPer100 && goldPer100 > 0 && !unknown.length && !onlyPheon ? (gold * royalPer100) / goldPer100 : null;
+  const crystals = items.filter((i) => i.kind === "crystal" && !i.excluded).reduce((sum, i) => sum + i.total, 0);
+  const royalValue =
+    goldPer100 && goldPer100 > 0 && !unknown.length && !onlyPheon && !nothingLeft ? (gold * royalPer100) / goldPer100 : null;
   return {
     purchases,
     sets,
@@ -166,6 +263,8 @@ export function packageValue(
     untradeable,
     pheon,
     onlyPheon,
+    excluded,
+    nothingLeft,
     crystalsForPrice: Math.floor((priceRoyal * 100) / royalPer100),
     crystals,
     royalValue,
@@ -189,9 +288,10 @@ export function breakEvenRate(
   pkg: ShopPackage,
   unitPrice: (name: string) => UnitPrice,
   royalPer100 = SHOP_DATA.crystal.royalPer100,
+  choice: PackageChoice = {},
 ): BreakEven | null {
-  const value = packageValue(pkg, unitPrice, null, royalPer100);
-  if (value.onlyPheon || value.unknown.some((item) => item.kind !== "crystal")) return null;
+  const value = packageValue(pkg, unitPrice, null, royalPer100, choice);
+  if (value.onlyPheon || value.nothingLeft || value.unknown.some((item) => item.kind !== "crystal")) return null;
   const rest = value.priceRoyal - (value.crystals * royalPer100) / 100;
   if (rest <= 0) return { kind: "always" };
   if (value.gold <= 0) return { kind: "never" };
@@ -281,6 +381,9 @@ export function checkShopData(data: ShopData): string[] {
     if (!data.sources[p.source]) problems.push(`${p.id}: unknown source`);
     if (!Number.isInteger(p.priceRoyal) || p.priceRoyal <= 0) problems.push(`${p.id}: bad price`);
     if (!p.items.length) problems.push(`${p.id}: no items`);
+    if (!Number.isInteger(p.maxPurchases) || p.maxPurchases < 1) problems.push(`${p.id}: bad maxPurchases`);
+    // A bonus round must fit in the limit, or the 3+1 the notice offers could never be bought.
+    else if (p.bonus && p.bonus.every > p.maxPurchases) problems.push(`${p.id}: bonus beyond maxPurchases`);
     for (const i of p.items) if (!Number.isInteger(i.qty) || i.qty <= 0) problems.push(`${p.id}: bad qty ${i.name}`);
     if (p.endsAt !== null && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/.test(p.endsAt)) problems.push(`${p.id}: bad endsAt`);
     if (p.saleUnconfirmed !== undefined) {
