@@ -86,3 +86,30 @@ test("보스 피해 환산 Lv (X2): the total × 12, two decimals, no float nois
   assert.equal(bossLevel(12.5), "150.00");
   assert.equal(BOSS_LEVELS_PER_PERCENT, 12);
 });
+
+// 2부 guard (api #1127): GAME_UPDATE_UNSUPPORTED is read as an open string through isGameUpdate. Held is its own
+// state ('업데이트로 계산 안 함', never '준비 중' nor 0%); any other code keeps today's '준비 중'.
+test("2부 막기: 팔찌 · 아크 그리드 효율이 막히면 held, 다른 코드는 그대로 준비 중, 그리드 없음은 그대로", () => {
+  assert.deepEqual(arkGridRealView(arkUnsupported("GAME_UPDATE_UNSUPPORTED"), true), { state: "held" });
+  // No grid stays '0% · 아크 그리드 없음' whatever the code (PM-프론트).
+  assert.deepEqual(arkGridRealView(arkUnsupported("GAME_UPDATE_UNSUPPORTED"), false), { state: "none" });
+  for (const code of ["GAME_UPDATE_UNSUPPORTED_V2", "game_update_unsupported", "A_CODE_FROM_LATER"])
+    assert.deepEqual(arkGridRealView(arkUnsupported(code), true), { state: "pending" }, code);
+  // An OK value is trusted whatever else came with it.
+  assert.equal(arkGridRealView({ ...arkOk, reasonCode: "GAME_UPDATE_UNSUPPORTED" }, true).state, "ready");
+
+  const held = { ...braceletOk, status: "UNSUPPORTED" as const, role: null, percent: null, devilDamagePercent: null };
+  assert.deepEqual(braceletRealView({ ...held, reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "held" });
+  assert.deepEqual(braceletRealView({ ...held, reasonCode: "A_CODE_FROM_LATER" }), { state: "pending" });
+  // A supporter shows the grades only, as before.
+  assert.deepEqual(braceletRealView({ ...held, role: "SUPPORT", reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "grades" });
+  assert.equal(braceletRealView({ ...braceletOk, reasonCode: "GAME_UPDATE_UNSUPPORTED" }).state, "ready");
+  // Held only for UNSUPPORTED + the code: another status with it keeps its own state (as the 크라켄 helper).
+  const other = (status: string) => status as unknown as "OK";
+  assert.deepEqual(braceletRealView({ ...held, status: other("UNAVAILABLE"), reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "unavailable" });
+  assert.deepEqual(braceletRealView({ ...held, status: other("A_STATUS_FROM_LATER"), reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "pending" });
+  assert.deepEqual(
+    arkGridRealView({ ...arkUnsupported("GAME_UPDATE_UNSUPPORTED"), status: other("A_STATUS_FROM_LATER") }, true),
+    { state: "pending" },
+  );
+});
