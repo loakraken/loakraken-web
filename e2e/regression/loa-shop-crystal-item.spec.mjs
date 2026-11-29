@@ -94,7 +94,6 @@ for (const width of [320, 1280])
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
     await sameRoom("개수 잘못");
     expect(await top(), "결과 칸 위치 그대로: 개수 잘못").toBe(before);
-    await expect(countBox).toHaveAccessibleDescription(new RegExp(COUNT_BAD));
     // The price's longer line (two lines at 320) moves nothing either.
     await countBox.fill("30");
     await priceBox.fill("0");
@@ -106,7 +105,12 @@ for (const width of [320, 1280])
     await expect(errorLine).toHaveText(PRICE_BAD);
     await expect(priceBox).toHaveAttribute("aria-invalid", "true");
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
+    // Each wrong field points at the line that names it (last, so each P2 above fails on its own first).
     await expect(priceBox).toHaveAccessibleDescription(new RegExp(PRICE_BAD));
+    await countBox.fill("0");
+    await expect(errorLine).toHaveText(COUNT_BAD);
+    await expect(countBox).toHaveAccessibleDescription(new RegExp(COUNT_BAD));
+    await expect(priceBox, "가격 칸은 개수 줄을 가리키지 않음").not.toHaveAccessibleDescription(new RegExp(COUNT_BAD));
     await expectNoHorizontalOverflow(page);
   });
 
