@@ -217,9 +217,42 @@ export function splitBySale(packages: ShopPackage[], now: number) {
   };
 }
 
-/** The list's place when nothing is on sale; points to the folded past items when there are any. */
-export const shopEmptyCopy = (pastCount: number) =>
-  pastCount > 0 ? "지금 판매 중인 패키지가 없어요. 지난 상품은 아래에서 볼 수 있어요." : "지금 판매 중인 패키지가 없어요.";
+/**
+ * How a package is sold (backlog row 15): 기간 판매 has an end in its notice, 상시 판매 runs '별도 안내 시' (no end
+ * date). From the data alone, so the first HTML already filters.
+ */
+export const SALE_KINDS = [
+  { value: "ALL", label: "전체" },
+  { value: "LIMITED", label: "기간 판매" },
+  { value: "ALWAYS", label: "상시 판매" },
+] as const;
+export type SaleKind = (typeof SALE_KINDS)[number]["value"];
+export const saleKindOf = (pkg: ShopPackage): Exclude<SaleKind, "ALL"> => (pkg.endsAt == null ? "ALWAYS" : "LIMITED");
+export const saleKindLabel = (pkg: ShopPackage) => SALE_KINDS.find((k) => k.value === saleKindOf(pkg))!.label;
+/** The packages of that kind, in their order (ALL: every one). */
+export const filterBySaleKind = (packages: ShopPackage[], kind: SaleKind) =>
+  kind === "ALL" ? packages : packages.filter((p) => saleKindOf(p) === kind);
+
+/**
+ * Read out after a 판매 방식 press (#2035 P2): what the list now holds, also when nothing is on sale (the cards then
+ * give way to a plain sentence that is not read by itself). Zero groups other than 판매 중 are left out.
+ */
+export function saleResultCopy(kind: SaleKind, counts: { current: number; unconfirmed: number; past: number }) {
+  const name = kind === "ALL" ? "전체 패키지" : `${SALE_KINDS.find((k) => k.value === kind)!.label} 패키지`;
+  const parts = [`판매 중 ${counts.current}개`];
+  if (counts.unconfirmed) parts.push(`판매 확인 안 됨 ${counts.unconfirmed}개`);
+  if (counts.past) parts.push(`지난 상품 ${counts.past}개`);
+  return `${name}: ${parts.join(", ")}`;
+}
+
+/**
+ * The list's place when nothing is on sale; points to the folded past items when there are any. With a kind chosen,
+ * it says which kind has nothing on sale.
+ */
+export const shopEmptyCopy = (pastCount: number, kind: SaleKind = "ALL") => {
+  const what = kind === "ALL" ? "패키지" : `${SALE_KINDS.find((k) => k.value === kind)!.label} 패키지`;
+  return pastCount > 0 ? `지금 판매 중인 ${what}가 없어요. 지난 상품은 아래에서 볼 수 있어요.` : `지금 판매 중인 ${what}가 없어요.`;
+};
 
 /**
  * Stale data: every package's sale has ended and nobody re-checked the official
