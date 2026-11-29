@@ -96,8 +96,11 @@ test("@A7 320 /schedule: 긴 이름의 다가오는 일정 카드가 그 카드 
   await page.evaluate(() => document.fonts.ready);
   const upcoming = page.getByRole("region", { name: "다가오는 일정" });
   await expect(upcoming.locator("li", { hasText: ROUTE }).first()).toBeVisible();
-  // The whole card list: what moved were the cards beside and below the long one.
-  const cut = await cutEverywhere(page, `ul|${ROUTE}`);
+  // The whole card list: what moved were the cards beside and below the long one. Every card node is cut, not only
+  // those the server HTML also holds: the server draws the cards for its own real hour and date (which no test can
+  // pin), so matching against it made the count follow the clock. The rule being held (both name lines from the
+  // first paint) is the cards' own CSS, the same in either copy.
+  const cut = await cutEverywhere(page, `ul|${ROUTE}`, null, { serverHtml: false });
   expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(10);
   expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
 });
