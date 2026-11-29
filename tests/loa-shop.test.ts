@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { breakEvenRate, SHOP_DATA, UNTRADEABLE, checkShopData, lineGold, marketNames, onSale, packageValue, parseRate, purchasePlan, shopEmptyCopy, splitBySale, staleShopData, type ShopData } from "../lib/tools/loa-shop";
+import { breakEvenRate, SHOP_DATA, UNTRADEABLE, checkShopData, filterBySaleKind, lineGold, marketNames, onSale, packageValue, parseRate, purchasePlan, saleKindLabel, saleKindOf, shopEmptyCopy, splitBySale, staleShopData, type SaleKind, type ShopData } from "../lib/tools/loa-shop";
 import { goldText, signedGold } from "../lib/tools/format";
 
 const pkg = (id: string) => SHOP_DATA.packages.find((p) => p.id === id)!;
@@ -150,6 +150,27 @@ test("stale-data guard: the file is stale once every package has ended and nobod
   // Nothing on sale: said plainly, pointing to the folded past items only when there are some.
   assert.equal(shopEmptyCopy(4), "지금 판매 중인 패키지가 없어요. 지난 상품은 아래에서 볼 수 있어요.");
   assert.equal(shopEmptyCopy(0), "지금 판매 중인 패키지가 없어요.");
+});
+
+test("기간 판매 / 상시 판매 (backlog row 15): by the notice's end, the same split for on sale, unconfirmed and past", () => {
+  // 상시 = '별도 안내 시' (no end date); 기간 = an end in the notice.
+  for (const p of SHOP_DATA.packages) assert.equal(saleKindOf(p), p.period.includes("별도 안내 시") ? "ALWAYS" : "LIMITED", p.id);
+  assert.equal(saleKindLabel(pkg("item-level-1700")), "상시 판매");
+  assert.equal(saleKindLabel(pkg("hangawi-battle")), "기간 판매");
+  const ids = (kind: SaleKind) => filterBySaleKind(SHOP_DATA.packages, kind).map((p) => p.id);
+  assert.deepEqual(ids("ALL"), SHOP_DATA.packages.map((p) => p.id));
+  assert.deepEqual(ids("ALWAYS"), ["monthly-growth-plus", "item-level-1700", "region-clear-kadarum"]);
+  assert.deepEqual(ids("LIMITED"), ["hangawi-battle", "hangawi-life", "hangawi-card", "hangawi-peon"]);
+  // Every package is one kind or the other, never both or neither.
+  assert.equal(ids("ALWAYS").length + ids("LIMITED").length, SHOP_DATA.packages.length);
+  // Filtered first, then split: the groups keep their meaning.
+  const kst = (iso: string) => Date.parse(`${iso}+09:00`);
+  const limited = splitBySale(filterBySaleKind(SHOP_DATA.packages, "LIMITED"), kst("2026-11-29T21:00:00"));
+  assert.deepEqual([limited.current.length, limited.unconfirmed.length, limited.past.length], [0, 0, 4]);
+  // The empty line says which kind has nothing on sale.
+  assert.equal(shopEmptyCopy(4, "LIMITED"), "지금 판매 중인 기간 판매 패키지가 없어요. 지난 상품은 아래에서 볼 수 있어요.");
+  assert.equal(shopEmptyCopy(0, "ALWAYS"), "지금 판매 중인 상시 판매 패키지가 없어요.");
+  assert.equal(shopEmptyCopy(0, "ALL"), "지금 판매 중인 패키지가 없어요.");
 });
 
 test("untradeable contents are left out of the gold and the gain is still computed; a tradeable one without a price blocks it (PM 총괄 2026-10-14)", () => {
