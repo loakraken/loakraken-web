@@ -37,7 +37,7 @@ import styles from "./spec-up-path.module.css";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
-import { freeParam } from "@/lib/spec-up/free-currencies";
+import { freeParam, knownFree, type FreeCurrency } from "@/lib/spec-up/free-currencies";
 
 const BUSY = "SPEC_UP_BUSY";
 
@@ -130,12 +130,25 @@ function Skeleton() {
   );
 }
 
+/** A path answer with the 재화 가치 it was asked with (its steps' details ask with the same, #2033). */
+async function fetchPathWithFree(
+  name: string,
+  sort: PathSort,
+  signal: AbortSignal,
+  free: readonly string[],
+): Promise<Awaited<ReturnType<typeof fetchSpecUpPath>> & { free: FreeCurrency[] }> {
+  const envelope = await fetchSpecUpPath(name, sort, signal, free);
+  return { ...envelope, free: knownFree(free) };
+}
+
 export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sort: PathSort; free?: readonly string[] }) {
   const name = data.characterName;
   const path = useQuery({
     // 재화 가치 (api #1162): the list's choice; another choice is another answer.
     queryKey: ["spec-up-path", name, data.fetchedAt, sort, freeParam(free)],
-    queryFn: ({ signal }) => fetchSpecUpPath(name, sort, signal, free),
+    // The answer keeps the choice it was counted with, so its steps' details ask with that same choice, also while
+    // a new choice's answer loads and this one stays on screen (keepPreviousData below).
+    queryFn: ({ signal }) => fetchPathWithFree(name, sort, signal, free),
     // Same snapshot, prices and rule: the backend caches the answer for 10 minutes.
     staleTime: 600_000,
     // Another rule keeps the shown order until the new one arrives (A7).
@@ -176,7 +189,7 @@ export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sor
           </button>
         </div>
       ) : answer ? (
-        <PathAnswer data={data} path={answer} stale={path.isPlaceholderData || expired} />
+        <PathAnswer data={data} path={answer} free={path.data?.free ?? NO_FREE} stale={path.isPlaceholderData || expired} />
       ) : (
         <>
           <p className={styles.summary} role="status">
@@ -189,7 +202,20 @@ export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sor
   );
 }
 
-function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale: boolean }) {
+const NO_FREE: readonly FreeCurrency[] = [];
+
+function PathAnswer({
+  data,
+  path,
+  free,
+  stale,
+}: {
+  data: Character;
+  path: Path;
+  /** The 재화 가치 this answer was counted with (api #1162): its steps' details ask with it, so their cost matches. */
+  free: readonly FreeCurrency[];
+  stale: boolean;
+}) {
   const name = data.characterName;
   const [all, setAll] = useState(false);
   const steps = path.steps;
@@ -266,7 +292,7 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
                   <td data-cell="kind">{stepKindLabel(c.kind)}</td>
                   <th scope="row" data-cell="target">
                     {/* The target opens the row's detail, as in the list (시세·재료·전후 능력치). */}
-                    <SpecUpRowDetail characterName={name} fetchedAt={data.fetchedAt} candidate={c} />
+                    <SpecUpRowDetail characterName={name} fetchedAt={data.fetchedAt} candidate={c} free={free} />
                   </th>
                   <td data-cell="change">
                     {c.from} → {c.to}

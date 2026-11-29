@@ -170,9 +170,13 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   // The tab's first answer (a supporter's is the scored list) is here before the guide mounts.
   // It says whether 추천 순서 by score runs for this character (supportOrderAvailable, api #971):
   // the web never asks the path with sort=KRAKEN to find out (백엔드 11-15).
+  // Read with the choice the tab opened with, as the tab keeps it (#2033): what runs does not depend on the choice,
+  // and a choice not asked for yet has no answer, which read as 'not available' until it came (the supporter's
+  // 추천 순서 and a KRAKEN rule went away and back).
+  const [firstFree] = useState(free);
   const first = queryClient.getQueryData<{
     data: { krakenRuleVersion?: unknown; krakenSortUnavailableReason?: unknown; supportOrderAvailable?: boolean };
-  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null, free))?.data;
+  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null, firstFree))?.data;
   const supportOrder = first?.supportOrderAvailable === true;
   // A supporter's 추천 순서 is the score one, so it exists only where that runs (PM 총괄 11-15:
   // their default once it is on).
@@ -224,9 +228,14 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       : null;
   const requestSort: Sort = sort === "KRAKEN" && krakenKnown === false ? "EFFICIENCY" : sort;
   const includeCooldownGems = requestSort === "KRAKEN" ? cooldown : null;
+  // The list is asked with the choice only while it is on screen (#2033): under 추천 순서 a press asks the path,
+  // not this hidden list (each costs a list seat); it follows once the list is shown again.
+  const [listAsked, setListAsked] = useState(free);
+  if (!pathShown && listAsked !== free) setListAsked(free);
+  const listAskFree = pathShown ? listAsked : free;
   const query = useQuery({
-    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems, free),
-    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems, free),
+    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems, listAskFree),
+    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems, listAskFree),
     staleTime: 60_000,
     // A new sort keeps the old list on screen until the new one arrives.
     placeholderData: keepPreviousData,

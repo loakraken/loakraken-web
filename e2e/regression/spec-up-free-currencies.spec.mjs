@@ -49,11 +49,15 @@ for (const width of [320, 1280])
     await expect(chip(page, "재련 책")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => new URL(page.url()).searchParams.get("free")).toBe("SHARD,BOOK");
     expect(await page.evaluate(() => history.length), "replaceState: 기록이 쌓이지 않음").toBe(history);
-    await expect(page.getByText("고른 재료를 0골드로 세어 다시 정렬했어요").first()).toBeAttached();
+    // The status line names the chosen ones (#2033).
+    await expect(page.getByText("운명의 파편, 재련 책을 0골드로 세어 다시 정렬했어요", { exact: true }).first()).toBeAttached();
     // Both off again: the lists for 재련 책 alone and for none were asked a moment ago, so they come from the cache
-    // (no new request); the address loses the key and no request ever carried an empty value.
+    // (no new request); the address loses the key and no request ever carried an empty value. Each cached list is
+    // still told, and by its own sentence.
     await chip(page, "운명의 파편").click();
+    await expect(page.getByText("재련 책을 0골드로 세어 다시 정렬했어요", { exact: true }).first()).toBeAttached();
     await chip(page, "재련 책").click();
+    await expect(page.getByText("모든 재료를 시세로 세어 다시 정렬했어요", { exact: true }).first()).toBeAttached();
     await expect.poll(() => new URL(page.url()).searchParams.has("free"), "다 끄면 주소에 free 없음").toBe(false);
     for (const button of await chips(page).getByRole("button").all()) await expect(button).toHaveAttribute("aria-pressed", "false");
     expect(lists.length, "목록 요청").toBeGreaterThanOrEqual(3);

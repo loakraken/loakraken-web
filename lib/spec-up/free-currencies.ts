@@ -42,4 +42,18 @@ export const freeCodec: UrlCodec<FreeCurrency[]> = {
   format: (free) => freeParam(free) ?? "",
 };
 
-export const isKnownFree = (value: string): value is FreeCurrency => KNOWN.includes(value);
+/**
+ * The chosen groups by name, in order, with the object particle the last name takes: "운명의 파편, 융화 재료를"
+ * (read out when the list re-sorts, #2033: naming them tells two choices apart).
+ */
+export function freeNames(free: readonly string[]): string {
+  const known = new Set(knownFree(free));
+  const names = FREE_CURRENCIES.filter((c) => known.has(c.id)).map((c) => c.label);
+  const last = names.at(-1) ?? "";
+  const code = last.charCodeAt(last.length - 1) - 0xac00;
+  // A final consonant (받침) takes 을, an open syllable 를.
+  const particle = code >= 0 && code < 11172 && code % 28 !== 0 ? "을" : "를";
+  return names.length ? `${names.join(", ")}${particle}` : "";
+}
+
+export const isKnownFree =(value: string): value is FreeCurrency => KNOWN.includes(value);

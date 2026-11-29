@@ -5,7 +5,7 @@ import { GAME_UPDATE_COPY, isGameUpdate } from "../api/game-update";
 import type { components } from "../api/spec-up-schema";
 import type { Character } from "../character/model";
 import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
-import { freeParam } from "./free-currencies";
+import { freeNames, freeParam } from "./free-currencies";
 
 const isGrade = (value: unknown): value is Grade => (GRADES as readonly unknown[]).includes(value);
 
@@ -59,7 +59,7 @@ export function listChangeCopy(
   const [fromSort, fromCooldown] = fromKey.split(":");
   const cooldownKey = sort === "KRAKEN" ? String(cooldownGemsIncluded) : "";
   if (fromSort === sort && fromCooldown === cooldownKey)
-    return free.length ? "고른 재료를 0골드로 세어 다시 정렬했어요" : "모든 재료를 시세로 세어 다시 정렬했어요";
+    return freeNames(free) ? `${freeNames(free)} 0골드로 세어 다시 정렬했어요` : "모든 재료를 시세로 세어 다시 정렬했어요";
   if (fromSort === sort)
     return cooldownGemsIncluded ? "작열 보석을 넣어 다시 정렬했어요" : "작열 보석을 빼고 다시 정렬했어요";
   return `${sortName(sort)}으로 정렬했어요`;

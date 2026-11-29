@@ -42,8 +42,12 @@ export function SpecUpTab({ data }: { data: Character }) {
   // The guide's own first query for this list (KRAKEN carries the cooldown-gem
   // choice, off at first), so the two share one cache entry and one request.
   const cooldown = supporter ? false : null;
-  // 재화 가치 (api #1162): the chips the address holds (the guide's own field, same key), known groups only.
-  const free = parseFree(useSearchParams().get("free"));
+  // 재화 가치 (api #1162): the chips the address holds when the tab opens (the guide's own field, same key), known
+  // groups only. Kept from then on (#2033): this answer only says what runs for the character (supportOrderAvailable,
+  // the supporter score), which no choice changes, so a press never asks this list again (it costs a list seat) and
+  // the lead and the guide never wait for it.
+  const params = useSearchParams();
+  const [free] = useState(() => parseFree(params.get("free")));
   useEffect(() => {
     void loadGuide();
   }, []);

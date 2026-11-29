@@ -2476,6 +2476,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 6px;
+  /* Room under the rule buttons above (32px, so their hit-44 reaches 6px below) for the chips' own (4px above):
+     touching, they overlapped by up to about 8px at 320 (#2033). */
+  margin-top: 12px;
   margin-bottom: 12px;
 }
 .specUpFreeLabel {
