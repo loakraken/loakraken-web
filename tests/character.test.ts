@@ -65,6 +65,14 @@ test("responses from a backend before the rollout fields still pass with neutral
   assert.equal(old.data.townName, null);
   assert.equal(old.data.coverage.avatars, "NOT_PROVIDED");
   assert.equal(old.data.analysis.position, null);
+  // An avatar without its 성향 list (required since api #1167, the net kept): it comes out with an empty
+  // list, and one that sent its list keeps it.
+  const avatarOld = full();
+  avatarOld.data.avatars[0].tendencies = [{ type: "지성", point: 5 }];
+  delete avatarOld.data.avatars[1].tendencies;
+  assert.equal(isCharacterEnvelope(avatarOld), true);
+  assert.deepEqual(avatarOld.data.avatars[1].tendencies, []);
+  assert.deepEqual(avatarOld.data.avatars[0].tendencies, [{ type: "지성", point: 5 }]);
   const broken = full();
   broken.data.avatars = [{ name: "형식 오류" }];
   assert.equal(isCharacterEnvelope(broken), false, "present fields are still strict");

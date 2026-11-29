@@ -3723,10 +3723,11 @@ createServer(async (req, res) => {
     ].map(([type, name, grade, isInner, effects, tendencies]) => ({ type, name, icon: null, grade, isSet: false, isInner, effects, tendencies }));
     // api #941's mark from the official tooltip: true on the two 덧입기 (their 민첩 +1% does not apply, QA RC P0-1).
     for (const avatar of d.avatars) avatar.overlay = avatar.name.endsWith("덧입기");
-    // An api before #833 (and #941): the avatars come without those fields at all, so the slot pairing decides.
+    // An api before #941: no overlay field at all, so the slot pairing decides. tendencies is required
+    // (api #1167): an avatar without 성향 lines sends an empty list, so every avatar here sends one.
     if (name === "아바타옛응답")
       for (const avatar of d.avatars) {
-        delete avatar.tendencies;
+        avatar.tendencies = [];
         delete avatar.overlay;
       }
     d.coverage.avatars = "PROVIDED";
