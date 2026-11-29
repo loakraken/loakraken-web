@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { breakEvenRate, SHOP_DATA, UNTRADEABLE, checkShopData, filterBySaleKind, lineGold, marketNames, onSale, packageValue, parseRate, purchasePlan, saleKindLabel, saleKindOf, shopEmptyCopy, splitBySale, staleShopData, type SaleKind, type ShopData } from "../lib/tools/loa-shop";
+import { breakEvenRate, SHOP_DATA, UNTRADEABLE, checkShopData, filterBySaleKind, lineGold, marketNames, onSale, packageValue, parseRate, purchasePlan, saleKindLabel, saleKindOf, saleResultCopy, shopEmptyCopy, splitBySale, staleShopData, type SaleKind, type ShopData } from "../lib/tools/loa-shop";
 import { goldText, signedGold } from "../lib/tools/format";
 
 const pkg = (id: string) => SHOP_DATA.packages.find((p) => p.id === id)!;
@@ -171,6 +171,37 @@ test("기간 판매 / 상시 판매 (backlog row 15): by the notice's end, the s
   assert.equal(shopEmptyCopy(4, "LIMITED"), "지금 판매 중인 기간 판매 패키지가 없어요. 지난 상품은 아래에서 볼 수 있어요.");
   assert.equal(shopEmptyCopy(0, "ALWAYS"), "지금 판매 중인 상시 판매 패키지가 없어요.");
   assert.equal(shopEmptyCopy(0, "ALL"), "지금 판매 중인 패키지가 없어요.");
+});
+
+test("판매 방식 rule on made-up packages (#2035 P3): no end = 상시, any end = 기간, whatever today's data holds", () => {
+  const base = pkg("item-level-1700");
+  const made = (id: string, endsAt: string | null, saleUnconfirmed?: string) =>
+    ({ ...structuredClone(base), id, endsAt, ...(saleUnconfirmed ? { saleUnconfirmed } : {}) }) as typeof base;
+  const kst = (iso: string) => Date.parse(`${iso}+09:00`);
+  const now = kst("2026-11-29T21:00:00");
+  const packages = [
+    made("open", null),
+    made("open-unconfirmed", null, "2026-11-29"),
+    made("far", "2099-01-07T06:00:00+09:00"),
+    made("ended", "2026-01-07T06:00:00+09:00"),
+    made("ends-now", "2026-11-29T21:00:00+09:00"),
+  ];
+  assert.deepEqual(packages.map(saleKindOf), ["ALWAYS", "ALWAYS", "LIMITED", "LIMITED", "LIMITED"]);
+  const split = (kind: SaleKind) => {
+    const s = splitBySale(filterBySaleKind(packages, kind), now);
+    return [s.current, s.unconfirmed, s.past].map((g) => g.map((p) => p.id));
+  };
+  assert.deepEqual(split("ALL"), [["open", "far"], ["open-unconfirmed"], ["ended", "ends-now"]]);
+  assert.deepEqual(split("ALWAYS"), [["open"], ["open-unconfirmed"], []]);
+  // A far-off end is still 기간 판매 and on sale; an end at this very moment is past.
+  assert.deepEqual(split("LIMITED"), [["far"], [], ["ended", "ends-now"]]);
+});
+
+test("the read-out result after a 판매 방식 press (#2035 P2): every choice, also when nothing is on sale", () => {
+  assert.equal(saleResultCopy("ALL", { current: 2, unconfirmed: 1, past: 4 }), "전체 패키지: 판매 중 2개, 판매 확인 안 됨 1개, 지난 상품 4개");
+  assert.equal(saleResultCopy("LIMITED", { current: 0, unconfirmed: 0, past: 4 }), "기간 판매 패키지: 판매 중 0개, 지난 상품 4개");
+  assert.equal(saleResultCopy("ALWAYS", { current: 2, unconfirmed: 1, past: 0 }), "상시 판매 패키지: 판매 중 2개, 판매 확인 안 됨 1개");
+  assert.equal(saleResultCopy("LIMITED", { current: 0, unconfirmed: 0, past: 0 }), "기간 판매 패키지: 판매 중 0개");
 });
 
 test("untradeable contents are left out of the gold and the gain is still computed; a tradeable one without a price blocks it (PM 총괄 2026-10-14)", () => {

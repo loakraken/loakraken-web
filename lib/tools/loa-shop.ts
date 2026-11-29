@@ -234,6 +234,18 @@ export const filterBySaleKind = (packages: ShopPackage[], kind: SaleKind) =>
   kind === "ALL" ? packages : packages.filter((p) => saleKindOf(p) === kind);
 
 /**
+ * Read out after a 판매 방식 press (#2035 P2): what the list now holds, also when nothing is on sale (the cards then
+ * give way to a plain sentence that is not read by itself). Zero groups other than 판매 중 are left out.
+ */
+export function saleResultCopy(kind: SaleKind, counts: { current: number; unconfirmed: number; past: number }) {
+  const name = kind === "ALL" ? "전체 패키지" : `${SALE_KINDS.find((k) => k.value === kind)!.label} 패키지`;
+  const parts = [`판매 중 ${counts.current}개`];
+  if (counts.unconfirmed) parts.push(`판매 확인 안 됨 ${counts.unconfirmed}개`);
+  if (counts.past) parts.push(`지난 상품 ${counts.past}개`);
+  return `${name}: ${parts.join(", ")}`;
+}
+
+/**
  * The list's place when nothing is on sale; points to the folded past items when there are any. With a kind chosen,
  * it says which kind has nothing on sale.
  */

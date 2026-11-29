@@ -23,6 +23,7 @@ import {
   SALE_KINDS,
   filterBySaleKind,
   saleKindLabel,
+  saleResultCopy,
   type SaleKind,
   packageValue,
   UNTRADEABLE,
@@ -449,6 +450,11 @@ export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
                     </SegmentedItem>
                   ))}
                 </SegmentedControl>
+                {/* Read out after each press (#2035): what the list now holds, also when no card is left. In the page
+                    from the first paint and out of the layout, so it moves nothing. */}
+                <p className={styles.sr} role="status">
+                  {saleResultCopy(sale, { current: current.length, unconfirmed: unconfirmed.length, past: past.length })}
+                </p>
               </div>
               {current.length ? (
                 <div className={styles.cards}>{current.map(card)}</div>

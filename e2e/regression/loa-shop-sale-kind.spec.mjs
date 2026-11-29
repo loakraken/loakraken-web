@@ -37,10 +37,14 @@ for (const width of [320, 1280])
     expect((await shiftsSince(page)).all, "첫 화면 흔들림").toBe(0);
     const history = await page.evaluate(() => window.history.length);
     const box = await boxOf(kinds(page));
+    // One polite status line, there from the first paint (#2035): what the list holds after each press.
+    const result = page.getByRole("status").filter({ hasText: /패키지: 판매 중/ });
+    await expect(result).toHaveText("전체 패키지: 판매 중 2개, 판매 확인 안 됨 1개, 지난 상품 4개");
 
     // 기간 판매: nothing on sale now, said for that kind; the unconfirmed (상시) group goes; the four past stay.
     await kind(page, "기간 판매").click();
     await expect(kind(page, "기간 판매")).toBeChecked();
+    await expect(result, "카드가 없어도 결과를 읽어 줌").toHaveText("기간 판매 패키지: 판매 중 0개, 지난 상품 4개");
     await expect(list(page).getByText("지금 판매 중인 기간 판매 패키지가 없어요. 지난 상품은 아래에서 볼 수 있어요.")).toBeVisible();
     await expect(unconfirmed(page)).toHaveCount(0);
     await expect(pastSummary(page)).toHaveText("지난 상품 4개");
@@ -50,6 +54,7 @@ for (const width of [320, 1280])
 
     // 상시 판매: the two on sale and the unconfirmed one; no past group.
     await kind(page, "상시 판매").click();
+    await expect(result).toHaveText("상시 판매 패키지: 판매 중 2개, 판매 확인 안 됨 1개");
     await expect(list(page).getByRole("region", { name: "[한정] 지역 클리어팩 - 카다룸 제도" })).toBeVisible();
     await expect(unconfirmed(page).getByRole("region", { name: "[3+1] 월간 운명의 성장 패키지+" })).toBeVisible();
     await expect(pastSummary(page)).toHaveCount(0);
@@ -57,6 +62,7 @@ for (const width of [320, 1280])
 
     // Back to 전체: the key leaves the address; no history entries were added; the control never moved.
     await kind(page, "전체").click();
+    await expect(result).toHaveText("전체 패키지: 판매 중 2개, 판매 확인 안 됨 1개, 지난 상품 4개");
     await expect.poll(() => new URL(page.url()).searchParams.has("sale")).toBe(false);
     await expect(pastSummary(page)).toHaveText("지난 상품 4개");
     expect(await page.evaluate(() => window.history.length), "replaceState: 기록이 쌓이지 않음").toBe(history);
