@@ -7,37 +7,50 @@ import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 /**
  * The tab bar's height; whether the tab row spans the bar (inside its 12px gutters, plus its 8px focus room each
  * side) under the actions; the actions' visible labels, any cut one, and the page's sideways overflow.
- * A cut label is text drawn past its control's content box, measured on the text nodes (not scrollWidth: on phones
- * the hit-44 ::after is 4px wider than the control and counts there with nothing cut, web #2025 CI).
- * `squeeze` (control leg only) narrows the last action to that many px with a one-line ellipsis first, to show a real ellipsis cut is still caught.
+ * A cut label is text drawn past its control's content box sideways, or past its border box up and down, measured on
+ * the text nodes (not scrollWidth: on phones the hit-44 ::after is 4px wider than the control and counts there with
+ * nothing cut, web #2025 CI).
+ * `squeeze` (control legs only) restyles the last action: `width` narrows it with a drawn one-line ellipsis, `height`
+ * makes it too short, to show a real cut either way is still caught.
  */
-const barState = (page, squeeze = 0) =>
+const barState = (page, squeeze = null) =>
   page.evaluate((squeeze) => {
     const nav = document.querySelector('nav[aria-label="캐릭터 정보 탭"]');
     // The tabs sit in their scroll box (OverflowRow); the actions follow that box.
     const actions = (nav.closest("[data-overflow-row]") ?? nav).nextElementSibling;
     const tabsTop = Math.min(...[...nav.querySelectorAll("a")].map((a) => a.getBoundingClientRect().top));
     const shown = [...actions.querySelectorAll("button, a")].filter((el) => el.getBoundingClientRect().width > 0);
-    if (squeeze)
-      Object.assign(shown.at(-1).style, {
-        width: `${squeeze}px`,
+    if (squeeze?.width) {
+      // A block box with inline children, so the browser really draws the ellipsis (a flex box only clips its items).
+      const el = shown.at(-1);
+      Object.assign(el.style, {
+        display: "block",
+        width: `${squeeze.width}px`,
         minWidth: "0",
         overflow: "hidden",
         whiteSpace: "nowrap",
         textOverflow: "ellipsis",
       });
+      for (const child of el.children) child.style.display = "inline";
+    }
+    if (squeeze?.height)
+      Object.assign(shown.at(-1).style, { height: `${squeeze.height}px`, minHeight: "0", overflow: "hidden" });
+    // How far any text is drawn past the control's content box, sideways or up and down.
     const textPast = (el) => {
       const cs = getComputedStyle(el);
       const box = el.getBoundingClientRect();
       const left = box.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
       const right = box.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+      const top = box.top + parseFloat(cs.borderTopWidth);
+      const bottom = box.bottom - parseFloat(cs.borderBottomWidth);
       let over = 0;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         if (!n.textContent.trim()) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (r.width > 0) over = Math.max(over, left - r.left, r.right - right);
+        for (const r of range.getClientRects())
+          if (r.width > 0) over = Math.max(over, left - r.left, r.right - right, top - r.top, r.bottom - bottom);
       }
       return over;
     };
@@ -98,5 +111,14 @@ test("320: 잘림은 글자로 잰다 — 갱신 단추의 44px 영역은 잘림
   });
   console.log(`refresh at 320: ${JSON.stringify(measured)}`);
   expect((await barState(page)).cut, "44px 영역만으로는 잘림 아님").toEqual([]);
-  expect((await barState(page, 40)).cut, "40px로 좁혀 말줄임이면 잘림").toHaveLength(1);
+  expect((await barState(page, { width: 40 })).cut, "40px로 좁혀 말줄임이면 잘림").toHaveLength(1);
+});
+
+// The same check up and down: a control too short for its text is a cut too (fresh page, the leg above restyled it).
+test("320: 위아래로 잘린 글자도 잘림 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await gotoReady(page, characterPath("상세"));
+  await expect(page.getByRole("navigation", { name: "캐릭터 정보 탭" })).toHaveAttribute("data-pill", "on");
+  expect((await barState(page)).cut, "그대로면 잘림 아님").toEqual([]);
+  expect((await barState(page, { height: 8 })).cut, "8px 높이로 줄이면 잘림").toHaveLength(1);
 });

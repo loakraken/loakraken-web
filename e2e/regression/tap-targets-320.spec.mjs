@@ -97,6 +97,21 @@ test("통계: 직업 이름 링크, 그 줄은 46px @regression", async ({ page 
     await expectTap44(link);
     expect(await link.evaluate((a) => Math.round(a.closest("tr").getBoundingClientRect().height)), `${name} 줄 높이`).toBe(46);
   }
+  // Only rows with a link get the 46px row (PM-프론트 11-29): the '직업별 최고 전투력' table has class names but no links,
+  // so its rows keep the cells' 9px padding and the inline class cell (a rule on every class row would pass the leg above).
+  const best = page.getByRole("table", { name: "직업별 최고 전투력" });
+  await expect(best).toBeVisible();
+  const plain = await best.locator("tbody tr").first().evaluate((tr) => {
+    const th = tr.querySelector("th");
+    const cs = getComputedStyle(th);
+    return {
+      link: tr.querySelector("a") !== null,
+      padding: `${cs.paddingTop} ${cs.paddingBottom}`,
+      classCell: getComputedStyle(th.firstElementChild).display,
+      tall: Math.round(tr.getBoundingClientRect().height) === 46,
+    };
+  });
+  expect(plain, "링크 없는 직업 줄은 그대로").toEqual({ link: false, padding: "9px 9px", classCell: "inline-flex", tall: false });
 });
 
 // PM-프론트 11-29 (codex P2 on #2025): a group head's target button has '자세히 · 다른 단계 N개' right under it. Their
