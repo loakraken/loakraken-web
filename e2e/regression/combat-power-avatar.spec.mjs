@@ -86,9 +86,15 @@ for (const width of [320, 1280]) {
     const all = card.getByRole("combobox", { name: "아바타 모두 같은 등급으로" });
     await expect(head).toHaveText("다른 등급(지금)");
     if (width === 320) for (const control of [top, head, all]) await expectTap44(control);
-    // One width per select (the longest name fits): nothing cut, at either width (A37).
-    for (const control of [top, head, all])
-      expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth), "선택 상자 글자 잘림").toBe(true);
+    // One width per select (the longest name fits): nothing cut, at either width (A37). The label span is the one
+    // that truncates (the button's own scrollWidth also counts its hit-44 area on a phone).
+    for (const control of [top, head, all]) {
+      const cut = await control.evaluate((el) => {
+        const label = el.querySelector("span");
+        return label.scrollWidth > label.clientWidth ? `${label.textContent} ${label.scrollWidth}/${label.clientWidth}` : "";
+      });
+      expect(cut, "선택 상자 글자 잘림").toBe("");
+    }
     const mark = await page.evaluate(() => performance.now());
 
     // One part: only that change, in the api's shape.
