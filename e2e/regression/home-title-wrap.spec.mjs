@@ -77,15 +77,33 @@ test("@A7 1280 /news: 긴 이벤트 줄이 그 줄 안 어디서 끊겨도 움�
 test("@A7 320 /schedule: 긴 이름의 다가오는 일정 카드가 그 카드 안 어디서 끊겨도 움직이지 않는다 @regression", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 320, height: 900 });
-  // The upcoming cards are the rounds after the browser's now: pinned to 10:00 KST on the mock's date.
-  const kstToday = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
-  await page.clock.setFixedTime(Date.parse(`${kstToday}T10:00:00+09:00`));
+  // One schedule shape on every run (PM-프론트 11-29: the leg pinned today, so its cards changed with the date): the
+  // mock's chaos gates (13 places in one card) are on even dates and its field boss (one name) on odd ones, and the
+  // probe below counts the cuts in all the cards. So the page is pinned to 10:00 KST on the next even date, and its
+  // own schedule request asks for that date. That date is always ahead of the server's answer, so the client counts
+  // the server's copy as old and asks again on mount; the cards come from that answer (the long route card is ahead
+  // at 10:00). Not today: the server renders the real date, which the browser cannot move.
+  const day = 86_400_000;
+  let at = Date.now() + 9 * 3_600_000 + day;
+  while (new Date(at).getUTCDate() % 2) at += day;
+  const pinned = new Date(at).toISOString().slice(0, 10);
+  await page.clock.setFixedTime(Date.parse(`${pinned}T10:00:00+09:00`));
+  await page.route(
+    (url) => url.pathname === "/api/home/schedule" && !url.searchParams.has("date"),
+    (route) => route.continue({ url: `${route.request().url()}${route.request().url().includes("?") ? "&" : "?"}date=${pinned}` }),
+  );
+  // Cut only once the pinned day's answer is in: before it, the cards may still be the server's (real hour and date).
+  const answered = page.waitForResponse((r) => r.url().includes("/api/home/schedule") && r.url().includes(`date=${pinned}`));
   await gotoReady(page, "/schedule");
+  await answered;
   await page.evaluate(() => document.fonts.ready);
   const upcoming = page.getByRole("region", { name: "다가오는 일정" });
   await expect(upcoming.locator("li", { hasText: ROUTE }).first()).toBeVisible();
-  // The whole card list: what moved were the cards beside and below the long one.
-  const cut = await cutEverywhere(page, `ul|${ROUTE}`);
+  // The whole card list: what moved were the cards beside and below the long one. Every card node is cut, not only
+  // those the server HTML also holds: the server draws the cards for its own real hour and date (which no test can
+  // pin), so matching against it made the count follow the clock. The rule being held (both name lines from the
+  // first paint) is the cards' own CSS, the same in either copy.
+  const cut = await cutEverywhere(page, `ul|${ROUTE}`, null, { serverHtml: false });
   expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(10);
   expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
 });
