@@ -51,6 +51,7 @@ import styles from "./loa-shop.module.css";
 import { MoreDetail } from "@/components/ui/more-detail";
 import { FpEnd } from "@/components/ui/fp-end";
 import { useCrystalRate } from "./crystal-rate-store";
+import { CrystalItemCalc } from "./crystal-item-calc";
 import { RATE_INVALID } from "@/lib/tools/crystal-rate";
 
 // The only comparison basis for this tool rounds the absolute value half away
@@ -638,6 +639,8 @@ export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
                 로열 크리스탈 환산 가치 = 골드 가치 × {count(SHOP_DATA.crystal.royalPer100)} ÷ 교환소 시세, 이득 = 환산 가치
                 − 판매가. 거래소에 없는 구성품은 0이 아니라 {UNKNOWN}으로 두고 이득을 계산하지 않아요.
               </MoreDetail>
+              {/* 크리스탈 상품 골드 손익 (backlog row 15 PR2b): its own module; it takes the price basis and the rate above. */}
+              <CrystalItemCalc basis={basis} rate={rate} />
             </section>
           </div>
         </div>
