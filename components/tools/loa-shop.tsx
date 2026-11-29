@@ -20,6 +20,11 @@ import {
   onSale,
   shopEmptyCopy,
   splitBySale,
+  SALE_KINDS,
+  filterBySaleKind,
+  saleKindLabel,
+  saleResultCopy,
+  type SaleKind,
   packageValue,
   UNTRADEABLE,
   breakEvenRate,
@@ -167,9 +172,10 @@ function PackageCard({
         </p>
       </div>
       <p className={styles.plan}>
-        {pkg.bonus
-          ? `${value.purchases}회 구매 + 보너스 = ${value.sets}세트 기준 (1회 ${count(pkg.priceRoyal)})`
-          : "1회 구매 기준"}
+        {/* One text node: 기간 판매 / 상시 판매 first, then the purchase plan. */}
+        {`${saleKindLabel(pkg)} · ${
+          pkg.bonus ? `${value.purchases}회 구매 + 보너스 = ${value.sets}세트 기준 (1회 ${count(pkg.priceRoyal)})` : "1회 구매 기준"
+        }`}
       </p>
       <dl className={styles.facts}>
         <div>
@@ -274,6 +280,8 @@ function PackageCard({
 export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
   // Kept in the address (M51, PM 총괄 11-21); the typed rate is not (it stays in this browser, useCrystalRate).
   const [basis, setBasis] = useUrlState<PriceBasis>("price", "CURRENT_MIN_PRICE", oneOfCodec(priceBases.map((b) => b.value)));
+  // Which packages: every one, 기간 판매 or 상시 판매 (backlog row 15). In the address as the price basis.
+  const [sale, setSale] = useUrlState<SaleKind>("sale", "ALL", oneOfCodec(SALE_KINDS.map((k) => k.value)));
   const { text: rateText, change: changeRate, rate, invalid: rateInvalid } = useCrystalRate();
   const rateId = useId();
   const hintId = useId();
@@ -293,7 +301,8 @@ export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
   // Which packages are on sale is decided from the server's render time until
   // the client clock starts, so the first HTML already folds the ended ones
   // away and nothing moves after it (A6).
-  const { current, unconfirmed, past } = splitBySale(SHOP_DATA.packages, now ?? renderedAt);
+  // 기간 판매 / 상시 판매 (backlog row 15): filtered first, so the on-sale, unconfirmed and past groups all follow it.
+  const { current, unconfirmed, past } = splitBySale(filterBySaleKind(SHOP_DATA.packages, sale), now ?? renderedAt);
   const card = (pkg: ShopPackage) => (
     <PackageCard
       key={pkg.id}
@@ -432,11 +441,26 @@ export function LoaShopTool({ renderedAt }: { renderedAt: number }) {
                   <span className={styles.agoLine}>{observedAt && now != null ? agoText(now, observedAt) : ""}</span>
                 </p>
               </div>
+              {/* Fixed labels from the first paint, so a press changes only the list below it. */}
+              <div className={styles.basis}>
+                <SegmentedControl aria-label="판매 방식" value={sale} onValueChange={(value) => setSale(value as SaleKind)}>
+                  {SALE_KINDS.map((item) => (
+                    <SegmentedItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SegmentedItem>
+                  ))}
+                </SegmentedControl>
+                {/* Read out after each press (#2035): what the list now holds, also when no card is left. In the page
+                    from the first paint and out of the layout, so it moves nothing. */}
+                <p className={styles.sr} role="status">
+                  {saleResultCopy(sale, { current: current.length, unconfirmed: unconfirmed.length, past: past.length })}
+                </p>
+              </div>
               {current.length ? (
                 <div className={styles.cards}>{current.map(card)}</div>
               ) : (
                 // Nothing on sale by the official notices: said plainly, the ended ones stay folded below.
-                <p className={styles.empty}>{shopEmptyCopy(past.length)}</p>
+                <p className={styles.empty}>{shopEmptyCopy(past.length, sale)}</p>
               )}
               {/* Not ended by any notice, but not on the official shop screen either: its own group under the
                   list, never counted as on sale (11-19 recheck). From the data alone, so the first HTML has it. */}
