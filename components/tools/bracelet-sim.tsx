@@ -488,6 +488,8 @@ export function BraceletSimTool() {
                     </ul>
                     <p className={styles.hint}>
                       {outOfTries ? "마지막 변환이에요. " : ""}새 효과로 바꿀지, 기존 효과를 유지할지 골라 주세요.
+                      {/* Esc closes the dialog and keeps the old lines (onCancel): said where the choice is (codex #2081 P3). */}
+                      {" "}창을 닫으면(Esc) 기존 효과를 유지해요.
                     </p>
                     {/* Two equal choices: neither is pushed as the default. */}
                     <div className={styles.dialogActions}>
