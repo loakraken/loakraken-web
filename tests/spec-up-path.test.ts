@@ -252,7 +252,7 @@ test("the backend's #993 sample (SpecUpIntegrationTest, api develop 7f9aff63) pa
   assert.deepEqual(extraCosts(path.steps), [600_000, 2_000_000, null]);
 });
 
-test("the cost note follows the order's rule on spec-up-path-v6 and v7 only (api #993 paidCost / marginal, #1019 jumps)", () => {
+test("the cost note follows the order's rule on spec-up-path-v6 to v8 only (api #993 paidCost / marginal, #1019 jumps, v8 fills)", () => {
   const gem = { kind: "GEM_LEVEL" } as GoalStep;
   const polish = { kind: "POLISH" } as GoalStep;
   const note = (sort: string, ruleVersion = "spec-up-path-v6", steps = [gem]) => pathCostNote({ sort, ruleVersion, steps });
@@ -276,17 +276,25 @@ test("the cost note follows the order's rule on spec-up-path-v6 and v7 only (api
   assert.equal(note("KRAKEN", "spec-up-path-v7"), jumps);
   assert.equal(note("DELTA", "spec-up-path-v7"), note("DELTA"));
   assert.equal(note("DELTA", "spec-up-path-v7", [gem, polish]), note("DELTA", undefined, [gem, polish]));
-  // Another rule version (before v6 the orders counted differently, after v7 nobody has checked) or an order the
+  // v8 (empty gem slots filled in the path): v7's rules, but an empty slot's gem is a market buy, so only its first
+  // fill pays the whole price and a later step on that slot takes the earlier price off (api, checked by 계산 검증).
+  const fills =
+    "비용은 그 단계에서 더 드는 골드예요. 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, 귀속 보석·거래할 수 없는 장신구·어빌리티 스톤은 단계마다 새 값을 다 셌어요. 빈 칸에 처음 넣는 보석은 새 값을 다 세고, 그 칸의 다음 단계부터는 앞 단계 값을 뺐어요. 한 단계에 여러 레벨을 올리면 그 레벨까지 드는 비용을 한 번에 셌어요.";
+  assert.equal(note("EFFICIENCY", "spec-up-path-v8"), fills);
+  assert.equal(note("KRAKEN", "spec-up-path-v8"), fills);
+  assert.equal(note("DELTA", "spec-up-path-v8"), note("DELTA"));
+  assert.equal(note("DELTA", "spec-up-path-v8", [gem, polish]), note("DELTA", undefined, [gem, polish]));
+  // Another rule version (before v6 the orders counted differently, after v8 nobody has checked) or an order the
   // web does not know: only what a step cost means, no claim on how it was counted.
   const plain = "비용은 그 단계에서 더 드는 골드예요.";
   for (const [sort, version] of [
     ["EFFICIENCY", "spec-up-path-v5"],
     ["KRAKEN", "spec-up-path-v1"],
     ["DELTA", "spec-up-path-v5"],
-    ["EFFICIENCY", "spec-up-path-v8"],
-    ["DELTA", "spec-up-path-v8"],
+    ["EFFICIENCY", "spec-up-path-v9"],
+    ["DELTA", "spec-up-path-v9"],
     ["COST", "spec-up-path-v6"],
-    ["COST", "spec-up-path-v7"],
+    ["COST", "spec-up-path-v8"],
   ])
     assert.equal(note(sort, version, [gem, polish]), plain, `${sort} ${version}`);
 });
