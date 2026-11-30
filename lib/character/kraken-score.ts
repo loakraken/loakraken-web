@@ -42,6 +42,12 @@ const PENDING_REASONS: Record<string, KrakenPendingReason> = {
     short: "계산하지 못했어요",
     long: "점수를 계산하지 못했어요. 잠시 뒤 갱신해 주세요.",
   },
+  // api #1183: a part of the character the api could not read (SCORE_UNAVAILABLE before). No 'refresh': refreshing
+  // does not fix it (PM 총괄 11-30).
+  CHARACTER_DATA_UNREADABLE: {
+    short: "캐릭터 정보를 읽지 못했어요",
+    long: "캐릭터 정보를 읽지 못해 점수를 계산하지 않았어요.",
+  },
 };
 const UNKNOWN_REASON: KrakenPendingReason = {
   short: "지금은 보여 드릴 수 없어요",
