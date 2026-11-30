@@ -831,6 +831,9 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
           <span className={styles.braceletEffReason}>0% · 아크 그리드 없음</span>
         ) : view.state === "held" ? (
           <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
+        ) : view.state === "unreadable" ? (
+          // The gems' effects could not be read (QA v0.3.17 P2-2): why, as the bracelet says it, not '준비 중'.
+          <span className={styles.braceletEffReason}>읽지 못한 젬 정보가 있어 계산하지 않았어요</span>
         ) : (
           <span className={styles.braceletEffReason}>준비 중</span>
         )}

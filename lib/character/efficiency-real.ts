@@ -2,6 +2,7 @@
 // sites' damage share): how much the ark grid gems and the bracelet add, by the
 // score engine's own formula. Replaces the combat-power contribution shown before.
 import { isGameUpdate } from "../api/game-update";
+import { CHARACTER_DATA_UNREADABLE } from "../combat-power/model";
 import type { Character } from "./model";
 
 type ArkGridReal = NonNullable<NonNullable<Character["arkGridEfficiency"]>["real"]>;
@@ -21,6 +22,12 @@ export type ArkGridRealView =
   | { state: "pending" }
   /** A grid the 2부 guard held (reasonCode GAME_UPDATE_UNSUPPORTED): not worked out on purpose, never '준비 중'. */
   | { state: "held" }
+  /**
+   * A grid whose gems' effects the api could not read (CHARACTER_DATA_UNREADABLE, QA v0.3.17 P2-2): not worked out,
+   * and why, as the bracelet's unreadable line; never '준비 중'. UNAVAILABLE (no cores, no weapon or ark passive, a
+   * failed computation) stays pending.
+   */
+  | { state: "unreadable" }
   | {
       state: "ready";
       total: string;
@@ -50,8 +57,12 @@ export const BOSS_LEVEL_NOTE =
 export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: boolean): ArkGridRealView {
   if (!real) return { state: "hidden" };
   // No grid stays '0% · 아크 그리드 없음' whatever the code; a held grid says so (reasonCode is an open string).
-  if (real.status !== "OK" || !finite(real.percent))
-    return !hasGrid ? { state: "none" } : real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode) ? { state: "held" } : { state: "pending" };
+  if (real.status !== "OK" || !finite(real.percent)) {
+    if (!hasGrid) return { state: "none" };
+    if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
+    if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable" };
+    return { state: "pending" };
+  }
   const parts = [
     finite(real.optionsPercent) ? `젬 옵션 ${realPercent(real.optionsPercent)}` : null,
     finite(real.pointsPercent) ? `코어 포인트 ${realPercent(real.pointsPercent)}` : null,
