@@ -3369,6 +3369,32 @@
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
+/* The 목표 전투력 list's target: the row's own text as a button (no icon, no table width), so the row keeps its height. */
+.specUpTargetInline {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.specUpTargetInline:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.specUpTargetInline[data-loading] {
+  cursor: progress;
+  opacity: 0.6;
+}
 .specUpTargetButton:active {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
 }
