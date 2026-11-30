@@ -23,7 +23,8 @@ test(`@flag 스킬별 치명타 적중률: ${hidden ? "스위치가 꺼지면 �
   const list = page.getByRole("list", { name: "스킬별 치명타 적중률" });
   if (!hidden) {
     await expect(region).toBeVisible();
-    await expect(list.getByRole("listitem")).toHaveCount(4);
+    // The skill cards only: a card holds its own list of conditions (api #1189).
+    await expect(list.locator(":scope > li")).toHaveCount(4);
     return;
   }
   await expect(region).toHaveCount(0);
