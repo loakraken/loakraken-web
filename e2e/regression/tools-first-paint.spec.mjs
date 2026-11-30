@@ -23,6 +23,7 @@ const CASES = [
   ["/tools/crit-speed", 360, (page) => page.getByRole("button", { name: "계산하기", exact: true })],
   ["/tools/refining", 1280, (page) => page.getByRole("button", { name: "장비 불러오기" })],
   ["/tools/hell-reward", 1280, (page) => page.getByRole("button", { name: "지금 시세로 다시 정렬" })],
+  ["/tools/bracelet", 320, (page) => page.getByRole("button", { name: "효과 부여" })],
   ["/tools/more-reward", 1280, (page) => page.getByRole("columnheader", { name: "레이드", exact: true })],
   [`/stats/classes/${encodeURIComponent("바드")}`, 360, (page) => page.getByRole("group", { name: "최근 확인" }).getByRole("button").first()],
 ];

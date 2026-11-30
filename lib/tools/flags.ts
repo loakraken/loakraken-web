@@ -31,6 +31,15 @@ export function isHellRewardEnabled(env: Env = process.env) {
 }
 
 /**
+ * T4 팔찌 효과 시뮬레이터 (PM 총괄 11-30). Fail-closed, the rule for new calc screens (PM 총괄 11-30): shown only
+ * when `BRACELET_SIM` is exactly `on` (case and spaces as the other switches), on every host. Unset or any other
+ * value hides it, staging included; e2e and staging set it explicitly.
+ */
+export function isBraceletSimEnabled(env: Env = process.env) {
+  return env.BRACELET_SIM?.trim().toLowerCase() === "on";
+}
+
+/**
  * The crit-speed tool (치적·뭉가·음돌). Open on production since v0.3.16 (계산 검증 M40 PASS on api #1077, the
  * deploy sheet sets CRIT_SPEED_TOOL=on with the api's CRIT_SPEED_ENABLED). `CRIT_SPEED_TOOL=on|off` overrides;
  * otherwise it is hidden only where SITE_URL names the production host, so local, e2e and staging keep it.
