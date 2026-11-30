@@ -356,3 +356,13 @@ test("drop table: the data file's amounts per stage, settled names, choice pairs
   assert.equal(abyss.rows.find((r) => r.id === "cardPack")?.cells[10], "7");
   assert.equal(abyss.rows.find((r) => r.id === "lava")?.label, "용암의 숨결");
 });
+
+// The data file marks some columns bound at one level only (지옥 1730: the in-game text shows its four materials as
+// 귀속): the table says so on those rows, and not where that level does not (codex P2 on #2061).
+test("drop table: a level's own bound items are marked, other levels' are not", () => {
+  const bound = (level: number) => new Set(dropTable("hell", level).rows.filter((r) => r.bound).map((r) => r.id));
+  const at1730 = bound(1730);
+  for (const id of HELL_DATA.marketItems.hell["1730"].bound) assert.ok(at1730.has(id), `1730 ${id}`);
+  assert.ok(at1730.has("boundGold"));
+  assert.deepEqual([...bound(1750)].sort(), ["boundGold"]);
+});

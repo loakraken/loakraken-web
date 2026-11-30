@@ -302,7 +302,11 @@ const withAnd = (name: string) => {
  */
 export function dropTable(kind: HellKind, keyLevel: number): { rows: DropRow[]; base: DropRow[] | null } {
   const stages = STAGES.map((s) => stageReward(kind, keyLevel, s));
-  const items = levelItems(kind, keyLevel)?.items ?? {};
+  const settled = levelItems(kind, keyLevel);
+  const items = settled?.items ?? {};
+  // Bound: the column always is (귀속 골드 · 각인서 · 보석), or this level's in-game text shows it bound (지옥 1730's four
+  // materials; codex P2 on #2061).
+  const isBound = (c: (typeof COLUMNS)[number]) => !!c.bound || (settled?.bound ?? []).includes(c.key);
   const nameOf = (key: keyof StageReward) => items[key] ?? COLUMNS.find((c) => c.key === key)!.label;
   const rows = COLUMNS.filter((c) => stages.some((r) => r?.[c.key] != null)).map((c) => {
     const pair = CHOICE_PAIRS.find((p) => (p as readonly string[]).includes(c.key));
@@ -311,7 +315,7 @@ export function dropTable(kind: HellKind, keyLevel: number): { rows: DropRow[]; 
       id: c.key,
       label: nameOf(c.key),
       ...(other && { choice: `${withAnd(nameOf(other))} 둘 중 하나` }),
-      ...(c.bound && { bound: true }),
+      ...(isBound(c) && { bound: true }),
       cells: stages.map((r) => amount(r?.[c.key])),
     };
   });
