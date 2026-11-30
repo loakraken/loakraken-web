@@ -1,13 +1,11 @@
 // 회귀(PM 총괄 11-30, T4 팔찌 효과 시뮬레이터): 공식 확률표대로 부여·잠금·변환·재변환권을 따라간다. 뽑기는 브라우저의
 // 무작위라 효과 이름은 보지 않고 규칙만 본다: 고대는 부여 2~3줄, 처음 부여가 시도 1회·실링 1회분, 시도를 다 쓰면 재변환권
-// 3장(실링 없음), 잠근 줄은 변환 결과에도 그대로, '기존 효과 유지'면 줄이 그대로, 끝나면 변환 버튼이 꺼진다. 요청은 없다.
-// 스위치(BRACELET_SIM)가 꺼지면 화면이 404다(@flag, 실행할 때 준 값을 서버도 받는다).
+// 3장(실링 없음), 잠근 줄은 변환 결과에도 그대로, '기존 효과 유지'면 줄이 그대로, 끝나면 변환 버튼은 없고 처음부터 다시가 주 버튼이다. 요청은 없다.
+// 스위치(BRACELET_SIM)는 정확히 on일 때만 열린다(어느 호스트든). 그 밖의 값이면 화면이 404다(@flag, 실행할 때 준 값을 서버도 받는다).
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 
-const site = (process.env.SITE_URL ?? "").trim().toLowerCase();
-const flag = (process.env.BRACELET_SIM ?? "").trim().toLowerCase();
-const production = /^https?:\/\/(www\.)?loakraken\.gg(\/|:|$)/.test(site);
-const on = flag === "on" || (flag !== "off" && !production);
+// What the e2e server gets (playwright.config: this run's value, else "on"). Fail-closed: exactly "on", any host.
+const on = (process.env.BRACELET_SIM ?? "on").trim().toLowerCase() === "on";
 
 const linesOf = (page) => page.getByRole("list", { name: "팔찌 효과" }).getByRole("listitem");
 const statusValue = (page, term) => page.locator("dl div", { has: page.locator("dt", { hasText: term }) }).locator("dd");

@@ -80,15 +80,15 @@ test("efficiency ranking tabs are hidden on production unless EFFICIENCY_RANKING
   assert.equal(isEfficiencyRankingEnabled({ EFFICIENCY_RANKING: "off" }), false);
 });
 
-test("bracelet simulator: hidden on production until opened, BRACELET_SIM overrides", async () => {
+test("bracelet simulator: fail-closed, shown only when BRACELET_SIM is exactly on, on every host", async () => {
   const { isBraceletSimEnabled } = await import("../lib/tools/flags");
-  assert.equal(isBraceletSimEnabled({}), true, "local and e2e (no SITE_URL)");
-  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://staging.loakraken.gg" }), true);
-  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://loakraken.gg" }), false);
-  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://www.loakraken.gg/" }), false);
-  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://loakraken.gg", BRACELET_SIM: " ON " }), true);
-  assert.equal(isBraceletSimEnabled({ BRACELET_SIM: "off" }), false);
-  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://loakraken.gg", BRACELET_SIM: "yes" }), false, "unknown values keep the default");
+  const hosts = [undefined, "https://staging.loakraken.gg", "https://loakraken.gg", "https://www.loakraken.gg/"];
+  for (const SITE_URL of hosts) {
+    for (const BRACELET_SIM of [undefined, "", "off", "yes", "true", "1", "onn"])
+      assert.equal(isBraceletSimEnabled({ SITE_URL, BRACELET_SIM }), false, `${SITE_URL} ${String(BRACELET_SIM)}`);
+    assert.equal(isBraceletSimEnabled({ SITE_URL, BRACELET_SIM: "on" }), true, `${SITE_URL} on`);
+    assert.equal(isBraceletSimEnabled({ SITE_URL, BRACELET_SIM: " ON " }), true, "case and spaces as the other switches");
+  }
 });
 
 test("hell reward tool: hidden on production until opened, HELL_REWARD_TOOL overrides", () => {

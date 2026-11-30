@@ -17,6 +17,9 @@ const api = {
   LOAKRAKEN_API_ORIGIN: `http://127.0.0.1:${MOCK_PORT}`,
   CHARACTER_INDEXING: "on",
   PRICE_ALERTS: "on",
+  // T4 팔찌 효과 시뮬레이터 (web #2081), off unless exactly "on" everywhere. A run can set it off
+  // (BRACELET_SIM=off) to see the 404 (bracelet-sim.spec @flag).
+  BRACELET_SIM: process.env.BRACELET_SIM ?? "on",
   // 상급 재련 on the 재련 계산기 (web #1951), off by default everywhere.
   REFINING_ADVANCED: "on",
   // 특수 재련 돌파석 가치 on the 재련 계산기 (M42), off by default everywhere.

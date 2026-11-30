@@ -38,14 +38,12 @@ export function isHellRewardEnabled(env: Env = process.env) {
 }
 
 /**
- * T4 팔찌 효과 시뮬레이터 (PM 총괄 11-30) stays hidden on production until it is opened. `BRACELET_SIM=on|off`
- * overrides, otherwise hidden only on the production host.
+ * T4 팔찌 효과 시뮬레이터 (PM 총괄 11-30). Fail-closed, the rule for new calc screens (PM 총괄 11-30): shown only
+ * when `BRACELET_SIM` is exactly `on` (case and spaces as the other switches), on every host. Unset or any other
+ * value hides it, staging included; e2e and staging set it explicitly.
  */
 export function isBraceletSimEnabled(env: Env = process.env) {
-  const flag = env.BRACELET_SIM?.trim().toLowerCase();
-  if (flag === "on") return true;
-  if (flag === "off") return false;
-  return !isProductionHost(env.SITE_URL);
+  return env.BRACELET_SIM?.trim().toLowerCase() === "on";
 }
 
 export function isCritSpeedEnabled(env: Env = process.env) {
