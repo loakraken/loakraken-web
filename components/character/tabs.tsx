@@ -2012,18 +2012,28 @@ export function SkillsTab({ data }: { data: Character }) {
         </Panel>
         <Panel title="요약">
           <dl className={styles.skillCounts}>
+            {/* The three counts in one left-aligned column of held slots: '—' becoming '12개' moves neither the box nor
+                its text, and the three line up. */}
             <div>
               <dt>카운터</dt>
-              <dd>{`${counters.length}개`}</dd>
+              <dd className={styles.countSlot}>{`${counters.length}개`}</dd>
             </div>
             <div>
               <dt>무력화</dt>
-              {/* A left-aligned slot held at its widest: '—' becoming '12개' moves neither the box nor its text. */}
-              <dd className={styles.countSlot}>{staggers == null ? "—" : `${staggers}개`}</dd>
+              <dd className={styles.countSlot}>
+                {staggers == null ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">알 수 없음</span>
+                  </>
+                ) : (
+                  `${staggers}개`
+                )}
+              </dd>
             </div>
             <div>
               <dt>부위 파괴</dt>
-              <dd>{`${summary.partBreakCount}개`}</dd>
+              <dd className={styles.countSlot}>{`${summary.partBreakCount}개`}</dd>
             </div>
             <div>
               <dt>보석</dt>

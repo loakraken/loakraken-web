@@ -20,7 +20,7 @@ for (const width of [320, 1280])
     const asked = page.waitForRequest((r) => r.url().includes("/api/characters/item-tooltips"));
     // Not gotoReady: the held request keeps the network busy, so 'networkidle' would never come.
     await page.goto(characterPath(NAME, "skills"));
-    await expect(stagger(page)).toHaveText("—");
+    await expect(stagger(page)).toHaveText(/^—알 수 없음$/);
     // The page has woken and asked for the tooltips (held): from here, only the answer can change the count.
     await asked;
     const mark = await shiftMark(page);
@@ -35,5 +35,5 @@ test("툴팁 요청이 실패하면 무력화 수는 '—'로 남는다(0개라�
   await page.route("**/api/characters/item-tooltips**", (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
   await gotoReady(page, characterPath(NAME, "skills"));
   await page.waitForTimeout(1500);
-  await expect(stagger(page)).toHaveText("—");
+  await expect(stagger(page)).toHaveText(/^—알 수 없음$/);
 });
