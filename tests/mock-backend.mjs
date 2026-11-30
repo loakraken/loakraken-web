@@ -303,6 +303,9 @@ const ARMOR_CLOSED = "방어구문닫힘";
 const ARMOR_GATE_NAMES = [ARMOR_OPEN, ARMOR_CLOSED];
 const ARMOR_RESIDUAL_CODE = "ARMOR_CP_RESIDUAL_HIGH";
 const ARMOR_RESIDUAL_TEXT = "장비로 계산한 전투력이 공식 전투력과 맞지 않아 방어구 재련 · 상급 재련 · 완갑 전투력은 계산하지 않았어요.";
+/** QA v0.3.17 P2-2: the api could not read the arm guard's 기본 공격력(+N) (its own code, agreed with 백엔드 11-30). */
+const ARM_GUARD_UNREAD = "완갑읽지못함";
+const ARM_GUARD_UNREAD_TEXT = "팔 보호구의 기본 공격력(+N)을 읽지 못해 계산하지 않았어요.";
 /**
  * An 업화 weapon with 상급 재련 21 (PM 총괄 11-21: the weapon's 상급 재련 opens for 업화 only; 계산 검증 04:36 PASS).
  * Other mock weapons ("테스트 무기") are not 업화, so their field stays hidden.
@@ -1939,7 +1942,7 @@ createServer(async (req, res) => {
     const envelope = powerRead("character-combat-power-simulate.json");
     const d = envelope.data;
     const search = read("character-full-data.json");
-    const computed = ["전투력계산", "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON, AVATAR_NAME, AVATAR_ONE_PIECE].includes(request.characterName);
+    const computed = ["전투력계산", ARM_GUARD_UNREAD, "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON, AVATAR_NAME, AVATAR_ONE_PIECE].includes(request.characterName);
     // An api with the avatar switch off (everyone but '아바타등급'): AVATAR_GRADE is never expected here. Counted, so a
     // switch-off spec can say the web sent none.
     counts.avatarGrade = (counts.avatarGrade || 0) + request.changes.filter((change) => change.kind === "AVATAR_GRADE").length;
@@ -2002,6 +2005,12 @@ createServer(async (req, res) => {
       request.changes.forEach((change, i) => {
         if (armourGated(search, change))
           Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, basis: ARMOR_RESIDUAL_TEXT, reasonCode: ARMOR_RESIDUAL_CODE });
+      });
+    // Data the api could not read (the arm guard's 기본 공격력): that row is held with its own code, the rest computed.
+    if (request.characterName === ARM_GUARD_UNREAD)
+      request.changes.forEach((change, i) => {
+        if (change.kind === "ARM_GUARD")
+          Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, basis: ARM_GUARD_UNREAD_TEXT, reasonCode: "CHARACTER_DATA_UNREADABLE" });
       });
     const held = d.contributions.filter((item) => item.status !== "OK").length;
     const delta = computed ? r2(d.contributions.reduce((sum, item) => sum + (item.delta ?? 0), 0)) : 0;
@@ -3524,7 +3533,7 @@ createServer(async (req, res) => {
       { name: "도약", value: 50 + n * 4, description: null },
     ];
   }
-  if (["전투력계산", "전투력계산저재련", "스펙업무기재련", "스펙순서연마", ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withSimulatorGear(envelope.data);
+  if (["전투력계산", ARM_GUARD_UNREAD, "전투력계산저재련", "스펙업무기재련", "스펙순서연마", ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withSimulatorGear(envelope.data);
   if ([UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withUpgradeWeapon(envelope.data, name);
   if (name === "전투력코어도약") withArkSimulator(envelope.data);
   if (name === GEM_SWAP || name === GUARDED) withGemSwap(envelope.data);
