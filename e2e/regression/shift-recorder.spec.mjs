@@ -51,17 +51,16 @@ test("흔들림 기록: 움직인 글자는 요소 안 위치 · 글꼴 준비 �
   // A small text box scores ~0.0001, which rounds to 0 in `all`: wait for the text entry itself.
   await expect.poll(async () => (await shiftsSince(page, mark)).moved, { message: "글자 흔들림이 기록되지 않음", timeout: 5000 }).toContain("p>#text");
   const { moved } = await shiftsSince(page, mark);
-  // The box did not move, so it is not a source: its earlier top is not known ('?'), never its top now (codex #2063 P2).
-  expect(moved).toMatch(/p>#text \S+ \S+→\S+ \S+ \[글자 위치 요소 위 \?→\+1\d\.\d, 글꼴 \S+ \d+ 13px 준비 (true|false)\]/);
+  // The box did not move: not a source, under the 5-source cap, so its top now is its top then.
+  expect(moved).toMatch(/p>#text \S+ \S+→\S+ \S+ \[글자 위치 요소 위 \+2\.0→\+14\.0, 글꼴 \S+ \d+ 13px 준비 (true|false)\]/);
   // A face's weight can be a range ("kraken 400 700 도착 239ms").
   expect(moved).toMatch(/글꼴 도착 (-|[^;)]+ (도착|실패) \d+ms)/);
 });
 
-// The box moves with nothing of its own painted (no background): Chrome reports only its text, the box is not a
-// source, so its earlier top is unknown and 'before' is '?'. Read against the box's top now it would say '-18 → +2',
-// a 20px layout move dressed up as a glyph change inside the box (codex #2063 P2). (A painted box is reported itself
-// and its text is not.)
-test("흔들림 기록: 상자째 움직여 글자만 기록되면 전 위치는 '?', 지금 상자 위치로 지어내지 않는다 @regression", async ({ page }) => {
+// The box moves (its parent's layout): Chrome reports the box itself, painted or not, and not its text (probed 11-30),
+// so no text line can claim a glyph moved inside it (codex #2063 P2's '-18 → +2'). This pins that ground: if a
+// later Chrome reports the text too, the recorder's 'under the cap = did not move' reading must be looked at again.
+test("흔들림 기록: 상자째 움직이면 상자가 기록되고, 글자가 상자 안에서 움직였다는 줄은 없다 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await watchShifts(page);
   await gotoReady(page, "/market/quote");
@@ -77,7 +76,6 @@ test("흔들림 기록: 상자째 움직여 글자만 기록되면 전 위치는
   await page.evaluate(() => {
     document.getElementById("glyph-probe").style.top = "220px";
   });
-  await expect.poll(async () => (await shiftsSince(page, mark)).moved, { message: "글자 흔들림이 기록되지 않음", timeout: 5000 }).toContain("p>#text");
-  const { moved } = await shiftsSince(page, mark);
-  expect(moved).toMatch(/p>#text 40,202 \S+→40,222 \S+ \[글자 위치 요소 위 \?→\+2\.0,/);
+  await expect.poll(async () => (await shiftsSince(page, mark)).moved, { message: "상자 흔들림이 기록되지 않음", timeout: 5000 }).toContain("body.antialiased>p 40,200");
+  expect((await shiftsSince(page, mark)).moved).not.toContain("글자 위치");
 });

@@ -41,11 +41,11 @@ export async function watchShifts(page) {
         const box = (r) => (r ? `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}` : "-");
         const path = (el) => [el?.parentElement?.parentElement, el?.parentElement, el].filter(Boolean).map(label).join(">");
         // A moved text node: its glyphs' top against its element's top, before → now, and the face asked for (family,
-        // weight, size) and whether it is ready for this text. Both tops of a pair come from the same moment: when the
-        // element itself is among this entry's sources, its own previous and current boxes; otherwise 'before' is '?'
-        // (the element's earlier top is not known, and its top now would read a moved parent as a font change, codex
-        // #2063 P2) and 'now' is read when the observer runs. A glyph that moved inside a still element is a drawing
-        // change (font, metrics), not layout. Never throws (a lost entry is a silent pass).
+        // weight, size) and whether it is ready for this text. Both tops of a pair come from the same moment (codex
+        // #2063 P2: a moved parent must never read as a font change): when the element itself is among this entry's
+        // sources, its own previous and current boxes; when it is not and the entry is under Chrome's 5-source cap, it
+        // did not move, so its top now is its top then; at the cap, 'before' is '?'. A glyph that moved inside a still
+        // element is a drawing change (font, metrics), not layout. Never throws (a lost entry is a silent pass).
         const glyph = (node, el, source, sources) => {
           try {
             const own = sources.find((s) => s.node === el && s.previousRect && s.currentRect);
@@ -58,7 +58,11 @@ export async function watchShifts(page) {
             } else {
               const range = document.createRange();
               range.selectNodeContents(node);
-              now = range.getBoundingClientRect().y - el.getBoundingClientRect().y;
+              const top = el.getBoundingClientRect().y;
+              now = range.getBoundingClientRect().y - top;
+              // Not a source: Chrome reports a moved element itself (painted or not; its text then is not), so under
+              // the 5-source cap it did not move and its top now is its top then. At the cap it may have been cut: '?'.
+              if (sources.length < 5 && source.previousRect) before = source.previousRect.y - top;
             }
             const cs = getComputedStyle(el);
             const family = cs.fontFamily.split(",")[0].trim().replace(/["']/g, "");
