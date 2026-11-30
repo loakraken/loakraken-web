@@ -68,7 +68,7 @@ export function HellDropTable({ kind, kindLabel, level, stage }: { kind: HellKin
           {base && (
             <tbody>
               <tr>
-                <th scope="colgroup" colSpan={STAGES.length + 1} className={styles.dropGroup}>
+                <th scope="rowgroup" colSpan={STAGES.length + 1} className={styles.dropGroup}>
                   기본 보상(어느 상자든 함께)
                 </th>
               </tr>

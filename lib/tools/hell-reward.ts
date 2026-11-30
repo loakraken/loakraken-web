@@ -289,9 +289,13 @@ const amount = (value: number | GradeCount | undefined): string | null =>
       : `${gradeText(value)}${value.random ? "(랜덤)" : ""} ${value.count.toLocaleString("en-US")}`;
 
 /** "파괴석과" · "빙하의 숨결과": 과 after a final consonant (받침), 와 after an open syllable. */
-const withAnd = (name: string) => {
-  const code = name.charCodeAt(name.length - 1) - 0xac00;
-  return `${name}${code >= 0 && code < 11172 && code % 28 !== 0 ? "과" : "와"}`;
+// A name ending in brackets reads by its last word ('주머니(대)' → 대); one ending in a digit or a Latin letter has no
+// syllable to read, so both particles are written ('와(과)'), never a guessed one (codex P3 on #2061).
+export const withAnd = (name: string) => {
+  const last = name.replace(/[\s)\]}]+$/u, "");
+  const end = last.charCodeAt(last.length - 1) - 0xac00;
+  const particle = end >= 0 && end < 11172 ? (end % 28 !== 0 ? "과" : "와") : "와(과)";
+  return `${name}${particle}`;
 };
 
 /**

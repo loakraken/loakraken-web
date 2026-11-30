@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HELL_DATA, MARKET_NAMES, STAGES, STALE_PRICE_MINUTES, baseValue, dropTable, checkHellData, gradeText, heldView, levelItems, priceAge, rankBoxes, stageBase, stageReward, stageValue, unitKey, zeroManualCount } from "../lib/tools/hell-reward";
+import { HELL_DATA, MARKET_NAMES, STAGES, STALE_PRICE_MINUTES, baseValue, dropTable, checkHellData, gradeText, heldView, levelItems, withAnd, priceAge, rankBoxes, stageBase, stageReward, stageValue, unitKey, zeroManualCount } from "../lib/tools/hell-reward";
 
 // codex QA v0.3.11 P2: the price time is shown, the oldest price decides, an hour old is named old (KST).
 test("hell reward price time: oldest price, minutes, old past an hour", () => {
@@ -355,6 +355,17 @@ test("drop table: the data file's amounts per stage, settled names, choice pairs
   assert.equal(abyss.base, null);
   assert.equal(abyss.rows.find((r) => r.id === "cardPack")?.cells[10], "7");
   assert.equal(abyss.rows.find((r) => r.id === "lava")?.label, "용암의 숨결");
+});
+
+test("the pair particle: 과 after a final consonant, 와 after none, read inside closing brackets, both when unreadable", () => {
+  assert.equal(withAnd("운명의 수호석 결정"), "운명의 수호석 결정과");
+  assert.equal(withAnd("빙하의 숨결"), "빙하의 숨결과");
+  assert.equal(withAnd("혼돈의 돌"), "혼돈의 돌과");
+  assert.equal(withAnd("운명의 파편 주머니"), "운명의 파편 주머니와");
+  assert.equal(withAnd("운명의 파편 주머니(대)"), "운명의 파편 주머니(대)와");
+  assert.equal(withAnd("혼돈의 돌(무기)"), "혼돈의 돌(무기)와");
+  assert.equal(withAnd("젬 3"), "젬 3와(과)");
+  assert.equal(withAnd("Kit A"), "Kit A와(과)");
 });
 
 // The data file marks some columns bound at one level only (지옥 1730: the in-game text shows its four materials as
