@@ -73,13 +73,13 @@ export default function CreditsPage() {
       <main className={styles.main}>
         <h1>오픈 소스 라이선스</h1>
         <p className={styles.lead}>
-          LOAKraken은 아래 오픈 소스와 공개된 작업물로 만들었어요. 라이선스 고지문 전문은 사이트 소스 코드에 함께 들어
-          있어요.
+          LOAKraken은 아래 오픈 소스와 공개된 작업물로 만들었습니다. 라이선스 고지문 전문은 사이트 소스 코드에 함께 들어
+          있습니다.
         </p>
 
         <h2>게임 데이터</h2>
         <p>
-          캐릭터·시세·일정 정보와 게임 이미지는 <Out href={OFFICIAL_API_URL}>로스트아크 공식 Open API</Out>에서 가져와요. Lost
+          캐릭터·시세·일정 정보와 게임 이미지는 <Out href={OFFICIAL_API_URL}>로스트아크 공식 Open API</Out>에서 가져옵니다. Lost
           Ark는 Smilegate RPG의 상표입니다.
         </p>
 
