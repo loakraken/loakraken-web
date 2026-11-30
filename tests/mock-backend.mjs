@@ -162,6 +162,9 @@ function withSampleGear(data, n) {
  */
 function withArkSimulator(data) {
   withSimulatorGear(data);
+  // A dealer, as the api says (analysis.position): the base fixture is a 바드 with no position, which reads as an
+  // unknown role, and the 보스 피해 환산 Lv shows only for a known dealer (codex P3 on #2069).
+  data.analysis.position = "DEALER";
   data.loadout.arkPassive.points.push(
     { name: "깨달음", value: 95, description: "포인트 설명" },
     { name: "도약", value: 60, description: "포인트 설명" },
