@@ -482,6 +482,12 @@
   .rail {
     display: contents;
   }
+  /* Here the side (buttons, 바꾼 것) comes before the editors in the HTML but is drawn under them: until the
+     editors' end mark is in, it is not drawn, so the cards arriving never push it down (first HTML in parts). */
+  .columns:has(> [data-fp-whole]:not(:has(> [data-fp-end]))) .side,
+  .columns:not(:has(> [data-fp-whole])) .side {
+    visibility: hidden;
+  }
   .railHead {
     grid-area: head;
   }
