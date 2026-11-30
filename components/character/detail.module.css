@@ -2264,6 +2264,13 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* A count that arrives after the page wakes (무력화, from the item tooltips): its room is held for two digits and '개',
+   and the text starts at the slot's left edge, so the placeholder turning into the number moves nothing (a right-aligned
+   text start would move). */
+.skillCounts dd.countSlot {
+  min-width: 4.5ch;
+  text-align: left;
+}
 .spRing {
   display: flex;
   align-items: center;
@@ -3073,6 +3080,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Reserved rows (web #2093 P3): what is shown and a hidden sizer share one grid cell, so the cell is as tall as the
+   taller of the two — the rows or the line arriving later move nothing below. */
+.shareSlot {
+  display: grid;
+}
+.shareSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.shareSlot > p {
+  margin: 0;
+}
+.shareSizer {
+  visibility: hidden;
 }
 .shareTrack {
   display: block;

@@ -101,6 +101,37 @@ export async function fetchSpecUpDetail(
   }
 }
 
+/** The web's own code for an api before #1208 (lib/spec-up/upstream.ts PATH_STEP_UNAVAILABLE). */
+export const PATH_STEP_UNAVAILABLE = "SPEC_UP_PATH_STEP_UNAVAILABLE";
+
+/**
+ * One 추천 순서 step's detail, counted after the earlier steps (api #1208), asked with the path's own sort and
+ * 재화 가치 so it matches the row. `step: false` = an api before #1208 answered: the candidate's detail as before
+ * (current gear), so the card can say which it shows.
+ */
+export async function fetchSpecUpPathStep(
+  characterName: string,
+  order: number,
+  sort: PathSort,
+  candidateId: string,
+  signal?: AbortSignal,
+  free: readonly string[] = [],
+): Promise<DetailEnvelope & { step: boolean }> {
+  const params = withFree(new URLSearchParams({ characterName, sort }), free);
+  try {
+    const response = await fetch(`/api/characters/spec-up/path/steps/${order}?${params}`, { cache: "no-store", signal });
+    const result: BackendResult<DetailEnvelope> = await response.json();
+    if (!result.ok) throw new SpecUpQueryError(result.error);
+    if (!response.ok || !result.envelope) throw new Error("Invalid result");
+    return { ...result.envelope, step: true };
+  } catch (error) {
+    if (error instanceof SpecUpQueryError && error.info.code === PATH_STEP_UNAVAILABLE)
+      return { ...(await fetchSpecUpDetail(characterName, candidateId, signal, null, free)), step: false };
+    if (error instanceof SpecUpQueryError || signal?.aborted) throw error;
+    throw new SpecUpQueryError({ code: "LOST_ARK_API_ERROR", status: 502 });
+  }
+}
+
 export async function fetchSpecUp(
   characterName: string,
   sort: Sort,

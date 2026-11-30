@@ -930,10 +930,23 @@ function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; suppo
  * "n명 · x%". Shares add up to 100.0 exactly (roster-list.shares). The bar is
  * drawn once at its width, no animation.
  */
-function ShareBars({ title, rows }: { title: string; rows: { label: string; count: number; percent: number }[] }) {
-  return (
-    <section className={styles.shareBars} aria-label={title}>
-      <h3>{title}</h3>
+/**
+ * Share bars. `empty`: the line shown instead when there are no rows. `reserve`: the height of that many rows is kept
+ * whatever is shown (a hidden sizer in the same grid cell), so the rows or the line arriving later move nothing below.
+ */
+function ShareBars({
+  title,
+  rows,
+  empty,
+  reserve,
+}: {
+  title: string;
+  rows: { label: string; count: number; percent: number }[];
+  empty?: string;
+  reserve?: number;
+}) {
+  const shown =
+    rows.length || empty == null ? (
       <ul>
         {rows.map((row) => (
           <li key={row.label}>
@@ -947,6 +960,28 @@ function ShareBars({ title, rows }: { title: string; rows: { label: string; coun
           </li>
         ))}
       </ul>
+    ) : (
+      <p className={styles.muted}>{empty}</p>
+    );
+  return (
+    <section className={styles.shareBars} aria-label={title}>
+      <h3>{title}</h3>
+      {reserve ? (
+        <div className={styles.shareSlot}>
+          {shown}
+          <ul className={styles.shareSizer} aria-hidden="true">
+            {Array.from({ length: reserve }, (_, i) => (
+              <li key={i}>
+                <span>확인 전</span>
+                <span className={styles.shareTrack} />
+                <span className={styles.shareValue}>000명 · 100.0%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        shown
+      )}
     </section>
   );
 }
@@ -1918,7 +1953,9 @@ export function SkillsTab({ data }: { data: Character }) {
   const extra = useItemTooltips(data.characterName);
   const armory = useArmoryPage(data.characterName);
   const counters = summary.active.filter((skill) => skill.counter === true);
-  const staggers = summary.active.filter((skill) => staggerOf(skillLines(extra, skill.name)?.infoLines)).length;
+  // Read from the item tooltips, which arrive after the page wakes: until then (or if they fail) the count is not
+  // known, not 0 (v0.3.18 pre-QA walk: '무력화 0개' was shown, then the real count).
+  const staggers = extra ? summary.active.filter((skill) => staggerOf(skillLines(extra, skill.name)?.infoLines)).length : null;
   // Every equipped gem, the same numbers as the 전투 tab's 보석 line (the
   // backend's analysis, else counted here) — gems on skills outside the list
   // included.
@@ -2010,17 +2047,28 @@ export function SkillsTab({ data }: { data: Character }) {
         </Panel>
         <Panel title="요약">
           <dl className={styles.skillCounts}>
+            {/* The three counts in one left-aligned column of held slots: '—' becoming '12개' moves neither the box nor
+                its text, and the three line up. */}
             <div>
               <dt>카운터</dt>
-              <dd>{`${counters.length}개`}</dd>
+              <dd className={styles.countSlot}>{`${counters.length}개`}</dd>
             </div>
             <div>
               <dt>무력화</dt>
-              <dd>{`${staggers}개`}</dd>
+              <dd className={styles.countSlot}>
+                {staggers == null ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">알 수 없음</span>
+                  </>
+                ) : (
+                  `${staggers}개`
+                )}
+              </dd>
             </div>
             <div>
               <dt>부위 파괴</dt>
-              <dd>{`${summary.partBreakCount}개`}</dd>
+              <dd className={styles.countSlot}>{`${summary.partBreakCount}개`}</dd>
             </div>
             <div>
               <dt>보석</dt>
@@ -2407,14 +2455,8 @@ function SiblingList({
               <ShareBars title="아이템 레벨 구간" rows={bands} />
               <ShareBars title={`직업 ${mix.length}개`} rows={mix} />
               {/* 역할 (api #1201): 딜러 · 서포터 · 확인 전; nobody observed yet says so instead of a 100% 확인 전 bar. */}
-              {roles.length > 0 ? (
-                <ShareBars title="역할" rows={roles} />
-              ) : (
-                <section className={styles.shareBars} aria-label="역할">
-                  <h3>역할</h3>
-                  <p className={styles.muted}>{ROLE_EMPTY}</p>
-                </section>
-              )}
+              {/* Always three rows tall (web #2093 P3): a refetch that turns the line into bars, or 1 bar into 3, moves nothing below. */}
+              <ShareBars title="역할" rows={roles} empty={ROLE_EMPTY} reserve={3} />
             </div>
           </Panel>
         </>
