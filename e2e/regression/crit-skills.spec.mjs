@@ -39,6 +39,14 @@ for (const width of [320, 1280])
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
+// Each row is built on the crit stat: when the api could not read it, no rows (the reason stands in the crit section).
+test("치명 스탯을 읽지 못하면 스킬별 줄도 없다(이유는 치명타 적중률 칸에) @regression", async ({ page }) => {
+  await calculate(page, "치명못읽음");
+  await expect(page.getByRole("region", { name: "치명타 적중률", exact: true })).toContainText("치명 스탯을 읽지 못해 치명타 적중률을 계산하지 않았어요.");
+  await expect(page.getByRole("region", { name: "스킬별 치명타 적중률" })).toHaveCount(0);
+  await expect(page.getByText("급소 찌르기")).toHaveCount(0);
+});
+
 test("스킬이 없으면 빈 목록 대신 한 줄로 알린다 @regression", async ({ page }) => {
   await calculate(page, "스킬없음");
   const region = page.getByRole("region", { name: "스킬별 치명타 적중률" });
