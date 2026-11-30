@@ -92,6 +92,35 @@ test("다시 열면 이 브라우저에 남긴 원정대가 다시 부르지 않
   expect(all, `흔들림 (${moved})`).toBe(0);
 });
 
+// Row 13: a roster on two servers shows its cards by server (the asked character's server first), in the same row,
+// so the tool below does not move; one request only (the server comes with the roster).
+for (const width of [320, 1280])
+  test(`${width}: 두 서버 원정대는 서버별로 나뉘고(부른 캐릭터 서버 먼저) 아래 도구가 제자리, 요청은 하나 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const asked = [];
+    page.on("request", (r) => new URL(r.url()).pathname.startsWith("/api/characters/") && asked.push(new URL(r.url()).pathname));
+    await gotoReady(page, "/tools/hell-reward");
+    await page.evaluate(() => document.fonts.ready);
+    const before = await below(page);
+    await roster(page).getByRole("textbox", { name: "원정대 캐릭터 이름" }).fill("지옥두서버");
+    await roster(page).getByRole("button", { name: "불러오기" }).click();
+    const list = roster(page).getByRole("list", { name: "원정대 캐릭터" });
+    const servers = list.getByRole("list");
+    await expect(servers).toHaveCount(2);
+    await expect(list.getByRole("list", { name: "아만" }).getByRole("button")).toHaveCount(2);
+    await expect(list.getByRole("list", { name: "루페온" }).getByRole("button")).toHaveCount(2);
+    // The asked character's server first, though 루페온 has the highest item level.
+    await expect(servers.first()).toHaveAccessibleName("아만");
+    await expect(cards(page)).toHaveCount(4);
+    // A card still sets its key level.
+    await card(page, "루페온하나").click();
+    await expect(levelRadio(page, 1750)).toBeChecked();
+    expect(await below(page), "아래 도구 제자리").toBe(before);
+    expect(asked.filter((p) => p === ROUTE), "원정대 요청 하나").toHaveLength(1);
+    expect(asked.filter((p) => p !== ROUTE), "다른 캐릭터 요청 없음").toEqual([]);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
 test("원정대를 불러오지 못하면 그 줄에 알린다 @regression", async ({ page }) => {
   await gotoReady(page, "/tools/hell-reward");
   await roster(page).getByRole("textbox", { name: "원정대 캐릭터 이름" }).fill("원정대오류");
