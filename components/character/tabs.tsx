@@ -835,7 +835,8 @@ function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; suppo
                 <b>Lv {view.bossLevel}</b>
               </span>
             ) : (
-              <small className={styles.arkEffCores}>{SUPPORT_SCORE_NOTE}</small>
+              // Only a known supporter is told why; a character of unknown role simply has no Lv (codex P3 on #2069).
+              supporter && <small className={styles.arkEffCores}>{SUPPORT_SCORE_NOTE}</small>
             )}
           </>
         ) : view.state === "none" ? (
@@ -1037,7 +1038,8 @@ function ArkGridPanel({ data }: { data: Character }) {
   const real = arkGridRealView(
     useContext(CharacterEfficiencyEnabled) ? data.arkGridEfficiency?.real : null,
     !!grid && grid.slots.length > 0,
-    role === "SUPPORT",
+    // The Lv is the dealer scale: only a known dealer gets it (a supporter, or an unknown role, does not).
+    role !== "DEALER",
   );
   if (!grid)
     return (

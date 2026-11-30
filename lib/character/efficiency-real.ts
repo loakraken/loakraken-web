@@ -65,9 +65,13 @@ export const arkEfficiencyMeaning = (supporter: boolean) =>
 export const BOSS_LEVEL_NOTE =
   "아크 그리드 효율을 젬 옵션 ‘보스 피해’ 레벨로 바꿔 나타낸 값이에요. 보스 피해 1레벨을 1/12%로 보고 효율에 12를 곱해 셈해요.";
 
-export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: boolean, supporter = false): ArkGridRealView {
-  // A supporter's percent is on their supporter score: no 보스 피해 환산 Lv anywhere (계산 검증 11-30 18:43).
-  const level = (percent: number) => (supporter ? null : bossLevel(percent));
+/**
+ * `noLevel`: no 보스 피해 환산 Lv anywhere. The Lv is the dealer scale, so it is shown only for a character known to be a
+ * dealer: a supporter's percent is on their supporter score (계산 검증 11-30 18:43), and a character whose role is not
+ * known gets no Lv either (codex P3 on #2069).
+ */
+export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: boolean, noLevel = false): ArkGridRealView {
+  const level = (percent: number) => (noLevel ? null : bossLevel(percent));
   if (!real) return { state: "hidden" };
   // No grid stays '0% · 아크 그리드 없음' whatever the code; a held grid says so (reasonCode is an open string).
   if (real.status !== "OK" || !finite(real.percent))
