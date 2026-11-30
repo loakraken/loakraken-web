@@ -54,6 +54,15 @@ test("아크 그리드 실 효율: no grid is 0% (P3), a grid not worked out is 
   assert.deepEqual(arkGridRealView(null, true), { state: "hidden" });
 });
 
+// QA v0.3.17 P2-2 on the card: the api could not read the gems' effects (CHARACTER_DATA_UNREADABLE, 백엔드 11-30):
+// '읽지 못한 젬 정보가 있어 계산하지 않았어요', never '준비 중'; no grid stays 0%; UNAVAILABLE (no cores, no weapon or
+// ark passive, a failed computation) stays '준비 중'.
+test("아크 그리드 실 효율: 읽지 못한 젬 정보는 unreadable, 그리드 없음은 그대로, UNAVAILABLE은 준비 중", () => {
+  assert.deepEqual(arkGridRealView(arkUnsupported("CHARACTER_DATA_UNREADABLE"), true), { state: "unreadable" });
+  assert.deepEqual(arkGridRealView(arkUnsupported("CHARACTER_DATA_UNREADABLE"), false), { state: "none" });
+  assert.deepEqual(arkGridRealView(arkUnsupported("UNAVAILABLE"), true), { state: "pending" });
+});
+
 const braceletOk = {
   status: "OK" as const,
   reasonCode: null,

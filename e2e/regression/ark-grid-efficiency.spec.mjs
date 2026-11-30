@@ -43,3 +43,13 @@ test("아크 그리드가 없으면 0%, 있는데 계산 못 하면 '준비 중'
   await expect(head(page)).toContainText("준비 중");
   await expect(head(page).getByRole("button", { name: /줄별 보기$/ })).toHaveCount(0);
 });
+
+// QA v0.3.17 P2-2 on the card: the api could not read the gems' effects (CHARACTER_DATA_UNREADABLE, 백엔드 11-30).
+// Why, in a fixed sentence like the bracelet's, not '준비 중' (which reads as 'soon'); no number, no level.
+test("젬 정보를 읽지 못하면 '준비 중'이 아니라 읽지 못해 계산하지 않았다고 @regression", async ({ page }) => {
+  await gotoReady(page, characterPath("아크효율못읽음"));
+  await expect(head(page)).toContainText("읽지 못한 젬 정보가 있어 계산하지 않았어요");
+  await expect(head(page)).not.toContainText("준비 중");
+  await expect(head(page)).not.toContainText("보스 피해 환산");
+  await expect(head(page).getByRole("button", { name: /줄별 보기$/ })).toHaveCount(0);
+});
