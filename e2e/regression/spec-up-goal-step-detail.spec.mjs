@@ -49,7 +49,7 @@ test("단계 상세가 없는 api면 지금 장비 기준 상세로 열고 카�
 });
 
 for (const width of [320, 1280])
-  test(`${width}: 줄의 대상은 글자 단추라 줄 높이가 한 줄 그대로, 키보드 초점 테두리가 보임 @regression`, async ({ page }) => {
+  test(`${width}: 줄의 대상은 그림 없는 글자 단추(줄 안에 그대로), 키보드 초점 테두리가 보임 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await findPath(page, "스펙목표단계");
     const target = steps(page).nth(0).getByRole("button").first();
