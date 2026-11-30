@@ -89,15 +89,19 @@ for (const width of [320, 1280])
     const COUNT_BAD = "개수는 1 이상의 정수로 넣어 주세요.";
     const PRICE_BAD = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
     const BOTH_BAD = "개수와 가격은 1 이상의 정수로 넣어 주세요.";
-    // The slot is no taller than the price message here (its unseen copy), in whatever font the page has: a longer
-    // both-wrong message once wrapped at 320 and added an empty line (codex P3 on #2051: compare with the copy, not
-    // with "one line", which depends on the font).
+    // The slot holds as many lines as the price message takes here, in whatever font the page has: a longer both-wrong
+    // message once wrapped at 320 and added an empty line (codex P3 on #2051: compare with the price text, not with
+    // "one line", which depends on the font). The text's own lines, not its copy's box: every copy shares the slot's
+    // grid cell and is stretched to its height.
     const slot = await errorLine.evaluate((el, price) => {
       const box = el.parentElement;
       const copy = [...box.querySelectorAll('[aria-hidden="true"]')].find((s) => s.textContent === price);
-      return { slot: Math.round(box.getBoundingClientRect().height), price: Math.round(copy.getBoundingClientRect().height) };
+      const range = document.createRange();
+      range.selectNodeContents(copy);
+      const lineTops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+      return { slot: Math.round(box.getBoundingClientRect().height / parseFloat(getComputedStyle(box).lineHeight)), price: lineTops.size };
     }, PRICE_BAD);
-    expect(slot.slot, "잘못된 값 자리는 가격 문장 높이").toBe(slot.price);
+    expect(slot.slot, "잘못된 값 자리는 가격 문장 줄 수").toBe(slot.price);
     await countBox.fill("0");
     await expect(errorLine).toHaveText(COUNT_BAD);
     await expect(countBox).toHaveAttribute("aria-invalid", "true");
