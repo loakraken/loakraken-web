@@ -10,11 +10,21 @@ const URL = `/tools/combat-power?character=${encodeURIComponent(NAME)}`;
 
 /** Clicks `button`, waits for the notice that matches `text`, and returns every shift from the click on. */
 async function shiftsAround(page, button, text) {
+  // The notice's slot: the status whose box also holds the hidden longest-notice copies.
+  const slotHeight = () =>
+    page.evaluate(() => {
+      const note = [...document.querySelectorAll('[role="status"]')].find((el) => el.parentElement?.querySelector(':scope > [aria-hidden="true"]'));
+      return note ? note.parentElement.getBoundingClientRect().height : -1;
+    });
+  const before = await slotHeight();
+  expect(before, "안내 자리").toBeGreaterThan(0);
   const mark = await page.evaluate(() => performance.now());
   await button.click();
   const note = page.getByRole("status").filter({ hasText: text });
   await expect(note).toBeVisible();
   await page.waitForTimeout(400);
+  // Where nothing sits below the notice to move (1280), the slot itself must not grow.
+  expect(await slotHeight(), "안내 자리 높이").toBe(before);
   // The whole notice shows: no cut, nothing past its box.
   expect(await note.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1), "안내가 잘림").toBe(true);
   return shiftsSince(page, mark);

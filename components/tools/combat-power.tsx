@@ -1546,8 +1546,9 @@ const savedTime = (iso: string) =>
 const LEGACY_NOTICE = "예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.";
 const loadNotice = (time: string, skipped: number) =>
   `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
-/** The longest notices: a two-digit date and time and a two-digit skip count. */
-const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice(savedTime("2026-12-28T14:58:00Z"), 99)];
+/** The longest notices: the widest date and time and a three-digit skip count. A literal date, never formatted, so
+ *  the server's and the browser's text cannot differ (a different space would fail hydration). */
+const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999)];
 
 function CombatPowerContent({
   initialName,
