@@ -573,14 +573,18 @@ export function ClassBuildsView({
           // and the sections dropped 10px (A7, build-fix @M26 360 in CI).
           <div ref={noticeRef} style={{ display: "flow-root", ...(noticeHeight ? { minHeight: noticeHeight } : {}) }}>
             {/* Drawn anew when what it says changes: text rewritten in place moves (A7). */}
+            {/* Drawn once whole (data-fp-whole): a first HTML cut after '최근 30' put '30' at a line's end, then '일'
+                arriving made one word that wrapped to the next line (CI, some fonts and digits only; flake audit 12-01). */}
             <p
               key={`${meta.population}-${data.classPopulation}-${meta.conditions?.itemLevelMin}-${meta.conditions?.activeDays}-${meta.aggregatedAt}`}
               className={styles.notice}
+              data-fp-whole=""
             >
               표본 {whole(meta.population ?? 0)}명(장비를 확인한 캐릭터) · {query.className} 전체 {whole(data.classPopulation)}명 ·
               아이템 레벨 {whole(Number(meta.conditions?.itemLevelMin ?? 1680))} 이상 · 최근 {meta.conditions?.activeDays ?? query.activeDays}일 ·{" "}
               {kst.format(new Date(meta.aggregatedAt))} 기준 · 공식 통계가 아니에요
               {collecting && <strong> · 표본 {whole(meta.minSample)}명이 모이면 보여 드려요</strong>}
+              <FpEnd />
             </p>
           </div>
         )}
