@@ -1437,8 +1437,7 @@ export function CombatPowerSimulator({
             stale={simulation.isFetching || changes !== debounced}
           />
           <div className={styles.side}>
-            {/* Drawn once whole (data-fp-whole): a button half-in sat on the first line, then wrapped when whole (1280). */}
-            <div className={styles.toolbar} role="toolbar" aria-label="입력 기록" data-fp-whole="">
+            <div className={styles.toolbar} role="toolbar" aria-label="입력 기록">
               <button
                 type="button"
                 className={quote.outlinePill}
@@ -1476,7 +1475,6 @@ export function CombatPowerSimulator({
                   저장한 입력 불러오기
                 </button>
               )}
-              <FpEnd />
             </div>
             {/* The slot is as tall as the longest notice at this width (hidden copies under it), so no notice,
                 one line or three, moves what is below. */}

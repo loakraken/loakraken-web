@@ -125,9 +125,6 @@
   margin-top: 8px;
   color: var(--muted-foreground);
   font-size: var(--text-caption);
-  /* A set line height: with 'normal' the line followed the faces in it, so the bold level arriving (보스 피해 환산
-     Lv) grew it 1px and moved what followed (first HTML in parts, 360 · 390 · 768). */
-  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 .bandSub b {
