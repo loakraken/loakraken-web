@@ -4,11 +4,11 @@
 // ③ 그림 없는 스킬도 자세히 단추가 크기를 가져, 보이지 않는 0×0 초점 자리가 없음.
 // ④ 스펙업 추천 순서의 '시세를 몰라 뺀 항목'과 목표 전투력 입력은 키보드 초점 테두리가 보임
 //   (도구 페이지에만 있는 --action 토큰을 써서 캐릭터 화면에서 테두리가 사라졌었음).
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
 
-// The repo's own axe-core (lockfile, via the lint setup), injected as a script.
-const AXE = fileURLToPath(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url));
+// axe-core from the e2e package (devDependency, exact 4.13.0), injected as a script. CI installs only e2e/.
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const axe = async (page, rules) => {
   await page.addScriptTag({ path: AXE });
   const result = await page.evaluate(
