@@ -2510,6 +2510,41 @@
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
+/* 저장한 선택 (row 8): two actions in their own row under the chips (the chips' 12px below them is this row's room
+   above). The chips' shape with a dashed edge, so they do not read as two more materials; never pressed, only on or
+   off. */
+.specUpPreset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin-bottom: 12px;
+}
+.specUpPreset button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px dashed var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpPreset button:active {
+  scale: var(--press-scale);
+}
+.specUpPreset button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.specUpPreset button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.specUpPreset button[aria-disabled="true"]:active {
+  scale: none;
+}
 .specUpPrices {
   /* A fixed line, empty or not: with line-height normal the empty line was
      4px taller than the text and the list moved up when it arrived. */
