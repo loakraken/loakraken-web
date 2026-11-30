@@ -6,7 +6,7 @@
 // when a row is opened; every number is the backend's, and the material total
 // matches the row's cost (the server keeps them equal).
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -255,9 +255,21 @@ export function SpecUpRowDetail({
   // itself (PM-프론트 #901 P2), the card says so meanwhile.
   const gone =
     mismatch || (detail.error instanceof SpecUpQueryError && detail.error.info.code === "SPEC_UP_CANDIDATE_NOT_FOUND");
+  // Read again once per changed answer (codex P1 on #2117): the deps are primitives (the row's `step` object is new on
+  // every render), and the key names the answer that did not match, so a path read again with the same times does
+  // not start another read; a later, different answer may.
+  const isStep = !!step;
+  const goneKey = gone
+    ? mismatch
+      ? `mismatch ${answer?.data.fetchedAt} ${answer?.data.pricesAt ?? ""}`
+      : `gone ${detail.errorUpdatedAt}`
+    : null;
+  const readAgain = useRef<string | null>(null);
   useEffect(() => {
-    if (gone) void queryClient.invalidateQueries({ queryKey: [step ? "spec-up-path" : "spec-up", characterName] });
-  }, [gone, queryClient, characterName, step]);
+    if (goneKey == null || readAgain.current === goneKey) return;
+    readAgain.current = goneKey;
+    void queryClient.invalidateQueries({ queryKey: [isStep ? "spec-up-path" : "spec-up", characterName] });
+  }, [goneKey, isStep, queryClient, characterName]);
   // A 추천 순서 step may come without its picture (a new engraving, 0 → 1, user
   // 11-08); the card then takes the detail answer's own (사용자 결정 02:2x).
   const icon = safeGameImage(candidate.icon || data?.candidate.icon);
