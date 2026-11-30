@@ -129,6 +129,8 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     const before = await linesOf(page).allTextContents();
     await page.getByRole("button", { name: "변환", exact: true }).click();
     await expect(resultOf(page)).toBeVisible();
+    // Said in the dialog before it happens (codex #2081 P3).
+    await expect(resultOf(page)).toContainText("창을 닫으면(Esc) 기존 효과를 유지해요.");
     await page.keyboard.press("Escape");
     await expect(resultOf(page)).toHaveCount(0);
     await expect.poll(() => linesOf(page).allTextContents()).toEqual(before);
