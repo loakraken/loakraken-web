@@ -8,7 +8,7 @@ import { OFFICIAL_API_URL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "내 API 키",
-  description: "내 로스트아크 공식 Open API 키를 등록해 캐릭터 조회에 사용할 수 있습니다.",
+  description: "내 로스트아크 공식 Open API 키를 등록해 캐릭터 조회에 사용할 수 있어요.",
   robots: { index: false },
 };
 
@@ -22,7 +22,7 @@ export default async function ApiKeyPage() {
       <main className={styles.main}>
         <h1>내 API 키</h1>
         <p className={styles.lead}>
-          공식 Open API 키를 등록하면 캐릭터 검색과 원정대 조회를 내 키로 합니다. 사이트 공용 한도가 찼을 때도 내 키의
+          공식 Open API 키를 등록하면 캐릭터 검색과 원정대 조회를 내 키로 해요. 사이트 공용 한도가 찼을 때도 내 키의
           한도 안에서 조회할 수 있어요.
         </p>
         <ApiKeyPanel initial={await userKeyStatus()} portal={OFFICIAL_API_URL} />

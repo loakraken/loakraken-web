@@ -5,7 +5,7 @@ import { MultiSearchView } from "@/components/multi-search/multi-search-view";
 export const metadata: Metadata = {
   title: "멀티서치",
   description:
-    "로스트아크 캐릭터 여러 명을 나란히 놓고 아이템 레벨·전투력·각인·아크 패시브·장비·보석을 한 번에 비교합니다.",
+    "로스트아크 캐릭터 여러 명을 나란히 놓고 아이템 레벨·전투력·각인·아크 패시브·장비·보석을 한 번에 비교해요.",
   alternates: { canonical: "/multi-search" },
 };
 

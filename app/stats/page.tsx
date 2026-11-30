@@ -16,7 +16,7 @@ import {
 export const metadata: Metadata = {
   title: "통계",
   description:
-    "LOAKraken이 확인한 로스트아크 캐릭터의 직업별 인원과 전투력 분포, 아이템 레벨·전투력 분포와 백분위, 서버별 중앙값을 보여줍니다.",
+    "LOAKraken이 확인한 로스트아크 캐릭터의 직업별 인원과 전투력 분포, 아이템 레벨·전투력 분포와 백분위, 서버별 중앙값을 보여 줘요.",
   alternates: { canonical: "/stats" },
 };
 
