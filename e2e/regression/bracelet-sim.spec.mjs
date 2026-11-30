@@ -3,11 +3,16 @@
 // 3장(실링 없음), 잠근 줄은 변환 결과에도 그대로, '기존 효과 유지'면 줄이 그대로, 끝나면 변환 버튼은 없고 처음부터 다시가 주 버튼이다. 요청은 없다.
 // 스위치(BRACELET_SIM)는 정확히 on일 때만 열린다(어느 호스트든). 그 밖의 값이면 화면이 404다(@flag, 실행할 때 준 값을 서버도 받는다).
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 // What the e2e server gets (playwright.config: this run's value, else "on"). Fail-closed: exactly "on", any host.
 const on = (process.env.BRACELET_SIM ?? "on").trim().toLowerCase() === "on";
 
-const linesOf = (page) => page.getByRole("list", { name: "팔찌 효과" }).getByRole("listitem");
+// The granted rows (the fixed ones are a list of their own above).
+const linesOf = (page) => page.getByRole("list", { name: "부여 효과" }).getByRole("listitem");
+// The convert result: a modal dialog over the page (codex #2081 P2: it takes no room on the page).
+const resultOf = (page) => page.getByRole("dialog", { name: "변환 결과" });
+const newRows = (page) => resultOf(page).getByRole("list", { name: "변환 결과 효과" }).getByRole("listitem");
 const statusValue = (page, term) => page.locator("dl div", { has: page.locator("dt", { hasText: term }) }).locator("dd");
 
 test.describe("팔찌 효과 시뮬레이터 @regression", () => {
@@ -32,7 +37,7 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await page.getByRole("button", { name: "효과 부여" }).click();
     // Settled first (auto-retrying), then read: count() itself does not wait.
     await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
-    const granted = page.getByRole("list", { name: "팔찌 효과" }).getByRole("button", { name: / 잠금$/ });
+    const granted = page.getByRole("list", { name: "부여 효과" }).getByRole("button", { name: / 잠금$/ });
     const count = await granted.count();
     expect(count, "고대 부여는 2~3줄").toBeGreaterThanOrEqual(2);
     expect(count).toBeLessThanOrEqual(3);
@@ -42,7 +47,7 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     // The setup is closed once started.
     await expect(page.getByRole("button", { name: "고정 효과 무작위로 정하기" })).toBeDisabled();
 
-    const firstGranted = linesOf(page).nth(1);
+    const firstGranted = linesOf(page).nth(0);
     const lockedText = (await firstGranted.locator("span").nth(2).textContent()) ?? "";
     await firstGranted.getByRole("button").click();
     await expect(firstGranted.getByRole("button")).toHaveAttribute("aria-pressed", "true");
@@ -50,10 +55,10 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     for (let i = 0; i < 6; i++) {
       const byTicket = i >= 3;
       await page.getByRole("button", { name: byTicket ? "재변환권으로 변환" : "변환", exact: true }).click();
-      const result = page.getByRole("group", { name: "변환 결과" });
+      const result = resultOf(page);
       await expect(result).toBeVisible();
-      await expect(result.getByRole("listitem").first(), "잠근 줄은 변환 결과에도 그대로").toContainText(lockedText);
-      await expect(result.getByRole("listitem")).toHaveCount(count);
+      await expect(newRows(page).first(), "잠근 줄은 변환 결과에도 그대로").toContainText(lockedText);
+      await expect(newRows(page)).toHaveCount(count);
       const before = await linesOf(page).allTextContents();
       if (i % 2) {
         await result.getByRole("button", { name: "기존 효과 유지" }).click();
@@ -61,11 +66,11 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
       } else {
         await result.getByRole("button", { name: "새 효과로 바꾸기" }).click();
       }
-      await expect(page.getByRole("group", { name: "변환 결과" })).toHaveCount(0);
+      await expect(resultOf(page)).toHaveCount(0);
       await expect(statusValue(page, "남은 시도")).toHaveText(String(Math.max(0, 2 - i)));
       await expect(statusValue(page, "쓴 실링")).toHaveText(byTicket ? "240,000" : `${(120_000 + i * 60_000).toLocaleString("ko-KR")}`);
       await expect(statusValue(page, "재변환권")).toHaveText(`${byTicket ? 5 - i : 3}장`);
-      await expect(linesOf(page).nth(1)).toContainText(lockedText);
+      await expect(linesOf(page).nth(0)).toContainText(lockedText);
     }
     // Nothing left: no convert button, and starting over is the main one.
     await expect(page.getByRole("button", { name: /변환$/ })).toHaveCount(0);
@@ -85,7 +90,7 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await expect(statusValue(page, "재변환권")).toHaveText("없음");
     await page.getByRole("button", { name: "효과 부여" }).click();
     await expect(statusValue(page, "남은 시도")).toHaveText("3");
-    const count = await page.getByRole("list", { name: "팔찌 효과" }).getByRole("button", { name: / 잠금$/ }).count();
+    const count = await page.getByRole("list", { name: "부여 효과" }).getByRole("button", { name: / 잠금$/ }).count();
     expect(count).toBeGreaterThanOrEqual(1);
     expect(count).toBeLessThanOrEqual(2);
     for (let i = 0; i < 3; i++) {
@@ -103,22 +108,61 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "변환", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
-    const result = page.getByRole("group", { name: "변환 결과" });
+    const result = resultOf(page);
     await expect(result.getByRole("button", { name: "새 효과로 바꾸기" })).toBeFocused();
-    await expect(page.getByRole("heading", { name: "지금 효과" })).toBeVisible();
+    await expect(result.getByRole("heading", { name: "지금 효과" })).toBeVisible();
     // Each redrawn row says whether it changed: 새 효과 or 그대로 (nothing is locked here).
-    for (const tag of await result.getByRole("listitem").locator("span:first-child").allTextContents())
+    for (const tag of await newRows(page).locator("span:first-child").allTextContents())
       expect(["새 효과", "그대로"]).toContain(tag);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "변환", exact: true })).toBeFocused();
   });
+
+  test("변환 결과 창에서 Esc는 기존 효과를 유지한다(안전한 쪽)", async ({ page }) => {
+    await gotoReady(page, "/tools/bracelet");
+    await page.getByRole("button", { name: "효과 부여" }).click();
+    await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
+    const before = await linesOf(page).allTextContents();
+    await page.getByRole("button", { name: "변환", exact: true }).click();
+    await expect(resultOf(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(resultOf(page)).toHaveCount(0);
+    await expect.poll(() => linesOf(page).allTextContents()).toEqual(before);
+    await expect(statusValue(page, "남은 시도")).toHaveText("2");
+    await expect(page.getByRole("status").filter({ hasText: "번째 변환" })).toHaveText("1번째 변환: 기존 효과를 유지했어요.");
+  });
+
+  // A7 (codex #2081 P2): the granted rows' room is held from the first paint and the result is a modal, so a whole run
+  // moves nothing on the page, every shift counted (input ones too).
+  for (const width of [320, 1280])
+    test(`@A7 ${width}: 한 판 내내(부여 → 잠금 → 변환 · 선택 → 재변환권 → 처음부터 다시) 아무것도 움직이지 않는다`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height: 900 });
+      await watchShifts(page);
+      await gotoReady(page, "/tools/bracelet");
+      await page.evaluate(() => document.fonts.ready);
+      const mark = await shiftMark(page);
+      await page.getByRole("button", { name: "효과 부여" }).click();
+      await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
+      await linesOf(page).first().getByRole("button").click();
+      for (let i = 0; i < 6; i++) {
+        await page.getByRole("button", { name: i >= 3 ? "재변환권으로 변환" : "변환", exact: true }).click();
+        await resultOf(page).getByRole("button", { name: i % 2 ? "기존 효과 유지" : "새 효과로 바꾸기" }).click();
+        await expect(resultOf(page)).toHaveCount(0);
+      }
+      await page.getByRole("button", { name: "처음부터 다시" }).click();
+      await expect(page.getByRole("button", { name: "효과 부여" })).toBeVisible();
+      await page.waitForTimeout(300);
+      const shift = await shiftsSince(page, mark);
+      expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
+    });
 
   test("효과 부여를 두 번 눌러도(더블클릭) 그 자리에 생긴 변환이 눌리지 않는다", async ({ page }) => {
     await gotoReady(page, "/tools/bracelet");
     await page.getByRole("button", { name: "효과 부여" }).dblclick();
     await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
     await expect(statusValue(page, "남은 시도")).toHaveText("3");
-    await expect(page.getByRole("group", { name: "변환 결과" })).toHaveCount(0);
+    await expect(resultOf(page)).toHaveCount(0);
   });
 
   test("시도 횟수가 숫자가 아니면 부여할 수 없고, 같은 줄에 이유가 뜬다", async ({ page }) => {
