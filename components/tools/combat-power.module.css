@@ -380,6 +380,10 @@
   color: var(--foreground);
   font-size: var(--text-caption);
 }
+/* Held, not shown, until the gem differs from the worn one (its pressable ::after hides with it). */
+.gemReset[data-idle] {
+  visibility: hidden;
+}
 .presets {
   display: flex;
   flex-wrap: wrap;
