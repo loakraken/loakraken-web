@@ -10,10 +10,15 @@ for (const width of [320, 360, 768])
     await expect(page.getByRole("combobox", { name: "보석 모두 같은 레벨로" })).toBeVisible();
     const { cut, whole } = await page.evaluate(async () => {
       const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const band = document.querySelector('section[aria-labelledby="cp-result"]');
+      // On a copy of <body>, never on the nodes React holds (a commit mid-cut broke them: cutEverywhere's rule); the
+      // original comes back at the end.
+      const original = document.body;
+      const copy = original.cloneNode(true);
+      original.replaceWith(copy);
+      const band = copy.querySelector('section[aria-labelledby="cp-result"]');
       // As a first HTML that stopped right after the band: everything after it in document order is not in yet.
       const after = [];
-      for (let node = band; node && node !== document.body; node = node.parentNode) {
+      for (let node = band; node && node !== copy; node = node.parentNode) {
         const siblings = [];
         for (let next = node.nextSibling; next; next = next.nextSibling) siblings.push(next);
         after.push([node.parentNode, siblings]);
@@ -24,7 +29,9 @@ for (const width of [320, 360, 768])
       const cut = state();
       for (const [parent, siblings] of after) parent.append(...siblings);
       await frame();
-      return { cut, whole: state() };
+      const result = { cut, whole: state() };
+      copy.replaceWith(original);
+      return result;
     });
     expect(cut.visibility, `카드 전 띠 (y ${cut.y})`).toBe("hidden");
     expect(whole.visibility, "다 온 뒤 띠").toBe("visible");
