@@ -34,7 +34,6 @@ for (const [path, width, gated] of CASES)
     // The gated part is drawn once its end mark is in (a lost mark would keep it hidden and pass the cut).
     await expect(gated(page)).toBeVisible();
     const cut = await cutEverywhere(page, null, null, { serverHtml: !pinned });
-    console.log(`last-movers ${width} ${path}: probed ${cut.probed}`);
     expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(40);
     expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
   });
