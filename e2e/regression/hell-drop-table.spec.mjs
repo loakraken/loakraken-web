@@ -66,6 +66,18 @@ test("기본 보상 줄은 지옥에만, 나락은 그 단계 보상만 @regress
   await expect(rowOf(page, "전설 카드팩").getByRole("cell").last()).toHaveText("7");
 });
 
+// 지옥 1730: the in-game text shows its four materials as bound (the data file's per-level `bound`), so their rows say
+// (귀속); 1750 does not (codex P2 on #2061).
+test("지옥 1730은 귀속으로 보이는 재료 넷에 (귀속), 1750은 없음 @regression", async ({ page }) => {
+  const BOUND_1730 = ["운명의 파괴석 결정", "운명의 수호석 결정", "위대한 운명의 돌파석", "상급 아비도스 융화 재료"];
+  await gotoReady(page, "/tools/hell-reward?level=1730");
+  await expect(page.getByRole("heading", { name: "지옥 1730 단계별 드랍 표" })).toBeVisible();
+  for (const name of BOUND_1730) await expect(rowOf(page, name).getByRole("rowheader")).toContainText(`${name} (귀속)`);
+  await expect(rowOf(page, "전이 돌파석").getByRole("rowheader")).not.toContainText("(귀속)");
+  await gotoReady(page, "/tools/hell-reward?level=1750");
+  for (const name of BOUND_1730) await expect(rowOf(page, name).getByRole("rowheader")).not.toContainText("(귀속)");
+});
+
 test("첫 HTML에 표가 있다(나중에 오지 않음) @regression", async ({ page }) => {
   const html = await (await page.request.get("/tools/hell-reward?level=1750")).text();
   expect(html).toContain("단계별 드랍 표");
