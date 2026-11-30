@@ -491,6 +491,11 @@
   align-items: baseline;
   gap: 4px 8px;
 }
+/* A long skill name wraps inside its line instead of pushing the rate off it (codex P3 on #2077). */
+.skillHead strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .skillHead b {
   margin-left: auto;
   font-weight: 700;
