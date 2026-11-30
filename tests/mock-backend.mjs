@@ -2135,30 +2135,65 @@ createServer(async (req, res) => {
     // tripod and a skill-only node that runs past the cap, a plain skill with a conditional tripod (not added), and a
     // skill with nothing added. '스킬없음' sends an empty list.
     const o = d.crit.observedRate;
-    const row = (name, attackType, back, tripods, nodes, conditional = [], cap = 100) => {
+    // 치명타 피해 per skill (api #1216, crit-speed-v17): damage = crit damage total + damageNodes (a skill's own node /
+    // core / group lines) + damageTripod (counted tripods, conditions said in their rows); damageConditional never
+    // counted. '치명피해구버전' answers as an api before #1216 (no damageTripod(s) / damageConditional / skillUnconfirmed).
+    const cd = d.crit.damage?.total ?? 200;
+    const dmg = ({ tripods = [], nodes = [], out = [] } = {}) => {
+      const tripod = tripods.reduce((s, t) => s + t.value, 0);
+      return {
+        damage: r2(cd + tripod + nodes.reduce((s, n) => s + n.value, 0)),
+        damageNodes: nodes,
+        damageTripod: tripods.length ? r2(tripod) : null,
+        damageTripods: tripods,
+        damageConditional: out,
+      };
+    };
+    const row = (name, attackType, back, tripods, nodes, conditional = [], cap = 100, damage = dmg()) => {
       const tripod = tripods.reduce((s, t) => s + t.value, 0);
       const node = nodes.reduce((s, n) => s + n.value, 0);
       const total = r2(o + back + tripod + node);
       return {
         name, attackType, base: o, backAttack: attackType === "BACK_ATTACK" ? back : null, tripod: tripods.length ? r2(tripod) : null,
-        total, effective: Math.min(cap, total), tripods, conditional, node: r2(node), nodes, damage: d.crit.damage?.total ?? 200, damageNodes: [],
+        total, effective: Math.min(cap, total), tripods, conditional, node: r2(node), nodes, ...damage,
       };
     };
     d.skills =
       request.characterName === "스킬없음"
         ? []
         : [
-            row("급소 찌르기", "BACK_ATTACK", 10, [{ name: "급소 공략", value: 40, text: "치명타 적중률이 40.0% 증가한다.", condition: null }], [{ name: "적룡필살", value: 30, text: "급소 찌르기의 치명타 적중률이 30.0% 증가한다.", condition: null }]),
+            row("급소 찌르기", "BACK_ATTACK", 10, [{ name: "급소 공략", value: 40, text: "치명타 적중률이 40.0% 증가한다.", condition: null }], [{ name: "적룡필살", value: 30, text: "급소 찌르기의 치명타 적중률이 30.0% 증가한다.", condition: null }], [], 100,
+              dmg({
+                tripods: [{ name: "치명적인 일격", value: 30, text: "치명타 피해가 30.0% 증가한다.", condition: null }],
+                nodes: [{ name: "분노의 망치", value: 12, text: "해방 스킬의 치명타 피해량이 12.0% 증가한다.", condition: null }],
+              })),
             // api #1189: a tripod counted on a condition the player meets by how the skill is used (its condition), and
             // conditional rows left out with their official sentence, one long enough to wrap at 320.
             row("회전 베기", "NONE", 0, [{ name: "약점 포착", value: 12, text: "퍼펙트 존 성공 시 치명타 적중률이 12.0% 증가한다.", condition: "퍼펙트 존 성공 시" }], [], [
               { name: "결정타", value: 20, text: "적이 무력화 상태일 때 치명타 적중률이 20.0% 증가한다.", condition: null },
               { name: "연쇄 폭발", value: 80, text: "폭발 공격의 치명타 적중률이 80.0% 증가하며, 폭발이 적중한 적에게 3초 동안 받는 피해 증가 효과를 부여한다.", condition: null },
-            ]),
+            ], 100,
+              dmg({
+                tripods: [{ name: "약점 포착", value: 50, text: "퍼펙트 존 성공 시 치명타 피해가 50.0% 증가한다.", condition: "퍼펙트 존 성공 시" }],
+                out: [{ name: "세렌디피티", value: 504, text: "20% 확률로 치명타 피해가 504.0% 증가한다.", condition: "확률로 터지는 효과" }],
+              })),
             row("돌진", null, 0, [], []),
             // A long name, and a cap other than 100 (뭉툭한 가시's 80).
             row("아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다", "HEAD_ATTACK", 0, [{ name: "약점 노출", value: 60, text: "치명타 적중률이 60.0% 증가한다." }], [], [], 80),
           ];
+    // A group whose members no official source lists (api #1216): placed on no skill, said once with why.
+    if (d.crit.damage)
+      d.crit.damage.skillUnconfirmed = [
+        { name: "신속 포격", value: 8, text: "포격 스킬의 치명타 피해량이 8.0% 증가한다.", condition: "포격 스킬에 어느 스킬이 해당하는지 공식 자료로 확인하지 못해 넣지 않았어요." },
+      ];
+    if (request.characterName === "치명피해구버전") {
+      for (const s of d.skills) {
+        delete s.damageTripod;
+        delete s.damageTripods;
+        delete s.damageConditional;
+      }
+      if (d.crit.damage) delete d.crit.damage.skillUnconfirmed;
+    }
     return send(base);
   }
   // Roster combat power (L19): records only; 원정대전투력 has two without a
