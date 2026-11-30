@@ -1522,7 +1522,13 @@ export function CombatPowerSimulator({
             setEdits={setEdits}
             gemRanking={
               <>
-                <ArkGemRanking name={name} fetchedAt={data.fetchedAt} swaps={gemSwaps} />
+                <ArkGemRanking
+                  name={name}
+                  fetchedAt={data.fetchedAt}
+                  swaps={gemSwaps}
+                  // Shown with the gem card (F-C2): one held row until the first swap fills it.
+                  sample={current.arkGems[0] && { key: gemKey(current.arkGems[0]), gem: current.arkGems[0], swap: current.arkGems[0].edit }}
+                />
                 {/* M49 phase 2 (GEM_RANKING, web #1969): the api's 젬 가공 순위, under the user's own swaps. */}
                 {rankingOn && current.arkGems.length > 0 && <GemProcessingRanking name={name} fetchedAt={data.fetchedAt} />}
               </>

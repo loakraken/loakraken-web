@@ -360,6 +360,17 @@
 .gemRankRow .why {
   grid-column: 2 / -1;
 }
+/* No swap yet (F-C2): a real row's three parts, unseen, set the height; the line sits over them in the same row. */
+.gemRankRow[data-empty] > [aria-hidden] {
+  grid-row: 1;
+  visibility: hidden;
+}
+.gemRankEmpty {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+}
 /* Kept rendered when empty (no height then): hiding it would take the status region out of the tree. */
 .gemError {
   flex-basis: 100%;
