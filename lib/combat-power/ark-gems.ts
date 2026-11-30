@@ -129,7 +129,7 @@ type SlotLike = {
 
 /**
  * The equipped gems a swap can start from, as the api reads them: the type is the name's part after ': '
- * ('질서의 젬 : 안정', as the api's own gemText), the point the gem's point, 의지력 효율 the tooltip's (or base −
+ * ('질서의 젬 : 안정', as the api's own gemText), the point the one it adds to its core (corePoint), 의지력 효율 the tooltip's (or base −
  * required when it is missing). A gem with an unknown type, point or two options is left out (the api could not
  * take it either); the 혼돈의 별 무기 core waits with its core (isCoreOpen).
  */
@@ -142,11 +142,14 @@ export function currentGems(slots: SlotLike, isCoreOpen: (name: string) => boole
     if (!series) continue;
     slot.gems.forEach((gem, i) => {
       const gemType = types[i];
-      const point = gem.gemPoint ?? gem.corePoint;
+      // The swap's point is what the gem adds to its core (질서 · 혼돈 포인트, 1~5; the api's own '안정 4P'), never
+      // gemPoint, the gem's own 젬 포인트 (11~20 on real gems): read as the point, the select held nothing and every
+      // edit failed the 1~5 check (QA v0.3.17 P2-1). Outside 1~5 the api could not take it: left out.
+      const point = gem.corePoint;
       const [a, b] = gem.options;
       // A gem of the other series cannot be in this core: left out rather than offered as a swap the api refuses.
       if (gem.index == null || !gemType || !(GEM_SERIES[series] as readonly string[]).includes(gemType)) return;
-      if (point == null || !a || !b) return;
+      if (!inRange(point) || !a || !b) return;
       if (a.level == null || b.level == null) return;
       const willEfficiency =
         gem.willpowerEfficiency ?? (gem.requiredWillpower != null ? GEM_BASE_WILL[gemType] - gem.requiredWillpower : null);
@@ -160,7 +163,7 @@ export function currentGems(slots: SlotLike, isCoreOpen: (name: string) => boole
         edit: {
           gemType,
           willEfficiency,
-          point,
+          point: point!,
           effects: [
             { name: a.name, level: a.level },
             { name: b.name, level: b.level },
