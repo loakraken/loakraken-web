@@ -100,6 +100,9 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await expect(statusValue(page, "남은 시도")).toHaveText("0");
     await expect(page.getByRole("button", { name: /변환$/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "재변환권으로 변환" })).toHaveCount(0);
+    // 유물 never had tickets: the end line names only the tries (계산 검증 11-30 P3).
+    await expect(page.getByText("시도를 모두 썼어요.", { exact: false })).toBeVisible();
+    await expect(page.getByText("재변환권을 모두 썼어요", { exact: false })).toHaveCount(0);
   });
 
   test("키보드만으로: 단계마다 다음 버튼에 초점이 가고, 같은 효과가 다시 나오면 '그대로'다", async ({ page }) => {
