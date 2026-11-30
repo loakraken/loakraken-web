@@ -12,10 +12,13 @@ const rowOf = (page, name, group = 0) =>
     .nth(group)
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { name: new RegExp(`^${name}`) }) });
+// A cell's place inside its table: the result above changes height with the stage (other boxes), which moves the whole
+// table on the user's own choice; what must hold is that the columns are not measured again (no cell moves in it).
 const box = (locator) =>
   locator.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return { x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), width: Math.round(r.width) };
+    const t = el.closest("table").getBoundingClientRect();
+    return { x: Math.round(r.x - t.x), y: Math.round(r.y - t.y), width: Math.round(r.width) };
   });
 
 for (const width of [320, 1280])
