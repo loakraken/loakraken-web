@@ -2916,6 +2916,17 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+/* The value side stays one piece (a line's Lv never wraps away from its percent at 320). */
+.arkRealLines li > span:last-child {
+  white-space: nowrap;
+}
+/* Row 6: what the lines are (each option alone), once under them. */
+.arkRealNote {
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
 .arkEffGem {
   display: flex;
   flex-wrap: wrap;

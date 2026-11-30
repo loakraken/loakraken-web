@@ -715,10 +715,12 @@ export default function SpecUpGuide({
         >
           저장한 선택 불러오기
         </button>
-        <span id={`${presetWhyId}-same`} className={styles.sr}>
+        {/* The reasons are read only as the off buttons' descriptions: hidden, so a screen reader does not also read
+            them as page text in the group (aria-describedby still reads a hidden element; codex P3 on #2053). */}
+        <span id={`${presetWhyId}-same`} hidden>
           지금 고른 재료가 저장한 선택과 같아요.
         </span>
-        <span id={`${presetWhyId}-none`} className={styles.sr}>
+        <span id={`${presetWhyId}-none`} hidden>
           저장한 선택이 아직 없어요.
         </span>
       </div>

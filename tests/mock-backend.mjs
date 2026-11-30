@@ -162,6 +162,9 @@ function withSampleGear(data, n) {
  */
 function withArkSimulator(data) {
   withSimulatorGear(data);
+  // A dealer, as the api says (analysis.position): the base fixture is a 바드 with no position, which reads as an
+  // unknown role, and the 보스 피해 환산 Lv shows only for a known dealer (codex P3 on #2069).
+  data.analysis.position = "DEALER";
   data.loadout.arkPassive.points.push(
     { name: "깨달음", value: 95, description: "포인트 설명" },
     { name: "도약", value: 60, description: "포인트 설명" },
@@ -3939,12 +3942,26 @@ createServer(async (req, res) => {
         { name: "공격력", level: 28, inGamePercent: 1.02, percent: 0.99 },
         { name: "추가 피해", level: 51, inGamePercent: 2.2, percent: 2.1 },
         { name: "보스 피해", level: 4, inGamePercent: null, percent: null },
+        // As the api answers a dealer: a support option counts 0 % (real output for the 11-29 raws, row 6).
+        { name: "낙인력", level: 3, inGamePercent: 0.4, percent: 0 },
       ],
       series: [
         { series: "질서", percent: 2.66, optionsPercent: 1.8, pointsPercent: 0.85, options: [] },
         { series: "혼돈", percent: 1.97, optionsPercent: 1.39, pointsPercent: 0.56, options: [] },
       ],
     };
+    // As the api answers a supporter (real output for the 11-29 raws, row 6): its percent is on the supporter score,
+    // the damage options count 0 % and the support options carry it.
+    if (realSupport)
+      d.arkGridEfficiency.real = {
+        ...d.arkGridEfficiency.real, percent: 2.78, optionsPercent: 2.37, pointsPercent: 0.39,
+        options: [
+          { name: "추가 피해", level: 12, inGamePercent: 0.5, percent: 0 },
+          { name: "낙인력", level: 30, inGamePercent: 1.1, percent: 0.7 },
+          { name: "아군 피해 강화", level: 18, inGamePercent: 0.6, percent: 0.38 },
+          { name: "아군 공격 강화", level: 40, inGamePercent: 1.9, percent: 1.27 },
+        ],
+      };
     // 대세 빌드 비교 (M26): a 블레이드 against the mock class builds above —
     // the most chosen engraving set, enlightenment 98 (second), 특화 on top,
     // no 치명 on the bracelet, damage gems without the most chosen level.

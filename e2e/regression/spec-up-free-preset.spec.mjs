@@ -30,6 +30,8 @@ for (const width of [320, 1280])
     await expect(loadButton(page)).toHaveAttribute("aria-disabled", "true");
     // An off button says why (codex P3 on #2053).
     await expect(loadButton(page)).toHaveAccessibleDescription("저장한 선택이 아직 없어요.");
+    // Read only as that description, never also as page text in the group (codex P3 on #2053).
+    expect(await preset(page).ariaSnapshot(), "이유 문장은 설명으로만").not.toContain("저장한 선택이 아직 없어요");
     const box = await pageBox(preset(page));
     await chip(page, "재련 책").click();
     await chip(page, "운명의 파편").click();
