@@ -1353,7 +1353,9 @@ createServer(async (req, res) => {
       return env;
     };
     // '점수순서방어구…' (api #1029): a dealer whose 점수 효율 path stops giving combat power at step 2 ('…첫': step 1).
-    const krakenDealer = who === "점수순서딜러" || !!who?.startsWith("점수순서방어구");
+    // '점수순서빈칸' (api #1222): the dealer's KRAKEN path whose gem steps fill / raise an empty gem slot, each with the
+    // api's sentence on which skill the score assumed (form A, then form B); every other step null.
+    const krakenDealer = who === "점수순서딜러" || who === "점수순서빈칸" || !!who?.startsWith("점수순서방어구");
     const supportOrder = krakenDealer || who === "점수순서서폿";
     if (who === "점수순서서폿" && sort === "KRAKEN") {
       const real = JSON.parse(readFileSync(new URL("./spec-up-fixtures/character-spec-up-path-kraken-supporter.json", import.meta.url), "utf8"));
@@ -1400,6 +1402,14 @@ createServer(async (req, res) => {
         Object.assign(step, { deltaKrakenScore: 7.5, krakenScoreAfter: start + 7.5 * (i + 1), krakenScorePer100kGold: i === 0 ? 1.25 : 0.38 }),
       );
       Object.assign(d, { krakenScore: start, finalKrakenScore: start + 7.5 * d.steps.length, krakenScoreRole: "DEALER", stopReason: "시세가 있는 항목 가운데 점수가 오르는 것을 모두 골랐어요." });
+      if (who === "점수순서빈칸") {
+        const notes = [
+          "크라켄 점수는 이 보석을 테스트 스킬에 넣는다고 보고 셈해요.",
+          "크라켄 점수는 남은 피해 보석 자리가 없어 이 보석의 기본 공격력 효과만 셈해요.",
+        ];
+        d.ruleVersion = "spec-up-path-v8";
+        d.steps.forEach((step, i) => (step.krakenScoreNote = notes[i] ?? null));
+      }
       // From the armor step on the api leaves combat power out (null), score and cost stay (api #1029).
       // '…잔차' (api #1036, armour gate switch on): the dealer's official and equipment-built CP differ by more than 0.10%.
       if (who.startsWith("점수순서방어구")) {
