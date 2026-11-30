@@ -4080,6 +4080,9 @@ createServer(async (req, res) => {
   // api #1201: each roster character's role. 역할원정대: two dealers, one support, one not observed yet (null).
   if (name === "역할원정대" && envelope.data?.siblings)
     envelope.data.siblings = ROLE_ROSTER(name);
+  // 역할딜러만 (web #2093 P3): everyone a dealer, one bar row.
+  if (name === "역할딜러만" && envelope.data?.siblings)
+    envelope.data.siblings = ROLE_ROSTER(name).map((s) => ({ ...s, position: "DEALER" }));
   if (name === "문자열")
     envelope.data.guildName ='<img src=x onerror="window.injected=true">';
   // 크라켄 점수 (backend #561): the contract's example for 상세, the other
