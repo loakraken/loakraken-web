@@ -85,6 +85,8 @@ const TABS = [
   ["siblings", 320, [["원정대 서버 목록", panel("아만")]], (page) => page.getByRole("region", { name: "아만", exact: true }).locator("li").first()],
   // 길드 탭 머리(12-01 훑기: 320 0.0215): 기간 단추 묶음이 오면 길드 이름이 4px 내려가고, 단추 묶음은 단추가 올 때마다 왼쪽으로 커졌다.
   ["guild", 320, [["길드 머리", "main|90일"]], (page) => page.getByRole("group", { name: "최근 확인" }).getByRole("button", { name: "90일" })],
+  ["guild", 768, [["길드 머리", "main|90일"]], (page) => page.getByRole("group", { name: "최근 확인" }).getByRole("button", { name: "90일" })],
+  ["guild", 1280, [["길드 머리", "main|90일"]], (page) => page.getByRole("group", { name: "최근 확인" }).getByRole("button", { name: "90일" })],
 ];
 for (const [tab, width, blocks, gated] of TABS)
   test(`@A7 ${width} 캐릭터 ${tab} 탭: 첫 HTML이 어디서 끊겨도 ${blocks.map(([name]) => name).join("·")}이 움직이지 않는다 @regression`, async ({ page }) => {
