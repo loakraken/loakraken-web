@@ -902,7 +902,7 @@
           },
           "conditional": {
             "type": "array",
-            "description": "조건부 문구('…시', '…의 치명타 적중률')라 합산하지 않은 트라이포드",
+            "description": "조건부 문구라 합산하지 않은 트라이포드: 다른 대상의 치명타 적중률('…의 치명타 적중률', '스킬 및 스택트 효과의'는 제외), '…상태에서'·'…일 때', 스킬 밖 조건(생명력·파티). 스킬을 쓰는 방법으로 맞추는 '…시' 조건은 tripods에 condition과 함께 더한다",
             "items": {
               "$ref": "#/components/schemas/CritSpeedSkillTripodResponse"
             }
@@ -959,6 +959,18 @@
           "text": {
             "type": "string",
             "description": "공식 트라이포드 효과 문구"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "더했지만 스킬을 쓰는 방법으로 맞추는 조건이 있으면 그 조건(예: '퍼펙트 존 성공 시', '차지 완료 가정', \"'운명: 연파' 효과 중\"). 조건이 없으면 null",
+                "example": "퍼펙트 존 성공 시"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
