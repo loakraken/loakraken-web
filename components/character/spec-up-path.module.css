@@ -3,7 +3,7 @@
    the lines around it and the loading skeleton. */
 .lead {
   margin-top: 4px;
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
 }
 .more:focus-visible,
@@ -16,7 +16,7 @@
     text-decoration-thickness: 2px;
   }
   .unpriced summary:hover {
-    color: var(--ink);
+    color: var(--foreground);
   }
 }
 .result {
@@ -68,7 +68,7 @@
 .note,
 .muted {
   margin-top: 8px;
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
 }
 .note a {
@@ -87,7 +87,7 @@
 }
 .unpriced summary {
   min-height: 32px;
-  color: var(--slate);
+  color: var(--muted-foreground);
   cursor: pointer;
 }
 .unpriced ul {

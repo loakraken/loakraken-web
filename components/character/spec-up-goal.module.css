@@ -2,7 +2,7 @@
 .goal {
   margin-top: var(--space-6, 24px);
   padding-top: var(--space-5, 20px);
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--border);
 }
 .goal h3 {
   font-size: var(--text-body);
@@ -10,7 +10,7 @@
 }
 .lead {
   margin-top: 4px;
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
 }
 .form {
@@ -26,16 +26,16 @@
   width: min(100%, 16rem);
 }
 .field label {
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
 }
 .field input {
   height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--background);
-  color: var(--ink);
+  color: var(--foreground);
   font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
 }
@@ -48,7 +48,7 @@
 }
 .hint {
   min-height: 1lh;
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
@@ -120,12 +120,12 @@
 }
 .steps li::before {
   content: counter(step);
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
 .kind {
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
 }
 .target {
@@ -154,7 +154,7 @@
 .note,
 .muted {
   margin-top: 8px;
-  color: var(--slate);
+  color: var(--muted-foreground);
   font-size: var(--text-caption);
 }
 .note a {
