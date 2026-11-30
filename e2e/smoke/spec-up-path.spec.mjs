@@ -45,9 +45,11 @@ test.describe("스펙업 추천 순서 @smoke", () => {
     await page.goto(characterPath("스펙순서", "specup"));
     const target = rows(page).first().getByRole("button").first();
     await expect(target).toBeVisible();
-    // The card is today's candidate, and the list says so (PM 총괄 11-02).
-    await expect(page.getByText("줄을 눌러 보는 자세한 수치는 앞 단계를 올리기 전, 지금 장비 기준이에요.")).toBeVisible();
+    // Each step opens its own detail, counted after the earlier steps (api #1208): no "current gear" note any more.
+    await expect(page.getByText(/지금 장비 기준/)).toHaveCount(0);
+    const asked = page.waitForRequest((r) => r.url().includes("/api/characters/spec-up/path/steps/1?"));
     await target.click();
+    expect(new URL((await asked).url()).searchParams.get("sort")).toBe("EFFICIENCY");
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
@@ -67,8 +69,9 @@ test.describe("스펙업 추천 순서 @smoke", () => {
     const at = "2026-11-07T14:37:23Z";
     const detail = {
       characterName: "스펙순서",
-      fetchedAt: "2026-11-07T15:06:58Z",
-      pricesAt: at,
+      // The path answer's own times (a step answer copies them, api #1208; the mock path's are its sample's).
+      fetchedAt: "2026-10-31T13:05:57.828594Z",
+      pricesAt: "2026-10-11T07:00:00Z",
       candidate: {
         id: "ENGRAVING_LEVEL:기습의 대가:1", kind: "ENGRAVING_LEVEL", target: "기습의 대가 각인", from: "0레벨", to: "1레벨",
         icon: BOOK, grade: "유물", skillName: null, suggestedTo: null,
@@ -82,8 +85,8 @@ test.describe("스펙업 추천 순서 @smoke", () => {
       market: [{ role: "BUY", itemName: "유물 기습의 대가 각인서", icon: BOOK, grade: "유물", price: 39000, quantity: 5, expectedSalePrice: null, sellFeeGold: null, listedCount: null, observedAt: at }],
       refine: null,
     };
-    await page.route("**/api/characters/spec-up/candidates/**", (route) =>
-      route.fulfill({ json: { ok: true, envelope: { code: "SPEC_UP_DETAIL_SUCCESS", message: "스펙업 후보 상세 조회에 성공했습니다.", data: detail } } }),
+    await page.route("**/api/characters/spec-up/path/steps/**", (route) =>
+      route.fulfill({ json: { ok: true, envelope: { code: "SPEC_UP_PATH_STEP_DETAIL_SUCCESS", message: "", data: detail } } }),
     );
     await page.goto(characterPath("스펙순서", "specup"));
     await rows(page).first().getByRole("button").first().click();
@@ -100,7 +103,7 @@ test.describe("스펙업 추천 순서 @smoke", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(characterPath("스펙순서", "specup"));
       await expect(rows(page).first()).toBeVisible();
-      await page.route("**/api/characters/spec-up/candidates/**", (route) =>
+      await page.route("**/api/characters/spec-up/path/steps/**", (route) =>
         route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "CHARACTER_NOT_CACHED", status: 404 } }) }),
       );
       let asked = 0;

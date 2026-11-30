@@ -272,7 +272,8 @@ test("추천 순서 단계 상세 요청에 경로와 같은 값 @regression", a
   await page.goto(`${characterPath("스펙순서", "specup")}&free=FUSION`);
   await expect(answer(page).getByRole("table")).toBeVisible();
   await expect(answer(page)).not.toHaveAttribute("aria-busy", "true");
-  const asked = page.waitForRequest((r) => r.url().includes("/api/characters/spec-up/candidates/"));
+  // api #1208: the step's own detail, asked with the path's choice.
+  const asked = page.waitForRequest((r) => r.url().includes("/api/characters/spec-up/path/steps/"));
   await answer(page).locator("tbody tr").first().locator('[data-cell="target"]').getByRole("button").first().click();
   expect(freeOf(await asked).get("freeCurrencies")).toBe("FUSION");
 });
