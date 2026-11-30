@@ -84,9 +84,50 @@ test("보스 피해 환산 Lv per option: the 계산 검증 samples, core points
       else assert.equal(line.bossLevel, lv, `${who} ${name}`);
     }
     // The lines are each option alone: their sum is not the total (the api multiplies, and adds the core points).
+    // (Checked below, after the dealer values.)
     const sum = view.lines.reduce((s, l) => s + (l.bossLevel ? Number(l.bossLevel) : 0), 0);
     assert.ok(sum < Number(total), `${who}: Σ lines ${sum} < total ${total}`);
   }
+});
+
+// A supporter's percent is the change in their own supporter score, not damage: no 보스 피해 환산 Lv anywhere, total
+// included; the percents stay, and a 0 % (damage) option is '—' as for a dealer (계산 검증 11-30 18:43; a real-raw
+// supporter's shape).
+test("보스 피해 환산 Lv: a supporter gets the percents only, no Lv anywhere", () => {
+  const view = arkGridRealView(
+    {
+      ...arkOk,
+      percent: 2.78,
+      optionsPercent: 2.37,
+      pointsPercent: 0.39,
+      options: [
+        { name: "추가 피해", level: 1, inGamePercent: null, percent: 0 },
+        { name: "낙인력", level: 1, inGamePercent: null, percent: 0.7 },
+        { name: "아군 피해 강화", level: 1, inGamePercent: null, percent: 0.38 },
+        { name: "아군 공격 강화", level: 1, inGamePercent: null, percent: 1.27 },
+      ],
+      series: [],
+    },
+    true,
+    true,
+  );
+  assert.equal(view.state, "ready");
+  if (view.state !== "ready") return;
+  assert.equal(view.total, "+2.78%");
+  assert.equal(view.bossLevel, null);
+  assert.deepEqual(view.points, { percent: "+0.39%", bossLevel: null });
+  assert.deepEqual(
+    view.lines.map((l) => [l.name, l.percent, l.bossLevel, l.outside ?? false]),
+    [
+      ["추가 피해", null, null, true],
+      ["낙인력", "+0.70%", null, false],
+      ["아군 피해 강화", "+0.38%", null, false],
+      ["아군 공격 강화", "+1.27%", null, false],
+    ],
+  );
+  // The same character read as a dealer would get Lv (the role decides, nothing else).
+  const asDealer = arkGridRealView({ ...arkOk, percent: 2.78 }, true);
+  assert.equal(asDealer.state === "ready" && asDealer.bossLevel, "33.36");
 });
 
 test("아크 그리드 실 효율: no grid is 0% (P3), a grid not worked out is '준비 중', not sent is hidden", () => {

@@ -43,7 +43,8 @@ import {
   type CurrentGem,
   type GemEdit,
 } from "@/lib/combat-power/ark-gems";
-import { BOSS_LEVEL_NOTE, arkGridRealView } from "@/lib/character/efficiency-real";
+import { BOSS_LEVEL_NOTE, SUPPORT_SCORE_NOTE, arkGridRealView } from "@/lib/character/efficiency-real";
+import { positionOf } from "@/lib/character/detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
@@ -1074,7 +1075,7 @@ function ResultBand({
    * Today's 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), when worked out and shown on this deployment;
    * "held" when the 2부 guard held it (the line says so instead of a value).
    */
-  ark: { total: string; bossLevel: string } | "held" | null;
+  ark: { total: string; bossLevel: string | null } | "held" | null;
   data: Simulation | null;
   changed: number;
   stale: boolean;
@@ -1140,14 +1141,20 @@ function ResultBand({
       {ark && ark !== "held" && (
         <p className={styles.bandSub}>
           지금 아크 그리드 효율 <b>{ark.total}</b> ·{" "}
-          {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
-          <Tooltip>
-            <TooltipTrigger className={styles.bandTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
-              보스 피해 환산
-            </TooltipTrigger>
-            <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
-          </Tooltip>{" "}
-          <b>Lv {ark.bossLevel}</b>
+          {ark.bossLevel ? (
+            <>
+              {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
+              <Tooltip>
+                <TooltipTrigger className={styles.bandTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
+                  보스 피해 환산
+                </TooltipTrigger>
+                <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
+              </Tooltip>{" "}
+              <b>Lv {ark.bossLevel}</b>
+            </>
+          ) : (
+            SUPPORT_SCORE_NOTE
+          )}
         </p>
       )}
     </section>
@@ -1312,6 +1319,8 @@ export function CombatPowerSimulator({
   const arkView = arkGridRealView(
     efficiency ? data?.arkGridEfficiency?.real : null,
     !!data?.loadout.arkGrid && data.loadout.arkGrid.slots.length > 0,
+    // A supporter's percent is on their supporter score: no 보스 피해 환산 Lv (계산 검증 11-30 18:43).
+    !!data && positionOf(data) === "SUPPORT",
   );
   const ark =
     arkView.state === "ready"

@@ -73,7 +73,13 @@ import {
 } from "@/lib/character/history";
 import { MINUTE, useClock } from "@/components/home/clock";
 import { failureCopy } from "@/lib/character/model";
-import { BOSS_LEVEL_NOTE, arkGridRealView, braceletRealView, type ArkGridRealView } from "@/lib/character/efficiency-real";
+import {
+  BOSS_LEVEL_NOTE,
+  SUPPORT_SCORE_NOTE,
+  arkGridRealView,
+  braceletRealView,
+  type ArkGridRealView,
+} from "@/lib/character/efficiency-real";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { HistoryChart } from "./history-chart";
 import { AvatarsTab, CollectiblesTab } from "./inner";
@@ -816,16 +822,21 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
           <>
             <b>{view.total}</b>
             {view.parts && <small className={styles.arkEffCores}>{view.parts}</small>}
-            {/* 보스 피해 환산 Lv (X2): our own reading of the same total (× 12), with what it is on its term. */}
-            <span className={styles.arkBossLevel}>
-              <Tooltip>
-                <TooltipTrigger className={styles.braceletEffTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
-                  보스 피해 환산
-                </TooltipTrigger>
-                <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
-              </Tooltip>
-              <b>Lv {view.bossLevel}</b>
-            </span>
+            {/* 보스 피해 환산 Lv (X2): our own reading of the same total (× 12), with what it is on its term. A
+                supporter's percent is on their supporter score, so no Lv: said in plain words (계산 검증 11-30). */}
+            {view.bossLevel ? (
+              <span className={styles.arkBossLevel}>
+                <Tooltip>
+                  <TooltipTrigger className={styles.braceletEffTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
+                    보스 피해 환산
+                  </TooltipTrigger>
+                  <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
+                </Tooltip>
+                <b>Lv {view.bossLevel}</b>
+              </span>
+            ) : (
+              <small className={styles.arkEffCores}>{SUPPORT_SCORE_NOTE}</small>
+            )}
           </>
         ) : view.state === "none" ? (
           <span className={styles.braceletEffReason}>0% · 아크 그리드 없음</span>
@@ -888,13 +899,13 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
                 <span>코어 포인트</span>
                 <span>
                   <b>{view.points.percent}</b>
-                  <small> · 환산 Lv {view.points.bossLevel}</small>
+                  {view.points.bossLevel && <small> · 환산 Lv {view.points.bossLevel}</small>}
                 </span>
               </li>
             )}
           </ul>
           <p className={styles.arkRealNote}>
-            줄마다 그 옵션 하나만의 효율과 보스 피해 환산 Lv이에요.
+            {view.bossLevel ? "줄마다 그 옵션 하나만의 효율과 보스 피해 환산 Lv이에요." : "줄마다 그 옵션 하나만의 효율이에요."}
             {view.lines.some((l) => l.outside) && " ‘—’는 이 캐릭터의 효율에 들어가지 않는 옵션이에요."}
           </p>
         </div>
@@ -1026,6 +1037,7 @@ function ArkGridPanel({ data }: { data: Character }) {
   const real = arkGridRealView(
     useContext(CharacterEfficiencyEnabled) ? data.arkGridEfficiency?.real : null,
     !!grid && grid.slots.length > 0,
+    role === "SUPPORT",
   );
   if (!grid)
     return (
