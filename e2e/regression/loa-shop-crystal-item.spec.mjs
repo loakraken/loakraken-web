@@ -88,13 +88,27 @@ for (const width of [320, 1280])
     const priceBox = calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" });
     const COUNT_BAD = "개수는 1 이상의 정수로 넣어 주세요.";
     const PRICE_BAD = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
+    const BOTH_BAD = "개수와 가격은 1 이상의 정수로 넣어 주세요.";
+    // The slot holds as many lines as the price message takes here, in whatever font the page has: a longer both-wrong
+    // message once wrapped at 320 and added an empty line (codex P3 on #2051: compare with the price text, not with
+    // "one line", which depends on the font). The text's own lines, not its copy's box: every copy shares the slot's
+    // grid cell and is stretched to its height.
+    const slot = await errorLine.evaluate((el, price) => {
+      const box = el.parentElement;
+      const copy = [...box.querySelectorAll('[aria-hidden="true"]')].find((s) => s.textContent === price);
+      const range = document.createRange();
+      range.selectNodeContents(copy);
+      const lineTops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+      return { slot: Math.round(box.getBoundingClientRect().height / parseFloat(getComputedStyle(box).lineHeight)), price: lineTops.size };
+    }, PRICE_BAD);
+    expect(slot.slot, "잘못된 값 자리는 가격 문장 줄 수").toBe(slot.price);
     await countBox.fill("0");
     await expect(errorLine).toHaveText(COUNT_BAD);
     await expect(countBox).toHaveAttribute("aria-invalid", "true");
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
     await sameRoom("개수 잘못");
     expect(await top(), "결과 칸 위치 그대로: 개수 잘못").toBe(before);
-    // The price's longer line (two lines at 320) moves nothing either.
+    // The price's longer line (it wraps only when zoomed, see the 200% leg) moves nothing either.
     await countBox.fill("30");
     await priceBox.fill("0");
     await expect(errorLine).toHaveText(PRICE_BAD);
@@ -107,10 +121,17 @@ for (const width of [320, 1280])
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
     // Each wrong field points at the line that names it (last, so each P2 above fails on its own first).
     await expect(priceBox).toHaveAccessibleDescription(new RegExp(PRICE_BAD));
+    // Both wrong: one line names both, and both fields point at it (codex P3 on #2043: only the count's line showed).
     await countBox.fill("0");
-    await expect(errorLine).toHaveText(COUNT_BAD);
-    await expect(countBox).toHaveAccessibleDescription(new RegExp(COUNT_BAD));
-    await expect(priceBox, "가격 칸은 개수 줄을 가리키지 않음").not.toHaveAccessibleDescription(new RegExp(COUNT_BAD));
+    await expect(errorLine).toHaveText(BOTH_BAD);
+    await expect(countBox).toHaveAccessibleDescription(new RegExp(BOTH_BAD));
+    await expect(priceBox).toHaveAccessibleDescription(new RegExp(BOTH_BAD));
+    await sameRoom("둘 다 잘못");
+    expect(await top(), "결과 칸 위치 그대로: 둘 다 잘못").toBe(before);
+    // The count fixed: the line names the price only, and the count no longer points at it.
+    await countBox.fill("30");
+    await expect(errorLine).toHaveText(PRICE_BAD);
+    await expect(countBox, "개수 칸은 가격 줄을 가리키지 않음").not.toHaveAccessibleDescription(new RegExp(PRICE_BAD));
     await expectNoHorizontalOverflow(page);
   });
 
@@ -130,6 +151,10 @@ test("320 · 화면 확대 200%: 잘못된 값 줄이 여러 줄이 돼도 결�
   const lines = await errorLine.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
   expect(lines, "이 판은 줄이 넘칠 때를 잰다").toBeGreaterThan(1);
   expect(await top(), "결과 칸 위치 그대로").toBe(before);
+  // The both-wrong line fits its slot too.
+  await calc(page).getByRole("textbox", { name: "개수" }).fill("0");
+  await expect(errorLine).toHaveText("개수와 가격은 1 이상의 정수로 넣어 주세요.");
+  expect(await top(), "결과 칸 위치 그대로: 둘 다 잘못").toBe(before);
 });
 
 /** Every point of the 44 × 44 square round the control's centre lands on it (tap-targets-320's check). */

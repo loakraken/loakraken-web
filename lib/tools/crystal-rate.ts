@@ -4,7 +4,7 @@
 // No data import here: the 시세 screen takes this without the shop's package data.
 
 /** A whole number: digits, or digits with commas every three places ('27300', '27,300'). Shared with crystal-item. */
-export const WHOLE =/^(?:\d+|\d{1,3}(?:,\d{3})+)$/;
+export const WHOLE = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/;
 
 /**
  * The typed rate: empty (nothing typed), a rate (a positive whole number), or invalid. Nothing is stripped
