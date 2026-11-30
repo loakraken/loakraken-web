@@ -40,6 +40,7 @@ import quote from "./material-quote.module.css";
 import { SiteHeader } from "@/components/site/site-header";
 import styles from "./crit-speed.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+import { SkillCrits } from "./crit-skills";
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -467,10 +468,12 @@ function Results({
   data,
   stale,
   classState,
+  showSkills,
 }: {
   data: CritSpeed;
   stale: boolean;
   classState: boolean;
+  showSkills: boolean;
 }) {
   const { crit, speed } = data;
   const states = classStateSources(data.sources);
@@ -665,6 +668,22 @@ function Results({
         )}
       </section>
 
+      {/* 스킬별 치명타 적중률: behind its own switch until 계산 검증 passes the rows (CRIT_SPEED_SKILLS); not on a
+          backend that does not send them, and not when the crit stat could not be read (each row is built on it; the
+          reason stands in the crit section above, codex P2 on #2077). */}
+      {showSkills && Array.isArray(data.skills) && (
+        <section className={styles.block} aria-labelledby="skill-crit-heading">
+          <p className={styles.kicker} id="skill-crit-heading">
+            스킬별 치명타 적중률
+          </p>
+          {critReason ? (
+            <p className={styles.skillNote}>치명 스탯을 읽지 못해 스킬별 치명타 적중률도 보여 드리지 않아요.</p>
+          ) : (
+            <SkillCrits skills={data.skills} />
+          )}
+        </section>
+      )}
+
       <section className={styles.block} aria-labelledby="source-heading">
         <p className={styles.kicker} id="source-heading">
           출처
@@ -740,7 +759,7 @@ const settingsCodec: UrlCodec<Settings> = {
   format: (value) => JSON.stringify(value),
 };
 
-function CritSpeedContent({ initialName }: { initialName: string }) {
+function CritSpeedContent({ initialName, showSkills }: { initialName: string; showSkills: boolean }) {
   const [input, setInput] = useState(initialName);
   const [touched, setTouched] = useState(false);
   const [name, setName] = useState(
@@ -911,6 +930,7 @@ function CritSpeedContent({ initialName }: { initialName: string }) {
                         data={data}
                         stale={query.isPlaceholderData}
                         classState={settings.classState}
+                        showSkills={showSkills}
                       />
                     </>
                   ) : name ? (
@@ -937,8 +957,8 @@ function CritSpeedContent({ initialName }: { initialName: string }) {
   );
 }
 
-export function CritSpeedTool({ initialName }: { initialName: string }) {
+export function CritSpeedTool({ initialName, showSkills = false }: { initialName: string; showSkills?: boolean }) {
   return (
-    <CritSpeedContent initialName={initialName} />
+    <CritSpeedContent initialName={initialName} showSkills={showSkills} />
   );
 }
