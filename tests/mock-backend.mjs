@@ -4064,13 +4064,13 @@ createServer(async (req, res) => {
       envelope.data.loadout.arkGrid = null;
       envelope.data.arkGridEfficiency = efficiency(unsupportedReal("UNAVAILABLE"));
     } else if (name === ARK_UNREAD)
-      // api #1183: under this code the reason names the part it could not read (shown on the card).
+      // api #1183: under this code the reason names the part it could not read (the card never shows it).
       envelope.data.arkGridEfficiency = efficiency({ ...unsupportedReal("CHARACTER_DATA_UNREADABLE"), reason: "젬 효과 수치를 읽지 못해 계산하지 않았어요." });
     else envelope.data.arkGridEfficiency = efficiency(unsupportedReal("INPUT_PENDING"));
     envelope.data.braceletEfficiency = {
       percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
       real: name === ARK_UNREAD
-        // api #1183: the code can come from another part than the cell's own; the reason names it (shown on the card).
+        // api #1183: the code can come from another part than the cell's own; the reason names it (the card never shows it).
         ? { status: "UNSUPPORTED", reasonCode: "CHARACTER_DATA_UNREADABLE", reason: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요.", role: "DEALER", percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" }
         : { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
     };

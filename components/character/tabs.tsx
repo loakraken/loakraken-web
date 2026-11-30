@@ -75,6 +75,7 @@ import { MINUTE, useClock } from "@/components/home/clock";
 import { failureCopy } from "@/lib/character/model";
 import {
   BOSS_LEVEL_NOTE,
+  CHARACTER_UNREADABLE_TEXT,
   SUPPORT_SCORE_NOTE,
   arkEfficiencyMeaning,
   arkGridRealView,
@@ -771,9 +772,9 @@ function BraceletBody({
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
             <span className={styles.braceletEffReason}>읽지 못한 팔찌 옵션이 있어 계산하지 않았어요</span>
           ) : real.state === "unreadable" ? (
-            // Some of the character's data could not be read (api #1183; maybe another part than the bracelet): the api's
-            // sentence naming the parts, else a line naming none; not '준비 중'.
-            <span className={styles.braceletEffReason}>{real.text}</span>
+            // Some of the character's data could not be read (api #1183; maybe another part than the bracelet): one fixed
+            // line naming no part, never the api's sentence (PM 총괄 11-30); not '준비 중'.
+            <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
           ) : real.state === "held" ? (
             // The 2부 guard held it: not worked out on purpose, so not '준비 중' (web #1997's word).
             <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
@@ -849,7 +850,7 @@ function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; suppo
           <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
         ) : view.state === "unreadable" ? (
           // Some of the character's data could not be read (QA v0.3.17 P2-2; maybe another part than the grid): why, not '준비 중'.
-          <span className={styles.braceletEffReason}>{view.text}</span>
+          <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
         ) : (
           <span className={styles.braceletEffReason}>준비 중</span>
         )}

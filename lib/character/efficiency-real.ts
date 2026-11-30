@@ -27,7 +27,7 @@ export type ArkGridRealView =
    * gems' effects or another part (weapon, arm guard, …), so CHARACTER_UNREADABLE_TEXT, which names no part; never
    * '준비 중'. UNAVAILABLE (no cores, no weapon or ark passive, a failed computation) stays pending.
    */
-  | { state: "unreadable"; text: string }
+  | { state: "unreadable" }
   | {
       state: "ready";
       total: string;
@@ -84,7 +84,7 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
   if (real.status !== "OK" || !finite(real.percent)) {
     if (!hasGrid) return { state: "none" };
     if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
-    if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable", text: unreadableText(real.reason) };
+    if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable" };
     return { state: "pending" };
   }
   const parts = [
@@ -110,15 +110,10 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
 
 /**
  * The card's line when the api could not read some of the character's own data (CHARACTER_DATA_UNREADABLE, ark grid
- * and bracelet alike): it may be another part than the cell's own (백엔드 11-30), so the fallback names none.
+ * and bracelet alike): it may be another part than the cell's own (백엔드 11-30), so it names none. Always this line,
+ * never the api's reason (PM 총괄 11-30: one register, and no long sentence wrapping in the 12em cell at 320).
  */
 export const CHARACTER_UNREADABLE_TEXT = "캐릭터 정보를 읽지 못해 계산하지 않았어요";
-/**
- * Under this code the api's reason names the parts it could not read (api #1183: '무기와 팔 보호구 정보를 읽지 못해
- * 계산하지 않았어요.'), so it is shown when there is one; else the fallback (PM 총괄 11-30). Other codes' reasons
- * stay log lines, never shown.
- */
-const unreadableText = (reason: string | null | undefined) => reason?.trim() || CHARACTER_UNREADABLE_TEXT;
 
 export type BraceletRealView =
   | { state: "hidden" }
@@ -132,8 +127,8 @@ export type BraceletRealView =
   | { state: "unavailable" }
   /** The 2부 guard held it (reasonCode GAME_UPDATE_UNSUPPORTED): '업데이트로 계산 안 함', never '준비 중'. */
   | { state: "held" }
-  /** Some of the character's own data could not be read (CHARACTER_DATA_UNREADABLE, api #1183): the api's sentence or the fallback. */
-  | { state: "unreadable"; text: string }
+  /** Some of the character's own data could not be read (CHARACTER_DATA_UNREADABLE, api #1183): CHARACTER_UNREADABLE_TEXT. */
+  | { state: "unreadable" }
   | { state: "ready"; percent: string; devil: string | null };
 
 /**
@@ -146,7 +141,7 @@ export function braceletRealView(real: BraceletReal | null | undefined): Bracele
   if (real.role === "SUPPORT") return { state: "grades" };
   // UNSUPPORTED + the guard code only, as the 크라켄 helper (another status keeps its own state).
   if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
-  if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable", text: unreadableText(real.reason) };
+  if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable" };
   // UNAVAILABLE comes with api #706, before the contract lists it: read as a string.
   if ((real.status as string) === "UNAVAILABLE") return { state: "unavailable" };
   if (real.status !== "OK" || !finite(real.percent)) return { state: "pending" };

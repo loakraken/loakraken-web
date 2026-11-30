@@ -139,23 +139,20 @@ test("아크 그리드 실 효율: no grid is 0% (P3), a grid not worked out is 
   assert.deepEqual(arkGridRealView(null, true), { state: "hidden" });
 });
 
-// QA v0.3.17 P2-2 on the card (CHARACTER_DATA_UNREADABLE, api #1183): the api's sentence naming the parts it could not
-// read when there is one, else a line naming none (PM 총괄 11-30); never '준비 중'. No grid stays 0%; UNAVAILABLE (no
-// cores, no weapon or ark passive, a failed computation) stays '준비 중'; the bracelet's own unusable options stay
-// status UNAVAILABLE ('읽지 못한 팔찌 옵션…').
-test("팔찌 실 효율: CHARACTER_DATA_UNREADABLE은 api 문장(없으면 대신하는 줄), UNAVAILABLE 상태는 그대로 unavailable", () => {
+// QA v0.3.17 P2-2 on the card (CHARACTER_DATA_UNREADABLE, api #1183): one fixed line naming no part, whatever the api's
+// reason says (PM 총괄 11-30); never '준비 중'. No grid stays 0%; UNAVAILABLE (no cores, no weapon or ark passive, a
+// failed computation) stays '준비 중'; the bracelet's own unusable options stay status UNAVAILABLE ('읽지 못한 팔찌 옵션…').
+test("팔찌 실 효율: CHARACTER_DATA_UNREADABLE은 api 문장과 상관없이 unreadable, UNAVAILABLE 상태는 그대로 unavailable", () => {
   const unread = { status: "UNSUPPORTED" as const, reasonCode: "CHARACTER_DATA_UNREADABLE", reason: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요.", role: "DEALER" as const, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" };
-  assert.deepEqual(braceletRealView(unread), { state: "unreadable", text: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요." });
-  for (const reason of [null, "", "  "]) assert.deepEqual(braceletRealView({ ...unread, reason }), { state: "unreadable", text: CHARACTER_UNREADABLE_TEXT }, String(reason));
+  for (const reason of [unread.reason, null, ""]) assert.deepEqual(braceletRealView({ ...unread, reason }), { state: "unreadable" }, String(reason));
   assert.deepEqual(braceletRealView({ ...unread, status: "UNAVAILABLE" as never, reasonCode: "UNAVAILABLE" }), { state: "unavailable" });
   assert.deepEqual(braceletRealView({ ...unread, reasonCode: "INPUT_PENDING" }), { state: "pending" });
   assert.equal(CHARACTER_UNREADABLE_TEXT, "캐릭터 정보를 읽지 못해 계산하지 않았어요");
 });
 
-test("아크 그리드 실 효율: CHARACTER_DATA_UNREADABLE은 api 문장(없으면 대신하는 줄), 그리드 없음은 그대로, UNAVAILABLE은 준비 중", () => {
+test("아크 그리드 실 효율: CHARACTER_DATA_UNREADABLE은 api 문장과 상관없이 unreadable, 그리드 없음은 그대로, UNAVAILABLE은 준비 중", () => {
   const gems = { ...arkUnsupported("CHARACTER_DATA_UNREADABLE"), reason: "젬 효과 수치를 읽지 못해 계산하지 않았어요." };
-  assert.deepEqual(arkGridRealView(gems, true), { state: "unreadable", text: "젬 효과 수치를 읽지 못해 계산하지 않았어요." });
-  assert.deepEqual(arkGridRealView({ ...gems, reason: null }, true), { state: "unreadable", text: CHARACTER_UNREADABLE_TEXT });
+  for (const reason of [gems.reason, null]) assert.deepEqual(arkGridRealView({ ...gems, reason }, true), { state: "unreadable" }, String(reason));
   assert.deepEqual(arkGridRealView(gems, false), { state: "none" });
   assert.deepEqual(arkGridRealView(arkUnsupported("UNAVAILABLE"), true), { state: "pending" });
 });

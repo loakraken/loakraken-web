@@ -115,19 +115,19 @@ test("아크 그리드가 없으면 0%, 있는데 계산 못 하면 '준비 중'
 });
 
 // QA v0.3.17 P2-2 on the card: the api could not read some of the character's own data (CHARACTER_DATA_UNREADABLE,
-// api #1183). It may be another part than the cell's own: each cell shows the api's sentence naming the parts (the
-// mock's grid: 젬 효과; bracelet: 무기와 팔 보호구), else a line naming none (unit test); never '준비 중' (which reads
-// as 'soon'); no number, no level.
+// api #1183), maybe another part than the cell's own. Both cells show one fixed line naming no part, never the api's
+// sentence (the mock's reasons name 젬 효과 and 무기와 팔 보호구; PM 총괄 11-30), never '준비 중'; no number, no level.
 for (const width of [320, 1280])
-  test(`${width} 캐릭터 정보를 읽지 못하면 아크 그리드 · 팔찌 효율 모두 '준비 중'이 아니라 읽지 못한 것을 말한다 @regression`, async ({ page }) => {
+  test(`${width} 캐릭터 정보를 읽지 못하면 아크 그리드 · 팔찌 효율 모두 한 문장(api 문장 아님), '준비 중' 아님 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await gotoReady(page, characterPath("아크효율못읽음"));
     const bracelet = page.getByRole("button", { name: /^팔찌 효율/ }).locator("xpath=ancestor::p[1]");
-    await expect(head(page)).toContainText("젬 효과 수치를 읽지 못해 계산하지 않았어요.");
-    await expect(bracelet).toContainText("무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요.");
     for (const cell of [head(page), bracelet]) {
+      await expect(cell).toContainText("캐릭터 정보를 읽지 못해 계산하지 않았어요");
       await expect(cell).not.toContainText("준비 중");
       await expect(cell).not.toContainText("%");
+      await expect(cell).not.toContainText("젬 효과 수치");
+      await expect(cell).not.toContainText("무기와 팔 보호구");
     }
     await expect(head(page)).not.toContainText("보스 피해 환산");
     await expect(head(page).getByRole("button", { name: /줄별 보기$/ })).toHaveCount(0);
