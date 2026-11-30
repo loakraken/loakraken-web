@@ -6,11 +6,30 @@
 // Returns the pinned date and a promise of that date's answer: cut only once it is in (before it, the cards may still
 // be the server's), and cut every node, not only those the server HTML holds (that copy follows the real clock).
 export async function pinScheduleDay(page) {
+  return pinTo(page, nextDate((d) => d.getUTCDate() % 2 === 0), "10:00");
+}
+
+// The whole week's shape fixed, not only the date's parity (PM 총괄 12-01, after schedule-head-first-paint went red on a
+// Tuesday): a Thursday, so the day is never the week's last (Wednesday → Tuesday: '내일 일정 보기' always has a
+// tomorrow), on a day of the month that is even and not a multiple of 3 (2, 8, 14, 20, 26: the mock's chaos gates, and
+// 메데이아's card pack, never its gold-day reward). Any real date and weekday the run happens on gives the same board.
+// The page is pinned to `hhmm` KST on that date and its schedule request asks for that date (see pinScheduleDay).
+export async function pinScheduleShape(page, hhmm) {
+  return pinTo(page, nextDate((d) => d.getUTCDay() === 4 && d.getUTCDate() % 6 === 2), hhmm);
+}
+
+/** The first KST date after today that `fits` (a Date at that KST day's midnight, read with getUTC*). */
+function nextDate(fits) {
   const day = 86_400_000;
   let at = Date.now() + 9 * 3_600_000 + day;
-  while (new Date(at).getUTCDate() % 2) at += day;
-  const date = new Date(at).toISOString().slice(0, 10);
-  await page.clock.setFixedTime(Date.parse(`${date}T10:00:00+09:00`));
+  // A Thursday on a 6k+2 day comes within a few months; the bound only guards a wrong `fits`.
+  for (let i = 0; i < 400 && !fits(new Date(at)); i++) at += day;
+  if (!fits(new Date(at))) throw new Error("no schedule date fits within 400 days");
+  return new Date(at).toISOString().slice(0, 10);
+}
+
+async function pinTo(page, date, hhmm) {
+  await page.clock.setFixedTime(Date.parse(`${date}T${hhmm}:00+09:00`));
   await page.route(
     (url) => url.pathname === "/api/home/schedule" && !url.searchParams.has("date"),
     (route) => {

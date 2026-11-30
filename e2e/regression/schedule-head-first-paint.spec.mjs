@@ -5,12 +5,11 @@
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
 import { drawnFace, useUntunedSystemFace } from "../support/fonts.mjs";
+import { pinScheduleShape } from "../support/schedule-day.mjs";
 
-const DAY = 86_400_000;
-const kstNow = () => new Date(Date.now() + 9 * 3_600_000);
-// The week's last day (Tuesday) has no tomorrow in range, so no button: test the day before then.
-const dayOffset = () => (kstNow().getUTCDay() === 2 ? -1 : 0);
-const kstAt = (hhmm) => Date.parse(`${kstNow().toISOString().slice(0, 10)}T${hhmm}:00+09:00`) + dayOffset() * DAY;
+// The day is pinned, not taken from the real calendar (PM 총괄 12-01: red on a Tuesday, the run moved the page to
+// Monday while its schedule stayed the real week's): a Thursday of one fixed shape, at the leg's hour, and the page's
+// own schedule request asks for that date (support/schedule-day.mjs, as #2041's specs do).
 
 const islands = (page) => page.getByRole("region", { name: "모험 섬" });
 
@@ -25,7 +24,7 @@ const LEGS = [
 for (const [width, clock, face] of LEGS)
   test(`@A7 홈 ${width} ${clock} ${face}: 일정 섹션 머리가 첫 HTML이 어디서 끊겨도 움직이지 않는다 @regression`, async ({ page }) => {
     test.slow();
-    await page.clock.setFixedTime(kstAt(clock));
+    const { answered } = await pinScheduleShape(page, clock);
     if (face === "untuned") {
       // Held, never answered (an aborted request is a console error): display: optional keeps the system face.
       await page.route(/\.woff2(\?|$)/, () => {});
@@ -34,6 +33,8 @@ for (const [width, clock, face] of LEGS)
     await page.setViewportSize({ width, height: 1000 });
     if (face === "untuned") await page.goto("/", { waitUntil: "domcontentloaded" });
     else await gotoReady(page, "/");
+    // The pinned date's answer is in: the head is that day's, not the server copy's (the real date and hour).
+    await answered;
     const head = islands(page).locator("header");
     await expect(head).toBeVisible();
     if (clock === "23:30") {
