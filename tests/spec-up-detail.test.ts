@@ -109,8 +109,14 @@ test("크라켄 점수 정렬: 점수 변화가 있는 후보는 상태와 상�
   assert.equal(krakenUnavailableNote(null), null);
   assert.equal(krakenUnavailableNote("DISABLED"), "점수 정렬 준비 중 · 효율 순");
   assert.equal(krakenUnavailableNote("NEW_REASON"), "지금은 점수 정렬 불가 · 효율 순");
-  for (const r of ["DISABLED", "INPUT_PENDING", "ROLE_UNKNOWN", "SUPPORTER_PENDING", "SCORE_UNAVAILABLE", "NEW_REASON"])
+  for (const r of ["DISABLED", "INPUT_PENDING", "ROLE_UNKNOWN", "SUPPORTER_PENDING", "SCORE_UNAVAILABLE", "CHARACTER_DATA_UNREADABLE", "NEW_REASON"])
     assert.ok(KRAKEN_NOTE_ALL.includes(krakenUnavailableNote(r) ?? ""), r);
+  // api #1183: a part of the character could not be read (PM 총괄 11-30 copy).
+  assert.equal(krakenUnavailableNote("CHARACTER_DATA_UNREADABLE"), "캐릭터 정보 못 읽음 · 효율 순");
+  assert.equal(
+    krakenUnavailableCopy("CHARACTER_DATA_UNREADABLE"),
+    "이 캐릭터의 정보를 읽지 못해 크라켄 점수를 계산하지 않았어요. 전투력 효율 (1만G당)으로 보여 드려요.",
+  );
 });
 
 test("비용 0 후보는 효율 칸이 null('—')이고, 웹은 다시 정렬하지 않고 API 순서 그대로 둔다(PM 총괄 판정 10-18)", () => {
