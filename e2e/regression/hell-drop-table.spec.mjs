@@ -5,7 +5,13 @@ import { test, expect, expectNoHorizontalOverflow, gotoReady, chooseOption } fro
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const drops = (page) => page.getByRole("table", { name: /단계별 고정 보상 수량/ });
-const rowOf = (page, name) => drops(page).getByRole("row").filter({ has: page.getByRole("rowheader", { name: new RegExp(`^${name}`) }) });
+// A row of the box rewards (the first body); `group` 1 is the base items, where the same item name can be again.
+const rowOf = (page, name, group = 0) =>
+  drops(page)
+    .locator("tbody")
+    .nth(group)
+    .getByRole("row")
+    .filter({ has: page.getByRole("rowheader", { name: new RegExp(`^${name}`) }) });
 const box = (locator) =>
   locator.evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -48,7 +54,7 @@ for (const width of [320, 1280])
 test("기본 보상 줄은 지옥에만, 나락은 그 단계 보상만 @regression", async ({ page }) => {
   await gotoReady(page, "/tools/hell-reward?level=1750");
   await expect(drops(page).getByText("기본 보상(어느 상자든 함께)", { exact: true })).toBeVisible();
-  await expect(rowOf(page, "운명의 파편").getByRole("cell").first()).toHaveText("5,200");
+  await expect(rowOf(page, "운명의 파편", 1).getByRole("cell").first()).toHaveText("5,200");
   await gotoReady(page, "/tools/hell-reward?level=1750&kind=abyss");
   await expect(page.getByRole("heading", { name: "나락 1750 단계별 드랍 표" })).toBeVisible();
   await expect(drops(page).getByText("기본 보상(어느 상자든 함께)", { exact: true })).toHaveCount(0);

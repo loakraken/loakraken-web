@@ -339,6 +339,9 @@
 /* 드랍 테이블 (row 11): under both columns, across the whole width. */
 .drops {
   display: grid;
+  /* One track no wider than the page: an auto track took the table's full width (649px at 320) and the page scrolled
+     sideways; the table scrolls inside its own box instead. */
+  grid-template-columns: minmax(0, 1fr);
   grid-column: 1 / -1;
   gap: 8px;
   min-width: 0;

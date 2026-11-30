@@ -82,7 +82,7 @@ export function HellDropTable({ kind, kindLabel, level, stage }: { kind: HellKin
       </div>
       <p className={styles.note}>
         {kind === "abyss"
-          ? "나락 상자에는 기본 보상이 없어요. '–'는 그 단계 보상에 없는 품목이에요."
+          ? "'–'는 그 단계 보상에 없는 품목이에요."
           : "기본 보상은 풍요 상자면 10배예요. '–'는 그 단계 보상에 없는 품목이에요."}
       </p>
     </section>
