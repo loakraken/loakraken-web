@@ -3,6 +3,7 @@
 // 예전 전투력 기여(코어 줄 몫)는 없다. 아크 그리드가 없으면 '0% · 아크 그리드 없음', 있는데 계산 못 하면
 // '준비 중'(PM-프론트 P3). 뜻 풀이(A22).
 import { test, expect, characterPath, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const head = (page) => page.getByRole("button", { name: /^아크 그리드 효율/ }).locator("xpath=ancestor::p[1]");
 
@@ -78,6 +79,19 @@ test("서포터: 효율 %는 그대로, 보스 피해 환산 Lv은 어디에도 
 // 320: each line's value stays one piece beside its name, and nothing runs off the page.
 test("320: 줄별 보기의 효율 · 환산 Lv이 한 덩어리, 가로 넘침 없음 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
+  await watchShifts(page);
+  for (const who of ["상세", "상세서포터"]) {
+    await gotoReady(page, characterPath(who));
+    await expect(head(page)).toBeVisible();
+    // The head's Lv (a dealer) or '서포터 점수 기준' (a supporter) stays one piece, and nothing moves without input
+    // while the page settles (codex P3 on #2069).
+    const tail = head(page).locator(who === "상세" ? "span:has(> b)" : "small", { hasText: who === "상세" ? "Lv" : "서포터 점수 기준" });
+    const tops = await tail.evaluate((el) => new Set([...el.getClientRects()].map((r) => Math.round(r.top))).size);
+    expect(tops, `${who} 머리 끝`).toBe(1);
+    await page.waitForTimeout(500);
+    const { quiet, moved } = await shiftsSince(page);
+    expect(quiet, `${who}: 입력 없이 움직임 (${moved})`).toBe(0);
+  }
   await gotoReady(page, characterPath("상세"));
   await head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 보기" }).click();
   const close = head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 접기" });
