@@ -52,7 +52,7 @@ export function HellDropTable({ kind, kindLabel, level, stage }: { kind: HellKin
       </p>
       {/* Wider than a phone: the table scrolls inside its own box (the page never scrolls sideways), the reward
           column stays put. Focusable so a keyboard can scroll it. */}
-      <div className={styles.dropScroll} role="region" aria-labelledby="hell-drops-heading" tabIndex={0}>
+      <div className={styles.dropScroll} role="region" aria-label="단계별 드랍 표 (옆으로 넘겨 볼 수 있음)" tabIndex={0}>
         {/* Drawn once whole (data-fp-whole, as the stage table beside the result): a first HTML cut inside it would
             measure the columns again as each later, wider row came in. */}
         <table className={styles.dropTable} data-fp-whole="">

@@ -49,7 +49,7 @@ for (const width of [320, 1280])
     expect(quiet, `입력 없이 움직임 (${moved})`).toBe(0);
     if (width === 320) {
       // The table scrolls in its own box, the page does not.
-      const scroll = page.getByRole("region", { name: "지옥 1750 단계별 드랍 표" });
+      const scroll = page.getByRole("region", { name: "단계별 드랍 표 (옆으로 넘겨 볼 수 있음)" });
       expect(await scroll.evaluate((el) => el.scrollWidth > el.clientWidth), "표 상자 안에서 넘김").toBe(true);
       await expect(scroll).toHaveAttribute("tabindex", "0");
       await expectNoHorizontalOverflow(page);
