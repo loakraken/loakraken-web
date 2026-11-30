@@ -241,7 +241,7 @@ export interface components {
             effective: number | null;
             /** @description 합산한 트라이포드 */
             tripods: components["schemas"]["CritSpeedSkillTripodResponse"][];
-            /** @description 조건부 문구('…시', '…의 치명타 적중률')라 합산하지 않은 트라이포드 */
+            /** @description 조건부 문구라 합산하지 않은 트라이포드: 다른 대상의 치명타 적중률('…의 치명타 적중률', '스킬 및 스택트 효과의'는 제외), '…상태에서'·'…일 때', 스킬 밖 조건(생명력·파티). 스킬을 쓰는 방법으로 맞추는 '…시' 조건은 tripods에 condition과 함께 더한다 */
             conditional: components["schemas"]["CritSpeedSkillTripodResponse"][];
             /** @description 이 스킬에만 붙는 아크 패시브 노드 치명타 적중률 합(예: 관통 필살 → 적룡필살) */
             node: number;
@@ -258,6 +258,7 @@ export interface components {
             value: number;
             /** @description 공식 트라이포드 효과 문구 */
             text: string;
+            condition?: string | null;
         };
         CritSpeedToggleResponse: {
             /** @description 요청 assumptions.toggles 키(노드·버프·트라이포드 이름). 한 key가 축마다 여러 행(예: 광기 ATTACK_SPEED·MOVE_SPEED, 폭주 CRIT·공이속)을 가질 수 있고, 요청 key 하나로 함께 켜고 끈다 */

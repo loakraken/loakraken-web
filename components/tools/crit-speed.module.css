@@ -509,6 +509,21 @@
   font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
+/* A skill's conditions, one a line in its own words: wrapped, never cut with an ellipsis (PM 총괄 11-30, 320). */
+.skillConds {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--slate);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+.condTag {
+  color: var(--ink);
+  font-weight: 600;
+}
 
 @media (max-width: 900px) {
   .columns {
