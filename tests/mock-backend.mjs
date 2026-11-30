@@ -2253,6 +2253,7 @@ createServer(async (req, res) => {
         ["나쁜 이름", "도화가", 1760],
       ].map(([characterName, className, itemLevel]) => ({ characterName, serverName: "아만", className, characterLevel: 70, itemLevel }));
     else if (who === "역할원정대") base.data.siblings = ROLE_ROSTER(who);
+    else if (who === "역할딜러만") base.data.siblings = ROLE_ROSTER(who).map((s) => ({ ...s, position: "DEALER" }));
     else if (who === "지옥모두나쁨")
       base.data.siblings = [
         { characterName: "나쁜 이름", serverName: "아만", className: "바드", characterLevel: 70, itemLevel: 1700 },
@@ -4107,6 +4108,9 @@ createServer(async (req, res) => {
   // api #1201: each roster character's role. 역할원정대: two dealers, one support, one not observed yet (null).
   if (name === "역할원정대" && envelope.data?.siblings)
     envelope.data.siblings = ROLE_ROSTER(name);
+  // 역할딜러만 (web #2093 P3): everyone a dealer, one bar row.
+  if (name === "역할딜러만" && envelope.data?.siblings)
+    envelope.data.siblings = ROLE_ROSTER(name).map((s) => ({ ...s, position: "DEALER" }));
   if (name === "문자열")
     envelope.data.guildName ='<img src=x onerror="window.injected=true">';
   // 크라켄 점수 (backend #561): the contract's example for 상세, the other

@@ -3081,6 +3081,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Reserved rows (web #2093 P3): what is shown and a hidden sizer share one grid cell, so the cell is as tall as the
+   taller of the two — the rows or the line arriving later move nothing below. */
+.shareSlot {
+  display: grid;
+}
+.shareSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.shareSlot > p {
+  margin: 0;
+}
+.shareSizer {
+  visibility: hidden;
+}
 .shareTrack {
   display: block;
   height: 8px;
