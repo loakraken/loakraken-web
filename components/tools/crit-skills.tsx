@@ -29,7 +29,28 @@ function partsOf(s: Skill): string {
   return parts.join(" · ");
 }
 
-export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
+/**
+ * Whether this api sends the skill's crit damage with its tripods (api #1216, crit-speed-v17): damageTripods is
+ * always there from then on ([] when nothing counts). An older api's `damage` lacks the tripod share, so it is not
+ * shown as the skill's number.
+ */
+export const hasSkillDamage = (s: Skill) => Array.isArray((s as { damageTripods?: unknown }).damageTripods);
+
+/** "기본 200% · 트라이포드 +30%(급소 공략) · 노드·코어 +12%(분노의 망치)": what the skill's crit damage adds. */
+function damagePartsOf(s: Skill, base: number | undefined): string {
+  const parts: string[] = [];
+  if (finite(base)) parts.push(`기본 ${percent(base)}`);
+  const extra = s as { damageTripod?: number | null; damageTripods?: unknown; damageNodes?: unknown };
+  const tripods = list(extra.damageTripods);
+  if (finite(extra.damageTripod) && extra.damageTripod !== 0)
+    parts.push(`트라이포드 ${plus(extra.damageTripod)}${tripods.length ? `(${tripods.map((t) => t.name).join(", ")})` : ""}`);
+  const nodes = list(extra.damageNodes);
+  const nodeSum = nodes.reduce((sum, n) => sum + (finite(n.value) ? n.value : 0), 0);
+  if (nodeSum !== 0) parts.push(`노드·코어 ${plus(nodeSum)}(${nodes.map((n) => n.name).join(", ")})`);
+  return parts.join(" · ");
+}
+
+export function SkillCrits({ skills, damageBase }: { skills: readonly Skill[]; damageBase?: number }) {
   if (!skills.length) return <p className={styles.skillNote}>레벨 2 이상인 스킬이 없어 스킬별로 보여 드릴 게 없어요.</p>;
   return (
     <ul className={styles.skillList} aria-label="스킬별 치명타 적중률">
@@ -38,6 +59,14 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
         // Counted on a condition the player meets by how the skill is used (api #1189: '퍼펙트 존 성공 시', '차지 완료
         // 가정', "'운명: 연파' 효과 중"): added, and it says so, so it never reads as unconditional (codex 11-30).
         const countedIf = [...list(s.tripods), ...list(s.nodes)].filter((p) => typeof p.condition === "string" && p.condition.trim());
+        // The skill's crit damage (api #1216): its rows counted on a condition and the ones left out join the same list,
+        // each saying it is crit damage (their official sentences do too).
+        const damage = hasSkillDamage(s) ? (s as { damage?: number }).damage : undefined;
+        const damageExtra = s as { damageTripods?: unknown; damageConditional?: unknown };
+        const damageIf = hasSkillDamage(s)
+          ? list(damageExtra.damageTripods).filter((p) => typeof p.condition === "string" && p.condition.trim())
+          : [];
+        const damageOut = hasSkillDamage(s) ? list(damageExtra.damageConditional) : [];
         const capped = finite(s.total) && finite(s.effective) && s.total > s.effective;
         const attack = s.attackType ? ATTACK_LABEL[s.attackType] : undefined;
         return (
@@ -51,7 +80,13 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
               {partsOf(s) || "더한 항목이 없어요."}
               {capped && ` · 합계 ${percent(s.total as number)}에서 상한 ${percent(s.effective as number)}`}
             </p>
-            {(countedIf.length > 0 || conditional.length > 0) && (
+            {finite(damage) && (
+              <p className={styles.skillDamage}>
+                치명타 피해 <span className={styles.skillDamageValue}>{percent(damage)}</span>
+                <span className={styles.skillParts}>{damagePartsOf(s, damageBase)}</span>
+              </p>
+            )}
+            {(countedIf.length > 0 || conditional.length > 0 || damageIf.length > 0 || damageOut.length > 0) && (
               // One line a row, each in its own words (PM 총괄 11-30): the counted one with its condition, the one left
               // out with its official sentence (its name when an older api sends none). Wraps, never cut.
               <ul className={styles.skillConds} aria-label={`${s.name} 조건`}>
@@ -67,11 +102,44 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
                     <span className={styles.condTag}>넣지 않음</span> {p.text?.trim() ? p.text.trim() : p.name}
                   </li>
                 ))}
+                {damageIf.map((p, i) => (
+                  <li key={`dc-${i}-${p.name}`}>
+                    <span className={styles.condTag}>넣음</span> {p.name} 치명타 피해 {plus(p.value)}: {p.condition!.trim()}
+                  </li>
+                ))}
+                {damageOut.map((p, i) => (
+                  // PM 총괄 12-01: a conditional crit damage row (세렌디피티 '20% 확률로 504%' among them) is shown with
+                  // its condition, never counted.
+                  <li key={`dn-${i}-${p.name}`}>
+                    <span className={styles.condTag}>넣지 않음</span>{" "}
+                    {p.text?.trim() ? p.text.trim() : `${p.name} 치명타 피해 ${plus(p.value)}`}
+                    {p.condition?.trim() ? ` (${p.condition.trim()})` : ""}
+                  </li>
+                ))}
               </ul>
             )}
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/**
+ * Crit damage the api could not place on any skill (api #1216 crit.damage.skillUnconfirmed: a group such as 포격 스킬
+ * whose members no official source lists): said once under the cards, with why, never added to a skill.
+ */
+export function UnplacedSkillDamage({ rows }: { rows: unknown }) {
+  const items = list(rows);
+  if (!items.length) return null;
+  return (
+    <ul className={styles.skillConds} aria-label="어느 스킬에 해당하는지 확인하지 못한 치명타 피해">
+      {items.map((p, i) => (
+        <li key={`u-${i}-${p.name}`}>
+          <span className={styles.condTag}>넣지 않음</span> {p.name} 치명타 피해 {plus(p.value)}:{" "}
+          {p.condition?.trim() ? p.condition.trim() : "이 스킬이 해당하는지 공식 자료로 확인하지 못했어요."}
+        </li>
+      ))}
     </ul>
   );
 }

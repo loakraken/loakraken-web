@@ -524,6 +524,21 @@
   color: var(--ink);
   font-weight: 600;
 }
+/* The skill's crit damage (api #1216) under its rate: the number, then what made it (wraps, never cut). */
+.skillDamage {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+.skillDamageValue {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.skillDamage .skillParts {
+  display: block;
+  margin-top: 0;
+}
 
 @media (max-width: 900px) {
   .columns {
