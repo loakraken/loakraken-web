@@ -32,7 +32,9 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await expect(page.getByText(/그 줄의 지금 효과도 다시 나올 수 있어요/)).toBeVisible();
 
     await page.getByRole("button", { name: "효과 부여" }).click();
-    const granted = page.getByRole("list", { name: "팔찌 효과" }).getByRole("button", { name: /잠그기$/ });
+    // Settled first (auto-retrying), then read: count() itself does not wait.
+    await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
+    const granted = page.getByRole("list", { name: "팔찌 효과" }).getByRole("button", { name: / 잠금$/ });
     const count = await granted.count();
     expect(count, "고대 부여는 2~3줄").toBeGreaterThanOrEqual(2);
     expect(count).toBeLessThanOrEqual(3);
@@ -67,12 +69,14 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
       await expect(statusValue(page, "재변환권")).toHaveText(`${byTicket ? 5 - i : 3}장`);
       await expect(linesOf(page).nth(1)).toContainText(lockedText);
     }
-    await expect(page.getByRole("button", { name: /변환$/ })).toBeDisabled();
+    // Nothing left: no convert button, and starting over is the main one.
+    await expect(page.getByRole("button", { name: /변환$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "처음부터 다시" })).toBeFocused();
     await expect(page.getByText("시도와 재변환권을 모두 썼어요.", { exact: false })).toBeVisible();
     await expect(firstGranted.getByRole("button")).toBeDisabled();
     expect(calls, "브라우저 안에서만 돈다(요청 없음)").toEqual([]);
 
-    await page.getByRole("button", { name: "처음부터" }).click();
+    await page.getByRole("button", { name: "처음부터 다시" }).click();
     await expect(page.getByRole("button", { name: "효과 부여" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "고정 효과 무작위로 정하기" })).toBeEnabled();
   });
@@ -80,9 +84,10 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
   test("유물: 재변환권이 없고, 부여는 1~2줄이다", async ({ page }) => {
     await gotoReady(page, "/tools/bracelet");
     await page.getByRole("radio", { name: "유물" }).click();
-    await expect(statusValue(page, "재변환권")).toHaveText("고대만");
+    await expect(statusValue(page, "재변환권")).toHaveText("없음");
     await page.getByRole("button", { name: "효과 부여" }).click();
-    const count = await page.getByRole("list", { name: "팔찌 효과" }).getByRole("button", { name: /잠그기$/ }).count();
+    await expect(statusValue(page, "남은 시도")).toHaveText("3");
+    const count = await page.getByRole("list", { name: "팔찌 효과" }).getByRole("button", { name: / 잠금$/ }).count();
     expect(count).toBeGreaterThanOrEqual(1);
     expect(count).toBeLessThanOrEqual(2);
     for (let i = 0; i < 3; i++) {
@@ -90,8 +95,32 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
       await page.getByRole("button", { name: "새 효과로 바꾸기" }).click();
     }
     await expect(statusValue(page, "남은 시도")).toHaveText("0");
-    await expect(page.getByRole("button", { name: /변환$/ })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /변환$/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "재변환권으로 변환" })).toHaveCount(0);
+  });
+
+  test("키보드만으로: 단계마다 다음 버튼에 초점이 가고, 같은 효과가 다시 나오면 '그대로'다", async ({ page }) => {
+    await gotoReady(page, "/tools/bracelet");
+    await page.getByRole("button", { name: "효과 부여" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "변환", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const result = page.getByRole("group", { name: "변환 결과" });
+    await expect(result.getByRole("button", { name: "새 효과로 바꾸기" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "지금 효과" })).toBeVisible();
+    // Each redrawn row says whether it changed: 새 효과 or 그대로 (nothing is locked here).
+    for (const tag of await result.getByRole("listitem").locator("span:first-child").allTextContents())
+      expect(["새 효과", "그대로"]).toContain(tag);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "변환", exact: true })).toBeFocused();
+  });
+
+  test("효과 부여를 두 번 눌러도(더블클릭) 그 자리에 생긴 변환이 눌리지 않는다", async ({ page }) => {
+    await gotoReady(page, "/tools/bracelet");
+    await page.getByRole("button", { name: "효과 부여" }).dblclick();
+    await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
+    await expect(statusValue(page, "남은 시도")).toHaveText("3");
+    await expect(page.getByRole("group", { name: "변환 결과" })).toHaveCount(0);
   });
 
   test("시도 횟수가 숫자가 아니면 부여할 수 없고, 같은 줄에 이유가 뜬다", async ({ page }) => {
@@ -106,6 +135,24 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await expect(statusValue(page, "남은 시도")).toHaveText("5");
   });
 
+  test("내 팔찌(등급·고정 효과·시도·실링)는 주소에 남아 새로 고쳐도 그대로다", async ({ page }) => {
+    await gotoReady(page, "/tools/bracelet");
+    await page.getByRole("radio", { name: "유물" }).click();
+    await page.getByRole("textbox", { name: "시도 횟수" }).fill("5");
+    await page.getByRole("button", { name: "고정 효과 무작위로 정하기" }).click();
+    await expect(page).toHaveURL(/grade=relic/);
+    await expect(page).toHaveURL(/tries=5/);
+    await expect(page).toHaveURL(/f1=/);
+    const picked = await page.getByRole("combobox", { name: "고정 효과 1" }).textContent();
+    await page.reload();
+    await expect(page.getByRole("radio", { name: "유물" })).toBeChecked();
+    await expect(page.getByRole("textbox", { name: "시도 횟수" })).toHaveValue("5");
+    await expect(page.getByRole("combobox", { name: "고정 효과 1" })).toHaveText(picked ?? "");
+    // A key this grade does not have shows the default (전투 특성 · 치명), not a broken row.
+    await gotoReady(page, "/tools/bracelet?f1=special%3A%EC%97%86%EB%8A%94%20%ED%9A%A8%EA%B3%BC");
+    await expect(page.getByRole("combobox", { name: "고정 효과 1" })).toHaveText("전투 특성 · 치명");
+  });
+
   test("320: 긴 특수 효과를 고정으로 골라도 가로로 넘치지 않는다", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await gotoReady(page, "/tools/bracelet");
@@ -116,6 +163,7 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     expect(((await first.textContent()) ?? "").length).toBeGreaterThanOrEqual(50);
     await expectNoHorizontalOverflow(page);
     await page.getByRole("button", { name: "효과 부여" }).click();
+    await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
     const small = await page.locator("main button:visible").evaluateAll((buttons) =>
       buttons.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent?.trim()),
