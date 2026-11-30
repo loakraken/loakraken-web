@@ -49,7 +49,9 @@ export function memberOf(raw: unknown): RosterMember | null {
 export function rosterServers(roster: Pick<HellRoster, "name" | "members">): { server: string | null; members: RosterMember[] }[] {
   const groups = new Map<string | null, RosterMember[]>();
   for (const m of roster.members) groups.set(m.serverName, [...(groups.get(m.serverName) ?? []), m]);
-  const own = roster.members.find((m) => m.characterName === roster.name)?.serverName;
+  // The asked name as typed (any case, stray spaces) still finds its own card (PM-프론트 P3 on #2073).
+  const key = (name: string) => name.replace(/\s+/g, "").toLowerCase();
+  const own = roster.members.find((m) => key(m.characterName) === key(roster.name))?.serverName;
   return [...groups]
     .map(([server, members]) => ({ server, members }))
     .sort((a, b) => Number(b.server === own) - Number(a.server === own) || b.members[0].itemLevel - a.members[0].itemLevel);

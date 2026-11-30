@@ -137,15 +137,18 @@ export function HellRoster({
       </div>
       <div className={styles.cards}>
         {roster && roster.members.length > 0 ? (
-          <ul className={styles.list} aria-label="원정대 캐릭터">
+          // role="list": Safari drops a list's semantics when its markers are removed (list-style: none), so both lists
+          // say it (PM-프론트 P3 on #2073).
+          <ul className={styles.list} role="list" aria-label="원정대 캐릭터">
             {groups.length > 1
               ? // By server (row 13): a name over each server's cards, the asked character's server first.
                 groups.map((g, i) => (
                   <li key={g.server ?? ""} className={styles.serverGroup}>
-                    <p className={styles.server} id={`${id}-server-${i}`}>
+                    {/* Hidden from assistive tech: it already names the list below (aria-labelledby), read once there. */}
+                    <p className={styles.server} id={`${id}-server-${i}`} aria-hidden="true">
                       {g.server ?? "서버 모름"}
                     </p>
-                    <ul className={styles.list} aria-labelledby={`${id}-server-${i}`}>
+                    <ul className={styles.list} role="list" aria-labelledby={`${id}-server-${i}`}>
                       {g.members.map(card)}
                     </ul>
                   </li>
