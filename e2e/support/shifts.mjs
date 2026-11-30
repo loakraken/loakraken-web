@@ -40,22 +40,31 @@ export async function watchShifts(page) {
           el ? `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? `.${el.className.split(" ")[0]}` : ""}` : "?";
         const box = (r) => (r ? `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}` : "-");
         const path = (el) => [el?.parentElement?.parentElement, el?.parentElement, el].filter(Boolean).map(label).join(">");
-        // A moved text node: its glyphs' top against its element's top, before → now (the element as it is now; when
-        // the element itself is not among the sources it did not move), and the face asked for and whether it is
-        // ready for this text. A glyph that moved inside a still element is a drawing change (font, metrics), not
-        // layout. Never throws (a lost entry is a silent pass).
-        const glyph = (node, el, source) => {
+        // A moved text node: its glyphs' top against its element's top, before → now, and the face asked for (family,
+        // weight, size) and whether it is ready for this text. Both tops of a pair come from the same moment: when the
+        // element itself is among this entry's sources, its own previous and current boxes; otherwise 'before' is '?'
+        // (the element's earlier top is not known, and its top now would read a moved parent as a font change, codex
+        // #2063 P2) and 'now' is read when the observer runs. A glyph that moved inside a still element is a drawing
+        // change (font, metrics), not layout. Never throws (a lost entry is a silent pass).
+        const glyph = (node, el, source, sources) => {
           try {
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            const top = el.getBoundingClientRect().y;
-            const now = range.getBoundingClientRect().y - top;
-            const before = source.previousRect ? source.previousRect.y - top : null;
+            const own = sources.find((s) => s.node === el && s.previousRect && s.currentRect);
+            const num = (n) => (n == null ? "?" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
+            let before = null;
+            let now;
+            if (own && source.previousRect && source.currentRect) {
+              before = source.previousRect.y - own.previousRect.y;
+              now = source.currentRect.y - own.currentRect.y;
+            } else {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              now = range.getBoundingClientRect().y - el.getBoundingClientRect().y;
+            }
             const cs = getComputedStyle(el);
+            const family = cs.fontFamily.split(",")[0].trim().replace(/["']/g, "");
             const sample = (node.nodeValue ?? "").trim().slice(0, 8) || "가";
             const ready = document.fonts?.check(`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, sample);
-            const num = (n) => (n == null ? "-" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
-            return ` [글자 위치 요소 위 ${num(before)}→${num(now)}, 글꼴 ${cs.fontWeight} ${cs.fontSize} 준비 ${ready}]`;
+            return ` [글자 위치 요소 위 ${num(before)}→${num(now)}, 글꼴 ${family} ${cs.fontWeight} ${cs.fontSize} 준비 ${ready}]`;
           } catch (error) {
             return ` [글자 읽기 실패: ${String(error?.message ?? error).slice(0, 40)}]`;
           }
@@ -64,7 +73,7 @@ export async function watchShifts(page) {
           const node = source.node;
           const el = node && (node.nodeType === 1 ? node : node.parentElement);
           const name = !node ? "?" : node.nodeType === 3 ? `${path(el)}>#text` : path(el);
-          return `${name} ${box(source.previousRect)}→${box(source.currentRect)}${node?.nodeType === 3 ? glyph(node, el, source) : ""}`;
+          return `${name} ${box(source.previousRect)}→${box(source.currentRect)}${node?.nodeType === 3 ? glyph(node, el, source, entry.sources) : ""}`;
         });
         const sources = (entry.sources ?? []).map((source) => {
           const node = source.node;
