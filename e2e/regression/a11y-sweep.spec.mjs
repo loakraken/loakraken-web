@@ -12,7 +12,6 @@ const AXE = fileURLToPath(new URL("../../node_modules/axe-core/axe.min.js", impo
 const axe = async (page, rules) => {
   await page.addScriptTag({ path: AXE });
   const result = await page.evaluate(
-    // eslint-disable-next-line no-undef
     async (values) => axe.run(document, { runOnly: { type: "rule", values }, resultTypes: ["violations"] }),
     rules,
   );
