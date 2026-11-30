@@ -38,6 +38,12 @@ for (const width of [320, 1280])
     await expect.poll(() => asked.at(-1)?.prices).toEqual({ resetTicketGold: 59110, pheonGold: 72.5 });
     await expect(groups(page).first()).toContainText(/기대 비용\s*[\d,]+G/);
     await expect(groups(page).first()).toContainText(/1%당 골드\s*[\d,]+G/);
+    // The api's numbers as they come, per gem type (the mock prices each type and grade on its own, 12-01 (C)): the
+    // 침식 row at 33,409 G a gem, the 붕괴 one at 16,903 G (a flat price would give 196,019 G and 2,577,476 G).
+    await expect(groups(page).first()).toContainText(/기대 비용\s*213,166G/);
+    await expect(groups(page).first()).toContainText(/1%당 골드\s*870,065G/);
+    await expect(groups(page).last()).toContainText("붕괴 젬으로");
+    await expect(groups(page).last()).toContainText(/기대 비용\s*1,711,240G/);
     await expect(card(page)).toContainText("초기화 사용");
     await expectNoHorizontalOverflow(page);
   });

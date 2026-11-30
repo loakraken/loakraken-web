@@ -1946,7 +1946,7 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/v1/characters/combat-power/options")
     return send(powerRead("combat-power-options.json"));
   // 젬 가공 순위 (api gem-ranking #1095, web #1969): the api's CI sample (combat-power-fixtures/gem-ranking.json) for any
-  // dealer. Prices the user types fill the cost the way the contract sums it (§1; gem price synthetic, 30,000 G); with no
+  // dealer. Prices the user types fill the cost the way the contract sums it (§1; gem price synthetic, per type and grade); with no
   // 페온 the cost waits (missingPrices GEM · PHEON as the sample). A 초기화권 price adds reset rows (synthetic: P × 1.1).
   // '젬순위바쁨' answers 429 (seats full, Retry-After 2), a supporter UNSUPPORTED.
   if (url.pathname === "/api/v1/characters/combat-power/gem-ranking" && req.method === "POST") {
@@ -1964,6 +1964,13 @@ createServer(async (req, res) => {
       return send({ ...sample, data: { ...data, status: "UNSUPPORTED", reasonCode: "SUPPORTER_MODEL_PENDING", basis: "서포터의 젬 가공 순위는 아직 계산하지 않습니다.", totalRows: 0, rows: [] } });
     const pheon = request.prices?.pheonGold;
     const ticket = request.prices?.resetTicketGold;
+    // The gem's own price per type and grade, as the api reads the market's ark-grid scan (one gem, cheapest buy-now):
+    // synthetic, distinct per type and grade so a mixed-up lookup moves costs and the order (12-01 (C); was 30,000 G
+    // for every gem). Not market values.
+    const GEM_PRICE = {
+      HERO: { 안정: 14977, 견고: 12503, 불변: 19861, 침식: 33409, 왜곡: 27751, 붕괴: 16903 },
+      RARE: { 안정: 1433, 견고: 1291, 불변: 1877, 침식: 2111, 왜곡: 1987, 붕괴: 1553 },
+    };
     let rows = sample.data.rows;
     if (ticket != null)
       rows = [
@@ -1972,7 +1979,7 @@ createServer(async (req, res) => {
       ];
     rows = rows.map((row) => {
       if (pheon == null) return { ...row, expectedCost: null, goldPerPercent: null, missingPrices: ["PHEON"] };
-      const gem = Math.round(30_000 * row.expectedGems);
+      const gem = Math.round(GEM_PRICE[row.grade][row.gemType] * row.expectedGems);
       const pheonGold = Math.round(12 * pheon * row.expectedGems);
       const processingGold = Math.round(900 * 9 * row.expectedGems);
       const resetTicket = row.reset ? Math.round((ticket ?? 0) * row.expectedGems * 0.5) : 0;
