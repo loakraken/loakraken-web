@@ -34,12 +34,13 @@ test("흔들림 기록: 움직인 글자는 요소 안 위치 · 글꼴 준비 �
   await page.setViewportSize({ width: 1280, height: 800 });
   await watchShifts(page);
   await gotoReady(page, "/market/quote");
-  // A fixed box of its own, so only its text moves (the box's top stays; nothing else is pushed).
+  // A box of its own, taken out of the flow, so only its text moves (the box's top stays; nothing else is pushed). Not
+  // fixed: Chrome reported no shift for a fixed box's text.
   await page.evaluate(() => {
     const box = document.createElement("p");
     box.id = "glyph-probe";
     box.textContent = "글자 위치 확인";
-    Object.assign(box.style, { position: "fixed", top: "200px", left: "40px", margin: "0", fontSize: "13px", lineHeight: "19px" });
+    Object.assign(box.style, { position: "absolute", top: "200px", left: "40px", margin: "0", fontSize: "13px", lineHeight: "19px" });
     document.body.append(box);
   });
   await page.waitForTimeout(300);
