@@ -14,6 +14,10 @@ const CASES = [
   // the name, then wrapped under it when whole and widened the name, before waking).
   [`/tools/combat-power?character=${encodeURIComponent("효율업데이트가드")}`, 320, (page) => page.getByText(/^지금 아크 그리드 효율/)],
   [`/tools/combat-power?character=${encodeURIComponent("전투력계산")}`, 320, (page) => page.getByRole("combobox", { name: "보석 모두 같은 레벨로" })],
+  // The result band's 보스 피해 환산 line (an ark-grid character): its bold level arriving grew the line 1px (360 · 390 ·
+  // 768); at 1280 a half-in 입력 저장 button sat on the toolbar's first line, then wrapped (11-30 sweep).
+  [`/tools/combat-power?character=${encodeURIComponent("전투력젬바꿈")}`, 360, (page) => page.getByRole("combobox", { name: "보석 모두 같은 레벨로" })],
+  [`/tools/combat-power?character=${encodeURIComponent("전투력젬바꿈")}`, 1280, (page) => page.getByRole("combobox", { name: "보석 모두 같은 레벨로" })],
   ["/tools/crit-speed", 1280, (page) => page.getByRole("button", { name: "계산하기", exact: true })],
   // 360: the output is drawn above the settings (CSS order), the cut that ends the settings (#1772) must hold.
   ["/tools/crit-speed", 360, (page) => page.getByRole("button", { name: "계산하기", exact: true })],

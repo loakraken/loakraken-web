@@ -2088,8 +2088,13 @@ createServer(async (req, res) => {
       request.characterName === "스킬없음"
         ? []
         : [
-            row("급소 찌르기", "BACK_ATTACK", 10, [{ name: "급소 공략", value: 40, text: "치명타 적중률이 40.0% 증가한다." }], [{ name: "적룡필살", value: 30, text: "급소 찌르기의 치명타 적중률이 30.0% 증가한다." }]),
-            row("회전 베기", "NONE", 0, [{ name: "약점 포착", value: 12, text: "치명타 적중률이 12.0% 증가한다." }], [], [{ name: "결정타", value: 20, text: "적이 무력화 상태일 때 치명타 적중률이 20.0% 증가한다." }]),
+            row("급소 찌르기", "BACK_ATTACK", 10, [{ name: "급소 공략", value: 40, text: "치명타 적중률이 40.0% 증가한다.", condition: null }], [{ name: "적룡필살", value: 30, text: "급소 찌르기의 치명타 적중률이 30.0% 증가한다.", condition: null }]),
+            // api #1189: a tripod counted on a condition the player meets by how the skill is used (its condition), and
+            // conditional rows left out with their official sentence, one long enough to wrap at 320.
+            row("회전 베기", "NONE", 0, [{ name: "약점 포착", value: 12, text: "퍼펙트 존 성공 시 치명타 적중률이 12.0% 증가한다.", condition: "퍼펙트 존 성공 시" }], [], [
+              { name: "결정타", value: 20, text: "적이 무력화 상태일 때 치명타 적중률이 20.0% 증가한다.", condition: null },
+              { name: "연쇄 폭발", value: 80, text: "폭발 공격의 치명타 적중률이 80.0% 증가하며, 폭발이 적중한 적에게 3초 동안 받는 피해 증가 효과를 부여한다.", condition: null },
+            ]),
             row("돌진", null, 0, [], []),
             // A long name, and a cap other than 100 (뭉툭한 가시's 80).
             row("아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다", "HEAD_ATTACK", 0, [{ name: "약점 노출", value: 60, text: "치명타 적중률이 60.0% 증가한다." }], [], [], 80),
