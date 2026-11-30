@@ -302,6 +302,8 @@ function PathAnswer({
                       candidate={c}
                       free={free}
                       step={stepSource ? { ...stepSource, order: step.order } : undefined}
+                      // api #1222: null except on a KRAKEN step that fills or raises an empty gem slot (absent before it).
+                      krakenScoreNote={step.krakenScoreNote ?? null}
                     />
                   </th>
                   <td data-cell="change">
