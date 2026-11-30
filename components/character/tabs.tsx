@@ -930,10 +930,23 @@ function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; suppo
  * "n명 · x%". Shares add up to 100.0 exactly (roster-list.shares). The bar is
  * drawn once at its width, no animation.
  */
-function ShareBars({ title, rows }: { title: string; rows: { label: string; count: number; percent: number }[] }) {
-  return (
-    <section className={styles.shareBars} aria-label={title}>
-      <h3>{title}</h3>
+/**
+ * Share bars. `empty`: the line shown instead when there are no rows. `reserve`: the height of that many rows is kept
+ * whatever is shown (a hidden sizer in the same grid cell), so the rows or the line arriving later move nothing below.
+ */
+function ShareBars({
+  title,
+  rows,
+  empty,
+  reserve,
+}: {
+  title: string;
+  rows: { label: string; count: number; percent: number }[];
+  empty?: string;
+  reserve?: number;
+}) {
+  const shown =
+    rows.length || empty == null ? (
       <ul>
         {rows.map((row) => (
           <li key={row.label}>
@@ -947,6 +960,28 @@ function ShareBars({ title, rows }: { title: string; rows: { label: string; coun
           </li>
         ))}
       </ul>
+    ) : (
+      <p className={styles.muted}>{empty}</p>
+    );
+  return (
+    <section className={styles.shareBars} aria-label={title}>
+      <h3>{title}</h3>
+      {reserve ? (
+        <div className={styles.shareSlot}>
+          {shown}
+          <ul className={styles.shareSizer} aria-hidden="true">
+            {Array.from({ length: reserve }, (_, i) => (
+              <li key={i}>
+                <span>확인 전</span>
+                <span className={styles.shareTrack} />
+                <span className={styles.shareValue}>000명 · 100.0%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        shown
+      )}
     </section>
   );
 }
@@ -2407,14 +2442,8 @@ function SiblingList({
               <ShareBars title="아이템 레벨 구간" rows={bands} />
               <ShareBars title={`직업 ${mix.length}개`} rows={mix} />
               {/* 역할 (api #1201): 딜러 · 서포터 · 확인 전; nobody observed yet says so instead of a 100% 확인 전 bar. */}
-              {roles.length > 0 ? (
-                <ShareBars title="역할" rows={roles} />
-              ) : (
-                <section className={styles.shareBars} aria-label="역할">
-                  <h3>역할</h3>
-                  <p className={styles.muted}>{ROLE_EMPTY}</p>
-                </section>
-              )}
+              {/* Always three rows tall (web #2093 P3): a refetch that turns the line into bars, or 1 bar into 3, moves nothing below. */}
+              <ShareBars title="역할" rows={roles} empty={ROLE_EMPTY} reserve={3} />
             </div>
           </Panel>
         </>
