@@ -21,7 +21,6 @@ import {
   fixedChoices,
   grant,
   randomFixed,
-  seeded,
   start,
   toggleLock,
   type Grade,
@@ -50,8 +49,19 @@ function parseCount(text: string, min: number, max: number) {
   return n >= min && n <= max ? n : null;
 }
 
-/** A fresh seed per run (never during render, so server and browser draw nothing). */
-const freshRng = (): Rng => seeded((Math.random() * 2 ** 32) >>> 0);
+/** The browser's own random numbers for a real run (codex #2081 P3); the seeded generator is for tests only. Never
+ * called during render, so server and browser draw nothing. */
+const browserRng: Rng = () => Math.random();
+
+/** The most granted rows a run can show (고대 grants 3): their room is held from the first paint. */
+const MAX_GRANTED = 3;
+/** The effect text that takes the most room on a line: the reserved row is sized by it (CJK counted full, the rest
+ * about half). */
+const widest = (texts: readonly string[]) =>
+  texts.reduce((best, t) => {
+    const w = (s: string) => [...s].reduce((sum, ch) => sum + (/[ㄱ-힝]/.test(ch) ? 1 : 0.55), 0);
+    return w(t) > w(best) ? t : best;
+  }, "");
 
 function LineRow({ line, tag, locked, changed, onLock, lockDisabled }: {
   line: Line;
@@ -95,6 +105,8 @@ export function BraceletSimTool() {
   const [grade, setGrade] = useUrlState("grade", "ancient" as Grade, oneOfCodec(["relic", "ancient"] as const));
   const choices = fixedChoices(grade);
   const byKey = new Map(choices.map((line) => [keyOf(line), line]));
+  // The widest effect a granted row of this grade can show (special effects; stat lines are short).
+  const tallest = widest(BRACELET_T4.special[grade].map((row) => row.text));
   const [first, setFirst] = useUrlState("f1", DEFAULT_FIXED, textCodec(160));
   const [second, setSecond] = useUrlState("f2", NONE, textCodec(160));
   // A key this grade does not have (a hand-edited or old link) shows the default.
@@ -115,6 +127,16 @@ export function BraceletSimTool() {
   const actionRef = useRef<HTMLButtonElement>(null);
   const choiceRef = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<"action" | "choice" | null>(null);
+  // The convert result opens in a modal dialog (codex #2081 P2): it lays nothing out on the page, so no step moves the
+  // controls. Opened and closed from the state, before focus moves (declared first, so it runs first).
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pendingOpen = !!run?.state.pending;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (pendingOpen && !dialog.open) dialog.showModal();
+    if (!pendingOpen && dialog.open) dialog.close();
+  }, [pendingOpen]);
   useEffect(() => {
     const target = focusNext.current === "choice" ? choiceRef.current : focusNext.current === "action" ? actionRef.current : null;
     focusNext.current = null;
@@ -147,7 +169,7 @@ export function BraceletSimTool() {
   };
 
   const rollFixed = () => {
-    const lines = randomFixed(grade, freshRng());
+    const lines = randomFixed(grade, browserRng);
     setFirst(keyOf(lines[0]));
     setSecond(lines[1] ? keyOf(lines[1]) : NONE);
   };
@@ -161,7 +183,7 @@ export function BraceletSimTool() {
 
   const doGrant = (event: MouseEvent) => {
     if (!single(event) || !settings || !fixed.length) return;
-    rng.current = freshRng();
+    rng.current = browserRng;
     const next = grant(start(grade, fixed, settings), rng.current, settings);
     focusNext.current = "action";
     setRun({ state: next, settings, setup });
@@ -176,12 +198,15 @@ export function BraceletSimTool() {
       `${convertsOf(next, run.settings.tries)}번째 변환 결과: ${next.pending!.map(lineText).join(", ")}. 새 효과로 바꿀지, 기존 효과를 유지할지 골라 주세요.`,
     );
   };
-  const doChoose = (event: MouseEvent, take: boolean) => {
-    if (!single(event) || !run) return;
+  const chooseNow = (take: boolean) => {
+    if (!run?.state.pending) return;
     const n = convertsOf(run.state, run.settings.tries);
     focusNext.current = "action";
     setRun({ ...run, state: choose(run.state, take) });
     setSaid(`${n}번째 변환: ${take ? "새 효과로 바꿨어요." : "기존 효과를 유지했어요."}`);
+  };
+  const doChoose = (event: MouseEvent, take: boolean) => {
+    if (single(event)) chooseNow(take);
   };
   const reset = () => {
     focusNext.current = "action";
@@ -291,7 +316,9 @@ export function BraceletSimTool() {
                   id={`${id}-settings-note`}
                   className={styles.settingsNote}
                   data-error={!settings || undefined}
-                  aria-live="polite"
+                  // Live for a typing error only: once a run starts, the step's own status line is the one announcement
+                  // (codex #2081 P3: two live regions read each step).
+                  aria-live={started ? "off" : "polite"}
                 >
                   {started
                     ? "돌리는 동안에는 바꿀 수 없어요. 처음부터 다시를 누르면 바꿀 수 있어요."
@@ -319,72 +346,42 @@ export function BraceletSimTool() {
                 </div>
               </dl>
 
-              {state?.pending && (
-                <h3 id={`${id}-current`} className={styles.listTitle}>
-                  지금 효과
-                </h3>
-              )}
-              <ul className={styles.lines} aria-label="팔찌 효과">
+              <ul className={styles.lines} aria-label="고정 효과">
                 {(state?.fixed ?? fixed).map((line, i) => (
                   <LineRow key={`f${i}`} line={line} tag="고정" />
                 ))}
-                {state?.granted.map((line, i) => (
-                  <LineRow
-                    key={`g${i}`}
-                    line={line}
-                    tag={state.locked.includes(i) ? "잠김" : "부여"}
-                    locked={state.locked.includes(i)}
-                    lockDisabled={!!state.pending || outOfTries}
-                    onLock={() => setRun({ ...run!, state: toggleLock(state, i) })}
-                  />
-                ))}
               </ul>
-              {!state && <p className={styles.empty}>효과 부여를 누르면 부여된 효과가 여기에 나와요.</p>}
-
-              {state?.pending && (
-                <div className={styles.pending} aria-labelledby={`${id}-pending`} role="group">
-                  <h3 id={`${id}-pending`} className={styles.listTitle}>
-                    변환 결과
-                  </h3>
-                  <ul className={styles.lines}>
-                    {state.pending.map((line, i) => {
-                      const kept = state.locked.includes(i);
-                      // A redraw can give the same effect and band again: it says so, so the two lists need no line-by-line reading.
-                      const same = !kept && sameLine(line, state.granted[i]);
-                      return (
+              {/* Zero shift across a run (codex #2081 P2): the granted rows' room is held from the first paint at the
+                  tallest state, three rows of the widest effect text of this grade (a hidden copy in the same grid cell).
+                  The rows drawn never need more, so grant, lock, convert and choose move nothing on the page. */}
+              <div className={styles.slots}>
+                <div className={styles.slotsReal}>
+                  {state ? (
+                    <ul className={styles.lines} aria-label="부여 효과">
+                      {state.granted.map((line, i) => (
                         <LineRow
-                          key={`p${i}`}
+                          key={`g${i}`}
                           line={line}
-                          tag={kept ? "잠김" : same ? "그대로" : "새 효과"}
-                          changed={!kept && !same}
+                          tag={state.locked.includes(i) ? "잠김" : "부여"}
+                          locked={state.locked.includes(i)}
+                          lockDisabled={!!state.pending || outOfTries}
+                          onLock={() => setRun({ ...run!, state: toggleLock(state, i) })}
                         />
-                      );
-                    })}
-                  </ul>
-                  {/* Two equal choices: neither is pushed as the default. */}
-                  <div className={styles.actions}>
-                    <button
-                      ref={choiceRef}
-                      type="button"
-                      className={`${quote.outlinePill} ${styles.secondary}`}
-                      onClick={(event) => doChoose(event, true)}
-                    >
-                      새 효과로 바꾸기
-                    </button>
-                    <button
-                      type="button"
-                      className={`${quote.outlinePill} ${styles.secondary}`}
-                      onClick={(event) => doChoose(event, false)}
-                    >
-                      기존 효과 유지
-                    </button>
-                  </div>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className={styles.empty}>효과 부여를 누르면 부여된 효과가 여기에 나와요.</p>
+                  )}
                 </div>
-              )}
+                <ul className={`${styles.lines} ${styles.sizer}`} aria-hidden="true" inert>
+                  {Array.from({ length: MAX_GRANTED }, (_, i) => (
+                    <LineRow key={i} line={{ kind: "special", group: "", name: tallest, range: null }} tag="부여" onLock={() => {}} />
+                  ))}
+                </ul>
+              </div>
 
-              {!state?.pending && (
-                <div className={styles.actions}>
-                  {!state ? (
+              <div className={styles.actions}>
+                {!state ? (
                     <button
                       ref={actionRef}
                       type="button"
@@ -415,8 +412,7 @@ export function BraceletSimTool() {
                       </button>
                     </>
                   )}
-                </div>
-              )}
+              </div>
               <p className={styles.hint}>
                 {!state
                   ? settings
@@ -425,7 +421,8 @@ export function BraceletSimTool() {
                   : state.pending
                     ? `${outOfTries ? "마지막 변환이에요. " : ""}새 효과로 바꿀지, 기존 효과를 유지할지 골라 주세요.`
                     : outOfTries
-                      ? "시도와 재변환권을 모두 썼어요. 처음부터 다시 돌려 볼 수 있어요."
+                      ? // 유물 has no 재변환권 (계산 검증 11-30 P3): the end line names only what this grade had.
+                        `${state.grade === "ancient" ? "시도와 재변환권을" : "시도를"} 모두 썼어요. 처음부터 다시 돌려 볼 수 있어요.`
                       : allLocked
                         ? "모든 줄을 잠그면 변환할 줄이 없어요."
                         : nextByTicket
@@ -435,6 +432,63 @@ export function BraceletSimTool() {
               <p className="sr-only" role="status" aria-live="polite">
                 {said}
               </p>
+
+              {/* The convert result: a modal on top of the page (it takes no room in it). Esc keeps the old lines, the
+                  safe answer; the choice is otherwise the player's, two equal buttons. */}
+              <dialog
+                ref={dialogRef}
+                className={styles.dialog}
+                aria-labelledby={`${id}-pending`}
+                onCancel={(event) => {
+                  event.preventDefault();
+                  chooseNow(false);
+                }}
+              >
+                {state?.pending && (
+                  <>
+                    <h2 id={`${id}-pending`} className={styles.dialogTitle}>
+                      변환 결과
+                    </h2>
+                    <ul className={styles.lines} aria-label="변환 결과 효과">
+                      {state.pending.map((line, i) => {
+                        const kept = state.locked.includes(i);
+                        // A redraw can give the same effect and band again: it says so, so the two lists need no line-by-line reading.
+                        const same = !kept && sameLine(line, state.granted[i]);
+                        return (
+                          <LineRow key={`p${i}`} line={line} tag={kept ? "잠김" : same ? "그대로" : "새 효과"} changed={!kept && !same} />
+                        );
+                      })}
+                    </ul>
+                    <h3 className={styles.listTitle}>지금 효과</h3>
+                    <ul className={styles.lines} aria-label="지금 효과">
+                      {state.granted.map((line, i) => (
+                        <LineRow key={`n${i}`} line={line} tag={state.locked.includes(i) ? "잠김" : "부여"} />
+                      ))}
+                    </ul>
+                    <p className={styles.hint}>
+                      {outOfTries ? "마지막 변환이에요. " : ""}새 효과로 바꿀지, 기존 효과를 유지할지 골라 주세요.
+                    </p>
+                    {/* Two equal choices: neither is pushed as the default. */}
+                    <div className={styles.dialogActions}>
+                      <button
+                        ref={choiceRef}
+                        type="button"
+                        className={`${quote.outlinePill} ${styles.secondary}`}
+                        onClick={(event) => doChoose(event, true)}
+                      >
+                        새 효과로 바꾸기
+                      </button>
+                      <button
+                        type="button"
+                        className={`${quote.outlinePill} ${styles.secondary}`}
+                        onClick={(event) => doChoose(event, false)}
+                      >
+                        기존 효과 유지
+                      </button>
+                    </div>
+                  </>
+                )}
+              </dialog>
             </section>
 
             <section className={quote.card} aria-labelledby={`${id}-rules`}>
