@@ -63,7 +63,7 @@ const widest = (texts: readonly string[]) =>
     return w(t) > w(best) ? t : best;
   }, "");
 
-function LineRow({ line, tag, locked, changed, onLock, lockDisabled }: {
+function LineRow({ line, tag, locked, changed, onLock, lockDisabled, reserve }: {
   line: Line;
   /** 고정 · 부여 · 잠김 · 새 효과 · 그대로: the state in words, never in colour alone. */
   tag: string;
@@ -71,12 +71,26 @@ function LineRow({ line, tag, locked, changed, onLock, lockDisabled }: {
   changed?: boolean;
   onLock?: () => void;
   lockDisabled?: boolean;
+  /** Hold this text's room in the effect cell (a hidden copy in the same cell): a row whose effect changes keeps its
+   * height, so the rows under it never move (codex #2081 P2, rows reflowed after a convert at 320). */
+  reserve?: string;
 }) {
   return (
     <li className={styles.line} data-kind={line.kind} data-locked={locked || undefined} data-changed={changed || undefined}>
       <span className={styles.tag}>{tag}</span>
       <span className={styles.kind}>{KIND_LABEL[line.kind]}</span>
-      <span className={styles.effect}>{lineText(line)}</span>
+      {reserve ? (
+        <span className={`${styles.effect} ${styles.held}`}>
+          <span data-effect="">{lineText(line)}</span>
+          <span className={styles.heldCopy} aria-hidden="true">
+            {reserve}
+          </span>
+        </span>
+      ) : (
+        <span className={styles.effect} data-effect="">
+          {lineText(line)}
+        </span>
+      )}
       {onLock && (
         <button
           type="button"
@@ -364,6 +378,7 @@ export function BraceletSimTool() {
                           line={line}
                           tag={state.locked.includes(i) ? "잠김" : "부여"}
                           locked={state.locked.includes(i)}
+                          reserve={tallest}
                           lockDisabled={!!state.pending || outOfTries}
                           onLock={() => setRun({ ...run!, state: toggleLock(state, i) })}
                         />
@@ -375,7 +390,13 @@ export function BraceletSimTool() {
                 </div>
                 <ul className={`${styles.lines} ${styles.sizer}`} aria-hidden="true" inert>
                   {Array.from({ length: MAX_GRANTED }, (_, i) => (
-                    <LineRow key={i} line={{ kind: "special", group: "", name: tallest, range: null }} tag="부여" onLock={() => {}} />
+                    <LineRow
+                      key={i}
+                      line={{ kind: "special", group: "", name: tallest, range: null }}
+                      tag="부여"
+                      reserve={tallest}
+                      onLock={() => {}}
+                    />
                   ))}
                 </ul>
               </div>
