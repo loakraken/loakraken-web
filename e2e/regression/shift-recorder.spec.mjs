@@ -51,8 +51,8 @@ test("흔들림 기록: 움직인 글자는 요소 안 위치 · 글꼴 준비 �
   // A small text box scores ~0.0001, which rounds to 0 in `all`: wait for the text entry itself.
   await expect.poll(async () => (await shiftsSince(page, mark)).moved, { message: "글자 흔들림이 기록되지 않음", timeout: 5000 }).toContain("p>#text");
   const { moved } = await shiftsSince(page, mark);
-  // The box did not move: not a source, under the 5-source cap, so its top now is its top then.
-  expect(moved).toMatch(/p>#text \S+ \S+→\S+ \S+ \[글자 위치 요소 위 \+2\.0→\+14\.0, 글꼴 \S+ \d+ 13px 준비 (true|false)\]/);
+  // The box did not move: not a source, under the 5-source cap, so its top now is its top then, tagged as inferred.
+  expect(moved).toMatch(/p>#text \S+ \S+→\S+ \S+ \[글자 위치 요소 위 \+2\.0→\+14\.0 \(요소는 출처에 없어 안 움직인 것으로 봄\), 글꼴 \S+ \d+ 13px 준비 (true|false)\]/);
   // A face's weight can be a range ("kraken 400 700 도착 239ms").
   expect(moved).toMatch(/글꼴 도착 (-|[^;)]+ (도착|실패) \d+ms)/);
 });

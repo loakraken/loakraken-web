@@ -51,6 +51,8 @@ export async function watchShifts(page) {
             const own = sources.find((s) => s.node === el && s.previousRect && s.currentRect);
             const num = (n) => (n == null ? "?" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
             let before = null;
+            // Case (2) is inferred, not measured: the line says so, so a reader can tell the two apart (PM-프론트 #2063).
+            let inferred = "";
             let now;
             if (own && source.previousRect && source.currentRect) {
               before = source.previousRect.y - own.previousRect.y;
@@ -62,13 +64,16 @@ export async function watchShifts(page) {
               now = range.getBoundingClientRect().y - top;
               // Not a source: Chrome reports a moved element itself (painted or not; its text then is not), so under
               // the 5-source cap it did not move and its top now is its top then. At the cap it may have been cut: '?'.
-              if (sources.length < 5 && source.previousRect) before = source.previousRect.y - top;
+              if (sources.length < 5 && source.previousRect) {
+                before = source.previousRect.y - top;
+                inferred = " (요소는 출처에 없어 안 움직인 것으로 봄)";
+              }
             }
             const cs = getComputedStyle(el);
             const family = cs.fontFamily.split(",")[0].trim().replace(/["']/g, "");
             const sample = (node.nodeValue ?? "").trim().slice(0, 8) || "가";
             const ready = document.fonts?.check(`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, sample);
-            return ` [글자 위치 요소 위 ${num(before)}→${num(now)}, 글꼴 ${family} ${cs.fontWeight} ${cs.fontSize} 준비 ${ready}]`;
+            return ` [글자 위치 요소 위 ${num(before)}→${num(now)}${inferred}, 글꼴 ${family} ${cs.fontWeight} ${cs.fontSize} 준비 ${ready}]`;
           } catch (error) {
             return ` [글자 읽기 실패: ${String(error?.message ?? error).slice(0, 40)}]`;
           }
