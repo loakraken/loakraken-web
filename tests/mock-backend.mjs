@@ -225,7 +225,9 @@ function withGemSwap(data) {
   withArkSimulator(data);
   const gem = (index, kind, type, options, point = 5, willpowerEfficiency = 4) => ({
     index, icon: "grid-gem.png", active: true, grade: "유물", name: `${kind}의 젬 : ${type}`, gemType: kind,
-    gemPoint: point, corePoint: point, requiredWillpower: 4, baseWillpower: 8, willpowerEfficiency,
+    // As real gems: gemPoint is the gem's own 젬 포인트 (11~20), corePoint what it adds to its core (1~5, the swap's
+    // point). Never the same value, or a screen reading the wrong one passes (QA v0.3.17 P2-1).
+    gemPoint: 12 + point, corePoint: point, requiredWillpower: 4, baseWillpower: 8, willpowerEfficiency,
     options: options.map(([name, level]) => ({ name, level, effect: `${name} +0.10%`, percent: 0.1 })),
   });
   const core = (index, name, gems) => ({
@@ -3868,7 +3870,7 @@ createServer(async (req, res) => {
         conditions: index < 3 ? ["질서 포인트 합 10 이상"] : [],
         gems: [0, 1, 2, 3].map((g) => ({
           index: g, icon: icon(kind === "질서" ? "use/use_13_202.png" : "use/use_13_205.png"), active: g < 3, grade: g === 0 ? "고대" : "유물",
-          name: `${kind}의 젬 : ${["안정", "견고", "불변", "침식"][g]}`, gemType: kind, gemPoint: 5 - (g % 2), corePoint: 5 - (g % 2),
+          name: `${kind}의 젬 : ${["안정", "견고", "불변", "침식"][g]}`, gemType: kind, gemPoint: 17 - 3 * (g % 2), corePoint: 5 - (g % 2),
           requiredWillpower: 4 + (g % 2), baseWillpower: 8, willpowerEfficiency: 4,
           options: [{ name: "공격력", level: 3 + g, effect: `공격력 +0.0${3 + g}%`, percent: (3 + g) / 100 }, { name: "보스 피해", level: 2, effect: "보스 피해 +0.08%", percent: 0.08 }],
         })),

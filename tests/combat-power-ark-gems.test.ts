@@ -24,7 +24,8 @@ const gem = (index: number, type: string, options: [string, number][], extra: Re
   index,
   active: true,
   name: `${type === "안정" || type === "견고" || type === "불변" ? "질서" : "혼돈"}의 젬 : ${type}`,
-  gemPoint: 5,
+  // Real gems: the gem's own 젬 포인트 (11~20) is never the point it adds to its core (1~5).
+  gemPoint: 17,
   corePoint: 5,
   requiredWillpower: 4,
   willpowerEfficiency: 4,
@@ -47,6 +48,19 @@ test("currentGems: type from the name, 의지력 효율 from the tooltip or base
       ["4:0", "혼돈", "침식", 4],
     ],
   );
+});
+
+// QA v0.3.17 P2-1: real data (원본 g01: 젬 포인트 19, 질서 포인트 4, the api's '안정 4P') gave the select 19, so it
+// showed nothing and no edit went out. The swap's point is corePoint; gemPoint never stands in for it.
+test("currentGems: the point is the one the gem adds to its core (corePoint), never its own 젬 포인트", () => {
+  const real = [{ index: 0, name: "질서의 해 코어 : 살상연희", gems: [
+    gem(0, "안정", [["공격력", 1], ["아군 피해 강화", 5]], { gemPoint: 19, corePoint: 4 }),
+    gem(1, "안정", [["공격력", 2], ["추가 피해", 3]], { gemPoint: 14, corePoint: null }),
+    gem(2, "견고", [["보스 피해", 3], ["공격력", 2]], { gemPoint: 4, corePoint: 9 }),
+  ] }];
+  const gems = currentGems(real, isCoreOpen);
+  assert.deepEqual(gems.map((g) => [gemKey(g), g.edit.point]), [["0:0", 4]]);
+  assert.equal(gemEditError(gems[0].edit, "질서"), null);
 });
 
 const base: GemEdit = { gemType: "침식", willEfficiency: 4, point: 5, effects: [{ name: "추가 피해", level: 5 }, { name: "낙인력", level: 4 }] };
