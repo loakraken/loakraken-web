@@ -2,7 +2,7 @@
 // 열, 보상이 줄, 고른 단계 열은 바탕으로 표시. 320에서는 표만 그 상자 안에서 옆으로 넘기고(페이지는 옆으로 안 넘침), 단계를 바꿔도
 // 칸이 움직이지 않는다(굵게 하지 않음). 나락은 기본 보상 줄이 없다.
 import { test, expect, expectNoHorizontalOverflow, gotoReady, chooseOption } from "../support/fixtures.mjs";
-import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const drops = (page) => page.getByRole("table", { name: /단계별 고정 보상 수량/ });
 // A row of the box rewards (the first body); `group` 1 is the base items, where the same item name can be again.
@@ -24,6 +24,7 @@ const box = (locator) =>
 for (const width of [320, 1280])
   test(`${width}: 단계별 수량이 데이터 그대로, 고른 단계 열 표시, 단계를 바꿔도 칸이 움직이지 않는다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
     await gotoReady(page, "/tools/hell-reward?level=1750");
     await expect(page.getByRole("heading", { name: "지옥 1750 단계별 드랍 표" })).toBeVisible();
     await expect(drops(page).locator("thead").getByRole("columnheader")).toHaveText(["보상", ...Array.from({ length: 11 }, (_, s) => `${s}단계`)]);
@@ -37,14 +38,15 @@ for (const width of [320, 1280])
     await expect(rowOf(page, "천상 도전권").getByRole("cell").first()).toHaveText("–없음");
     await expect(drops(page).getByRole("columnheader", { name: "0단계", exact: true })).toHaveAttribute("aria-current", "true");
     const cells = await Promise.all([stone.getByRole("cell").nth(3), stone.getByRole("cell").last()].map(box));
-    await watchShifts(page);
+    const mark = await shiftMark(page);
     await chooseOption(page, page.getByRole("combobox", { name: "클리어 단계" }), "10단계");
     await expect(drops(page).getByRole("columnheader", { name: "10단계", exact: true })).toHaveAttribute("aria-current", "true");
     await expect(drops(page).getByRole("columnheader", { name: "0단계", exact: true })).not.toHaveAttribute("aria-current", "true");
     expect(await Promise.all([stone.getByRole("cell").nth(3), stone.getByRole("cell").last()].map(box)), "칸 자리 그대로").toEqual(cells);
+    // The result above grows with the stage on the user's own choice (input); nothing moves without input (CLS).
     await page.waitForTimeout(500);
-    const { all, moved } = await shiftsSince(page);
-    expect(all, `흔들림 (${moved})`).toBe(0);
+    const { quiet, moved } = await shiftsSince(page, mark);
+    expect(quiet, `입력 없이 움직임 (${moved})`).toBe(0);
     if (width === 320) {
       // The table scrolls in its own box, the page does not.
       const scroll = page.getByRole("region", { name: "지옥 1750 단계별 드랍 표" });

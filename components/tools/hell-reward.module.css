@@ -408,8 +408,7 @@
   font-size: 11px;
   line-height: 16px;
 }
-/* The chosen stage: a background only (bold digits are wider, so the columns would be measured again and the cells
-   beside it would move when the stage changes). */
+/* The chosen stage: a background only, so changing the stage changes no glyph widths in the table. */
 .dropTable [data-current] {
   background: var(--muted);
 }
