@@ -3938,6 +3938,18 @@ createServer(async (req, res) => {
         { series: "혼돈", percent: 1.97, optionsPercent: 1.39, pointsPercent: 0.56, options: [] },
       ],
     };
+    // As the api answers a supporter (real output for the 11-29 raws, row 6): its percent is on the supporter score,
+    // the damage options count 0 % and the support options carry it.
+    if (realSupport)
+      d.arkGridEfficiency.real = {
+        ...d.arkGridEfficiency.real, percent: 2.78, optionsPercent: 2.37, pointsPercent: 0.39,
+        options: [
+          { name: "추가 피해", level: 12, inGamePercent: 0.5, percent: 0 },
+          { name: "낙인력", level: 30, inGamePercent: 1.1, percent: 0.7 },
+          { name: "아군 피해 강화", level: 18, inGamePercent: 0.6, percent: 0.38 },
+          { name: "아군 공격 강화", level: 40, inGamePercent: 1.9, percent: 1.27 },
+        ],
+      };
     // 대세 빌드 비교 (M26): a 블레이드 against the mock class builds above —
     // the most chosen engraving set, enlightenment 98 (second), 특화 on top,
     // no 치명 on the bracelet, damage gems without the most chosen level.

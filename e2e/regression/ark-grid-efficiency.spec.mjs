@@ -48,6 +48,26 @@ test("딜러: 합계·젬 옵션·코어 포인트, 질서·혼돈, 줄별 보�
   await expect(page.getByText("+0.99%")).toHaveCount(0);
 });
 
+// A supporter's percent is on their supporter score: the percents stay, with no 보스 피해 환산 Lv anywhere (계산 검증
+// 11-30 18:43; until now the head showed one).
+test("서포터: 효율 %는 그대로, 보스 피해 환산 Lv은 어디에도 없고 '서포터 점수 기준' @regression", async ({ page }) => {
+  await gotoReady(page, characterPath("상세서포터"));
+  await expect(head(page)).toContainText("+2.78%");
+  await expect(head(page)).toContainText("서포터 점수 기준");
+  await expect(head(page)).not.toContainText("보스 피해 환산");
+  await head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 보기" }).click();
+  const close = head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 접기" });
+  const list = page.locator(`[id="${await close.getAttribute("aria-controls")}"]`);
+  await expect(list.locator("li")).toHaveCount(5);
+  await expect(list.locator("li").nth(0)).toContainText("추가 피해 Lv.12");
+  await expect(list.locator("li").nth(0)).toContainText("이 캐릭터의 효율에는 들어가지 않아요");
+  await expect(list.locator("li").nth(3)).toContainText("+1.27%");
+  await expect(list.locator("li").nth(4)).toContainText("코어 포인트");
+  await expect(list.locator("li").nth(4)).toContainText("+0.39%");
+  await expect(list).not.toContainText("환산 Lv");
+  await expect(list).toContainText("줄마다 그 옵션 하나만의 효율이에요.");
+});
+
 // 320: each line's value stays one piece beside its name, and nothing runs off the page.
 test("320: 줄별 보기의 효율 · 환산 Lv이 한 덩어리, 가로 넘침 없음 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
