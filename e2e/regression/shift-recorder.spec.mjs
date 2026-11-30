@@ -26,3 +26,29 @@ test("흔들림 기록: 페이지 상태를 읽다 오류가 나도 흔들림은
   await expect.poll(async () => (await shiftsSince(page)).all, { message: "일부러 만든 흔들림이 기록되지 않음", timeout: 5000 }).toBeGreaterThan(0);
   expect((await shiftsSince(page)).moved).toContain("상태 읽기 실패: 글꼴 목록 읽기 실패(검사용)");
 });
+
+// A text whose glyphs move inside an element that stays put (hell-reward tablet 11-30: a name's glyph 2px higher before
+// waking): the record says where the glyphs sat against the element before → now, which face was asked for and
+// whether it is ready, and when faces landed, so a rare CI hit names drawing (font) apart from layout.
+test("흔들림 기록: 움직인 글자는 요소 안 위치 · 글꼴 준비 · 글꼴 도착 시각을 남긴다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await watchShifts(page);
+  await gotoReady(page, "/market/quote");
+  // A fixed box of its own, so only its text moves (the box's top stays; nothing else is pushed).
+  await page.evaluate(() => {
+    const box = document.createElement("p");
+    box.id = "glyph-probe";
+    box.textContent = "글자 위치 확인";
+    Object.assign(box.style, { position: "fixed", top: "200px", left: "40px", margin: "0", fontSize: "13px", lineHeight: "19px" });
+    document.body.append(box);
+  });
+  await page.waitForTimeout(300);
+  const mark = await page.evaluate(() => performance.now());
+  await page.evaluate(() => {
+    document.getElementById("glyph-probe").style.paddingTop = "12px";
+  });
+  await expect.poll(async () => (await shiftsSince(page, mark)).all, { message: "글자 흔들림이 기록되지 않음", timeout: 5000 }).toBeGreaterThan(0);
+  const { moved } = await shiftsSince(page, mark);
+  expect(moved).toMatch(/p>#text \S+ \S+→\S+ \S+ \[글자 위치 요소 위 \+\d+\.\d→\+1\d\.\d, 글꼴 \d+ 13px 준비 (true|false)\]/);
+  expect(moved).toMatch(/글꼴 도착 (\S+ \S+ (도착|실패) \d+ms(; )?)+|글꼴 도착 -/);
+});
