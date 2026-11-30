@@ -55,6 +55,13 @@ test("서포터: 효율 %는 그대로, 보스 피해 환산 Lv은 어디에도 
   await expect(head(page)).toContainText("+2.78%");
   await expect(head(page)).toContainText("서포터 점수 기준");
   await expect(head(page)).not.toContainText("보스 피해 환산");
+  // The term says what a supporter's percent is: the supporter score, not damage (codex P2 on #2069).
+  const SUPPORT_MEANING = "아크 그리드 젬(옵션·코어 포인트)이 서포터 점수를 몇 % 올려 주는지예요.";
+  const term = page.getByRole("button", { name: /^아크 그리드 효율/ });
+  await expect(term).toHaveAccessibleName(`아크 그리드 효율: ${SUPPORT_MEANING}`);
+  await term.focus();
+  await expect(page.locator("[data-slot=tooltip-content]")).toHaveText(SUPPORT_MEANING);
+  await term.blur();
   await head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 보기" }).click();
   const close = head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 접기" });
   const list = page.locator(`[id="${await close.getAttribute("aria-controls")}"]`);
