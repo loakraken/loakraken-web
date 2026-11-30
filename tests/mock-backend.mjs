@@ -2183,6 +2183,15 @@ createServer(async (req, res) => {
         ["지옥넷", "소서리스", 1650],
         ["지옥다섯", "도화가", 1600],
       ].map(([characterName, className, itemLevel]) => ({ characterName, serverName: "아만", className, characterLevel: 70, itemLevel }));
+    // Row 13: a roster on two servers (the siblings answer sends each character's server): the asked character's
+    // server first though the other server has the highest item level.
+    else if (who === "지옥두서버")
+      base.data.siblings = [
+        ["지옥두서버", "아만", "블래스터", 1712.5],
+        ["아만둘", "아만", "바드", 1650],
+        ["루페온하나", "루페온", "버서커", 1760.83],
+        ["루페온둘", "루페온", "소서리스", 1745],
+      ].map(([characterName, serverName, className, itemLevel]) => ({ characterName, serverName, className, characterLevel: 70, itemLevel }));
     // #1976 P3: one member breaks the name rule (a space); the rest are real-shaped names (12 Hangul, digits, mixed
     // case) and stay. '지옥모두나쁨': every member breaks a rule.
     else if (who === "지옥섞임")
