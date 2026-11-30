@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BOSS_LEVELS_PER_PERCENT, arkGridRealView, bossLevel, braceletRealView } from "../lib/character/efficiency-real";
+import { BOSS_LEVELS_PER_PERCENT, CHARACTER_UNREADABLE_TEXT, arkGridRealView, bossLevel, braceletRealView } from "../lib/character/efficiency-real";
 
 const arkOk = {
   status: "OK" as const,
@@ -57,7 +57,17 @@ test("아크 그리드 실 효율: no grid is 0% (P3), a grid not worked out is 
 // QA v0.3.17 P2-2 on the card: the api could not read the gems' effects (CHARACTER_DATA_UNREADABLE, 백엔드 11-30):
 // '읽지 못한 젬 정보가 있어 계산하지 않았어요', never '준비 중'; no grid stays 0%; UNAVAILABLE (no cores, no weapon or
 // ark passive, a failed computation) stays '준비 중'.
-test("아크 그리드 실 효율: 읽지 못한 젬 정보는 unreadable, 그리드 없음은 그대로, UNAVAILABLE은 준비 중", () => {
+// api #1183: the bracelet's real efficiency carries the same code when another part could not be read; its own
+// options the formula cannot use stay status UNAVAILABLE ('읽지 못한 팔찌 옵션…').
+test("팔찌 실 효율: CHARACTER_DATA_UNREADABLE은 unreadable, UNAVAILABLE 상태는 그대로 unavailable", () => {
+  const unread = { status: "UNSUPPORTED" as const, reasonCode: "CHARACTER_DATA_UNREADABLE", reason: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았습니다.", role: "DEALER" as const, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" };
+  assert.deepEqual(braceletRealView(unread), { state: "unreadable" });
+  assert.deepEqual(braceletRealView({ ...unread, status: "UNAVAILABLE" as never, reasonCode: "UNAVAILABLE" }), { state: "unavailable" });
+  assert.deepEqual(braceletRealView({ ...unread, reasonCode: "INPUT_PENDING" }), { state: "pending" });
+  assert.equal(CHARACTER_UNREADABLE_TEXT, "캐릭터 정보를 읽지 못해 계산하지 않았어요");
+});
+
+test("아크 그리드 실 효율: 읽지 못한 캐릭터 정보는 unreadable, 그리드 없음은 그대로, UNAVAILABLE은 준비 중", () => {
   assert.deepEqual(arkGridRealView(arkUnsupported("CHARACTER_DATA_UNREADABLE"), true), { state: "unreadable" });
   assert.deepEqual(arkGridRealView(arkUnsupported("CHARACTER_DATA_UNREADABLE"), false), { state: "none" });
   assert.deepEqual(arkGridRealView(arkUnsupported("UNAVAILABLE"), true), { state: "pending" });

@@ -4050,7 +4050,10 @@ createServer(async (req, res) => {
     else envelope.data.arkGridEfficiency = efficiency(unsupportedReal("INPUT_PENDING"));
     envelope.data.braceletEfficiency = {
       percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
-      real: { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
+      real: name === ARK_UNREAD
+        // api #1183: the code can name another part than the cell's own (its reason is a log line).
+        ? { status: "UNSUPPORTED", reasonCode: "CHARACTER_DATA_UNREADABLE", reason: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았습니다.", role: "DEALER", percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" }
+        : { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
     };
   }
   // 2부 guard on 상세's gear: the bracelet and the grid are there, their real efficiency held.
