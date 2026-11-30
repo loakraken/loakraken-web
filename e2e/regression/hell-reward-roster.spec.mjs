@@ -111,6 +111,11 @@ for (const width of [320, 1280])
     await expect(list.getByRole("list", { name: "루페온" }).getByRole("button")).toHaveCount(2);
     // The asked character's server first, though 루페온 has the highest item level.
     await expect(servers.first()).toHaveAccessibleName("아만");
+    // #2073 P3: both lists say role=list (Safari drops it with list-style none); the server's name is read once, as the
+    // list's name, not again as a paragraph before it.
+    await expect(list).toHaveAttribute("role", "list");
+    await expect(servers.first()).toHaveAttribute("role", "list");
+    await expect(list.locator("li > p", { hasText: "아만" })).toHaveAttribute("aria-hidden", "true");
     await expect(cards(page)).toHaveCount(4);
     // A card still sets its key level.
     await card(page, "루페온하나").click();

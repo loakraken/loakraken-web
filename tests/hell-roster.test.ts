@@ -78,6 +78,15 @@ test("hell roster: cards by server, the asked character's server first, then by 
   assert.equal(memberOf(noServer)?.serverName, null);
 });
 
+test("hell roster: the asked name in any case or with stray spaces still puts its own server first (#2073 P3)", () => {
+  const m = (characterName: string, serverName: string, itemLevel: number) => ({ characterName, className: "바드", itemLevel, serverName });
+  const members = [m("Top1", "루페온", 1760), m("MyBard", "아만", 1700)];
+  for (const name of ["MyBard", "mybard", " MYBARD ", "My Bard"])
+    assert.deepEqual(rosterServers({ name, members }).map((g) => g.server), ["아만", "루페온"], JSON.stringify(name));
+  // Another name: no own server, by highest item level.
+  assert.deepEqual(rosterServers({ name: "Other", members }).map((g) => g.server), ["루페온", "아만"]);
+});
+
 test("hell roster: a roster kept before servers reads back with no server, still one group", () => {
   const kept = cleanRoster({
     name: "지옥원정대",
