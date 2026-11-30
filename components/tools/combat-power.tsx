@@ -9,6 +9,7 @@ import {
   useId,
   useMemo,
   useReducer,
+  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
@@ -373,10 +374,12 @@ function GemRow({
   // every gem's editor re-rendered on each edit and mounted on load (24 gems at CPU 4×: type change max INP
   // 176 → 136ms, load long tasks 315 → 273ms).
   const [open, setOpen] = useState(false);
+  const summary = useRef<HTMLElement>(null);
   return (
     <li className={styles.gemRow}>
       <details className={styles.gemDetails} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary
+          ref={summary}
           className={`${styles.gemSummary} hit-44`}
           data-changed={changed || undefined}
           // The editor in the press's own event (#1967): the toggle event comes a task later, so the first open frame
@@ -438,11 +441,22 @@ function GemRow({
                 />
               </span>
             ))}
-            {changed && (
-              <button type="button" className={`${styles.gemReset} hit-44`} onClick={onReset}>
-                지금 젬으로 되돌리기
-              </button>
-            )}
+            {/* Its room is held while the editor is open: at 320 it wrapped onto a line of its own on the first edit and
+                pushed every gem below down 40px (12-01 walk). Unchanged, it is unseen and so out of the tab order and
+                the accessibility tree; pressed, it hides, so focus goes to the gem's own line, which now reads the worn
+                gem. */}
+            <button
+              type="button"
+              className={`${styles.gemReset} hit-44`}
+              data-idle={!changed || undefined}
+              disabled={!changed}
+              onClick={() => {
+                onReset();
+                summary.current?.focus();
+              }}
+            >
+              지금 젬으로 되돌리기
+            </button>
             {/* Always there, its text changing: a status region mounted with its text may go unread (#1928 P3). */}
             <p className={styles.gemError} role="status">
               {error ?? ""}
@@ -1508,7 +1522,13 @@ export function CombatPowerSimulator({
             setEdits={setEdits}
             gemRanking={
               <>
-                <ArkGemRanking name={name} fetchedAt={data.fetchedAt} swaps={gemSwaps} />
+                <ArkGemRanking
+                  name={name}
+                  fetchedAt={data.fetchedAt}
+                  swaps={gemSwaps}
+                  // Shown with the gem card (F-C2): one held row until the first swap fills it.
+                  sample={current.arkGems[0] && { key: gemKey(current.arkGems[0]), gem: current.arkGems[0], swap: current.arkGems[0].edit }}
+                />
                 {/* M49 phase 2 (GEM_RANKING, web #1969): the api's 젬 가공 순위, under the user's own swaps. */}
                 {rankingOn && current.arkGems.length > 0 && <GemProcessingRanking name={name} fetchedAt={data.fetchedAt} />}
               </>
