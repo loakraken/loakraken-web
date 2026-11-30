@@ -106,6 +106,19 @@ test("bracelet simulator: fail-closed, shown only when BRACELET_SIM is exactly o
   }
 });
 
+// 2부 (notice 13608, PM 총괄 12-01): live pages, so on unless the switch is exactly off, on every host.
+test("2부 page switches: REFINING_TOOL and ACCESSORY_BOARD are on unless exactly off, on every host", async () => {
+  const { isRefiningToolEnabled, isAccessoryBoardEnabled } = await import("../lib/tools/flags");
+  const hosts = [undefined, "https://staging.loakraken.gg", "https://loakraken.gg", "https://www.loakraken.gg/"];
+  for (const [name, isOn] of [["REFINING_TOOL", isRefiningToolEnabled], ["ACCESSORY_BOARD", isAccessoryBoardEnabled]] as const)
+    for (const SITE_URL of hosts) {
+      for (const value of [undefined, "", "on", "yes", "false", "0", "of"])
+        assert.equal(isOn({ SITE_URL, [name]: value }), true, `${name} ${SITE_URL} ${String(value)}`);
+      assert.equal(isOn({ SITE_URL, [name]: "off" }), false, `${name} ${SITE_URL} off`);
+      assert.equal(isOn({ SITE_URL, [name]: " OFF " }), false, "case and spaces as the other switches");
+    }
+});
+
 test("hell reward tool: hidden on production until opened, HELL_REWARD_TOOL overrides", () => {
   assert.equal(isHellRewardEnabled({}), true);
   assert.equal(isHellRewardEnabled({ SITE_URL: "https://loakraken.gg" }), false);

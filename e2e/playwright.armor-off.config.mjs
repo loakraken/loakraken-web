@@ -51,6 +51,9 @@ export default defineConfig({
       env: {
         LOAKRAKEN_API_ORIGIN: `http://127.0.0.1:${MOCK_PORT}`,
         ARMOR_CP_SIM: "off",
+        // 2부 page switches (on by default): their off screen is checked here too (armor-off/paused-pages.spec).
+        REFINING_TOOL: "off",
+        ACCESSORY_BOARD: "off",
         E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "1",
         PORT: String(WEB_PORT),
       },
