@@ -3,7 +3,8 @@
 // T4 팔찌 효과 시뮬레이터 (PM 총괄 11-30): the player enters the fixed lines of the bracelet they own, then grants and
 // converts with the official probability table (lib/tools/bracelet-sim.ts, checked by 계산 검증 11-30). Everything runs
 // in the browser: no request, no stored state. Our own readings (not published) are labelled as such under the result.
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { oneOfCodec, textCodec, useUrlState } from "@/lib/tools/url-state";
 import Link from "next/link";
 import { HubTabs } from "@/components/site/hub-tabs";
 import { SiteHeader } from "@/components/site/site-header";
@@ -52,50 +53,81 @@ function parseCount(text: string, min: number, max: number) {
 /** A fresh seed per run (never during render, so server and browser draw nothing). */
 const freshRng = (): Rng => seeded((Math.random() * 2 ** 32) >>> 0);
 
-function LineRow({ line, tag, locked, onLock, lockDisabled }: {
+function LineRow({ line, tag, locked, changed, onLock, lockDisabled }: {
   line: Line;
+  /** 고정 · 부여 · 잠김 · 새 효과 · 그대로: the state in words, never in colour alone. */
   tag: string;
   locked?: boolean;
+  changed?: boolean;
   onLock?: () => void;
   lockDisabled?: boolean;
 }) {
   return (
-    <li className={styles.line} data-kind={line.kind} data-locked={locked || undefined}>
+    <li className={styles.line} data-kind={line.kind} data-locked={locked || undefined} data-changed={changed || undefined}>
       <span className={styles.tag}>{tag}</span>
       <span className={styles.kind}>{KIND_LABEL[line.kind]}</span>
       <span className={styles.effect}>{lineText(line)}</span>
       {onLock && (
         <button
           type="button"
-          className={styles.lock}
+          className={`${quote.outlinePill} ${styles.lock}`}
+          // One name, and the visible word in it (WCAG 2.5.3); aria-pressed, the fill and the row's 잠김 tag say it is on.
           aria-pressed={!!locked}
-          aria-label={`${lineText(line)} ${locked ? "잠금 풀기" : "잠그기"}`}
+          aria-label={`${lineText(line)} 잠금`}
           disabled={lockDisabled}
           onClick={onLock}
         >
-          {locked ? "잠김" : "잠금"}
+          잠금
         </button>
       )}
     </li>
   );
 }
 
+const sameLine = (a: Line, b: Line) => a.name === b.name && a.range?.[0] === b.range?.[0] && a.range?.[1] === b.range?.[1];
+
+const DEFAULT_FIXED = "combat:치명";
+
 export function BraceletSimTool() {
   const id = useId();
-  const [grade, setGrade] = useState<Grade>("ancient");
+  // The bracelet and the settings live in the address (#889): back, reload and a shared link keep them. The run
+  // itself (random draws) does not.
+  const [grade, setGrade] = useUrlState("grade", "ancient" as Grade, oneOfCodec(["relic", "ancient"] as const));
   const choices = fixedChoices(grade);
-  const [fixedKeys, setFixedKeys] = useState<[string, string]>(["combat:치명", NONE]);
-  const [triesText, setTriesText] = useState(String(DEFAULT_SETTINGS.tries));
-  const [sillingText, setSillingText] = useState(String(DEFAULT_SETTINGS.silling));
-  const [state, setState] = useState<State | null>(null);
+  const byKey = new Map(choices.map((line) => [keyOf(line), line]));
+  const [first, setFirst] = useUrlState("f1", DEFAULT_FIXED, textCodec(160));
+  const [second, setSecond] = useUrlState("f2", NONE, textCodec(160));
+  // A key this grade does not have (a hand-edited or old link) shows the default.
+  const fixedKeys: [string, string] = [
+    byKey.has(first) ? first : DEFAULT_FIXED,
+    byKey.has(second) && byKey.get(second)!.group !== byKey.get(byKey.has(first) ? first : DEFAULT_FIXED)!.group ? second : NONE,
+  ];
+  const [triesText, setTriesText] = useUrlState("tries", String(DEFAULT_SETTINGS.tries), textCodec(2));
+  const [sillingText, setSillingText] = useUrlState("silling", String(DEFAULT_SETTINGS.silling), textCodec(10));
+  // A run keeps the settings it started with: the setup is closed while it runs, but back · forward can still change
+  // the address (click-path audit 11-30), and a run must never charge the new 실링 or show the other grade's tickets.
+  const [run, setRun] = useState<{ state: State; settings: Settings; setup: string } | null>(null);
+  const state = run?.state ?? null;
   const [said, setSaid] = useState("");
   const rng = useRef<Rng | null>(null);
+  // Each step swaps the buttons (부여 → 변환 → the choice → 변환): the pressed one is gone, so focus goes to the next
+  // step's button instead of falling back to the page (design review 11-30).
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const choiceRef = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<"action" | "choice" | null>(null);
+  useEffect(() => {
+    const target = focusNext.current === "choice" ? choiceRef.current : focusNext.current === "action" ? actionRef.current : null;
+    focusNext.current = null;
+    target?.focus();
+  }, [run]);
 
   const tries = parseCount(triesText, 1, 20);
   const silling = parseCount(sillingText, 0, 10_000_000);
   const settings: Settings | null = tries != null && silling != null ? { tries, silling } : null;
+  const setup = [grade, ...fixedKeys, triesText, sillingText].join("|");
+  // The address now names another bracelet (back · forward during a run): that run is over.
+  if (run && run.setup !== setup) setRun(null);
   const started = state != null;
-  const byKey = new Map(choices.map((line) => [keyOf(line), line]));
   const fixed = fixedKeys.filter((key) => key !== NONE).map((key) => byKey.get(key)!).filter(Boolean);
 
   const options = (other: string, optional: boolean) => [
@@ -110,34 +142,50 @@ export function BraceletSimTool() {
     setGrade(next);
     // A special effect of the other grade is not on this grade's list (its numbers differ): that row starts over.
     const nextKeys = new Set(fixedChoices(next).map(keyOf));
-    setFixedKeys(([a, b]) => [nextKeys.has(a) ? a : "combat:치명", nextKeys.has(b) ? b : NONE]);
+    setFirst(nextKeys.has(fixedKeys[0]) ? fixedKeys[0] : DEFAULT_FIXED);
+    setSecond(nextKeys.has(fixedKeys[1]) ? fixedKeys[1] : NONE);
   };
 
   const rollFixed = () => {
     const lines = randomFixed(grade, freshRng());
-    setFixedKeys([keyOf(lines[0]), lines[1] ? keyOf(lines[1]) : NONE]);
+    setFirst(keyOf(lines[0]));
+    setSecond(lines[1] ? keyOf(lines[1]) : NONE);
   };
 
-  const doGrant = () => {
-    if (!settings || !fixed.length) return;
+  // The next button takes the place of the one just pressed (부여 → 변환): the second click of a double-click
+  // (detail 2) must not spend a try. Keyboard presses have detail 0.
+  const single = (event: MouseEvent) => event.detail <= 1;
+  // Converts made so far (the 실링 ones after the grant, then the tickets): every announcement says which one, so
+  // the same choice twice in a row is still read out.
+  const convertsOf = (s: State, tries: number) => tries - 1 - s.triesLeft + s.ticketsSpent;
+
+  const doGrant = (event: MouseEvent) => {
+    if (!single(event) || !settings || !fixed.length) return;
     rng.current = freshRng();
     const next = grant(start(grade, fixed, settings), rng.current, settings);
-    setState(next);
+    focusNext.current = "action";
+    setRun({ state: next, settings, setup });
     setSaid(`효과 ${next.granted.length}줄을 부여했어요. ${next.granted.map(lineText).join(", ")}`);
   };
-  const doConvert = () => {
-    if (!state || !settings || !rng.current) return;
-    const next = convert(state, rng.current, settings);
-    setState(next);
-    setSaid(`변환했어요. 새 효과: ${next.pending!.map(lineText).join(", ")}. 새 효과로 바꿀지, 기존 효과를 유지할지 골라 주세요.`);
+  const doConvert = (event: MouseEvent) => {
+    if (!single(event) || !run || !rng.current) return;
+    const next = convert(run.state, rng.current, run.settings);
+    focusNext.current = "choice";
+    setRun({ ...run, state: next });
+    setSaid(
+      `${convertsOf(next, run.settings.tries)}번째 변환 결과: ${next.pending!.map(lineText).join(", ")}. 새 효과로 바꿀지, 기존 효과를 유지할지 골라 주세요.`,
+    );
   };
-  const doChoose = (take: boolean) => {
-    if (!state) return;
-    setState(choose(state, take));
-    setSaid(take ? "새 효과로 바꿨어요." : "기존 효과를 유지했어요.");
+  const doChoose = (event: MouseEvent, take: boolean) => {
+    if (!single(event) || !run) return;
+    const n = convertsOf(run.state, run.settings.tries);
+    focusNext.current = "action";
+    setRun({ ...run, state: choose(run.state, take) });
+    setSaid(`${n}번째 변환: ${take ? "새 효과로 바꿨어요." : "기존 효과를 유지했어요."}`);
   };
   const reset = () => {
-    setState(null);
+    focusNext.current = "action";
+    setRun(null);
     rng.current = null;
     setSaid("처음부터 다시 시작해요.");
   };
@@ -197,13 +245,11 @@ export function BraceletSimTool() {
                       disabled={started}
                       value={fixedKeys[i]}
                       items={options(fixedKeys[1 - i], i === 1)}
-                      onValueChange={(value) =>
-                        setFixedKeys((keys) => (i === 0 ? [value, keys[1]] : [keys[0], value]))
-                      }
+                      onValueChange={(value) => (i === 0 ? setFirst(value) : setSecond(value))}
                     />
                   </div>
                 ))}
-                <button type="button" className={styles.secondary} onClick={rollFixed} disabled={started}>
+                <button type="button" className={`${quote.outlinePill} ${styles.secondary}`} onClick={rollFixed} disabled={started}>
                   고정 효과 무작위로 정하기
                 </button>
                 <div className={styles.pair}>
@@ -213,6 +259,7 @@ export function BraceletSimTool() {
                     </label>
                     <input
                       id={`${id}-tries`}
+                      name="tries"
                       value={triesText}
                       onChange={(event) => setTriesText(event.target.value)}
                       inputMode="numeric"
@@ -228,6 +275,7 @@ export function BraceletSimTool() {
                     </label>
                     <input
                       id={`${id}-silling`}
+                      name="silling"
                       value={sillingText}
                       onChange={(event) => setSillingText(event.target.value)}
                       inputMode="numeric"
@@ -239,10 +287,17 @@ export function BraceletSimTool() {
                   </div>
                 </div>
                 {/* Always one line: an error never pushes the cards below. */}
-                <p id={`${id}-settings-note`} className={styles.settingsNote} data-error={!settings || undefined}>
-                  {settings
-                    ? "기본값은 공식 예시 화면 값(4회, 60,000 실링)이에요. 공개된 값이 아니라 바꿀 수 있어요."
-                    : "시도 횟수는 1~20, 실링은 0 이상의 정수로 넣어 주세요."}
+                <p
+                  id={`${id}-settings-note`}
+                  className={styles.settingsNote}
+                  data-error={!settings || undefined}
+                  aria-live="polite"
+                >
+                  {started
+                    ? "돌리는 동안에는 바꿀 수 없어요. 처음부터 다시를 누르면 바꿀 수 있어요."
+                    : settings
+                      ? "기본값은 공식 예시 화면 값(4회, 60,000 실링)이에요. 공개되지 않은 값이라 직접 바꿀 수 있어요."
+                      : "시도 횟수는 1~20, 실링은 0 이상의 정수로 넣어 주세요."}
                 </p>
               </fieldset>
             </section>
@@ -256,7 +311,7 @@ export function BraceletSimTool() {
                 </div>
                 <div>
                   <dt>재변환권</dt>
-                  <dd>{grade === "ancient" ? `${state ? state.ticketsLeft : TICKETS.ancient}장` : "고대만"}</dd>
+                  <dd>{(state?.grade ?? grade) === "ancient" ? `${state ? state.ticketsLeft : TICKETS.ancient}장` : "없음"}</dd>
                 </div>
                 <div>
                   <dt>쓴 실링</dt>
@@ -264,6 +319,11 @@ export function BraceletSimTool() {
                 </div>
               </dl>
 
+              {state?.pending && (
+                <h3 id={`${id}-current`} className={styles.listTitle}>
+                  지금 효과
+                </h3>
+              )}
               <ul className={styles.lines} aria-label="팔찌 효과">
                 {(state?.fixed ?? fixed).map((line, i) => (
                   <LineRow key={`f${i}`} line={line} tag="고정" />
@@ -272,10 +332,10 @@ export function BraceletSimTool() {
                   <LineRow
                     key={`g${i}`}
                     line={line}
-                    tag="부여"
+                    tag={state.locked.includes(i) ? "잠김" : "부여"}
                     locked={state.locked.includes(i)}
                     lockDisabled={!!state.pending || outOfTries}
-                    onLock={() => setState(toggleLock(state, i))}
+                    onLock={() => setRun({ ...run!, state: toggleLock(state, i) })}
                   />
                 ))}
               </ul>
@@ -283,17 +343,39 @@ export function BraceletSimTool() {
 
               {state?.pending && (
                 <div className={styles.pending} aria-labelledby={`${id}-pending`} role="group">
-                  <h3 id={`${id}-pending`}>변환 결과</h3>
+                  <h3 id={`${id}-pending`} className={styles.listTitle}>
+                    변환 결과
+                  </h3>
                   <ul className={styles.lines}>
-                    {state.pending.map((line, i) => (
-                      <LineRow key={`p${i}`} line={line} tag={state.locked.includes(i) ? "잠김" : "새 효과"} />
-                    ))}
+                    {state.pending.map((line, i) => {
+                      const kept = state.locked.includes(i);
+                      // A redraw can give the same effect and band again: it says so, so the two lists need no line-by-line reading.
+                      const same = !kept && sameLine(line, state.granted[i]);
+                      return (
+                        <LineRow
+                          key={`p${i}`}
+                          line={line}
+                          tag={kept ? "잠김" : same ? "그대로" : "새 효과"}
+                          changed={!kept && !same}
+                        />
+                      );
+                    })}
                   </ul>
+                  {/* Two equal choices: neither is pushed as the default. */}
                   <div className={styles.actions}>
-                    <button type="button" className={styles.primary} onClick={() => doChoose(true)}>
+                    <button
+                      ref={choiceRef}
+                      type="button"
+                      className={`${quote.outlinePill} ${styles.secondary}`}
+                      onClick={(event) => doChoose(event, true)}
+                    >
                       새 효과로 바꾸기
                     </button>
-                    <button type="button" className={styles.secondary} onClick={() => doChoose(false)}>
+                    <button
+                      type="button"
+                      className={`${quote.outlinePill} ${styles.secondary}`}
+                      onClick={(event) => doChoose(event, false)}
+                    >
                       기존 효과 유지
                     </button>
                   </div>
@@ -303,31 +385,52 @@ export function BraceletSimTool() {
               {!state?.pending && (
                 <div className={styles.actions}>
                   {!state ? (
-                    <button type="button" className={styles.primary} onClick={doGrant} disabled={!settings || !fixed.length}>
+                    <button
+                      ref={actionRef}
+                      type="button"
+                      className={`${quote.primaryPill} ${styles.primary}`}
+                      onClick={doGrant}
+                      disabled={!settings || !fixed.length}
+                    >
                       효과 부여
                     </button>
+                  ) : outOfTries ? (
+                    // Nothing left to convert: the one thing to do next is the main button.
+                    <button ref={actionRef} type="button" className={`${quote.primaryPill} ${styles.primary}`} onClick={reset}>
+                      처음부터 다시
+                    </button>
                   ) : (
-                    <button type="button" className={styles.primary} onClick={doConvert} disabled={outOfTries || allLocked}>
-                      {nextByTicket ? "재변환권으로 변환" : "변환"}
-                    </button>
-                  )}
-                  {state && (
-                    <button type="button" className={styles.secondary} onClick={reset}>
-                      처음부터
-                    </button>
+                    <>
+                      <button
+                        ref={actionRef}
+                        type="button"
+                        className={`${quote.primaryPill} ${styles.primary}`}
+                        onClick={doConvert}
+                        disabled={allLocked}
+                      >
+                        {nextByTicket ? "재변환권으로 변환" : "변환"}
+                      </button>
+                      <button type="button" className={`${quote.outlinePill} ${styles.secondary}`} onClick={reset}>
+                        처음부터 다시
+                      </button>
+                    </>
                   )}
                 </div>
               )}
               <p className={styles.hint}>
                 {!state
-                  ? "처음 부여도 시도 1회와 실링을 써요."
-                  : outOfTries
-                    ? "시도와 재변환권을 모두 썼어요. 처음부터 다시 돌려 볼 수 있어요."
-                    : allLocked
-                      ? "모든 줄을 잠그면 변환할 줄이 없어요."
-                      : nextByTicket
-                        ? "시도를 다 써서 다음 변환은 재변환권을 써요(실링 없음)."
-                        : "잠근 줄은 변환해도 그대로예요. 잠금은 비용이 없어요."}
+                  ? settings
+                    ? "처음 부여도 시도 1회와 실링을 써요."
+                    : "시도 횟수와 실링을 고치면 효과를 부여할 수 있어요."
+                  : state.pending
+                    ? `${outOfTries ? "마지막 변환이에요. " : ""}새 효과로 바꿀지, 기존 효과를 유지할지 골라 주세요.`
+                    : outOfTries
+                      ? "시도와 재변환권을 모두 썼어요. 처음부터 다시 돌려 볼 수 있어요."
+                      : allLocked
+                        ? "모든 줄을 잠그면 변환할 줄이 없어요."
+                        : nextByTicket
+                          ? "시도를 다 써서 다음 변환은 재변환권을 써요(실링 없음)."
+                          : "잠근 줄은 변환해도 그대로예요. 잠금은 비용이 없어요."}
               </p>
               <p className="sr-only" role="status" aria-live="polite">
                 {said}

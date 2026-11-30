@@ -1,4 +1,6 @@
-/* T4 팔찌 효과 시뮬레이터. The page shell is material-quote.module.css. */
+/* T4 팔찌 효과 시뮬레이터. The page shell and the buttons (primaryPill, outlinePill) are material-quote.module.css;
+   this file holds only what the simulator adds. Overrides of a shell class use element + class, so they win in
+   whichever order the two CSS chunks load. */
 
 .setup {
   display: grid;
@@ -36,6 +38,7 @@
   min-width: 0;
 }
 
+/* Two lines held whatever it says (the default, an error, or why the setup is closed), so nothing below moves. */
 .settingsNote {
   min-height: 2lh;
   margin: 0;
@@ -44,7 +47,7 @@
   line-height: 1.5;
 }
 .settingsNote[data-error] {
-  color: var(--loss);
+  color: var(--launch);
 }
 
 .status {
@@ -57,7 +60,7 @@
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--hairline);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .status dt {
   color: var(--slate);
@@ -67,12 +70,19 @@
   margin: 2px 0 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  /* 20 tries at 10,000,000 실링 is 200,000,000: a third of 320 still holds it. */
+  overflow-wrap: anywhere;
+}
+
+.listTitle {
+  margin: 16px 0 0;
+  font-size: var(--text-body);
 }
 
 .lines {
   display: grid;
   gap: 8px;
-  margin: 16px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -85,10 +95,16 @@
   min-height: 44px;
   padding: 6px 6px 6px 12px;
   border: 1px solid var(--hairline);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
-.line[data-locked] {
+/* Locked and changed rows say so in their tag (잠김, 새 효과); the border and the weight only add to it. */
+.line[data-locked],
+.line[data-changed] {
   border-color: var(--action);
+}
+.line[data-locked] .tag,
+.line[data-changed] .tag {
+  color: var(--ink);
 }
 
 .tag,
@@ -107,19 +123,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lock {
+button.lock {
   min-width: 56px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--steel);
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font-size: var(--text-caption);
+  height: 44px;
+  padding: 0 12px;
+  touch-action: manipulation;
 }
-.lock[aria-pressed="true"] {
-  border-color: var(--action);
-  font-weight: 600;
+/* On: filled, not only a coloured edge. */
+button.lock[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--background);
 }
 
 @media (max-width: 420px) {
@@ -139,12 +153,8 @@
 
 .pending {
   margin-top: 20px;
-  padding-top: 16px;
+  padding-top: 4px;
   border-top: 1px solid var(--hairline);
-}
-.pending h3 {
-  margin: 0;
-  font-size: var(--text-body);
 }
 
 .actions {
@@ -154,24 +164,18 @@
   margin-top: 16px;
 }
 
-.primary,
-.secondary {
-  min-height: 44px;
+/* The shell's pills, sized for this row: no top margin of their own (the row has it), 44px touch height. */
+button.primary {
+  margin-top: 0;
+  touch-action: manipulation;
+}
+button.secondary {
+  height: 44px;
   padding: 0 18px;
-  border-radius: 10px;
-  font-weight: 600;
+  font-size: var(--text-body);
+  touch-action: manipulation;
 }
-.primary {
-  border: 0;
-  background: var(--action);
-  color: var(--primary-foreground);
-}
-.secondary {
-  border: 1px solid var(--steel);
-  background: transparent;
-  color: inherit;
-}
-.setup > .secondary {
+.setup > button.secondary {
   justify-self: start;
 }
 
