@@ -50,7 +50,12 @@ for (const width of [320, 1280]) {
       await gotoReady(page, characterPath(name, "siblings"));
       const roles = page.getByRole("region", { name: "역할", exact: true });
       await expect(roles.getByRole("listitem")).toHaveCount(rows);
-      heights[name] = await roles.evaluate((section) => Math.round(section.getBoundingClientRect().height * 100) / 100);
+      // The role group's own content (top to its last child's bottom): at wide widths the three groups share a grid
+      // row, so the section box itself is stretched to the tallest group of that roster.
+      heights[name] = await roles.evaluate((section) => {
+        const bottom = section.lastElementChild.getBoundingClientRect().bottom;
+        return Math.round((bottom - section.getBoundingClientRect().top) * 100) / 100;
+      });
     }
     expect(heights["역할딜러만"], JSON.stringify(heights)).toBe(heights["상세"]);
     expect(heights["역할원정대"], JSON.stringify(heights)).toBe(heights["상세"]);
@@ -74,7 +79,9 @@ for (const width of [320, 1280]) {
       const rows = document.createElement("ul");
       for (let i = 0; i < 3; i++) rows.append(source.cloneNode(true));
       const below = copy.parentElement.closest("section, div")?.nextElementSibling ?? copy.nextElementSibling;
-      const before = copy.getBoundingClientRect().height;
+      // Content height (top to the last child's bottom): the section box is stretched by its grid row at wide widths.
+      const content = () => copy.lastElementChild.getBoundingClientRect().bottom - copy.getBoundingClientRect().top;
+      const before = content();
       const entries = [];
       const observer = new PerformanceObserver((list) => entries.push(...list.getEntries()));
       observer.observe({ type: "layout-shift" });
@@ -84,7 +91,7 @@ for (const width of [320, 1280]) {
       entries.push(...observer.takeRecords());
       observer.disconnect();
       return {
-        grew: Math.round((copy.getBoundingClientRect().height - before) * 100) / 100,
+        grew: Math.round((content() - before) * 100) / 100,
         shift: +entries.reduce((sum, entry) => sum + entry.value, 0).toFixed(7),
         below: below ? below.tagName : null,
       };
