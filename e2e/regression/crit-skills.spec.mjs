@@ -35,7 +35,7 @@ for (const width of [320, 1280])
     await expect(second.locator("b").first()).toHaveText("37.71%");
     const conds = second.getByRole("list", { name: "회전 베기 조건" }).getByRole("listitem");
     await expect(conds).toHaveText([
-      "더함 약점 포착: 퍼펙트 존 성공 시",
+      "넣음 약점 포착: 퍼펙트 존 성공 시",
       "넣지 않음 적이 무력화 상태일 때 치명타 적중률이 20.0% 증가한다.",
       "넣지 않음 폭발 공격의 치명타 적중률이 80.0% 증가하며, 폭발이 적중한 적에게 3초 동안 받는 피해 증가 효과를 부여한다.",
     ]);

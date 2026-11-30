@@ -58,7 +58,8 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
                 {countedIf.map((p, i) => (
                   // Index too: a tripod and a node can share a name.
                   <li key={`c-${i}-${p.name}`}>
-                    <span className={styles.condTag}>더함</span> {p.name}: {p.condition!.trim()}
+                    {/* 넣음 / 넣지 않음: one yes/no pair (PM 총괄 11-30). */}
+                    <span className={styles.condTag}>넣음</span> {p.name}: {p.condition!.trim()}
                   </li>
                 ))}
                 {conditional.map((p, i) => (
