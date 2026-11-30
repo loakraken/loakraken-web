@@ -1918,7 +1918,9 @@ export function SkillsTab({ data }: { data: Character }) {
   const extra = useItemTooltips(data.characterName);
   const armory = useArmoryPage(data.characterName);
   const counters = summary.active.filter((skill) => skill.counter === true);
-  const staggers = summary.active.filter((skill) => staggerOf(skillLines(extra, skill.name)?.infoLines)).length;
+  // Read from the item tooltips, which arrive after the page wakes: until then (or if they fail) the count is not
+  // known, not 0 (v0.3.18 pre-QA walk: '무력화 0개' was shown, then the real count).
+  const staggers = extra ? summary.active.filter((skill) => staggerOf(skillLines(extra, skill.name)?.infoLines)).length : null;
   // Every equipped gem, the same numbers as the 전투 tab's 보석 line (the
   // backend's analysis, else counted here) — gems on skills outside the list
   // included.
@@ -2016,7 +2018,8 @@ export function SkillsTab({ data }: { data: Character }) {
             </div>
             <div>
               <dt>무력화</dt>
-              <dd>{`${staggers}개`}</dd>
+              {/* A left-aligned slot held at its widest: '—' becoming '12개' moves neither the box nor its text. */}
+              <dd className={styles.countSlot}>{staggers == null ? "—" : `${staggers}개`}</dd>
             </div>
             <div>
               <dt>부위 파괴</dt>
