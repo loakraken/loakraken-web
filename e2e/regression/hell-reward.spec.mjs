@@ -104,7 +104,7 @@ for (const width of [1280, 360, 320])
     await expect(page.getByRole("radiogroup", { name: "열쇠 단계(입장 레벨)" }).getByRole("radio", { name: "1730" })).toBeChecked();
     // 단계표 11줄은 단계마다 가장 좋은 상자의 값.
     await chooseOption(page, page.getByRole("combobox", { name: "클리어 단계" }), "10단계");
-    const table = page.getByRole("table");
+    const table = page.getByRole("table", { name: /단계별 가장 좋은 상자의 값/ });
     await expect(table.getByRole("row")).toHaveCount(12);
     await expect(table.locator("tr[aria-current]")).toContainText("10단계");
     await expectNoHorizontalOverflow(page);

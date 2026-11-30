@@ -153,12 +153,24 @@
 .redoIcon {
   transform: scaleX(-1);
 }
-.toolbarNote {
-  /* One line held, so a notice arriving does not push the list down. */
-  min-height: 1lh;
-  margin: 0;
+/* The notice and hidden copies of the longest notices share one cell, so the slot holds the longest one's lines at
+   any width (two or three at 320) and a notice arriving does not push the list down. */
+.noteSlot {
+  display: grid;
   color: var(--muted-foreground);
   font-size: var(--text-caption);
+}
+.noteSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.toolbarNote {
+  min-height: 1lh;
+  margin: 0;
+}
+.noteSizer {
+  visibility: hidden;
+  pointer-events: none;
 }
 .gain {
   color: var(--gain);

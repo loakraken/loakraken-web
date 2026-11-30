@@ -15,7 +15,10 @@ export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml =
       if (!n) return "::pseudo";
       if (n.nodeType === 3) return `#text '${n.textContent.trim().slice(0, 12)}'`;
       if (n.nodeType !== 1) return n.nodeName;
-      return `${n.tagName.toLowerCase()} '${(n.textContent || "").trim().slice(0, 14)}'`;
+      // An icon button has no text: its aria-label (or title) names it, so a CI hit says which one (11-30: two
+      // "button ''" at 320 /tools/combat-power that a local run never drew).
+      const named = (n.textContent || "").trim() || n.getAttribute("aria-label") || n.getAttribute("title") || "";
+      return `${n.tagName.toLowerCase()} '${named.slice(0, 14)}'`;
     };
     // The cuts run on a copy of the page, never on the nodes React holds: React may commit during the probe
     // (a late hydration, a query answer, a clock tick), and on moved nodes that broke ('removeChild … not a
