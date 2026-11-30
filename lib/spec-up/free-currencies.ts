@@ -82,12 +82,16 @@ export const subscribeSavedFree = (callback: () => void) => {
     window.removeEventListener("storage", callback);
   };
 };
-/** Keeps `free` as this browser's saved choice (storage blocked: nothing is kept, and the load button stays off). */
-export function saveFree(free: readonly string[]) {
+/**
+ * Keeps `free` as this browser's saved choice; whether it was kept (storage blocked or full: false, nothing is kept and
+ * the load button stays as it was), so the page never says "saved" for a choice it could not keep (codex P2 on #2053).
+ */
+export function saveFree(free: readonly string[]): boolean {
   try {
     localStorage.setItem(SAVED_KEY, freeParam(free) ?? "");
-    window.dispatchEvent(new Event(SAVED_FREE_EVENT));
   } catch {
-    /* Storage blocked: the choice simply is not kept. */
+    return false;
   }
+  window.dispatchEvent(new Event(SAVED_FREE_EVENT));
+  return true;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FREE_CURRENCIES, freeCodec, freeEcho, freeNames, freeParam, knownFree, parseFree, savedFreeValue } from "../lib/spec-up/free-currencies";
+import { FREE_CURRENCIES, freeCodec, freeEcho, freeNames, freeParam, knownFree, parseFree, saveFree, savedFreeValue } from "../lib/spec-up/free-currencies";
 import { requestSpecUp, requestSpecUpDetail, requestSpecUpGoal, requestSpecUpPath } from "../lib/spec-up/upstream";
 
 // Row 8 '재화 가치' (api #1162 freeCurrencies): the web sends only the eight groups it knows, in the api's order,
@@ -43,6 +43,22 @@ test("the saved choice: nothing saved, a saved empty choice, and junk read the a
   assert.equal(savedFreeValue(""), "");
   assert.equal(savedFreeValue("LEAPSTONE,SHARD,SHARD"), "SHARD,LEAPSTONE");
   assert.equal(savedFreeValue("GOLD,junk"), "");
+});
+
+test("saving where storage cannot be used says so (false), never throws", () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("blocked");
+    },
+  });
+  try {
+    assert.equal(saveFree(["SHARD"]), false);
+  } finally {
+    if (had) Object.defineProperty(globalThis, "localStorage", had);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
 });
 
 test("the names read out when the list re-sorts: in order, with the particle the last name takes", () => {
