@@ -6,8 +6,9 @@
 import { test, expect, expectNoHorizontalOverflow, chooseOption } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
-for (const width of [1280, 360, 320])
-  test(`${width} 지옥 · 나락 보상: 상자 하나 · 가장 좋은 상자 · 직접 정한 값 · 단계표, 흔들림 0 @regression @smoke`, async ({ page }) => {
+// PROBE (never merged): the 1280 leg 20 times on CI's Linux runners, for the 11-30 tablet glyph shift.
+for (const [i, width] of [...Array(20).fill(1280), 360, 320].entries())
+  test(`${width} 지옥 · 나락 보상: 상자 하나 · 가장 좋은 상자 · 직접 정한 값 · 단계표, 흔들림 0 #${i} @regression @smoke`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
     await page.goto("/tools/hell-reward");
