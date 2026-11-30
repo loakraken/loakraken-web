@@ -20,6 +20,7 @@ import {
   PATH_KRAKEN_SORT,
   PATH_SORTS,
   extraCosts,
+  isPathSort,
   pathCostNote,
   pathCpStopNote,
   pathFigures,
@@ -235,6 +236,8 @@ function PathAnswer({
     return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step) }));
   }, [steps]);
   const shown = all ? rows : rows.slice(0, PATH_FIRST_ROWS);
+  // The answer a row's step detail is asked from: its rule and its character and price times (api #1208).
+  const stepSource = isPathSort(path.sort) ? { sort: path.sort, fetchedAt: path.fetchedAt ?? null, pricesAt: path.pricesAt ?? null } : null;
 
   // Supporters, unjudged roles, no official combat power: no steps and the guide's reason.
   // No step but unpriced ones (QA 11-01 P3): the backend's "all picked" sentence read as
@@ -291,8 +294,15 @@ function PathAnswer({
                   <td data-cell="rank">{step.order}</td>
                   <td data-cell="kind">{stepKindLabel(c.kind)}</td>
                   <th scope="row" data-cell="target">
-                    {/* The target opens the row's detail, as in the list (시세·재료·전후 능력치). */}
-                    <SpecUpRowDetail characterName={name} fetchedAt={data.fetchedAt} candidate={c} free={free} />
+                    {/* The target opens this step's own detail (시세·재료·전후 능력치), counted after the earlier
+                        steps with this answer's own rule and 재화 가치 (api #1208). */}
+                    <SpecUpRowDetail
+                      characterName={name}
+                      fetchedAt={data.fetchedAt}
+                      candidate={c}
+                      free={free}
+                      step={stepSource ? { ...stepSource, order: step.order } : undefined}
+                    />
                   </th>
                   <td data-cell="change">
                     {c.from} → {c.to}
@@ -314,8 +324,6 @@ function PathAnswer({
           </tbody>
         </table>
       </div>
-      {/* PM 총괄 11-02: the card opens the candidate as it is now, not after the earlier steps. */}
-      <p className={styles.note}>줄을 눌러 보는 자세한 수치는 앞 단계를 올리기 전, 지금 장비 기준이에요.</p>
       {rows.length > PATH_FIRST_ROWS && (
         <button type="button" className={styles.more} aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? `앞 ${PATH_FIRST_ROWS}줄만 보기` : `${rows.length}줄 모두 보기`}

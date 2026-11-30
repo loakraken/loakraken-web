@@ -1,5 +1,5 @@
 import "server-only";
-import { requestSpecUp, requestSpecUpDetail, requestSpecUpGoal, requestSpecUpPath } from "./upstream";
+import { requestSpecUp, requestSpecUpDetail, requestSpecUpGoal, requestSpecUpPath, requestSpecUpPathStep } from "./upstream";
 
 export const getSpecUp = (
   characterName: string,
@@ -22,5 +22,13 @@ export const getSpecUpDetail = (
   includeCooldownGems: string | null = null,
   freeCurrencies: string | null = null,
 ) => requestSpecUpDetail(characterName, candidateId, process.env.LOAKRAKEN_API_ORIGIN, { signal }, includeCooldownGems, freeCurrencies);
+
+export const getSpecUpPathStep = (
+  characterName: string,
+  order: string,
+  sort: string | null,
+  signal?: AbortSignal,
+  freeCurrencies: string | null = null,
+) => requestSpecUpPathStep(characterName, order, sort, process.env.LOAKRAKEN_API_ORIGIN, { signal }, freeCurrencies);
 
 export { toResponse } from "../api/respond";
