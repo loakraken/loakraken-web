@@ -11,6 +11,7 @@ import {
   drawCount,
   drawLine,
   effectGroup,
+  fixedChoices,
   grant,
   randomFixed,
   seeded,
@@ -149,6 +150,21 @@ test("invariants over 20,000 simulated bracelets: caps, no duplicates, fixed and
     assert.equal(s.ticketsSpent, TICKETS[grade]);
     assert.equal(s.sillingSpent, 4 * 60_000);
     assert.throws(() => convert(s, rng), /no tries or tickets left/);
+  }
+});
+
+test("fixed choices (the screen's pickers): every stat and every special effect with a fixed chance, nothing grant-only", () => {
+  for (const grade of ["relic", "ancient"] as Grade[]) {
+    const choices = fixedChoices(grade);
+    const fixedRows = BRACELET_T4.special[grade].filter((r) => (r.fixedPercent ?? 0) > 0);
+    assert.equal(choices.length, 2 + 6 + fixedRows.length);
+    assert.deepEqual(choices.filter((l) => l.kind === "special").map((l) => l.name), fixedRows.map((r) => r.text));
+    assert.ok(choices.every((l) => l.range === null));
+    const keys = choices.map((l) => `${l.kind}:${l.name}`);
+    assert.equal(new Set(keys).size, keys.length, "one key per choice");
+    // A copy each time: editing one never touches the shared list.
+    choices[0].name = "x";
+    assert.notEqual(fixedChoices(grade)[0].name, "x");
   }
 });
 

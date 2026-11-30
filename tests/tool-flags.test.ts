@@ -80,6 +80,17 @@ test("efficiency ranking tabs are hidden on production unless EFFICIENCY_RANKING
   assert.equal(isEfficiencyRankingEnabled({ EFFICIENCY_RANKING: "off" }), false);
 });
 
+test("bracelet simulator: hidden on production until opened, BRACELET_SIM overrides", async () => {
+  const { isBraceletSimEnabled } = await import("../lib/tools/flags");
+  assert.equal(isBraceletSimEnabled({}), true, "local and e2e (no SITE_URL)");
+  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://staging.loakraken.gg" }), true);
+  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://loakraken.gg" }), false);
+  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://www.loakraken.gg/" }), false);
+  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://loakraken.gg", BRACELET_SIM: " ON " }), true);
+  assert.equal(isBraceletSimEnabled({ BRACELET_SIM: "off" }), false);
+  assert.equal(isBraceletSimEnabled({ SITE_URL: "https://loakraken.gg", BRACELET_SIM: "yes" }), false, "unknown values keep the default");
+});
+
 test("hell reward tool: hidden on production until opened, HELL_REWARD_TOOL overrides", () => {
   assert.equal(isHellRewardEnabled({}), true);
   assert.equal(isHellRewardEnabled({ SITE_URL: "https://loakraken.gg" }), false);
