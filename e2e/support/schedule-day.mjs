@@ -19,5 +19,8 @@ export async function pinScheduleDay(page) {
     },
   );
   const answered = page.waitForResponse((r) => r.url().includes("/api/home/schedule") && r.url().includes(`date=${date}`));
+  // Marked as handled: if the navigation throws first, the test fails on that, not on an unobserved rejection of this
+  // wait (codex P3 on #2049). Awaiting `answered` still rejects as before.
+  answered.catch(() => {});
   return { date, answered };
 }

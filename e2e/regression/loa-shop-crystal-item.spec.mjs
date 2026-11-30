@@ -89,20 +89,26 @@ for (const width of [320, 1280])
     const COUNT_BAD = "개수는 1 이상의 정수로 넣어 주세요.";
     const PRICE_BAD = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
     const BOTH_BAD = "개수와 가격은 1 이상의 정수로 넣어 주세요.";
-    // At the default size every message fits one line here, so the slot adds no empty line (a longer both-wrong
-    // message wrapped at 320 and made it two).
-    const slotLines = await errorLine.evaluate((el) => {
-      const slot = el.parentElement;
-      return Math.round(slot.getBoundingClientRect().height / parseFloat(getComputedStyle(slot).lineHeight));
-    });
-    expect(slotLines, "잘못된 값 자리는 한 줄").toBe(1);
+    // The slot holds as many lines as the price message takes here, in whatever font the page has: a longer both-wrong
+    // message once wrapped at 320 and added an empty line (codex P3 on #2051: compare with the price text, not with
+    // "one line", which depends on the font). The text's own lines, not its copy's box: every copy shares the slot's
+    // grid cell and is stretched to its height.
+    const slot = await errorLine.evaluate((el, price) => {
+      const box = el.parentElement;
+      const copy = [...box.querySelectorAll('[aria-hidden="true"]')].find((s) => s.textContent === price);
+      const range = document.createRange();
+      range.selectNodeContents(copy);
+      const lineTops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+      return { slot: Math.round(box.getBoundingClientRect().height / parseFloat(getComputedStyle(box).lineHeight)), price: lineTops.size };
+    }, PRICE_BAD);
+    expect(slot.slot, "잘못된 값 자리는 가격 문장 줄 수").toBe(slot.price);
     await countBox.fill("0");
     await expect(errorLine).toHaveText(COUNT_BAD);
     await expect(countBox).toHaveAttribute("aria-invalid", "true");
     await expect(result(page)).toContainText("개수와 크리스탈 가격을 넣으면 계산해요.");
     await sameRoom("개수 잘못");
     expect(await top(), "결과 칸 위치 그대로: 개수 잘못").toBe(before);
-    // The price's longer line (two lines at 320) moves nothing either.
+    // The price's longer line (it wraps only when zoomed, see the 200% leg) moves nothing either.
     await countBox.fill("30");
     await priceBox.fill("0");
     await expect(errorLine).toHaveText(PRICE_BAD);
