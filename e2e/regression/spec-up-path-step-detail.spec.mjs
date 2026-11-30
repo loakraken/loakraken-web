@@ -42,6 +42,22 @@ test("경로와 다른 경로에서 센 단계 답은 보이지 않고, 바뀌�
   await again;
 });
 
+// codex P1 on #2117: an open card read the path again on every render (its row's step object is new each time), an
+// endless stream of path requests. With the card left open: exactly one read again for the changed answer.
+test("바뀐 단계 답의 카드를 열어 두어도 추천 순서는 한 번만 다시 받는다 @regression", async ({ page }) => {
+  await page.goto(characterPath("스펙단계바뀜", "specup"));
+  await expect(row(page, 1)).toBeVisible();
+  await expect(answer(page)).not.toHaveAttribute("aria-busy", "true");
+  let paths = 0;
+  page.on("request", (r) => r.url().includes("/api/characters/spec-up/path?") && paths++);
+  await open(page, 1);
+  await expect(page.getByRole("dialog")).toContainText("이 후보가 바뀌었어요.");
+  // Long enough for a loop to show (each read again takes a few ms on the mock).
+  await page.waitForTimeout(3000);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(paths).toBe(1);
+});
+
 test("단계 상세가 없는 api면 지금 장비 기준 상세로 열고 카드가 그렇게 말한다 @regression", async ({ page }) => {
   // The mock list has this gem on slot 0 (the path mock moves its steps to slot 1): the candidate detail is served
   // from there, as an api before #1208 would answer the row's own candidate.
