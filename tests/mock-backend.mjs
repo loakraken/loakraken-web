@@ -2064,13 +2064,13 @@ createServer(async (req, res) => {
     // tripod and a skill-only node that runs past the cap, a plain skill with a conditional tripod (not added), and a
     // skill with nothing added. '스킬없음' sends an empty list.
     const o = d.crit.observedRate;
-    const row = (name, attackType, back, tripods, nodes, conditional = []) => {
+    const row = (name, attackType, back, tripods, nodes, conditional = [], cap = 100) => {
       const tripod = tripods.reduce((s, t) => s + t.value, 0);
       const node = nodes.reduce((s, n) => s + n.value, 0);
       const total = r2(o + back + tripod + node);
       return {
         name, attackType, base: o, backAttack: attackType === "BACK_ATTACK" ? back : null, tripod: tripods.length ? r2(tripod) : null,
-        total, effective: Math.min(100, total), tripods, conditional, node: r2(node), nodes, damage: d.crit.damage?.total ?? 200, damageNodes: [],
+        total, effective: Math.min(cap, total), tripods, conditional, node: r2(node), nodes, damage: d.crit.damage?.total ?? 200, damageNodes: [],
       };
     };
     d.skills =
@@ -2080,6 +2080,8 @@ createServer(async (req, res) => {
             row("급소 찌르기", "BACK_ATTACK", 10, [{ name: "급소 공략", value: 40, text: "치명타 적중률이 40.0% 증가한다." }], [{ name: "적룡필살", value: 30, text: "급소 찌르기의 치명타 적중률이 30.0% 증가한다." }]),
             row("회전 베기", "NONE", 0, [{ name: "약점 포착", value: 12, text: "치명타 적중률이 12.0% 증가한다." }], [], [{ name: "결정타", value: 20, text: "적이 무력화 상태일 때 치명타 적중률이 20.0% 증가한다." }]),
             row("돌진", null, 0, [], []),
+            // A long name, and a cap other than 100 (뭉툭한 가시's 80).
+            row("아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다", "HEAD_ATTACK", 0, [{ name: "약점 노출", value: 60, text: "치명타 적중률이 60.0% 증가한다." }], [], [], 80),
           ];
     return send(base);
   }
