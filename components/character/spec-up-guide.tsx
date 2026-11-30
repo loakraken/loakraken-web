@@ -3,7 +3,19 @@
 // next, ranked by combat power per 10,000 gold (or by the gain alone). Every
 // number comes from the backend; candidates it could not compute fold into one
 // line per reason, and "적용해 보기" opens the simulator tab with the change.
-import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeMark, useChangedCells, type Pulse } from "@/components/ui/changed-cells";
@@ -47,7 +59,17 @@ import {
 import { MINUTE, useClock } from "@/components/home/clock";
 import { pathSortsFor, type PathSort } from "@/lib/spec-up/path";
 import { oneOfCodec, useUrlState } from "@/lib/tools/url-state";
-import { FREE_CURRENCIES, freeCodec, freeEcho, freeParam, type FreeCurrency } from "@/lib/spec-up/free-currencies";
+import {
+  FREE_CURRENCIES,
+  freeCodec,
+  freeEcho,
+  freeParam,
+  parseFree,
+  saveFree,
+  savedFreeSnapshot,
+  subscribeSavedFree,
+  type FreeCurrency,
+} from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
 import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
@@ -178,6 +200,16 @@ export default function SpecUpGuide({
   const [free, setFree] = useUrlState<FreeCurrency[]>("free", [], freeCodec);
   // The pressed chips show at once; the list follows when drawn (as the sort chips, #1852).
   const [freeShown, pressFree] = useOptimistic(free);
+  // 저장한 선택 (row 8, presets): one chip set kept in this browser. The server and the first client render have none
+  // (null), so both buttons are drawn the same from the first paint; reading storage only turns them on or off.
+  const saved = useSyncExternalStore(subscribeSavedFree, savedFreeSnapshot, () => null);
+  const savedNow = saved != null && saved === (freeParam(freeShown) ?? "");
+  const [presetTold, setPresetTold] = useState("");
+  useEffect(() => {
+    if (!presetTold) return;
+    const timer = window.setTimeout(() => setPresetTold(""), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [presetTold]);
   // The tab's first answer (a supporter's is the scored list) is here before the guide mounts.
   // It says whether 추천 순서 by score runs for this character (supportOrderAvailable, api #971):
   // the web never asks the path with sort=KRAKEN to find out (백엔드 11-15).
@@ -639,6 +671,43 @@ export default function SpecUpGuide({
           </button>
         ))}
       </div>
+      {/* 저장한 선택: save this choice, or put the saved one back. Its own row under the chips (the chips stay the eight
+          toggles), both always drawn from the first paint; each is off (aria-disabled, still focusable) when it would
+          do nothing: the choice on screen is already the saved one, or nothing is saved. Being off is also what a
+          sighted user sees after saving. */}
+      <div role="group" aria-label="저장한 선택" className={styles.specUpPreset}>
+        <button
+          type="button"
+          className="hit-44"
+          aria-disabled={savedNow || undefined}
+          onClick={() => {
+            if (savedNow) return;
+            saveFree(freeShown);
+            setPresetTold("지금 고른 재료를 이 브라우저에 저장했어요.");
+          }}
+        >
+          이 선택 저장
+        </button>
+        <button
+          type="button"
+          className="hit-44"
+          aria-disabled={saved == null || savedNow || undefined}
+          onClick={() => {
+            if (saved == null || savedNow) return;
+            const next = parseFree(saved);
+            // No line of its own: the list's status line already says what it was counted again with (by name).
+            startSwitch(() => {
+              pressFree(next);
+              setFree(next);
+            });
+          }}
+        >
+          저장한 선택
+        </button>
+      </div>
+      <span className={styles.sr} role="status">
+        {presetTold}
+      </span>
       {/* The goal path, under the chips and above the lists (PM 총괄 11-03, B): the
           lists come later and nothing but the footer sits under them, so a
           short or long answer moves nothing (no blank floor). A combat-power

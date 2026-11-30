@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FREE_CURRENCIES, freeCodec, freeEcho, freeNames, freeParam, knownFree, parseFree } from "../lib/spec-up/free-currencies";
+import { FREE_CURRENCIES, freeCodec, freeEcho, freeNames, freeParam, knownFree, parseFree, savedFreeValue } from "../lib/spec-up/free-currencies";
 import { requestSpecUp, requestSpecUpDetail, requestSpecUpGoal, requestSpecUpPath } from "../lib/spec-up/upstream";
 
 // Row 8 '재화 가치' (api #1162 freeCurrencies): the web sends only the eight groups it knows, in the api's order,
@@ -34,6 +34,15 @@ test("the list's echo is an open list: an unknown or non-string entry is ignored
   assert.deepEqual(freeEcho(undefined), []);
   assert.deepEqual(freeEcho("SHARD"), []);
   assert.deepEqual(knownFree(new Set(["LAVA_BREATH", "GLACIER_BREATH"])), ["LAVA_BREATH", "GLACIER_BREATH"]);
+});
+
+// 저장한 선택 (row 8, presets): a value kept in this browser is read as the address is, since another build (or a hand
+// edit) may have left anything there; nothing saved stays apart from a saved empty choice.
+test("the saved choice: nothing saved, a saved empty choice, and junk read the address's way", () => {
+  assert.equal(savedFreeValue(null), null);
+  assert.equal(savedFreeValue(""), "");
+  assert.equal(savedFreeValue("LEAPSTONE,SHARD,SHARD"), "SHARD,LEAPSTONE");
+  assert.equal(savedFreeValue("GOLD,junk"), "");
 });
 
 test("the names read out when the list re-sorts: in order, with the particle the last name takes", () => {
