@@ -133,7 +133,7 @@ export function failureCopy(error: QueryFailure) {
     case "INVALID_API_RESPONSE":
       return {
         title: "조회 결과를 확인할 수 없어요",
-        text: "받은 정보가 예상과 달라 보여 드리지 못했어요. 잠시 후 다시 시도해 주세요.",
+        text: "받은 정보가 예상과 달라 보여 주지 못했어요. 잠시 후 다시 시도해 주세요.",
       };
     default:
       return {
