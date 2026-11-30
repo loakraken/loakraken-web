@@ -13,6 +13,6 @@ for (const width of [320, 1280])
     // The weapon's 상급 재련 (index 0, 1,200,000 G) and an armour piece's (index 5, 1,250,000 G) priced in their rows.
     for (const gold of ["120만G", "125만G"]) await expect(table.getByText(gold, { exact: true }).first()).toBeVisible();
     // Its sentence once under the table, whatever number of rows share the code.
-    await expect(page.getByText(/상급 재련 기대 비용입니다/)).toHaveCount(1);
+    await expect(page.getByText(/상급 재련 기대 비용이에요/)).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
   });
