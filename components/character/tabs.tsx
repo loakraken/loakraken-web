@@ -73,7 +73,7 @@ import {
 } from "@/lib/character/history";
 import { MINUTE, useClock } from "@/components/home/clock";
 import { failureCopy } from "@/lib/character/model";
-import { BOSS_LEVEL_NOTE, arkGridRealView, braceletRealView, type ArkGridRealView } from "@/lib/character/efficiency-real";
+import { BOSS_LEVEL_NOTE, CHARACTER_UNREADABLE_TEXT, arkGridRealView, braceletRealView, type ArkGridRealView } from "@/lib/character/efficiency-real";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { HistoryChart } from "./history-chart";
 import { AvatarsTab, CollectiblesTab } from "./inner";
@@ -749,7 +749,7 @@ function BraceletBody({
       ) : (
         <small className={styles.braceletLines}>{name}</small>
       )}
-      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held") && (
+      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
         <p className={styles.braceletEffCell}>
           <Tooltip>
             <TooltipTrigger className={styles.braceletEffTerm} aria-label="팔찌 효율: 이 팔찌가 딜을 몇 % 올려 주는지예요.">
@@ -763,6 +763,10 @@ function BraceletBody({
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
             <span className={styles.braceletEffReason}>읽지 못한 팔찌 옵션이 있어 계산하지 않았어요</span>
+          ) : real.state === "unreadable" ? (
+            // Some of the character's data could not be read (api #1183; maybe another part than the bracelet): why,
+            // naming no part, not '준비 중'.
+            <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
           ) : real.state === "held" ? (
             // The 2부 guard held it: not worked out on purpose, so not '준비 중' (web #1997's word).
             <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
@@ -832,8 +836,8 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
         ) : view.state === "held" ? (
           <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
         ) : view.state === "unreadable" ? (
-          // The gems' effects could not be read (QA v0.3.17 P2-2): why, as the bracelet says it, not '준비 중'.
-          <span className={styles.braceletEffReason}>읽지 못한 젬 정보가 있어 계산하지 않았어요</span>
+          // Some of the character's data could not be read (QA v0.3.17 P2-2; maybe another part than the grid): why, not '준비 중'.
+          <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
         ) : (
           <span className={styles.braceletEffReason}>준비 중</span>
         )}
