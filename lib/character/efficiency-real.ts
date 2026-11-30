@@ -33,10 +33,21 @@ export type ArkGridRealView =
       total: string;
       /** "젬 옵션 +3.21% · 코어 포인트 +1.41%", whichever is known. */
       parts: string | null;
-      /** 보스 피해 환산 Lv (X2): the total × 12, "60.24". */
-      bossLevel: string;
+      /**
+       * 보스 피해 환산 Lv (X2): the total × 12, "60.24". Null for a supporter: their percent is the change in their own
+       * supporter score, not damage, so the dealer scale has no meaning there (계산 검증 11-30 18:43); the percent only.
+       */
+      bossLevel: string | null;
       series: { label: string; percent: string }[];
-      lines: { name: string; level: number | null; percent: string | null }[];
+      /**
+       * Each option line alone (row 6, 계산 검증 11-30 18:25): its real percent and that × 12 as its own 보스 피해 환산
+       * Lv. The api multiplies the options together and adds the core points, so the lines never add up to the total
+       * (and nothing says they do). `outside`: the api counts it 0 for this character (an option outside its model,
+       * such as a support option for a dealer): shown as '—', never '0 Lv'.
+       */
+      lines: { name: string; level: number | null; percent: string | null; bossLevel: string | null; outside?: true }[];
+      /** The core points' own share and Lv (null for a supporter), a line of its own (it is no option). */
+      points: { percent: string; bossLevel: string | null } | null;
     };
 
 /**
@@ -50,11 +61,24 @@ export const bossLevel = (percent: number) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+/** In a supporter's 보스 피해 환산 place: their percent is on the supporter score (no Lv). */
+export const SUPPORT_SCORE_NOTE = "서포터 점수 기준";
+/** What 아크 그리드 효율 is, by role: damage for a dealer, the supporter score for a supporter (the term's tooltip). */
+export const arkEfficiencyMeaning = (supporter: boolean) =>
+  supporter
+    ? "아크 그리드 젬(옵션·코어 포인트)이 서포터 점수를 몇 % 올려 주는지예요."
+    : "아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요.";
 /** What the level is, in our words (the tooltip and its accessible name). */
 export const BOSS_LEVEL_NOTE =
   "아크 그리드 효율을 젬 옵션 ‘보스 피해’ 레벨로 바꿔 나타낸 값이에요. 보스 피해 1레벨을 1/12%로 보고 효율에 12를 곱해 셈해요.";
 
-export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: boolean): ArkGridRealView {
+/**
+ * `noLevel`: no 보스 피해 환산 Lv anywhere. The Lv is the dealer scale, so it is shown only for a character known to be a
+ * dealer: a supporter's percent is on their supporter score (계산 검증 11-30 18:43), and a character whose role is not
+ * known gets no Lv either (codex P3 on #2069).
+ */
+export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: boolean, noLevel = false): ArkGridRealView {
+  const level = (percent: number) => (noLevel ? null : bossLevel(percent));
   if (!real) return { state: "hidden" };
   // No grid stays '0% · 아크 그리드 없음' whatever the code; a held grid says so (reasonCode is an open string).
   if (real.status !== "OK" || !finite(real.percent)) {
@@ -71,9 +95,16 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
     state: "ready",
     total: realPercent(real.percent),
     parts: parts.length ? parts.join(" · ") : null,
-    bossLevel: bossLevel(real.percent),
+    bossLevel: level(real.percent),
     series: real.series.filter((s) => finite(s.percent)).map((s) => ({ label: s.series, percent: realPercent(s.percent!) })),
-    lines: real.options.map((o) => ({ name: o.name, level: o.level, percent: finite(o.percent) ? realPercent(o.percent) : null })),
+    lines: real.options.map((o) =>
+      !finite(o.percent)
+        ? { name: o.name, level: o.level, percent: null, bossLevel: null }
+        : o.percent === 0
+          ? { name: o.name, level: o.level, percent: null, bossLevel: null, outside: true as const }
+          : { name: o.name, level: o.level, percent: realPercent(o.percent), bossLevel: level(o.percent) },
+    ),
+    points: finite(real.pointsPercent) ? { percent: realPercent(real.pointsPercent), bossLevel: level(real.pointsPercent) } : null,
   };
 }
 

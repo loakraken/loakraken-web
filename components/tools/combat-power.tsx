@@ -43,7 +43,8 @@ import {
   type CurrentGem,
   type GemEdit,
 } from "@/lib/combat-power/ark-gems";
-import { BOSS_LEVEL_NOTE, arkGridRealView } from "@/lib/character/efficiency-real";
+import { BOSS_LEVEL_NOTE, SUPPORT_SCORE_NOTE, arkGridRealView } from "@/lib/character/efficiency-real";
+import { positionOf } from "@/lib/character/detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
@@ -1074,7 +1075,7 @@ function ResultBand({
    * Today's 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), when worked out and shown on this deployment;
    * "held" when the 2부 guard held it (the line says so instead of a value).
    */
-  ark: { total: string; bossLevel: string } | "held" | null;
+  ark: { total: string; bossLevel: string | null; supporter: boolean } | "held" | null;
   data: Simulation | null;
   changed: number;
   stale: boolean;
@@ -1139,15 +1140,22 @@ function ResultBand({
       )}
       {ark && ark !== "held" && (
         <p className={styles.bandSub}>
-          지금 아크 그리드 효율 <b>{ark.total}</b> ·{" "}
-          {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
-          <Tooltip>
-            <TooltipTrigger className={styles.bandTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
-              보스 피해 환산
-            </TooltipTrigger>
-            <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
-          </Tooltip>{" "}
-          <b>Lv {ark.bossLevel}</b>
+          지금 아크 그리드 효율 <b>{ark.total}</b>
+          {(ark.bossLevel || ark.supporter) && " · "}
+          {ark.bossLevel ? (
+            <>
+              {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
+              <Tooltip>
+                <TooltipTrigger className={styles.bandTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
+                  보스 피해 환산
+                </TooltipTrigger>
+                <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
+              </Tooltip>{" "}
+              <b>Lv {ark.bossLevel}</b>
+            </>
+          ) : (
+            ark.supporter && SUPPORT_SCORE_NOTE
+          )}
         </p>
       )}
     </section>
@@ -1312,10 +1320,13 @@ export function CombatPowerSimulator({
   const arkView = arkGridRealView(
     efficiency ? data?.arkGridEfficiency?.real : null,
     !!data?.loadout.arkGrid && data.loadout.arkGrid.slots.length > 0,
+    // The Lv is the dealer scale: only a known dealer gets it (a supporter's percent is on their supporter score,
+    // 계산 검증 11-30 18:43; an unknown role gets none, codex P3 on #2069).
+    !data || positionOf(data) !== "DEALER",
   );
   const ark =
     arkView.state === "ready"
-      ? { total: arkView.total, bossLevel: arkView.bossLevel }
+      ? { total: arkView.total, bossLevel: arkView.bossLevel, supporter: !!data && positionOf(data) === "SUPPORT" }
       : arkView.state === "held"
         ? ("held" as const)
         : null;
@@ -1371,14 +1382,11 @@ export function CombatPowerSimulator({
     // Only what still points at the same gear (PM 총괄 10-12 01:54).
     const applied = applySaved(saved, current);
     if ("legacy" in applied) {
-      setNotice("예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.");
+      setNotice(LEGACY_NOTICE);
       return;
     }
     dispatch({ type: "load", edits: applied.edits });
-    setNotice(
-      `${savedTime(saved.savedAt)}에 저장한 입력을 불러왔어요.` +
-        (applied.skipped > 0 ? ` 장비가 바뀌어 ${applied.skipped}개는 불러오지 않았어요.` : ""),
-    );
+    setNotice(loadNotice(savedTime(saved.savedAt), applied.skipped));
   }
 
   return (
@@ -1462,9 +1470,18 @@ export function CombatPowerSimulator({
                 </button>
               )}
             </div>
-            <p className={styles.toolbarNote} role="status">
-              {notice}
-            </p>
+            {/* The slot is as tall as the longest notice at this width (hidden copies under it), so no notice,
+                one line or three, moves what is below. */}
+            <div className={styles.noteSlot}>
+              <p className={styles.toolbarNote} role="status">
+                {notice}
+              </p>
+              {NOTICE_SIZERS.map((text) => (
+                <span key={text} className={styles.noteSizer} aria-hidden="true">
+                  {text}
+                </span>
+              ))}
+            </div>
             {outdated && (
               <p className={styles.outdated} role="status">
                 캐릭터 정보가 새로 갱신됐어요.{" "}
@@ -1537,6 +1554,12 @@ const savedTime = (iso: string) =>
     hourCycle: "h23",
     timeZone: "Asia/Seoul",
   });
+const LEGACY_NOTICE = "예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.";
+const loadNotice = (time: string, skipped: number) =>
+  `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
+/** The longest notices: the widest date and time and a three-digit skip count. A literal date, never formatted, so
+ *  the server's and the browser's text cannot differ (a different space would fail hydration). */
+const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999)];
 
 function CombatPowerContent({
   initialName,
