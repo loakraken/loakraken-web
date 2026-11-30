@@ -18,6 +18,7 @@ const HEROES = [
   ["/tools", "도구 모음", true],
   ["/tools/abidos-craft", "아비도스 제작 손익", true],
   ["/tools/auction", "경매 입찰가", true],
+  ["/tools/bracelet", "팔찌 효과 시뮬레이터", true],
   ["/tools/combat-power", "전투력 시뮬레이터", true],
   ["/tools/contribution", "기여도 계산기", true],
   ["/tools/crit-speed", "치적·뭉가·음돌", true],

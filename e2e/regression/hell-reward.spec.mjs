@@ -411,37 +411,42 @@ for (const width of [1280, 768, 320])
       await held;
       await route.continue();
     });
-    await watchShifts(page);
-    await page.goto("/tools/hell-reward");
-    const base = page.getByRole("list", { name: "기본 보상(어느 상자든 함께)" });
-    await expect(base.getByText("시세 대기…").first()).toBeVisible();
-    // Every item line by its list and name (the boxes are ranked when prices land), and the box list's height.
-    const rows = () =>
-      page.evaluate(() => {
-        const lines = {};
-        for (const li of document.querySelectorAll("ul[aria-label] > li")) {
-          const name = `${li.parentElement.getAttribute("aria-label")} / ${li.querySelector("strong")?.textContent}`;
-          lines[name] = Math.round(li.getBoundingClientRect().height);
-        }
-        const boxes = document.querySelector("ol[aria-label]");
-        return { lines, boxes: Math.round(boxes.getBoundingClientRect().height) };
-      });
-    const before = await rows();
-    const mark = await page.evaluate(() => performance.now());
-    release();
-    await expect(page.locator("dl").filter({ hasText: "가장 좋은 상자" }).getByRole("definition").nth(1)).toHaveText("21,416G");
-    await expect(base.getByText("시세 대기…")).toHaveCount(0);
-    // A line with no price now holds its field (the mock has no 용암의 숨결 price).
-    await expect(page.getByRole("spinbutton", { name: "용암의 숨결 1개 값(골드)" }).first()).toBeVisible();
-    await page.waitForTimeout(600);
-    const after = await rows();
-    const changed = Object.keys(before.lines)
-      .filter((name) => before.lines[name] !== after.lines[name])
-      .map((name) => `${name} ${before.lines[name]} → ${after.lines[name]}`);
-    expect(changed, "줄 높이").toEqual([]);
-    expect(after.boxes, "상자 목록 높이").toBe(before.boxes);
-    const { all, moved } = await shiftsSince(page, mark);
-    expect(all, `시세 도착 흔들림 (${moved})`).toBe(0);
+    try {
+      await watchShifts(page);
+      await page.goto("/tools/hell-reward");
+      const base = page.getByRole("list", { name: "기본 보상(어느 상자든 함께)" });
+      await expect(base.getByText("시세 대기…").first()).toBeVisible();
+      // Every item line by its list and name (the boxes are ranked when prices land), and the box list's height.
+      const rows = () =>
+        page.evaluate(() => {
+          const lines = {};
+          for (const li of document.querySelectorAll("ul[aria-label] > li")) {
+            const name = `${li.parentElement.getAttribute("aria-label")} / ${li.querySelector("strong")?.textContent}`;
+            lines[name] = Math.round(li.getBoundingClientRect().height);
+          }
+          const boxes = document.querySelector("ol[aria-label]");
+          return { lines, boxes: Math.round(boxes.getBoundingClientRect().height) };
+        });
+      const before = await rows();
+      const mark = await page.evaluate(() => performance.now());
+      release();
+      await expect(page.locator("dl").filter({ hasText: "가장 좋은 상자" }).getByRole("definition").nth(1)).toHaveText("21,416G");
+      await expect(base.getByText("시세 대기…")).toHaveCount(0);
+      // A line with no price now holds its field (the mock has no 용암의 숨결 price).
+      await expect(page.getByRole("spinbutton", { name: "용암의 숨결 1개 값(골드)" }).first()).toBeVisible();
+      await page.waitForTimeout(600);
+      const after = await rows();
+      const changed = Object.keys(before.lines)
+        .filter((name) => before.lines[name] !== after.lines[name])
+        .map((name) => `${name} ${before.lines[name]} → ${after.lines[name]}`);
+      expect(changed, "줄 높이").toEqual([]);
+      expect(after.boxes, "상자 목록 높이").toBe(before.boxes);
+      const { all, moved } = await shiftsSince(page, mark);
+      expect(all, `시세 도착 흔들림 (${moved})`).toBe(0);
+    } finally {
+      // Let the held price request go whatever failed above, so it never waits for teardown (PM-프론트 #2031 P3).
+      release();
+    }
   });
 // The first HTML can arrive in parts (e2e #2026 run, tablet-768 at 1280, before waking: a 기본 보상 line painted with
 // its name alone moved 4px when the note and the 44px unit slot came). Replay it: for each part of the first lines

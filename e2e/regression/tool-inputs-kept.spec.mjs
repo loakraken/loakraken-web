@@ -23,6 +23,20 @@ async function awayAndBack(page) {
 
 const TOOLS = [
   {
+    name: "팔찌 효과 시뮬레이터",
+    path: "/tools/bracelet",
+    fill: async (page) => {
+      await page.getByRole("radio", { name: "유물" }).click();
+      await page.getByRole("textbox", { name: "시도 횟수" }).fill("5");
+      await page.getByRole("textbox", { name: "1회 실링" }).fill("50000");
+    },
+    check: async (page) => {
+      await expect(page.getByRole("radio", { name: "유물" })).toBeChecked();
+      await expect(page.getByRole("textbox", { name: "시도 횟수" })).toHaveValue("5");
+      await expect(page.getByRole("textbox", { name: "1회 실링" })).toHaveValue("50000");
+    },
+  },
+  {
     name: "아비도스 제작 손익",
     path: "/tools/abidos-craft",
     fill: async (page) => {

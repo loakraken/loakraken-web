@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, Setting } from "@/components/ui/icons";
 import { SiteHeader } from "@/components/site/site-header";
 import { FpEnd } from "@/components/ui/fp-end";
 import { TOOLS, visibleTools } from "@/lib/tools/catalog";
-import { isAccessorySearchEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
+import { isAccessorySearchEnabled, isBraceletSimEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "@/components/tools/tool-list.module.css";
 
@@ -26,6 +26,7 @@ export default async function ToolsPage() {
     combatPower: isCombatPowerEnabled(),
     accessorySearch: isAccessorySearchEnabled(),
     hellReward: isHellRewardEnabled(),
+    braceletSim: isBraceletSimEnabled(),
   });
   return (
     <div className={quote.page}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FpEnd } from "@/components/ui/fp-end";
 import { useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -263,7 +264,9 @@ export function GuildTab({ data }: { data: Character }) {
     );
   return (
     <div className={styles.layout}>
-      <div className={own.head}>
+      {/* Drawn once whole (data-fp-whole): the 기간 buttons arriving dropped the name 4px (centred in the row) and grew
+          the group leftwards, button by button (first HTML in parts; 320 0.0215). */}
+      <div className={own.head} data-fp-whole="">
         <h2>{guildName}</h2>
         <span className={stats.segment} role="group" aria-label="최근 확인">
           {GUILD_DAYS.map((value) => (
@@ -272,6 +275,7 @@ export function GuildTab({ data }: { data: Character }) {
             </button>
           ))}
         </span>
+        <FpEnd />
       </div>
       <div ref={heldRef} className={own.held} style={held ? { minHeight: held } : undefined} {...pendingProps(guild)}>
         {detail ? (
