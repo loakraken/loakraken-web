@@ -34,7 +34,9 @@ for (const width of [320, 1280])
     await expect(card.getByText("안정 · 공격력 Lv.2 · 추가 피해 Lv.3 · 의지력 효율 4 · 5P")).toBeVisible();
     await expect(card.getByText("불타는 일격 젬 2", { exact: true })).toBeVisible();
     await expect(card.getByText(/^무기 젬/)).toHaveCount(0);
-    await expect(ranking(page)).toHaveCount(0);
+    // Before any swap the ranking holds one line where its first row will go (F-C2: it used to appear on the first swap
+    // and push every card under it).
+    await expect(ranking(page)).toContainText("젬을 바꿔 보면 여기에 순위가 나와요.");
 
     // 안정 → 불변: 추가 피해 stays (불변 rolls it), 공격력 becomes the first free option of 불변's pool (보스 피해).
     await openGem(page, "살상연희 젬 1");

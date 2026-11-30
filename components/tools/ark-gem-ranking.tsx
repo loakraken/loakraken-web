@@ -14,7 +14,18 @@ import { percentText, rankRows, rowOf, type GemSwap } from "@/lib/combat-power/g
 import { gemChange } from "@/lib/combat-power/model";
 import styles from "./combat-power.module.css";
 
-export function ArkGemRanking({ name, fetchedAt, swaps }: { name: string; fetchedAt: string; swaps: GemSwap[] }) {
+export function ArkGemRanking({
+  name,
+  fetchedAt,
+  swaps,
+  sample,
+}: {
+  name: string;
+  fetchedAt: string;
+  swaps: GemSwap[];
+  /** A gem as worn, for the empty list's held row (its height is one real row's). */
+  sample?: GemSwap;
+}) {
   const queries = useQueries({
     queries: swaps.map((item) => {
       const change = gemChange(item.gem, item.swap);
@@ -41,7 +52,11 @@ export function ArkGemRanking({ name, fetchedAt, swaps }: { name: string; fetche
   const byKey = new Map(rows.map((row) => [row.key, row]));
   let rank = 0;
 
-  if (swaps.length === 0) return null;
+  if (swaps.length === 0 && !sample) return null;
+  // Held one row's height (PM 총괄 12-01, F-C2): this card used to appear on the first swap and push every card under
+  // it down. Now it is there from the first paint with one line, and the first swap's row takes that line's place; a
+  // hidden copy of a real row (a gem as worn) sets the height, so the line is neither shorter nor taller than the row.
+  const empty = swaps.length === 0 && sample ? rowOf(sample, undefined, false) : null;
   return (
     <section className={styles.card} aria-labelledby="cp-gem-ranking" aria-busy={!settled || undefined}>
       <header className={styles.cardHead}>
@@ -49,6 +64,21 @@ export function ArkGemRanking({ name, fetchedAt, swaps }: { name: string; fetche
       </header>
       <p className={styles.none}>바꾼 젬을 하나씩 따로 계산해 전투력 증가율이 높은 순으로 보여 줘요.</p>
       <ol className={styles.gemRanking} data-stale={!settled || undefined}>
+        {empty && (
+          <li className={styles.gemRankRow} data-empty="">
+            <span className={styles.gemRank} aria-hidden="true">
+              1
+            </span>
+            <span className={styles.gemRankName} aria-hidden="true">
+              {empty.label}
+              <small className={styles.gemText}>{empty.to}</small>
+            </span>
+            <span className={styles.gemRankValue} aria-hidden="true">
+              +0.00%
+            </span>
+            <span className={styles.gemRankEmpty}>젬을 바꿔 보면 여기에 순위가 나와요.</span>
+          </li>
+        )}
         {order.map((key) => {
           const row = byKey.get(key);
           if (!row) return null;

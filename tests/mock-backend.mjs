@@ -836,6 +836,9 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(body));
   };
   if (url.pathname === "/__counts") return send(counts);
+  // Every backend path asked, by path (a switched-off tool must ask none: web #2113, off = 0 calls).
+  counts.byPath ??= {};
+  counts.byPath[url.pathname] = (counts.byPath[url.pathname] ?? 0) + 1;
   if (url.pathname.startsWith("/api/v1/alerts/")) return alerts(req, url, send);
   // Planned failures (QA, PM-프론트 #236 follow-up): the next N backend requests
   // to a path answer with an error, whether the web server (prefetch) or the

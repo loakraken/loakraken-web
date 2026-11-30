@@ -3,9 +3,10 @@ import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query
 import { AccessoryBoardView } from "@/components/market/accessory-board";
 import { parseAccessoryFilter, parseAccessoryPick } from "@/lib/market/auction-accessories";
 import { getAccessoryBoard, getMarketTabs } from "@/lib/market/server";
-import { isAccessorySearchEnabled } from "@/lib/tools/flags";
+import { PausedPage } from "@/components/site/paused-page";
+import { isAccessoryBoardEnabled, isAccessorySearchEnabled } from "@/lib/tools/flags";
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: "장신구 시세",
   description:
     "로스트아크 경매장 4티어 장신구를 부위별 핵심 연마 효과의 등급 조합으로 나눈 즉시 구매 최저가, 전일 대비, 매물 수와 싼 매물 목록이에요.",
@@ -14,11 +15,18 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+// 2부 (ACCESSORY_BOARD=off): the same title, not indexed, and the page says why it is not shown.
+export function generateMetadata(): Metadata {
+  return isAccessoryBoardEnabled() ? metadata : { title: metadata.title, robots: { index: false } };
+}
+
 export default async function AccessoriesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // No backend call when off: the board's data is what 2부 changes.
+  if (!isAccessoryBoardEnabled()) return <PausedPage title="장신구 시세" />;
   const raw = await searchParams;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) if (typeof value === "string") params.set(key, value);

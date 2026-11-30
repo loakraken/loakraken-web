@@ -94,7 +94,9 @@ function Cell({
           aria-pressed={picked}
           onClick={onPick}
           aria-label={`${cell.itemName} 매물 보기, ${staleAt}에 본 값`}
-          data-stale=""
+          // Its own name, not data-stale: the page's stats.main dims [data-stale] (old conditions while new ones load),
+          // which on top of the muted text left it at 2.21:1 (a11y sweep 12-01).
+          data-last-seen=""
         >
           <b>{gold(cell.minBuyPrice)}</b>
           <small className={styles.staleAt} title={`${staleAt}에 본 값이에요. 지금 값은 아직 읽지 못했어요.`}>
