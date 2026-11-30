@@ -6,6 +6,20 @@ import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
 type Env = Record<string, string | undefined>;
 
 /**
+ * 2부 (official notice 13608): live pages the update takes the base of — 재련 기대 비용 (slot refining replaces it) and
+ * 장신구 시세 (built on 연마, which goes). On unless the switch is exactly `off` (case and spaces as the other switches),
+ * on every host; `off` shows the page's title and one line saying why instead (PausedPage), not indexed. Turned off
+ * on 2부 day with the api's change (PM 총괄 12-01).
+ */
+export function isRefiningToolEnabled(env: Env = process.env) {
+  return env.REFINING_TOOL?.trim().toLowerCase() !== "off";
+}
+
+export function isAccessoryBoardEnabled(env: Env = process.env) {
+  return env.ACCESSORY_BOARD?.trim().toLowerCase() !== "off";
+}
+
+/**
  * T4 악세 경매 검색기 (N13, backend #431). The backend route exists only with
  * loakraken.features.auction-search on, so the screen stays hidden on
  * production until both are opened. `ACCESSORY_SEARCH_TOOL=on|off` overrides,
