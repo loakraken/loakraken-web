@@ -302,7 +302,7 @@ const ARMOR_RESIDUAL_CODE = "ARMOR_CP_RESIDUAL_HIGH";
 const ARMOR_RESIDUAL_TEXT = "장비로 계산한 전투력이 공식 전투력과 맞지 않아 방어구 재련 · 상급 재련 · 완갑 전투력은 계산하지 않았어요.";
 /** QA v0.3.17 P2-2: the api could not read the arm guard's 기본 공격력(+N) (its own code, agreed with 백엔드 11-30). */
 const ARM_GUARD_UNREAD = "완갑읽지못함";
-const ARM_GUARD_UNREAD_TEXT = "팔 보호구의 기본 공격력(+N)을 읽지 못해 계산하지 않았습니다.";
+const ARM_GUARD_UNREAD_TEXT = "팔 보호구의 기본 공격력(+N)을 읽지 못해 계산하지 않았어요.";
 /**
  * An 업화 weapon with 상급 재련 21 (PM 총괄 11-21: the weapon's 상급 재련 opens for 업화 only; 계산 검증 04:36 PASS).
  * Other mock weapons ("테스트 무기") are not 업화, so their field stays hidden.

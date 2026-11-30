@@ -5,7 +5,7 @@
 import { test, expect, gotoReady, expectNoHorizontalOverflow, chooseOption } from "../support/fixtures.mjs";
 
 const NAME = "완갑읽지못함";
-const SENTENCE = "팔 보호구의 기본 공격력(+N)을 읽지 못해 계산하지 않았습니다.";
+const SENTENCE = "팔 보호구의 기본 공격력(+N)을 읽지 못해 계산하지 않았어요.";
 
 for (const width of [320, 1280])
   test(`${width} 읽지 못한 값으로 계산하지 않은 줄은 '계산하지 않음'과 api 문장, 띠도 같은 말 @regression`, async ({ page }) => {
