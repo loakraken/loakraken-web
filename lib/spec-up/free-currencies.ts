@@ -57,3 +57,41 @@ export function freeNames(free: readonly string[]): string {
 }
 
 export const isKnownFree =(value: string): value is FreeCurrency => KNOWN.includes(value);
+
+// 저장한 선택 (backlog row 8, presets): one chip set kept in this browser, applied only when its button is pressed. Never on
+// its own: a shared link without `free` must show every material at its price, as for whoever sent it. Stored as the
+// request value ("" = saved with none chosen); null = nothing saved, or storage blocked.
+const SAVED_KEY = "loakraken:spec-up-free";
+export const SAVED_FREE_EVENT = "loakraken:spec-up-free";
+
+/** The saved value read as the address is: known groups only, in order, comma-joined ("" = none chosen). */
+export const savedFreeValue = (raw: string | null): string | null => (raw == null ? null : (freeParam(parseFree(raw)) ?? ""));
+
+export const savedFreeSnapshot = (): string | null => {
+  try {
+    return savedFreeValue(localStorage.getItem(SAVED_KEY));
+  } catch {
+    return null;
+  }
+};
+export const subscribeSavedFree = (callback: () => void) => {
+  window.addEventListener(SAVED_FREE_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(SAVED_FREE_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+};
+/**
+ * Keeps `free` as this browser's saved choice; whether it was kept (storage blocked or full: false, nothing is kept and
+ * the load button stays as it was), so the page never says "saved" for a choice it could not keep (codex P2 on #2053).
+ */
+export function saveFree(free: readonly string[]): boolean {
+  try {
+    localStorage.setItem(SAVED_KEY, freeParam(free) ?? "");
+  } catch {
+    return false;
+  }
+  window.dispatchEvent(new Event(SAVED_FREE_EVENT));
+  return true;
+}
