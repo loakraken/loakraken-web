@@ -115,7 +115,7 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
 export const CHARACTER_UNREADABLE_TEXT = "캐릭터 정보를 읽지 못해 계산하지 않았어요";
 /**
  * Under this code the api's reason names the parts it could not read (api #1183: '무기와 팔 보호구 정보를 읽지 못해
- * 계산하지 않았습니다.'), so it is shown when there is one; else the fallback (PM 총괄 11-30). Other codes' reasons
+ * 계산하지 않았어요.'), so it is shown when there is one; else the fallback (PM 총괄 11-30). Other codes' reasons
  * stay log lines, never shown.
  */
 const unreadableText = (reason: string | null | undefined) => reason?.trim() || CHARACTER_UNREADABLE_TEXT;

@@ -123,8 +123,8 @@ for (const width of [320, 1280])
     await page.setViewportSize({ width, height: 900 });
     await gotoReady(page, characterPath("아크효율못읽음"));
     const bracelet = page.getByRole("button", { name: /^팔찌 효율/ }).locator("xpath=ancestor::p[1]");
-    await expect(head(page)).toContainText("젬 효과 수치를 읽지 못해 계산하지 않았습니다.");
-    await expect(bracelet).toContainText("무기와 팔 보호구 정보를 읽지 못해 계산하지 않았습니다.");
+    await expect(head(page)).toContainText("젬 효과 수치를 읽지 못해 계산하지 않았어요.");
+    await expect(bracelet).toContainText("무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요.");
     for (const cell of [head(page), bracelet]) {
       await expect(cell).not.toContainText("준비 중");
       await expect(cell).not.toContainText("%");
