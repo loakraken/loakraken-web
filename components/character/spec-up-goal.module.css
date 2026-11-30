@@ -40,7 +40,8 @@
   font-variant-numeric: tabular-nums;
 }
 .field input:focus-visible {
-  outline: 3px solid var(--action);
+  /* --action is a tool page token (material-quote .page); the character page has none, so the ring vanished. */
+  outline: 3px solid var(--ring);
   outline-offset: 1px;
 }
 .field input[aria-invalid="true"] {

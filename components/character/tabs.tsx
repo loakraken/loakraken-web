@@ -1668,7 +1668,8 @@ function SkillCard({
     <li className={styles.skill}>
       <div className={styles.skillHead}>
         <DetailTooltip name={skill.name ?? "스킬"} card={<SkillDetailCard skill={skill} lines={lines} />}>
-          <GameIcon src={skill.icon} size={36} />
+          {/* The icon is the trigger's only content: a skill without one keeps the empty tile (no 0×0 stop). */}
+          <GameIcon src={skill.icon} size={36} keep />
         </DetailTooltip>
         <div className={styles.itemText}>
           <strong>{text(skill.name)}</strong>

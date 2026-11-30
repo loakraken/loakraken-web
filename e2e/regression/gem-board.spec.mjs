@@ -96,7 +96,7 @@ for (const width of [320, 1280])
     await gotoReady(page, "/market/gems");
     const board = page.getByRole("table", { name: "4티어 보석 레벨별 즉시 구매 최저가" });
     const stale = board.getByRole("button", { name: /^2레벨 작열의 보석 매물 보기, (\d{2}:\d{2}|\d+\. \d+\.)에 본 값$/ });
-    await expect(stale).toHaveAttribute("data-stale", "");
+    await expect(stale).toHaveAttribute("data-last-seen", "");
     await expect(stale.locator("small").first()).toHaveText(/^(\d{2}:\d{2}|\d+\. \d+\.) 값$/);
     await expect(stale).not.toContainText(/[▲▼]/);
     await expect(stale.locator("small").first()).toHaveAttribute("title", /에 본 값이에요\. 지금 값은 아직 읽지 못했어요\./);
