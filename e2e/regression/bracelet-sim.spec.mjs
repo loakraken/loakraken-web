@@ -2,7 +2,7 @@
 // 무작위라 효과 이름은 보지 않고 규칙만 본다: 고대는 부여 2~3줄, 처음 부여가 시도 1회·실링 1회분, 시도를 다 쓰면 재변환권
 // 3장(실링 없음), 잠근 줄은 변환 결과에도 그대로, '기존 효과 유지'면 줄이 그대로, 끝나면 변환 버튼은 없고 처음부터 다시가 주 버튼이다. 요청은 없다.
 // 스위치(BRACELET_SIM)는 정확히 on일 때만 열린다(어느 호스트든). 그 밖의 값이면 화면이 404다(@flag, 실행할 때 준 값을 서버도 받는다).
-import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { test, expect, gotoReady, expectNoHorizontalOverflow, chooseOption } from "../support/fixtures.mjs";
 import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 // What the e2e server gets (playwright.config: this run's value, else "on"). Fail-closed: exactly "on", any host.
@@ -48,7 +48,8 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await expect(page.getByRole("button", { name: "고정 효과 무작위로 정하기" })).toBeDisabled();
 
     const firstGranted = linesOf(page).nth(0);
-    const lockedText = (await firstGranted.locator("span").nth(2).textContent()) ?? "";
+    // The effect as shown (a granted row also holds a hidden copy of the widest effect for its room).
+    const lockedText = (await firstGranted.locator("[data-effect]").textContent()) ?? "";
     await firstGranted.getByRole("button").click();
     await expect(firstGranted.getByRole("button")).toHaveAttribute("aria-pressed", "true");
 
@@ -184,15 +185,15 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await gotoReady(page, "/tools/bracelet");
     await page.getByRole("radio", { name: "유물" }).click();
     await page.getByRole("textbox", { name: "시도 횟수" }).fill("5");
-    await page.getByRole("button", { name: "고정 효과 무작위로 정하기" }).click();
+    // A set effect, not the random button: a random pick can be the default (치명), which the address leaves out.
+    await chooseOption(page, page.getByRole("combobox", { name: "고정 효과 1" }), "전투 특성 · 신속");
     await expect(page).toHaveURL(/grade=relic/);
     await expect(page).toHaveURL(/tries=5/);
     await expect(page).toHaveURL(/f1=/);
-    const picked = await page.getByRole("combobox", { name: "고정 효과 1" }).textContent();
     await page.reload();
     await expect(page.getByRole("radio", { name: "유물" })).toBeChecked();
     await expect(page.getByRole("textbox", { name: "시도 횟수" })).toHaveValue("5");
-    await expect(page.getByRole("combobox", { name: "고정 효과 1" })).toHaveText(picked ?? "");
+    await expect(page.getByRole("combobox", { name: "고정 효과 1" })).toHaveText("전투 특성 · 신속");
     // A key this grade does not have shows the default (전투 특성 · 치명), not a broken row.
     await gotoReady(page, "/tools/bracelet?f1=special%3A%EC%97%86%EB%8A%94%20%ED%9A%A8%EA%B3%BC");
     await expect(page.getByRole("combobox", { name: "고정 효과 1" })).toHaveText("전투 특성 · 치명");
