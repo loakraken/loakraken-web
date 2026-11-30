@@ -50,7 +50,7 @@ export function SourceText({ value }: { value: string | null | undefined }) {
 export function Empty({ state }: { state: CoverageState | null | undefined }) {
   return (
     <p className={styles.empty}>
-      {state ? emptyObservation(state) : "이번 조회에서는 가져오지 않았어요."}
+      {state ? emptyObservation(state) : "이번 조회에서는 이 정보를 가져오지 않았어요."}
     </p>
   );
 }
