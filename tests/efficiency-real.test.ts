@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BOSS_LEVELS_PER_PERCENT, arkGridRealView, bossLevel, braceletRealView, type ArkGridRealView } from "../lib/character/efficiency-real";
+import { BOSS_LEVELS_PER_PERCENT, CHARACTER_UNREADABLE_TEXT, arkGridRealView, bossLevel, braceletRealView, type ArkGridRealView } from "../lib/character/efficiency-real";
 
 type ReadyLine = Extract<ArkGridRealView, { state: "ready" }>["lines"][number];
 
@@ -137,6 +137,24 @@ test("아크 그리드 실 효율: no grid is 0% (P3), a grid not worked out is 
     assert.deepEqual(arkGridRealView(arkUnsupported(code), true), { state: "pending" }, code);
   assert.deepEqual(arkGridRealView({ ...arkOk, percent: Number.NaN }, true), { state: "pending" });
   assert.deepEqual(arkGridRealView(null, true), { state: "hidden" });
+});
+
+// QA v0.3.17 P2-2 on the card (CHARACTER_DATA_UNREADABLE, api #1183): one fixed line naming no part, whatever the api's
+// reason says (PM 총괄 11-30); never '준비 중'. No grid stays 0%; UNAVAILABLE (no cores, no weapon or ark passive, a
+// failed computation) stays '준비 중'; the bracelet's own unusable options stay status UNAVAILABLE ('읽지 못한 팔찌 옵션…').
+test("팔찌 실 효율: CHARACTER_DATA_UNREADABLE은 api 문장과 상관없이 unreadable, UNAVAILABLE 상태는 그대로 unavailable", () => {
+  const unread = { status: "UNSUPPORTED" as const, reasonCode: "CHARACTER_DATA_UNREADABLE", reason: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요.", role: "DEALER" as const, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" };
+  for (const reason of [unread.reason, null, ""]) assert.deepEqual(braceletRealView({ ...unread, reason }), { state: "unreadable" }, String(reason));
+  assert.deepEqual(braceletRealView({ ...unread, status: "UNAVAILABLE" as never, reasonCode: "UNAVAILABLE" }), { state: "unavailable" });
+  assert.deepEqual(braceletRealView({ ...unread, reasonCode: "INPUT_PENDING" }), { state: "pending" });
+  assert.equal(CHARACTER_UNREADABLE_TEXT, "캐릭터 정보를 읽지 못해 계산하지 않았어요");
+});
+
+test("아크 그리드 실 효율: CHARACTER_DATA_UNREADABLE은 api 문장과 상관없이 unreadable, 그리드 없음은 그대로, UNAVAILABLE은 준비 중", () => {
+  const gems = { ...arkUnsupported("CHARACTER_DATA_UNREADABLE"), reason: "젬 효과 수치를 읽지 못해 계산하지 않았어요." };
+  for (const reason of [gems.reason, null]) assert.deepEqual(arkGridRealView({ ...gems, reason }, true), { state: "unreadable" }, String(reason));
+  assert.deepEqual(arkGridRealView(gems, false), { state: "none" });
+  assert.deepEqual(arkGridRealView(arkUnsupported("UNAVAILABLE"), true), { state: "pending" });
 });
 
 const braceletOk = {

@@ -157,3 +157,12 @@ test("notComputedHere: only the armour CP gate's code is '계산하지 않음' (
   assert.equal(notComputedHere({ reasonCode: null }), false);
   assert.equal(notComputedHere({}), false);
 });
+
+// QA v0.3.17 P2-2: data the api could not read on this character (팔 보호구의 기본 공격력(+N), …) is not a formula
+// being checked. Its own code (agreed with 백엔드 11-30) reads '계산하지 않음'; the old MODEL_UNCONFIRMED stays
+// '계산 준비 중', and an unknown code keeps today's text.
+test("notComputedHere: CHARACTER_DATA_UNREADABLE is '계산하지 않음', MODEL_UNCONFIRMED and unknown codes are not", () => {
+  assert.equal(notComputedHere({ reasonCode: "CHARACTER_DATA_UNREADABLE" }), true);
+  assert.equal(notComputedHere({ reasonCode: "MODEL_UNCONFIRMED" }), false);
+  assert.equal(notComputedHere({ reasonCode: "SOMETHING_NEW" }), false);
+});

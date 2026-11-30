@@ -2,6 +2,7 @@
 // sites' damage share): how much the ark grid gems and the bracelet add, by the
 // score engine's own formula. Replaces the combat-power contribution shown before.
 import { isGameUpdate } from "../api/game-update";
+import { CHARACTER_DATA_UNREADABLE } from "../combat-power/model";
 import type { Character } from "./model";
 
 type ArkGridReal = NonNullable<NonNullable<Character["arkGridEfficiency"]>["real"]>;
@@ -21,6 +22,12 @@ export type ArkGridRealView =
   | { state: "pending" }
   /** A grid the 2부 guard held (reasonCode GAME_UPDATE_UNSUPPORTED): not worked out on purpose, never '준비 중'. */
   | { state: "held" }
+  /**
+   * Some of the character's own data could not be read (CHARACTER_DATA_UNREADABLE, QA v0.3.17 P2-2; api #1183): the
+   * gems' effects or another part (weapon, arm guard, …), so CHARACTER_UNREADABLE_TEXT, which names no part; never
+   * '준비 중'. UNAVAILABLE (no cores, no weapon or ark passive, a failed computation) stays pending.
+   */
+  | { state: "unreadable" }
   | {
       state: "ready";
       total: string;
@@ -74,8 +81,12 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
   const level = (percent: number) => (noLevel ? null : bossLevel(percent));
   if (!real) return { state: "hidden" };
   // No grid stays '0% · 아크 그리드 없음' whatever the code; a held grid says so (reasonCode is an open string).
-  if (real.status !== "OK" || !finite(real.percent))
-    return !hasGrid ? { state: "none" } : real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode) ? { state: "held" } : { state: "pending" };
+  if (real.status !== "OK" || !finite(real.percent)) {
+    if (!hasGrid) return { state: "none" };
+    if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
+    if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable" };
+    return { state: "pending" };
+  }
   const parts = [
     finite(real.optionsPercent) ? `젬 옵션 ${realPercent(real.optionsPercent)}` : null,
     finite(real.pointsPercent) ? `코어 포인트 ${realPercent(real.pointsPercent)}` : null,
@@ -97,6 +108,13 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
   };
 }
 
+/**
+ * The card's line when the api could not read some of the character's own data (CHARACTER_DATA_UNREADABLE, ark grid
+ * and bracelet alike): it may be another part than the cell's own (백엔드 11-30), so it names none. Always this line,
+ * never the api's reason (PM 총괄 11-30: one register, and no long sentence wrapping in the 12em cell at 320).
+ */
+export const CHARACTER_UNREADABLE_TEXT = "캐릭터 정보를 읽지 못해 계산하지 않았어요";
+
 export type BraceletRealView =
   | { state: "hidden" }
   /** A supporter: the bracelet shows its grades only, no % (PM-프론트). */
@@ -109,6 +127,8 @@ export type BraceletRealView =
   | { state: "unavailable" }
   /** The 2부 guard held it (reasonCode GAME_UPDATE_UNSUPPORTED): '업데이트로 계산 안 함', never '준비 중'. */
   | { state: "held" }
+  /** Some of the character's own data could not be read (CHARACTER_DATA_UNREADABLE, api #1183): CHARACTER_UNREADABLE_TEXT. */
+  | { state: "unreadable" }
   | { state: "ready"; percent: string; devil: string | null };
 
 /**
@@ -121,6 +141,7 @@ export function braceletRealView(real: BraceletReal | null | undefined): Bracele
   if (real.role === "SUPPORT") return { state: "grades" };
   // UNSUPPORTED + the guard code only, as the 크라켄 helper (another status keeps its own state).
   if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
+  if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable" };
   // UNAVAILABLE comes with api #706, before the contract lists it: read as a string.
   if ((real.status as string) === "UNAVAILABLE") return { state: "unavailable" };
   if (real.status !== "OK" || !finite(real.percent)) return { state: "pending" };
