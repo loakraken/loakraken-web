@@ -21,7 +21,7 @@ export default function ContactPage() {
       <main className={styles.main}>
         <h1>문의</h1>
         <p className={styles.lead}>
-          LOAKraken은 로스트아크 비공식 팬 프로젝트이며, 스마일게이트와 관계가 없습니다. 문의와 요청은 메일로 받습니다.
+          LOAKraken은 로스트아크 비공식 팬 프로젝트이며, 스마일게이트와 관계가 없습니다. 문의와 요청은 메일로 받아요.
         </p>
 
         <div className={styles.card}>
