@@ -267,8 +267,11 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* A link inside the meta line's text is told apart by more than its colour (WCAG 1.4.1, a11y sweep 12-01). */
 .panelMeta a {
   color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .muted {
   color: var(--muted-foreground);
