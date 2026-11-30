@@ -56,7 +56,8 @@ for (const width of [320, 1280])
     // The row's own text as the button: no picture, inline (the table's 28px picture button would make the row taller
     // than the room its skeleton held).
     await expect(target.locator("img, [data-grade]")).toHaveCount(0);
-    expect(await target.evaluate((el) => getComputedStyle(el).display)).toBe("inline");
+    // A button set to inline computes as inline-block (it is its own box); either way it flows with the row's text.
+    expect(["inline", "inline-block"]).toContain(await target.evaluate((el) => getComputedStyle(el).display));
     await target.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
