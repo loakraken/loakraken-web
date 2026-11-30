@@ -91,6 +91,10 @@ const ALL_CANDIDATES: Record<Grade, Record<Mode, Record<Kind, readonly Candidate
 const candidates = (kind: Kind, grade: Grade, mode: Mode, taken: ReadonlySet<string>) =>
   ALL_CANDIDATES[grade][mode][kind].filter((c) => !taken.has(c.line.group));
 
+/** Every effect a fixed line of this grade can be, in table order (for entering the bracelet you own). */
+export const fixedChoices = (grade: Grade): Line[] =>
+  (["basic", "combat", "special"] as Kind[]).flatMap((kind) => ALL_CANDIDATES[grade].fixed[kind].map((c) => ({ ...c.line })));
+
 /** A stat's value band for this grade (bands by their official probability). */
 function drawBand(kind: Kind, name: string, grade: Grade, rng: Rng): [number, number] {
   const bands = kind === "combat" ? BRACELET_T4.combatStat : name === VITALITY ? BRACELET_T4.vitality : BRACELET_T4.mainStat;

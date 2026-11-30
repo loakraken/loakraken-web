@@ -1,0 +1,198 @@
+/* T4 팔찌 효과 시뮬레이터. The page shell is material-quote.module.css. */
+
+.setup {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.segment {
+  max-width: 240px;
+}
+
+/* Special effects have long names: the select never widens the page. */
+.fixedField {
+  min-width: 0;
+}
+.fixedField [data-slot="select"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+/* An input keeps its own default width (about 20 characters) unless told: at 320 the two overlapped. */
+.pair > * {
+  min-width: 0;
+}
+.pair input {
+  width: 100%;
+  min-width: 0;
+}
+
+.settingsNote {
+  min-height: 2lh;
+  margin: 0;
+  color: var(--slate);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+.settingsNote[data-error] {
+  color: var(--loss);
+}
+
+.status {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 0;
+}
+.status div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+.status dt {
+  color: var(--slate);
+  font-size: var(--text-caption);
+}
+.status dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lines {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+.line[data-locked] {
+  border-color: var(--action);
+}
+
+.tag,
+.kind {
+  color: var(--slate);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.tag {
+  font-weight: 600;
+}
+
+.effect {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.lock {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--steel);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-caption);
+}
+.lock[aria-pressed="true"] {
+  border-color: var(--action);
+  font-weight: 600;
+}
+
+@media (max-width: 420px) {
+  /* The kind label drops out at phone width: the effect's own name says what it is, and keeps the width. */
+  .line {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .kind {
+    display: none;
+  }
+}
+
+.empty {
+  margin: 12px 0 0;
+  color: var(--slate);
+}
+
+.pending {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+.pending h3 {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.primary,
+.secondary {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.primary {
+  border: 0;
+  background: var(--action);
+  color: var(--primary-foreground);
+}
+.secondary {
+  border: 1px solid var(--steel);
+  background: transparent;
+  color: inherit;
+}
+.setup > .secondary {
+  justify-self: start;
+}
+
+.hint {
+  min-height: 2lh;
+  margin: 10px 0 0;
+  color: var(--slate);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+.notes {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.readingsTitle {
+  margin: 20px 0 0;
+  font-size: var(--text-body);
+}

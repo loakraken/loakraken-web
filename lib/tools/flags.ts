@@ -37,6 +37,17 @@ export function isHellRewardEnabled(env: Env = process.env) {
   return !isProductionHost(env.SITE_URL);
 }
 
+/**
+ * T4 팔찌 효과 시뮬레이터 (PM 총괄 11-30) stays hidden on production until it is opened. `BRACELET_SIM=on|off`
+ * overrides, otherwise hidden only on the production host.
+ */
+export function isBraceletSimEnabled(env: Env = process.env) {
+  const flag = env.BRACELET_SIM?.trim().toLowerCase();
+  if (flag === "on") return true;
+  if (flag === "off") return false;
+  return !isProductionHost(env.SITE_URL);
+}
+
 export function isCritSpeedEnabled(env: Env = process.env) {
   const flag = env.CRIT_SPEED_TOOL?.trim().toLowerCase();
   if (flag === "on") return true;

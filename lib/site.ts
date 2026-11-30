@@ -36,6 +36,7 @@ export const SITEMAP_PATHS = [
   "/market/quote",
   "/tools/refining",
   "/tools/crit-speed",
+  "/tools/bracelet",
   "/tools/auction",
   "/tools/loa-shop",
   "/tools/abidos-craft",
