@@ -1,14 +1,15 @@
 // 스킬별 치명타 적중률 (PM 총괄 11-30): the rows the crit-speed api already sends (backend #169 · #193), one card a
 // skill: the rate it lands at, and how it is made (the character's observed rate, the back attack +10 on a back-attack
-// skill, its chosen tripods, its own ark passive nodes; the cap where it bites). Conditional tripods are named, not
-// added. Behind CRIT_SPEED_SKILLS: hidden on production until 계산 검증 passes these rows (M40 left them out).
+// skill, its chosen tripods, its own ark passive nodes; the cap where it bites). A row counted on a condition says the
+// condition; a conditional row not added shows its official sentence. Behind CRIT_SPEED_SKILLS: hidden on production until 계산 검증 passes these rows (M40 left them out).
 // A row is only required to have its name (the validator is tolerant of older backends), so every number is read
 // as it may be missing.
 import { percent, type CritSpeed } from "@/lib/crit-speed/model";
 import styles from "./crit-speed.module.css";
 
 type Skill = NonNullable<CritSpeed["skills"]>[number];
-type Part = { name: string; value: number };
+/** A tripod or node row: `text` is the official sentence, `condition` (api #1189) the condition it was counted under. */
+type Part = { name: string; value: number; text?: string; condition?: string | null };
 
 const ATTACK_LABEL: Record<string, string> = { BACK_ATTACK: "백 어택", HEAD_ATTACK: "헤드 어택" };
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -34,6 +35,9 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
     <ul className={styles.skillList} aria-label="스킬별 치명타 적중률">
       {skills.map((s) => {
         const conditional = list(s.conditional);
+        // Counted on a condition the player meets by how the skill is used (api #1189: '퍼펙트 존 성공 시', '차지 완료
+        // 가정', "'운명: 연파' 효과 중"): added, and it says so, so it never reads as unconditional (codex 11-30).
+        const countedIf = [...list(s.tripods), ...list(s.nodes)].filter((p) => typeof p.condition === "string" && p.condition.trim());
         const capped = finite(s.total) && finite(s.effective) && s.total > s.effective;
         const attack = s.attackType ? ATTACK_LABEL[s.attackType] : undefined;
         return (
@@ -47,8 +51,21 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
               {partsOf(s) || "더한 항목이 없어요."}
               {capped && ` · 합계 ${percent(s.total as number)}에서 상한 ${percent(s.effective as number)}`}
             </p>
-            {conditional.length > 0 && (
-              <p className={styles.skillNote}>조건이 붙어 넣지 않은 트라이포드: {conditional.map((c) => c.name).join(", ")}</p>
+            {(countedIf.length > 0 || conditional.length > 0) && (
+              // One line a row, each in its own words (PM 총괄 11-30): the counted one with its condition, the one left
+              // out with its official sentence (its name when an older api sends none). Wraps, never cut.
+              <ul className={styles.skillConds} aria-label={`${s.name} 조건`}>
+                {countedIf.map((p) => (
+                  <li key={`c-${p.name}`}>
+                    <span className={styles.condTag}>더함</span> {p.name}: {p.condition!.trim()}
+                  </li>
+                ))}
+                {conditional.map((p) => (
+                  <li key={`n-${p.name}`}>
+                    <span className={styles.condTag}>넣지 않음</span> {p.text?.trim() ? p.text.trim() : p.name}
+                  </li>
+                ))}
+              </ul>
             )}
           </li>
         );
