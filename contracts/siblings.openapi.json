@@ -11,7 +11,7 @@
           "캐릭터"
         ],
         "summary": "원정대 캐릭터 조회",
-        "description": "공식 원정대 목록만 조회합니다. 캐릭터 검색과 별도로 캐시(기본 5분)하며 같은 이름의 동시 요청을 합칩니다. 공식 API가 빈 목록을 반환하면 존재하지 않는 캐릭터로 처리합니다.",
+        "description": "공식 원정대 목록만 조회합니다. 캐릭터 검색과 별도로 캐시(기본 5분)하며 같은 이름의 동시 요청을 합칩니다. 공식 API가 빈 목록을 반환하면 존재하지 않는 캐릭터로 처리합니다. 사용자 공식 API 키 기능이 켜져 있고 web이 키를 함께 보내면, 이 조회의 공식 호출은 그 키로 하고(서버 예산을 쓰지 않음) 받은 응답은 공용 캐시·기록에 남기지 않습니다. 그 키가 거절되거나 한도에 걸려도 서버 키로 다시 부르지 않습니다.",
         "operationId": "siblings",
         "parameters": [
           {
@@ -42,7 +42,17 @@
             }
           },
           "400": {
-            "description": "캐릭터명 누락 또는 형식 오류",
+            "description": "캐릭터명 누락 또는 형식 오류, USER_KEY_MALFORMED(사용자 키 형식 오류)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "USER_KEY_INVALID: 공식 API가 사용자 키를 받지 않음",
             "content": {
               "application/json": {
                 "schema": {
@@ -72,7 +82,7 @@
             }
           },
           "429": {
-            "description": "LOST_ARK_RATE_LIMITED",
+            "description": "LOST_ARK_RATE_LIMITED 또는 USER_KEY_RATE_LIMITED(사용자 키 한도, Retry-After) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도",
             "content": {
               "application/json": {
                 "schema": {
@@ -206,15 +216,8 @@
           "characterLevel": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "format": "int32"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "integer",
+                "format": "int32"
               },
               {
                 "type": "null"
@@ -223,6 +226,22 @@
           },
           "itemLevel": {
             "type": "number"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "관측한 역할: DEALER·SUPPORT(전투력 계산·크라켄 점수와 같은 판정을 그 캐릭터를 관측할 때 저장한 값). 관측한 적 없거나 판정하지 못했으면 null. 원정대 조회와 캐릭터 검색 응답의 siblings 모두 응답 때 붙인다(공식 호출 없음, 캐시하지 않아 새 관측이 다음 조회에 보임)",
+                "enum": [
+                  "DEALER",
+                  "SUPPORT"
+                ],
+                "example": "DEALER"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -230,6 +249,7 @@
           "characterName",
           "className",
           "itemLevel",
+          "position",
           "serverName"
         ]
       },
