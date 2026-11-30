@@ -278,6 +278,57 @@ export function stageBase(kind: HellKind, keyLevel: number, stage: number): Base
   return HELL_DATA.base?.[kind]?.[String(keyLevel)]?.find((s) => s.stage === stage)?.items ?? null;
 }
 
+/** One row of the drop table: a reward and its amount at each stage 0-10 (null: not in that stage's reward). */
+export type DropRow = { id: string; label: string; choice?: string; bound?: boolean; cells: (string | null)[] };
+
+const amount = (value: number | GradeCount | undefined): string | null =>
+  value == null
+    ? null
+    : typeof value === "number"
+      ? value.toLocaleString("en-US")
+      : `${gradeText(value)}${value.random ? "(랜덤)" : ""} ${value.count.toLocaleString("en-US")}`;
+
+/** "파괴석과" · "빙하의 숨결과": 과 after a final consonant (받침), 와 after an open syllable. */
+const withAnd = (name: string) => {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  return `${name}${code >= 0 && code < 11172 && code % 28 !== 0 ? "과" : "와"}`;
+};
+
+/**
+ * 드랍 테이블 (backlog row 11): the data file's amounts as they are, one row per reward, stages 0-10 across. No value,
+ * no math: what the 보상 효율 view prices is shown here unpriced. A column takes its settled item's name at this key
+ * level (the item a column stands for differs by level); the two choice pairs say which one they pair with. Rewards
+ * that no stage has are left out. `base`: the base items every box adds (null where the file has none, as 나락).
+ */
+export function dropTable(kind: HellKind, keyLevel: number): { rows: DropRow[]; base: DropRow[] | null } {
+  const stages = STAGES.map((s) => stageReward(kind, keyLevel, s));
+  const items = levelItems(kind, keyLevel)?.items ?? {};
+  const nameOf = (key: keyof StageReward) => items[key] ?? COLUMNS.find((c) => c.key === key)!.label;
+  const rows = COLUMNS.filter((c) => stages.some((r) => r?.[c.key] != null)).map((c) => {
+    const pair = CHOICE_PAIRS.find((p) => (p as readonly string[]).includes(c.key));
+    const other = pair?.find((k) => k !== c.key);
+    return {
+      id: c.key,
+      label: nameOf(c.key),
+      ...(other && { choice: `${withAnd(nameOf(other))} 둘 중 하나` }),
+      ...(c.bound && { bound: true }),
+      cells: stages.map((r) => amount(r?.[c.key])),
+    };
+  });
+  const baseStages = STAGES.map((s) => stageBase(kind, keyLevel, s));
+  const base = baseStages.some(Boolean)
+    ? [...new Set(baseStages.flatMap((b) => b?.map((i) => i.label) ?? []))].map((label) => ({
+        id: `base:${label}`,
+        label,
+        cells: baseStages.map((b) => {
+          const item = b?.find((i) => i.label === label);
+          return item ? item.qty.toLocaleString("en-US") : null;
+        }),
+      }))
+    : null;
+  return { rows, base };
+}
+
 /**
  * The boxes in a held order (set by the user's last choice or re-sort; a price refresh does
  * not move them, PM-프론트 #1530 P2), and the best box by the values now. The headline always
