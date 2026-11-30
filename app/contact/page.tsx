@@ -21,7 +21,7 @@ export default function ContactPage() {
       <main className={styles.main}>
         <h1>문의</h1>
         <p className={styles.lead}>
-          LOAKraken은 로스트아크 비공식 팬 프로젝트이며, 스마일게이트와 관계가 없습니다. 문의와 요청은 메일로 받습니다.
+          LOAKraken은 로스트아크 비공식 팬 프로젝트이며, 스마일게이트와 관계가 없습니다. 문의와 요청은 메일로 받아요.
         </p>
 
         <div className={styles.card}>
@@ -32,7 +32,7 @@ export default function ContactPage() {
 
         <h2>개인정보</h2>
         <p>
-          처리하는 정보와 보유 기간은 <Link href="/privacy">개인정보 처리방침</Link>에 있습니다. 열람·정정·삭제·처리정지 요청은{" "}
+          처리하는 정보와 보유 기간은 <Link href="/privacy">개인정보 처리방침</Link>에 있어요. 열람·정정·삭제·처리정지 요청은{" "}
           {mail(PRIVACY_EMAIL)}로 보내 주세요.
         </p>
 
@@ -42,7 +42,7 @@ export default function ContactPage() {
           <a href={OFFICIAL_API_URL} target="_blank" rel="noreferrer">
             developer-lostark.game.onstove.com
           </a>
-          )에서 받아 표시합니다. 게임 이미지와 아이콘은 공식 API가 제공하는 주소를 그대로 씁니다.
+          )에서 받아 표시해요. 게임 이미지와 아이콘은 공식 API가 제공하는 주소를 그대로 써요.
         </p>
       </main>
     </div>
