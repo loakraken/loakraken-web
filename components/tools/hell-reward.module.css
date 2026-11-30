@@ -336,6 +336,86 @@
   font-size: 12px;
   line-height: 1.6;
 }
+/* 드랍 테이블 (row 11): under both columns, across the whole width. */
+.drops {
+  display: grid;
+  /* One track no wider than the page: an auto track took the table's full width (649px at 320) and the page scrolled
+     sideways; the table scrolls inside its own box instead. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / -1;
+  gap: 8px;
+  min-width: 0;
+}
+.drops .sectionTitle {
+  margin: 0;
+}
+.dropScroll {
+  /* The containing block of the cells' hidden '없음' (position: absolute): without it they took the page's, so they
+     escaped the scroll and the page scrolled sideways (418px at 320). */
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dropScroll:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.dropTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dropTable th,
+.dropTable td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+}
+.dropTable thead th {
+  border-top: 0;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  text-align: right;
+}
+.dropTable td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* The reward column stays while the stages scroll under it. */
+.dropTable th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--background);
+  text-align: left;
+}
+.dropTable tbody th:first-child {
+  font-weight: 500;
+}
+.dropName {
+  display: block;
+}
+.dropTag,
+.dropChoice {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.dropChoice {
+  display: block;
+  font-size: 11px;
+  line-height: 16px;
+}
+/* The chosen stage: a background only, so changing the stage changes no glyph widths in the table. */
+.dropTable [data-current] {
+  background: var(--muted);
+}
+.dropTable th.dropGroup {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
 .sr {
   position: absolute;
   width: 1px;

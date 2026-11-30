@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HELL_DATA, MARKET_NAMES, STALE_PRICE_MINUTES, baseValue, checkHellData, gradeText, heldView, levelItems, priceAge, rankBoxes, stageBase, stageReward, stageValue, unitKey, zeroManualCount } from "../lib/tools/hell-reward";
+import { HELL_DATA, MARKET_NAMES, STAGES, STALE_PRICE_MINUTES, baseValue, dropTable, checkHellData, gradeText, heldView, levelItems, withAnd, priceAge, rankBoxes, stageBase, stageReward, stageValue, unitKey, zeroManualCount } from "../lib/tools/hell-reward";
 
 // codex QA v0.3.11 P2: the price time is shown, the oldest price decides, an hour old is named old (KST).
 test("hell reward price time: oldest price, minutes, old past an hour", () => {
@@ -323,4 +323,57 @@ test("hell reward base: an item without a price takes the user's value once pric
   const box = stageValue(stageReward("hell", 1750, 0)!, () => null, () => 0, levelItems("hell", 1750), true, "hell:1750");
   const stoneLine = box.lines.find((l) => l.key === "destruction")!;
   assert.equal(stoneLine.unitKey, back.lines.find((l) => l.label === "운명의 파괴석 결정")!.unitKey);
+});
+
+// 드랍 테이블 (backlog row 11): the file's amounts as they are, no value. One row per reward, stages 0-10 across.
+test("drop table: the data file's amounts per stage, settled names, choice pairs, base rows", () => {
+  const { rows, base } = dropTable("hell", 1750);
+  const row = (id: string) => rows.find((r) => r.id === id)!;
+  // Every cell is the file's own amount for that stage (no rounding, no value).
+  for (const r of rows)
+    for (const s of STAGES) {
+      const v = stageReward("hell", 1750, s)![r.id as keyof NonNullable<ReturnType<typeof stageReward>>];
+      if (v == null) assert.equal(r.cells[s], null, `${r.id} ${s}`);
+      else if (typeof v === "number") assert.equal(r.cells[s], v.toLocaleString("en-US"), `${r.id} ${s}`);
+    }
+  assert.equal(row("destruction").label, "운명의 파괴석 결정");
+  assert.equal(row("destruction").cells[0], "600");
+  assert.equal(row("destruction").cells[10], "18,000");
+  assert.equal(row("destruction").choice, "운명의 수호석 결정과 둘 중 하나");
+  assert.equal(row("chaosStone").choice, "운명의 돌과 둘 중 하나");
+  assert.equal(row("destinyStone").choice, "혼돈의 돌과 둘 중 하나");
+  assert.equal(row("bracelet").cells[0], "고대 4");
+  assert.equal(row("boundGold").bound, true);
+  // A reward only some stages have: empty where it is not.
+  assert.equal(row("heavenTicket").cells[0], null);
+  assert.equal(row("heavenTicket").cells[10], "20");
+  // Rewards no stage has are left out (나락-only columns at 지옥).
+  assert.equal(rows.some((r) => r.id === "cardPack"), false);
+  assert.equal(base?.find((r) => r.label === "운명의 파편")?.cells[0], "5,200");
+  // 나락: no base items in the file, generic labels where no item is settled.
+  const abyss = dropTable("abyss", 1750);
+  assert.equal(abyss.base, null);
+  assert.equal(abyss.rows.find((r) => r.id === "cardPack")?.cells[10], "7");
+  assert.equal(abyss.rows.find((r) => r.id === "lava")?.label, "용암의 숨결");
+});
+
+test("the pair particle: 과 after a final consonant, 와 after none, read inside closing brackets, both when unreadable", () => {
+  assert.equal(withAnd("운명의 수호석 결정"), "운명의 수호석 결정과");
+  assert.equal(withAnd("빙하의 숨결"), "빙하의 숨결과");
+  assert.equal(withAnd("혼돈의 돌"), "혼돈의 돌과");
+  assert.equal(withAnd("운명의 파편 주머니"), "운명의 파편 주머니와");
+  assert.equal(withAnd("운명의 파편 주머니(대)"), "운명의 파편 주머니(대)와");
+  assert.equal(withAnd("혼돈의 돌(무기)"), "혼돈의 돌(무기)와");
+  assert.equal(withAnd("젬 3"), "젬 3와(과)");
+  assert.equal(withAnd("Kit A"), "Kit A와(과)");
+});
+
+// The data file marks some columns bound at one level only (지옥 1730: the in-game text shows its four materials as
+// 귀속): the table says so on those rows, and not where that level does not (codex P2 on #2061).
+test("drop table: a level's own bound items are marked, other levels' are not", () => {
+  const bound = (level: number) => new Set(dropTable("hell", level).rows.filter((r) => r.bound).map((r) => r.id));
+  const at1730 = bound(1730);
+  for (const id of HELL_DATA.marketItems.hell["1730"].bound) assert.ok(at1730.has(id), `1730 ${id}`);
+  assert.ok(at1730.has("boundGold"));
+  assert.deepEqual([...bound(1750)].sort(), ["boundGold"]);
 });

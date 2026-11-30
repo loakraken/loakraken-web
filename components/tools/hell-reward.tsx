@@ -36,6 +36,7 @@ import {
 import quote from "./material-quote.module.css";
 import styles from "./hell-reward.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+import { HellDropTable } from "./hell-drop-table";
 import { HellRoster } from "./hell-roster";
 
 /** The boxes list's name, on the page and in the small window. */
@@ -590,6 +591,8 @@ export function HellRewardTool() {
                 고르는 보상은 값이 큰 쪽으로 셈하고, 시세가 없는 품목은 직접 정한 값(처음엔 0G)으로 셈해요.
               </p>
             </section>
+
+            <HellDropTable kind={kind} kindLabel={kindLabel} level={level} stage={stage} />
           </div>
         </div>
       </main>
