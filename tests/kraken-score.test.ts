@@ -79,6 +79,11 @@ test("크라켄 점수: not public or not sent is hidden; not computed or odd is
   assert.equal(why(unsupported("INPUT_PENDING")), "갱신하면 계산돼요");
   assert.equal(why(unsupported("ROLE_UNKNOWN")), "아크 패시브 정보가 없어요");
   assert.equal(why(unsupported("SCORE_UNAVAILABLE")), "무기·아크 패시브 정보가 부족해요");
+  // api #1183: a part of the character the api could not read (it gave SCORE_UNAVAILABLE before). No 'refresh'
+  // (refreshing does not fix it; PM 총괄 11-30).
+  assert.equal(why(unsupported("CHARACTER_DATA_UNREADABLE")), "캐릭터 정보를 읽지 못했어요");
+  const unread = krakenScoreView(unsupported("CHARACTER_DATA_UNREADABLE"));
+  assert.equal(unread.state === "pending" && unread.reason.long, "캐릭터 정보를 읽지 못해 점수를 계산하지 않았어요.");
   assert.equal(why(unsupported("CALC_FAILED")), "계산하지 못했어요");
   assert.equal(why(unsupported("A_CODE_FROM_LATER")), "지금은 보여 드릴 수 없어요");
   const failed = krakenScoreView(unsupported("CALC_FAILED"));
