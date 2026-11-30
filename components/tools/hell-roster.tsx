@@ -9,7 +9,7 @@ import { useMutation } from "@tanstack/react-query";
 import { CharacterQueryError, fetchSiblings } from "@/lib/character/client";
 import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
-import { keyLevelFor, rosterOf, useHellRoster } from "@/lib/tools/hell-roster";
+import { keyLevelFor, rosterOf, rosterServers, useHellRoster, type RosterMember } from "@/lib/tools/hell-roster";
 import { FpEnd } from "@/components/ui/fp-end";
 import styles from "./hell-roster.module.css";
 
@@ -59,6 +59,37 @@ export function HellRoster({
     load.mutate(target);
   }
 
+  const groups = roster ? rosterServers(roster) : [];
+  // One card: the character, its class and item level, and the key level it can enter (a press sets that level).
+  const card = (m: RosterMember) => {
+    const target = keyLevelFor(m.itemLevel, keyLevels);
+    const pressed = !!roster && target != null && roster.picked === m.characterName && target === level;
+    return (
+      <li key={m.characterName}>
+        <button
+          type="button"
+          className={styles.card}
+          aria-pressed={pressed}
+          aria-disabled={target == null || undefined}
+          onClick={() => {
+            if (target == null || !roster) return;
+            // A failed reload's sentence ends here: the line goes back to the kept roster's time.
+            // Not while a rate limit counts down (the error holds that countdown).
+            if (load.isError && limit.seconds === 0) load.reset();
+            onPick(target);
+            setRoster({ ...roster, picked: m.characterName });
+          }}
+        >
+          <b>{m.characterName}</b>
+          <small>
+            {m.className} · {levelText(m.itemLevel)}
+          </small>
+          <span className={styles.key}>{target == null ? `입장 불가(${keyLevels[0]} 미만)` : `${target} 열쇠`}</span>
+        </button>
+      </li>
+    );
+  };
+
   // One line, always there: why loading failed, or when the roster was fetched.
   const status = failure
     ? limit.limited
@@ -107,34 +138,19 @@ export function HellRoster({
       <div className={styles.cards}>
         {roster && roster.members.length > 0 ? (
           <ul className={styles.list} aria-label="원정대 캐릭터">
-            {roster.members.map((m) => {
-              const target = keyLevelFor(m.itemLevel, keyLevels);
-              const pressed = target != null && roster.picked === m.characterName && target === level;
-              return (
-                <li key={m.characterName}>
-                  <button
-                    type="button"
-                    className={styles.card}
-                    aria-pressed={pressed}
-                    aria-disabled={target == null || undefined}
-                    onClick={() => {
-                      if (target == null) return;
-                      // A failed reload's sentence ends here: the line goes back to the kept roster's time.
-                      // Not while a rate limit counts down (the error holds that countdown).
-                      if (load.isError && limit.seconds === 0) load.reset();
-                      onPick(target);
-                      setRoster({ ...roster, picked: m.characterName });
-                    }}
-                  >
-                    <b>{m.characterName}</b>
-                    <small>
-                      {m.className} · {levelText(m.itemLevel)}
-                    </small>
-                    <span className={styles.key}>{target == null ? `입장 불가(${keyLevels[0]} 미만)` : `${target} 열쇠`}</span>
-                  </button>
-                </li>
-              );
-            })}
+            {groups.length > 1
+              ? // By server (row 13): a name over each server's cards, the asked character's server first.
+                groups.map((g, i) => (
+                  <li key={g.server ?? ""} className={styles.serverGroup}>
+                    <p className={styles.server} id={`${id}-server-${i}`}>
+                      {g.server ?? "서버 모름"}
+                    </p>
+                    <ul className={styles.list} aria-labelledby={`${id}-server-${i}`}>
+                      {g.members.map(card)}
+                    </ul>
+                  </li>
+                ))
+              : roster.members.map(card)}
           </ul>
         ) : (
           <p className={styles.hint}>원정대 캐릭터 이름 하나로 불러오면, 누른 캐릭터가 들어갈 수 있는 열쇠 단계로 바로 맞춰요.</p>

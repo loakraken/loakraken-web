@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanRoster, keyLevelFor, memberOf, rosterOf } from "../lib/tools/hell-roster";
+import { cleanRoster, keyLevelFor, memberOf, rosterOf, rosterServers } from "../lib/tools/hell-roster";
 import type { SiblingsEnvelope } from "../lib/character/validate";
 
 const LEVELS = [1640, 1700, 1730, 1750];
@@ -42,12 +42,55 @@ test("hell roster: the answer kept highest item level first, ties by name, nothi
     name: "지옥원정대",
     fetchedAt: "2026-11-28T01:00:00Z",
     members: [
-      { characterName: "가", className: "버서커", itemLevel: 1760.83 },
-      { characterName: "나", className: "바드", itemLevel: 1760.83 },
-      { characterName: "지옥원정대", className: "블래스터", itemLevel: 1712.5 },
+      { characterName: "가", className: "버서커", itemLevel: 1760.83, serverName: "루페온" },
+      { characterName: "나", className: "바드", itemLevel: 1760.83, serverName: "아만" },
+      { characterName: "지옥원정대", className: "블래스터", itemLevel: 1712.5, serverName: "아만" },
     ],
     picked: null,
   });
+});
+
+// Row 13: the cards by server, from the server the roster api already sends (no other call).
+test("hell roster: cards by server, the asked character's server first, then by highest item level", () => {
+  const roster = rosterOf(
+    envelopeOf([
+      { ...member("지옥섞임", "블래스터", 1712.5), serverName: "아만" },
+      { ...member("루페온하나", "버서커", 1760.83), serverName: "루페온" },
+      { ...member("카단하나", "바드", 1750), serverName: "카단" },
+      { ...member("아만둘", "바드", 1650), serverName: "아만" },
+    ]),
+  )!;
+  assert.deepEqual(
+    rosterServers(roster).map((g) => [g.server, g.members.map((m) => m.characterName)]),
+    [
+      ["아만", ["지옥섞임", "아만둘"]],
+      ["루페온", ["루페온하나"]],
+      ["카단", ["카단하나"]],
+    ],
+  );
+  // One server: one group (drawn as the plain list).
+  assert.equal(rosterServers(rosterOf(envelopeOf([member("지옥섞임"), member("아만둘")]))!).length, 1);
+  // An odd or missing server is read as unknown; the member stays.
+  assert.equal(memberOf({ ...member("바드둘"), serverName: 7 })?.serverName, null);
+  assert.equal(memberOf({ ...member("바드둘"), serverName: "x".repeat(21) })?.serverName, null);
+  const noServer: Record<string, unknown> = { ...member("바드둘") };
+  delete noServer.serverName;
+  assert.equal(memberOf(noServer)?.serverName, null);
+});
+
+test("hell roster: a roster kept before servers reads back with no server, still one group", () => {
+  const kept = cleanRoster({
+    name: "지옥원정대",
+    fetchedAt: "2026-11-28T01:00:00Z",
+    members: [
+      { characterName: "지옥원정대", className: "블래스터", itemLevel: 1712.5 },
+      { characterName: "나", className: "바드", itemLevel: 1760.83 },
+    ],
+    picked: "나",
+  })!;
+  assert.deepEqual(kept.members.map((m) => m.serverName), [null, null]);
+  assert.equal(kept.picked, "나");
+  assert.equal(rosterServers(kept).length, 1);
 });
 
 const envelopeOf = (siblings: unknown[], extra: Record<string, unknown> = {}) =>

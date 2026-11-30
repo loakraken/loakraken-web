@@ -16,12 +16,14 @@ export function keyLevelFor(itemLevel: number, keyLevels: readonly number[]): nu
   return best;
 }
 
-export type RosterMember = { characterName: string; className: string; itemLevel: number };
+/** `serverName`: null in a roster kept before the cards were grouped by server (it is not dropped for that). */
+export type RosterMember = { characterName: string; className: string; itemLevel: number; serverName: string | null };
 /** What is kept: the roster, when our api fetched it, and the character last picked. */
 export type HellRoster = { name: string; fetchedAt: string; members: RosterMember[]; picked: string | null };
 
 const MAX_MEMBERS = 30;
 const CLASS_MAX = 30;
+const SERVER_MAX = 20;
 
 /**
  * One member as kept, or null when it breaks a rule: only that member is dropped, never the roster (PM-프론트 #1976
@@ -30,11 +32,27 @@ const CLASS_MAX = 30;
  */
 export function memberOf(raw: unknown): RosterMember | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { characterName, className, itemLevel } = raw as Record<string, unknown>;
+  const { characterName, className, itemLevel, serverName } = raw as Record<string, unknown>;
   if (typeof characterName !== "string" || characterNameError(characterName)) return null;
   if (typeof className !== "string" || className.length > CLASS_MAX) return null;
   if (typeof itemLevel !== "number" || !Number.isFinite(itemLevel) || itemLevel < 0 || itemLevel > 3000) return null;
-  return { characterName: normalizeCharacterName(characterName), className, itemLevel };
+  // The server only groups the cards: an odd or missing one is read as unknown, never a reason to drop the member.
+  const server = typeof serverName === "string" && serverName.trim() && serverName.length <= SERVER_MAX ? serverName.trim() : null;
+  return { characterName: normalizeCharacterName(characterName), className, itemLevel, serverName: server };
+}
+
+/**
+ * The cards by server (backlog row 13; the roster api already sends `serverName`, no other call): the asked
+ * character's server first, then by each server's highest item level; members keep their order (highest first).
+ * One group when the roster is on one server (or kept before servers were), drawn as the plain list.
+ */
+export function rosterServers(roster: Pick<HellRoster, "name" | "members">): { server: string | null; members: RosterMember[] }[] {
+  const groups = new Map<string | null, RosterMember[]>();
+  for (const m of roster.members) groups.set(m.serverName, [...(groups.get(m.serverName) ?? []), m]);
+  const own = roster.members.find((m) => m.characterName === roster.name)?.serverName;
+  return [...groups]
+    .map(([server, members]) => ({ server, members }))
+    .sort((a, b) => Number(b.server === own) - Number(a.server === own) || b.members[0].itemLevel - a.members[0].itemLevel);
 }
 
 /** The members that pass, each name once, highest item level first (ties by name), at most 30. */
