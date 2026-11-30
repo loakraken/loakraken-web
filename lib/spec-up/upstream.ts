@@ -1,7 +1,7 @@
 import { backendUrl, requestBackend, type BackendResult } from "../api/backend";
 import { characterNameError, normalizeCharacterName } from "../character/model";
 import { isSort, type SpecUpEnvelope } from "./model";
-import { isDetailEnvelope, isGoalEnvelope, isPathEnvelope, isSpecUpEnvelope } from "./validate";
+import { isDetailEnvelope, isGoalEnvelope, isPathEnvelope, isPathStepEnvelope, isSpecUpEnvelope } from "./validate";
 import type { GoalEnvelope } from "./goal";
 import { isPathSort, type PathEnvelope } from "./path";
 import type { DetailEnvelope } from "./detail";
@@ -123,6 +123,45 @@ export async function requestSpecUpDetail(
     setFree(url, freeCurrencies);
   }
   return requestBackend(url, { ...options, isValid: isDetailEnvelope, errorCodes: detailErrorCodes });
+}
+
+// api #1208 추천 순서 단계 상세 error table: the path's own (it rebuilds an expired path, so SPEC_UP_BUSY), and
+// SPEC_UP_CANDIDATE_NOT_FOUND for an order past the last step or a blocked path.
+const stepErrorCodes: Record<number, readonly string[]> = {
+  400: ["INVALID_REQUEST"],
+  404: ["SPEC_UP_DISABLED", "CHARACTER_NOT_CACHED", "SPEC_UP_CANDIDATE_NOT_FOUND"],
+  429: ["CLIENT_RATE_LIMITED", "SPEC_UP_BUSY"],
+  503: ["CHARACTER_STORAGE_UNAVAILABLE"],
+};
+
+/**
+ * The web's own code for an api before #1208 (the route itself is not there: a 404 without one of the codes above).
+ * The client then opens the candidate's detail as before (current gear), so either can ship first.
+ */
+export const PATH_STEP_UNAVAILABLE = "SPEC_UP_PATH_STEP_UNAVAILABLE";
+
+/** One 추천 순서 step's detail, after the earlier steps (api #1208); asked with the path's own sort and 재화 가치. */
+export async function requestSpecUpPathStep(
+  characterName: string,
+  order: string,
+  sort: string | null,
+  origin: string | undefined,
+  options: Options = {},
+  freeCurrencies: string | null = null,
+): Promise<BackendResult<DetailEnvelope>> {
+  if (characterNameError(characterName) || !/^([1-9]|[12]\d|30)$/.test(order) || (sort !== null && !isPathSort(sort)))
+    return { ok: false, error: { code: "INVALID_REQUEST", status: 400 } };
+  const url = backendUrl(origin, `/api/v1/characters/spec-up/path/steps/${order}`);
+  if (url) {
+    url.searchParams.set("characterName", normalizeCharacterName(characterName));
+    if (sort) url.searchParams.set("sort", sort);
+    setFree(url, freeCurrencies);
+  }
+  // A rebuilt path has the path's own time cap.
+  const result = await requestBackend(url, { timeoutMs: 30_000, ...options, isValid: isPathStepEnvelope, errorCodes: stepErrorCodes });
+  if (!result.ok && result.error.status === 404 && !stepErrorCodes[404].includes(result.error.code))
+    return { ok: false, error: { code: PATH_STEP_UNAVAILABLE, status: 404 } };
+  return result;
 }
 
 export async function requestSpecUp(
