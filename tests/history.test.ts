@@ -31,6 +31,21 @@ test("backend-generated history and siblings fixtures satisfy their contracts", 
   assert.equal(isHistoryEnvelope(broken), false);
 });
 
+// api #1201: each roster character's role. An api before it sends none (the fixture above), read as not observed
+// (null); a sent role is kept; a broken one still fails.
+test("siblings: a missing role is filled as null, a sent one kept", () => {
+  const roster = read("./siblings-fixtures/character-siblings.json");
+  const one = roster.data.siblings[0];
+  roster.data.siblings = [{ ...one }, { ...one, characterName: "역할있음", position: "DEALER" }];
+  delete roster.data.siblings[0].position;
+  assert.equal(isSiblingsEnvelope(roster), true);
+  assert.equal(roster.data.siblings[0].position, null);
+  assert.equal(roster.data.siblings[1].position, "DEALER");
+  const bad = read("./siblings-fixtures/character-siblings.json");
+  bad.data.siblings[0].position = 3;
+  assert.equal(isSiblingsEnvelope(bad), false);
+});
+
 test("step series follows observations and extends the last value to lastConfirmedAt", () => {
   const point = (
     observedAt: string,

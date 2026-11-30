@@ -73,6 +73,17 @@ test("responses from a backend before the rollout fields still pass with neutral
   assert.equal(isCharacterEnvelope(avatarOld), true);
   assert.deepEqual(avatarOld.data.avatars[1].tendencies, []);
   assert.deepEqual(avatarOld.data.avatars[0].tendencies, [{ type: "지성", point: 5 }]);
+  // The roster's role (api #1201): an api before it sends none on the embedded siblings, read as not observed (null);
+  // a sent role is kept.
+  const siblingsOld = full();
+  siblingsOld.data.siblings = [
+    { ...siblingsOld.data.siblings[0] },
+    { ...siblingsOld.data.siblings[0], characterName: "역할있음", position: "SUPPORT" },
+  ];
+  delete siblingsOld.data.siblings[0].position;
+  assert.equal(isCharacterEnvelope(siblingsOld), true);
+  assert.equal(siblingsOld.data.siblings[0].position, null);
+  assert.equal(siblingsOld.data.siblings[1].position, "SUPPORT");
   const broken = full();
   broken.data.avatars = [{ name: "형식 오류" }];
   assert.equal(isCharacterEnvelope(broken), false, "present fields are still strict");

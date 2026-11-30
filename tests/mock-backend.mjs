@@ -179,6 +179,13 @@ function withArkSimulator(data) {
  * formula), and 의지력 효율 1 runs the core short (ARK_GRID_WILL_SHORT, the api's sentence).
  */
 const GEM_SWAP = "전투력젬바꿈";
+// Roster roles (api #1201, '역할원정대'): the same four in the search answer's siblings and the siblings answer.
+const ROLE_ROSTER = (who) => [
+  [who, "블래스터", 1780.83, "DEALER"],
+  ["역할바드", "바드", 1750, "SUPPORT"],
+  ["역할버서커", "버서커", 1720, "DEALER"],
+  ["역할새캐릭터", "소서리스", 1640, null],
+].map(([characterName, className, itemLevel, position]) => ({ characterName, serverName: "아만", className, characterLevel: 70, itemLevel, position }));
 // 2부 raw-shape guard (api contract draft 11-28, web #1977): every surface this character reaches answers as the api does
 // with the guard enforcing (GAME_UPDATE_UNSUPPORTED + its sentence). Gem-swap gear, so the gem cards show too.
 const GUARDED = "업데이트가드";
@@ -2218,6 +2225,7 @@ createServer(async (req, res) => {
         ["지옥99", "소서리스", 1650],
         ["나쁜 이름", "도화가", 1760],
       ].map(([characterName, className, itemLevel]) => ({ characterName, serverName: "아만", className, characterLevel: 70, itemLevel }));
+    else if (who === "역할원정대") base.data.siblings = ROLE_ROSTER(who);
     else if (who === "지옥모두나쁨")
       base.data.siblings = [
         { characterName: "나쁜 이름", serverName: "아만", className: "바드", characterLevel: 70, itemLevel: 1700 },
@@ -4069,8 +4077,11 @@ createServer(async (req, res) => {
     envelope.data.siblings = null;
     envelope.data.coverage.siblings = null;
   }
+  // api #1201: each roster character's role. 역할원정대: two dealers, one support, one not observed yet (null).
+  if (name === "역할원정대" && envelope.data?.siblings)
+    envelope.data.siblings = ROLE_ROSTER(name);
   if (name === "문자열")
-    envelope.data.guildName = '<img src=x onerror="window.injected=true">';
+    envelope.data.guildName ='<img src=x onerror="window.injected=true">';
   // 크라켄 점수 (backend #561): the contract's example for 상세, the other
   // states by name. Everyone else gets none (a backend before it: no item).
   const krakenTier = (code, min, nextCode, nextMin, remaining, progressPercent) => ({ code, min, nextCode, nextMin, remaining, progressPercent });
