@@ -29,7 +29,15 @@ export type ArkGridRealView =
       /** 보스 피해 환산 Lv (X2): the total × 12, "60.24". */
       bossLevel: string;
       series: { label: string; percent: string }[];
-      lines: { name: string; level: number | null; percent: string | null }[];
+      /**
+       * Each option line alone (row 6, 계산 검증 11-30 18:25): its real percent and that × 12 as its own 보스 피해 환산
+       * Lv. The api multiplies the options together and adds the core points, so the lines never add up to the total
+       * (and nothing says they do). `outside`: the api counts it 0 for this character (an option outside its model,
+       * such as a support option for a dealer): shown as '—', never '0 Lv'.
+       */
+      lines: { name: string; level: number | null; percent: string | null; bossLevel: string | null; outside?: true }[];
+      /** The core points' own share and Lv, a line of its own (it is no option). */
+      points: { percent: string; bossLevel: string } | null;
     };
 
 /**
@@ -62,7 +70,14 @@ export function arkGridRealView(real: ArkGridReal | null | undefined, hasGrid: b
     parts: parts.length ? parts.join(" · ") : null,
     bossLevel: bossLevel(real.percent),
     series: real.series.filter((s) => finite(s.percent)).map((s) => ({ label: s.series, percent: realPercent(s.percent!) })),
-    lines: real.options.map((o) => ({ name: o.name, level: o.level, percent: finite(o.percent) ? realPercent(o.percent) : null })),
+    lines: real.options.map((o) =>
+      !finite(o.percent)
+        ? { name: o.name, level: o.level, percent: null, bossLevel: null }
+        : o.percent === 0
+          ? { name: o.name, level: o.level, percent: null, bossLevel: null, outside: true as const }
+          : { name: o.name, level: o.level, percent: realPercent(o.percent), bossLevel: bossLevel(o.percent) },
+    ),
+    points: finite(real.pointsPercent) ? { percent: realPercent(real.pointsPercent), bossLevel: bossLevel(real.pointsPercent) } : null,
   };
 }
 

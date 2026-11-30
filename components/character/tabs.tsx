@@ -857,17 +857,47 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
         </p>
       )}
       {view.state === "ready" && open && (
-        <ul id={listId} className={styles.arkRealLines}>
-          {view.lines.map((line) => (
-            <li key={line.name}>
-              <span>
-                {line.name}
-                {line.level != null && <small> Lv.{line.level}</small>}
-              </span>
-              {line.percent ? <b>{line.percent}</b> : <small>계산하지 않는 줄이에요.</small>}
-            </li>
-          ))}
-        </ul>
+        <div id={listId}>
+          {/* Row 6 (계산 검증 11-30): each line is that option alone, its percent and that × 12 as its own 보스 피해
+              환산 Lv; the core points are a line of their own. The api multiplies the options, so the lines are not
+              parts of the total above, and nothing here says they are. */}
+          <ul className={styles.arkRealLines}>
+            {view.lines.map((line) => (
+              <li key={line.name}>
+                <span>
+                  {line.name}
+                  {line.level != null && <small> Lv.{line.level}</small>}
+                </span>
+                {line.outside ? (
+                  <span>
+                    <span aria-hidden="true">—</span>
+                    <span className={styles.sr}>이 캐릭터의 효율에는 들어가지 않아요</span>
+                  </span>
+                ) : line.percent ? (
+                  <span>
+                    <b>{line.percent}</b>
+                    {line.bossLevel && <small> · 환산 Lv {line.bossLevel}</small>}
+                  </span>
+                ) : (
+                  <small>계산하지 않는 줄이에요.</small>
+                )}
+              </li>
+            ))}
+            {view.points && (
+              <li>
+                <span>코어 포인트</span>
+                <span>
+                  <b>{view.points.percent}</b>
+                  <small> · 환산 Lv {view.points.bossLevel}</small>
+                </span>
+              </li>
+            )}
+          </ul>
+          <p className={styles.arkRealNote}>
+            줄마다 그 옵션 하나만의 효율과 보스 피해 환산 Lv이에요.
+            {view.lines.some((l) => l.outside) && " ‘—’는 이 캐릭터의 효율에 들어가지 않는 옵션이에요."}
+          </p>
+        </div>
       )}
     </>
   );

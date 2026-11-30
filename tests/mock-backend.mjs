@@ -3930,6 +3930,8 @@ createServer(async (req, res) => {
         { name: "공격력", level: 28, inGamePercent: 1.02, percent: 0.99 },
         { name: "추가 피해", level: 51, inGamePercent: 2.2, percent: 2.1 },
         { name: "보스 피해", level: 4, inGamePercent: null, percent: null },
+        // As the api answers a dealer: a support option counts 0 % (real output for the 11-29 raws, row 6).
+        { name: "낙인력", level: 3, inGamePercent: 0.4, percent: 0 },
       ],
       series: [
         { series: "질서", percent: 2.66, optionsPercent: 1.8, pointsPercent: 0.85, options: [] },

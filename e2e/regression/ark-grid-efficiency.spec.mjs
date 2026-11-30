@@ -2,7 +2,7 @@
 // 패널 머리에 젬 옵션 + 코어 포인트 실 효율 합계와 나눔, 질서·혼돈 따로, 줄별 보기에 젬 옵션 줄마다 몫.
 // 예전 전투력 기여(코어 줄 몫)는 없다. 아크 그리드가 없으면 '0% · 아크 그리드 없음', 있는데 계산 못 하면
 // '준비 중'(PM-프론트 P3). 뜻 풀이(A22).
-import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
+import { test, expect, characterPath, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
 
 const head = (page) => page.getByRole("button", { name: /^아크 그리드 효율/ }).locator("xpath=ancestor::p[1]");
 
@@ -26,14 +26,42 @@ test("딜러: 합계·젬 옵션·코어 포인트, 질서·혼돈, 줄별 보�
   await expect(page.getByText("+0.99%")).toHaveCount(0);
   await toggle.click();
   const close = head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 접기" });
-  const lines = page.locator(`[id="${await close.getAttribute("aria-controls")}"] > li`);
-  await expect(lines).toHaveCount(3);
+  const list = page.locator(`[id="${await close.getAttribute("aria-controls")}"]`);
+  const lines = list.locator("li");
+  // Row 6 (계산 검증 11-30): each option alone with its own 보스 피해 환산 Lv (percent × 12), a 0 % option as '—'
+  // (read as outside this character's efficiency), the core points as a line of their own.
+  await expect(lines).toHaveCount(5);
   await expect(lines.nth(0)).toContainText("공격력 Lv.28");
-  await expect(lines.nth(0)).toContainText("+0.99%");
-  await expect(lines.nth(1)).toContainText("+2.10%");
+  await expect(lines.nth(0)).toContainText("+0.99% · 환산 Lv 11.88");
+  await expect(lines.nth(1)).toContainText("+2.10% · 환산 Lv 25.20");
   await expect(lines.nth(2)).toContainText("계산하지 않는 줄이에요.");
+  await expect(lines.nth(3)).toContainText("낙인력 Lv.3");
+  await expect(lines.nth(3)).toContainText("—");
+  await expect(lines.nth(3)).toContainText("이 캐릭터의 효율에는 들어가지 않아요");
+  await expect(lines.nth(3)).not.toContainText("환산 Lv");
+  await expect(lines.nth(4)).toContainText("코어 포인트");
+  await expect(lines.nth(4)).toContainText("+1.41% · 환산 Lv 16.92");
+  await expect(list).toContainText("줄마다 그 옵션 하나만의 효율과 보스 피해 환산 Lv이에요. ‘—’는 이 캐릭터의 효율에 들어가지 않는 옵션이에요.");
+  // The total stays the live number (× 12 of the total), not a sum of the lines.
+  await expect(head(page)).toContainText("Lv 56.04");
   await close.click();
   await expect(page.getByText("+0.99%")).toHaveCount(0);
+});
+
+// 320: each line's value stays one piece beside its name, and nothing runs off the page.
+test("320: 줄별 보기의 효율 · 환산 Lv이 한 덩어리, 가로 넘침 없음 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await gotoReady(page, characterPath("상세"));
+  await head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 보기" }).click();
+  const close = head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 접기" });
+  const values = page.locator(`[id="${await close.getAttribute("aria-controls")}"] li > span:last-child`);
+  await expect(values).toHaveCount(5);
+  for (const value of await values.all()) {
+    // An inline value's line boxes: one when it does not wrap.
+    const tops = await value.evaluate((el) => new Set([...el.getClientRects()].map((r) => Math.round(r.top))).size);
+    expect(tops, await value.textContent()).toBe(1);
+  }
+  await expectNoHorizontalOverflow(page);
 });
 
 test("아크 그리드가 없으면 0%, 있는데 계산 못 하면 '준비 중' @regression", async ({ page }) => {
