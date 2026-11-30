@@ -54,7 +54,8 @@ test("320: 줄별 보기의 효율 · 환산 Lv이 한 덩어리, 가로 넘침 
   await gotoReady(page, characterPath("상세"));
   await head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 보기" }).click();
   const close = head(page).getByRole("button", { name: "아크 그리드 젬 옵션 줄별 접기" });
-  const values = page.locator(`[id="${await close.getAttribute("aria-controls")}"] li > span:last-child`);
+  // Each line's value side (a percent with its Lv, '—', or the not-counted sentence).
+  const values = page.locator(`[id="${await close.getAttribute("aria-controls")}"] li > :last-child`);
   await expect(values).toHaveCount(5);
   for (const value of await values.all()) {
     // An inline value's line boxes: one when it does not wrap.
