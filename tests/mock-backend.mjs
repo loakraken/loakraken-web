@@ -1654,6 +1654,31 @@ createServer(async (req, res) => {
   // path answer's own character and price times (the api copies both) and that step's id and levels. '스펙단계바뀜':
   // other times (the path was built again since); '스펙단계옛': an api before #1208 (no such route); an order past the
   // path's last step: the api's 404.
+  // 목표 경로 단계 상세 (api #1218): 백엔드's own answer for the goal's steps, with the goal answer's own character and price
+  // times (the api copies both) and that step's id and levels (a gem step: BUY the target level, SELL the start).
+  // '스펙목표단계바뀜': other times (the goal path was built again since); '스펙목표단계옛': an api before #1218 (no such
+  // route); an order past the goal's last step: the api's 404.
+  const goalStepPath = url.pathname.match(/^\/api\/v1\/characters\/spec-up\/goal\/steps\/(\d+)$/);
+  if (goalStepPath) {
+    counts.specUpGoalStep = (counts.specUpGoalStep || 0) + 1;
+    const who = url.searchParams.get("characterName");
+    if (who === "스펙목표단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
+    const fixture = (name) => JSON.parse(readFileSync(new URL(`./spec-up-fixtures/${name}`, import.meta.url), "utf8"));
+    const goal = fixture("character-spec-up-goal.json").data;
+    const step = goal.steps.find((s) => s.order === Number(goalStepPath[1]));
+    if (!step) return send(fixture("character-spec-up-goal-step-not-found.json"), 404);
+    const envelope = fixture("character-spec-up-goal-step.json");
+    const d = envelope.data;
+    Object.assign(d, { characterName: who, fetchedAt: goal.fetchedAt, pricesAt: goal.pricesAt });
+    Object.assign(d.candidate, { id: step.candidateId, kind: step.kind, target: step.target, from: step.from, to: step.to });
+    const level = (text) => String(text).replace(/\D/g, "");
+    if (step.kind === "GEM_LEVEL") {
+      d.market[0].itemName = `${level(step.to)}레벨 겁화의 보석`;
+      d.market[1].itemName = `${level(step.from)}레벨 겁화의 보석`;
+    } else d.market = null;
+    if (who === "스펙목표단계바뀜") d.fetchedAt = "2026-11-30T00:00:00Z";
+    return send(envelope);
+  }
   const stepPath = url.pathname.match(/^\/api\/v1\/characters\/spec-up\/path\/steps\/(\d+)$/);
   if (stepPath) {
     counts.specUpPathStep = (counts.specUpPathStep || 0) + 1;
