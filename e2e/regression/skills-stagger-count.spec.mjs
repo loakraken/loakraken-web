@@ -38,8 +38,9 @@ for (const [width, face] of LEGS)
     });
     await watchShifts(page);
     const asked = page.waitForRequest((r) => r.url().includes("/api/characters/item-tooltips"));
-    // Not gotoReady: the held request keeps the network busy, so 'networkidle' would never come.
-    await page.goto(characterPath(NAME, "skills"));
+    // Not gotoReady: the held request keeps the network busy, so 'networkidle' would never come; and with the font file
+    // held too (untuned), neither would 'load'.
+    await page.goto(characterPath(NAME, "skills"), { waitUntil: "domcontentloaded" });
     await expect(stagger(page)).toHaveText(UNKNOWN);
     // The page has woken and asked for the tooltips (held): from here, only the answer can change the count.
     await asked;
