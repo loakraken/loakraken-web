@@ -137,13 +137,15 @@ test("hell roster: a stored roster keeps its good members; a bad roster-level fi
     members: [{ characterName: "지옥둘", className: "바드", itemLevel: 1760.83 }],
     picked: "지옥둘",
   };
-  assert.deepEqual(cleanRoster(good), good);
+  // A roster kept before servers reads back whole, its members with no server (row 13).
+  const kept = { ...good, members: good.members.map((m) => ({ ...m, serverName: null })) };
+  assert.deepEqual(cleanRoster(good), kept);
   assert.equal(cleanRoster({ ...good, picked: "남" })?.picked, null);
   const mixed = cleanRoster({
     ...good,
     members: [...good.members, { characterName: "a b", className: "바드", itemLevel: 1700 }, null, { characterName: "지옥셋", className: "바드", itemLevel: "1745" }],
   });
-  assert.deepEqual(mixed?.members, good.members);
+  assert.deepEqual(mixed?.members, kept.members);
   for (const bad of [
     null,
     [],
