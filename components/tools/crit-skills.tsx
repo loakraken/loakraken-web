@@ -55,13 +55,14 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
               // One line a row, each in its own words (PM 총괄 11-30): the counted one with its condition, the one left
               // out with its official sentence (its name when an older api sends none). Wraps, never cut.
               <ul className={styles.skillConds} aria-label={`${s.name} 조건`}>
-                {countedIf.map((p) => (
-                  <li key={`c-${p.name}`}>
+                {countedIf.map((p, i) => (
+                  // Index too: a tripod and a node can share a name.
+                  <li key={`c-${i}-${p.name}`}>
                     <span className={styles.condTag}>더함</span> {p.name}: {p.condition!.trim()}
                   </li>
                 ))}
-                {conditional.map((p) => (
-                  <li key={`n-${p.name}`}>
+                {conditional.map((p, i) => (
+                  <li key={`n-${i}-${p.name}`}>
                     <span className={styles.condTag}>넣지 않음</span> {p.text?.trim() ? p.text.trim() : p.name}
                   </li>
                 ))}
