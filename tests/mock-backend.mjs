@@ -1647,6 +1647,33 @@ createServer(async (req, res) => {
     if (!d.reached) Object.assign(d, { stopReasonCode: "NO_CANDIDATE", stopReason: "더 올릴 수 있는 후보가 없습니다." });
     return send(envelope);
   }
+  // 추천 순서 단계 상세 (api #1208): 백엔드's own answer (step 2 = 9→10 after 8→9 on one slot) for the path's steps, with the
+  // path answer's own character and price times (the api copies both) and that step's id and levels. '스펙단계바뀜':
+  // other times (the path was built again since); '스펙단계옛': an api before #1208 (no such route); an order past the
+  // path's last step: the api's 404.
+  const stepPath = url.pathname.match(/^\/api\/v1\/characters\/spec-up\/path\/steps\/(\d+)$/);
+  if (stepPath) {
+    counts.specUpPathStep = (counts.specUpPathStep || 0) + 1;
+    const who = url.searchParams.get("characterName");
+    if (who === "스펙단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
+    const fixture = (name) => JSON.parse(readFileSync(new URL(`./spec-up-fixtures/${name}`, import.meta.url), "utf8"));
+    const path = fixture("character-spec-up-path.json").data;
+    const order = Number(stepPath[1]);
+    const step = path.steps.find((s) => s.order === order);
+    if (!step) return send(fixture("character-spec-up-path-step-not-found.json"), 404);
+    const envelope = fixture("character-spec-up-path-step.json");
+    const d = envelope.data;
+    // The path mock moves its steps to slot 1 (GEM_LEVEL:1:…), as the rows show.
+    const id = step.candidateId.replace(/^GEM_LEVEL:0:/, "GEM_LEVEL:1:");
+    Object.assign(d, { characterName: who, fetchedAt: path.fetchedAt, pricesAt: path.pricesAt });
+    Object.assign(d.candidate, { id, from: step.from, to: step.to });
+    // BUY the step's target level, SELL the level it starts from (api #1208: 9→10 after 8→9 is BUY 10, SELL 9).
+    const level = (text) => String(text).replace(/\D/g, "");
+    d.market[0].itemName = `${level(step.to)}레벨 겁화의 보석`;
+    d.market[1].itemName = `${level(step.from)}레벨 겁화의 보석`;
+    if (who === "스펙단계바뀜") d.fetchedAt = "2026-11-30T00:00:00Z";
+    return send(envelope);
+  }
   // 스펙업 줄 상세 (#887, api #550): the backend's contract examples. The
   // gem example is the list's first gem (8→9); the other OK rows get the same
   // shape with their own candidate; an id not in the list is the 404.
