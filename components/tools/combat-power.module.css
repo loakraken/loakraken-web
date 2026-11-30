@@ -365,6 +365,17 @@
   grid-row: 1;
   visibility: hidden;
 }
+/* Each in its own column: with only a row given, they would be pushed into new implicit columns beside the line
+   (which takes every column of the row), narrowing the name and making the held row taller than a real one. */
+.gemRankRow[data-empty] > [aria-hidden]:nth-child(1) {
+  grid-column: 1;
+}
+.gemRankRow[data-empty] > [aria-hidden]:nth-child(2) {
+  grid-column: 2;
+}
+.gemRankRow[data-empty] > [aria-hidden]:nth-child(3) {
+  grid-column: 3;
+}
 .gemRankEmpty {
   grid-row: 1;
   grid-column: 1 / -1;
