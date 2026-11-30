@@ -1371,14 +1371,11 @@ export function CombatPowerSimulator({
     // Only what still points at the same gear (PM 총괄 10-12 01:54).
     const applied = applySaved(saved, current);
     if ("legacy" in applied) {
-      setNotice("예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.");
+      setNotice(LEGACY_NOTICE);
       return;
     }
     dispatch({ type: "load", edits: applied.edits });
-    setNotice(
-      `${savedTime(saved.savedAt)}에 저장한 입력을 불러왔어요.` +
-        (applied.skipped > 0 ? ` 장비가 바뀌어 ${applied.skipped}개는 불러오지 않았어요.` : ""),
-    );
+    setNotice(loadNotice(savedTime(saved.savedAt), applied.skipped));
   }
 
   return (
@@ -1462,9 +1459,18 @@ export function CombatPowerSimulator({
                 </button>
               )}
             </div>
-            <p className={styles.toolbarNote} role="status">
-              {notice}
-            </p>
+            {/* The slot is as tall as the longest notice at this width (hidden copies under it), so no notice,
+                one line or three, moves what is below. */}
+            <div className={styles.noteSlot}>
+              <p className={styles.toolbarNote} role="status">
+                {notice}
+              </p>
+              {NOTICE_SIZERS.map((text) => (
+                <span key={text} className={styles.noteSizer} aria-hidden="true">
+                  {text}
+                </span>
+              ))}
+            </div>
             {outdated && (
               <p className={styles.outdated} role="status">
                 캐릭터 정보가 새로 갱신됐어요.{" "}
@@ -1537,6 +1543,11 @@ const savedTime = (iso: string) =>
     hourCycle: "h23",
     timeZone: "Asia/Seoul",
   });
+const LEGACY_NOTICE = "예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.";
+const loadNotice = (time: string, skipped: number) =>
+  `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
+/** The longest notices: a two-digit date and time and a two-digit skip count. */
+const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice(savedTime("2026-12-28T14:58:00Z"), 99)];
 
 function CombatPowerContent({
   initialName,
