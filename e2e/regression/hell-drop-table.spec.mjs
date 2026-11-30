@@ -32,12 +32,12 @@ for (const width of [320, 1280])
     await expect(rowOf(page, "팔찌 상자").getByRole("cell").first()).toHaveText("고대 4");
     // A reward a stage does not have reads as 없음.
     await expect(rowOf(page, "천상 도전권").getByRole("cell").first()).toHaveText("–없음");
-    await expect(drops(page).getByRole("columnheader", { name: "0단계" })).toHaveAttribute("aria-current", "true");
+    await expect(drops(page).getByRole("columnheader", { name: "0단계", exact: true })).toHaveAttribute("aria-current", "true");
     const cells = await Promise.all([stone.getByRole("cell").nth(3), stone.getByRole("cell").last()].map(box));
     await watchShifts(page);
     await chooseOption(page, page.getByRole("combobox", { name: "클리어 단계" }), "10단계");
-    await expect(drops(page).getByRole("columnheader", { name: "10단계" })).toHaveAttribute("aria-current", "true");
-    await expect(drops(page).getByRole("columnheader", { name: "0단계" })).not.toHaveAttribute("aria-current", "true");
+    await expect(drops(page).getByRole("columnheader", { name: "10단계", exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(drops(page).getByRole("columnheader", { name: "0단계", exact: true })).not.toHaveAttribute("aria-current", "true");
     expect(await Promise.all([stone.getByRole("cell").nth(3), stone.getByRole("cell").last()].map(box)), "칸 자리 그대로").toEqual(cells);
     await page.waitForTimeout(500);
     const { all, moved } = await shiftsSince(page);

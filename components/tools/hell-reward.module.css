@@ -350,6 +350,9 @@
   margin: 0;
 }
 .dropScroll {
+  /* The containing block of the cells' hidden '없음' (position: absolute): without it they took the page's, so they
+     escaped the scroll and the page scrolled sideways (418px at 320). */
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
