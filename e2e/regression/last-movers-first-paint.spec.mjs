@@ -4,13 +4,15 @@
 // 보상 칩, 골드 섬 개수(나뉜 글자). 화면 전체를 어디서 잘라도 움직이지 않는다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
+import { pinScheduleDay } from "../support/schedule-day.mjs";
 
-// /schedule reads the clock: the mock lists today's rounds (its date is the real KST day), and the upcoming
-// cards are the rounds after the browser's now. Late at night none are left (after 23:00 on odd dates, 23:50 on
-// even ones), so the browser clock is pinned to 10:00 KST on the mock's own date, as hide-past does (codex #1692
-// P2). The cut copies the settled page, so the server having drawn with the real time does not matter here.
-const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
-const MORNING = () => Date.parse(`${kstToday()}T10:00:00+09:00`);
+// /schedule reads the clock and the date: the upcoming cards are the rounds after the page's now, and the mock's
+// rounds change with the date (chaos gates on even dates, the field boss on odd ones). The leg pinned only the
+// browser to 10:00 today (codex #1692 P2), but the probe cut only the nodes the server HTML also holds, and the server
+// draws with its real hour and date: late at night its copy held no upcoming card, so the gated card was never cut
+// and the count fell with the clock (PM 총괄 11-29, after #2041). So /schedule is pinned to one shape, the next even
+// date at 10:00 KST, as #2041 does, and every node of that settled page is cut (the rules being held are the page's
+// own CSS, the same in either copy).
 
 const CASES = [
   ["/about", 320, (page) => page.getByRole("link", { name: /캐릭터 화면 미리보기/ })],
@@ -24,12 +26,15 @@ for (const [path, width, gated] of CASES)
   test(`@A7 ${width} ${path}: 첫 HTML이 어디서 끊겨도 화면이 움직이지 않는다 @regression`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 900 });
-    if (path === "/schedule") await page.clock.setFixedTime(MORNING());
+    const pinned = path === "/schedule" ? await pinScheduleDay(page) : null;
     await gotoReady(page, path);
+    // Cut only once the pinned day's answer is in: before it, the cards may still be the server's.
+    if (pinned) await pinned.answered;
     await page.evaluate(() => document.fonts.ready);
     // The gated part is drawn once its end mark is in (a lost mark would keep it hidden and pass the cut).
     await expect(gated(page)).toBeVisible();
-    const cut = await cutEverywhere(page, null);
+    const cut = await cutEverywhere(page, null, null, { serverHtml: !pinned });
+    console.log(`last-movers ${width} ${path}: probed ${cut.probed}`);
     expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(40);
     expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
   });
