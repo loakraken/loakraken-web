@@ -953,6 +953,18 @@
   --faint: #86868b; /* icons, rules and borders only: 3.62:1, too light for text */
   --accent-warm: #b64400;
 
+  /* Tool names for the roles above (once only the tool pages' wrapper, material-quote .page, had them): tool modules
+     also render on the character page (simulator tab, spec-up), where they were undefined, so inputs lost their
+     borders, muted text went dark and focus rings vanished (token sweep 12-01). Plain aliases: they follow the theme. */
+  --ink: var(--foreground);
+  --slate: var(--muted-foreground);
+  --steel: var(--faint);
+  --hairline: var(--border);
+  --control: var(--secondary);
+  --mist: var(--muted);
+  --action: var(--primary);
+  --launch: var(--accent-warm);
+
   /* Podium medals: solid marks paired with AA text; effects use opacity only. */
   --rank-gold: #9b6a08;
   --rank-gold-text: #ffffff; /* 4.71:1 on gold */
