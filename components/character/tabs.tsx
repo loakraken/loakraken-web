@@ -124,6 +124,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   classMix,
+  roleMix,
+  ROLE_EMPTY,
   levelBands,
   maskName,
   ROSTER_SORTS,
@@ -2257,6 +2259,7 @@ function SiblingList({
   const stats = rosterStats(siblings);
   const bands = levelBands(siblings);
   const mix = classMix(siblings);
+  const roles = roleMix(siblings);
   const shown = (name: string) => (masked ? maskName(name) : name);
   return (
     <>
@@ -2403,6 +2406,15 @@ function SiblingList({
             <div className={styles.rosterMix}>
               <ShareBars title="아이템 레벨 구간" rows={bands} />
               <ShareBars title={`직업 ${mix.length}개`} rows={mix} />
+              {/* 역할 (api #1201): 딜러 · 서포터 · 확인 전; nobody observed yet says so instead of a 100% 확인 전 bar. */}
+              {roles.length > 0 ? (
+                <ShareBars title="역할" rows={roles} />
+              ) : (
+                <section className={styles.shareBars} aria-label="역할">
+                  <h3>역할</h3>
+                  <p className={styles.muted}>{ROLE_EMPTY}</p>
+                </section>
+              )}
             </div>
           </Panel>
         </>

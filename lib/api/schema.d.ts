@@ -466,6 +466,7 @@ export interface components {
             className: string;
             characterLevel: number | null;
             itemLevel: number;
+            position: ("DEALER" | "SUPPORT") | null;
         };
         /** @description 정규화 전 원천 제공 상태. 빈 목록은 미착용을 뜻하지 않습니다. 누락 필드와 명시적 null은 NOT_PROVIDED입니다. */
         CharacterObservationCoverageResponse: {
