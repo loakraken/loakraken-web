@@ -477,6 +477,33 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* 스킬별 치명타 적중률: one card a skill, its rate at the end of the name line, how it is made under it. */
+.skillList {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.skillHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.skillHead b {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.skillParts,
+.skillNote {
+  margin-top: 2px;
+  color: var(--slate);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
 
 @media (max-width: 900px) {
   .columns {
