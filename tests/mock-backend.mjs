@@ -303,6 +303,11 @@ const ARMOR_CLOSED = "방어구문닫힘";
 const ARMOR_GATE_NAMES = [ARMOR_OPEN, ARMOR_CLOSED];
 const ARMOR_RESIDUAL_CODE = "ARMOR_CP_RESIDUAL_HIGH";
 const ARMOR_RESIDUAL_TEXT = "장비로 계산한 전투력이 공식 전투력과 맞지 않아 방어구 재련 · 상급 재련 · 완갑 전투력은 계산하지 않았어요.";
+/** QA v0.3.17 P2-2 on the card: the api could not read the ark grid gems' effects (real efficiency, 백엔드 11-30). */
+const ARK_UNREAD = "아크효율못읽음";
+/** QA v0.3.17 P2-2: the api could not read the arm guard's 기본 공격력(+N) (its own code, agreed with 백엔드 11-30). */
+const ARM_GUARD_UNREAD = "완갑읽지못함";
+const ARM_GUARD_UNREAD_TEXT = "팔 보호구의 기본 공격력(+N)을 읽지 못해 계산하지 않았어요.";
 /**
  * An 업화 weapon with 상급 재련 21 (PM 총괄 11-21: the weapon's 상급 재련 opens for 업화 only; 계산 검증 04:36 PASS).
  * Other mock weapons ("테스트 무기") are not 업화, so their field stays hidden.
@@ -1939,7 +1944,7 @@ createServer(async (req, res) => {
     const envelope = powerRead("character-combat-power-simulate.json");
     const d = envelope.data;
     const search = read("character-full-data.json");
-    const computed = ["전투력계산", "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON, AVATAR_NAME, AVATAR_ONE_PIECE].includes(request.characterName);
+    const computed = ["전투력계산", ARM_GUARD_UNREAD, "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON, AVATAR_NAME, AVATAR_ONE_PIECE].includes(request.characterName);
     // An api with the avatar switch off (everyone but '아바타등급'): AVATAR_GRADE is never expected here. Counted, so a
     // switch-off spec can say the web sent none.
     counts.avatarGrade = (counts.avatarGrade || 0) + request.changes.filter((change) => change.kind === "AVATAR_GRADE").length;
@@ -2003,6 +2008,12 @@ createServer(async (req, res) => {
         if (armourGated(search, change))
           Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, basis: ARMOR_RESIDUAL_TEXT, reasonCode: ARMOR_RESIDUAL_CODE });
       });
+    // Data the api could not read (the arm guard's 기본 공격력): that row is held with its own code, the rest computed.
+    if (request.characterName === ARM_GUARD_UNREAD)
+      request.changes.forEach((change, i) => {
+        if (change.kind === "ARM_GUARD")
+          Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, basis: ARM_GUARD_UNREAD_TEXT, reasonCode: "CHARACTER_DATA_UNREADABLE" });
+      });
     const held = d.contributions.filter((item) => item.status !== "OK").length;
     const delta = computed ? r2(d.contributions.reduce((sum, item) => sum + (item.delta ?? 0), 0)) : 0;
     d.after = d.before == null ? null : r2(d.before + delta);
@@ -2060,6 +2071,29 @@ createServer(async (req, res) => {
     // backend #711: a stat that could not be read gives its reason (null otherwise).
     d.crit.unavailableReason = request.characterName === "치명못읽음" ? "치명 스탯을 읽지 못해 치명타 적중률을 계산하지 않았어요." : null;
     d.speed.unavailableReason = request.characterName === "신속못읽음" ? "신속 스탯을 읽지 못해 공격·이동 속도를 계산하지 않았어요." : null;
+    // 스킬별 치명타 적중률 (backend #169 · #193), the api's row shape with synthetic numbers: a back-attack skill with a
+    // tripod and a skill-only node that runs past the cap, a plain skill with a conditional tripod (not added), and a
+    // skill with nothing added. '스킬없음' sends an empty list.
+    const o = d.crit.observedRate;
+    const row = (name, attackType, back, tripods, nodes, conditional = [], cap = 100) => {
+      const tripod = tripods.reduce((s, t) => s + t.value, 0);
+      const node = nodes.reduce((s, n) => s + n.value, 0);
+      const total = r2(o + back + tripod + node);
+      return {
+        name, attackType, base: o, backAttack: attackType === "BACK_ATTACK" ? back : null, tripod: tripods.length ? r2(tripod) : null,
+        total, effective: Math.min(cap, total), tripods, conditional, node: r2(node), nodes, damage: d.crit.damage?.total ?? 200, damageNodes: [],
+      };
+    };
+    d.skills =
+      request.characterName === "스킬없음"
+        ? []
+        : [
+            row("급소 찌르기", "BACK_ATTACK", 10, [{ name: "급소 공략", value: 40, text: "치명타 적중률이 40.0% 증가한다." }], [{ name: "적룡필살", value: 30, text: "급소 찌르기의 치명타 적중률이 30.0% 증가한다." }]),
+            row("회전 베기", "NONE", 0, [{ name: "약점 포착", value: 12, text: "치명타 적중률이 12.0% 증가한다." }], [], [{ name: "결정타", value: 20, text: "적이 무력화 상태일 때 치명타 적중률이 20.0% 증가한다." }]),
+            row("돌진", null, 0, [], []),
+            // A long name, and a cap other than 100 (뭉툭한 가시's 80).
+            row("아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다", "HEAD_ATTACK", 0, [{ name: "약점 노출", value: 60, text: "치명타 적중률이 60.0% 증가한다." }], [], [], 80),
+          ];
     return send(base);
   }
   // Roster combat power (L19): records only; 원정대전투력 has two without a
@@ -3524,7 +3558,7 @@ createServer(async (req, res) => {
       { name: "도약", value: 50 + n * 4, description: null },
     ];
   }
-  if (["전투력계산", "전투력계산저재련", "스펙업무기재련", "스펙순서연마", ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withSimulatorGear(envelope.data);
+  if (["전투력계산", ARM_GUARD_UNREAD, "전투력계산저재련", "스펙업무기재련", "스펙순서연마", ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withSimulatorGear(envelope.data);
   if ([UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withUpgradeWeapon(envelope.data, name);
   if (name === "전투력코어도약") withArkSimulator(envelope.data);
   if (name === GEM_SWAP || name === GUARDED) withGemSwap(envelope.data);
@@ -3666,7 +3700,7 @@ createServer(async (req, res) => {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -4056,15 +4090,21 @@ createServer(async (req, res) => {
   // Real efficiency states (backend #570·#571): no ark grid at all, and a
   // grid not worked out yet (an older search, worked out on the next).
   const unsupportedReal = (reasonCode) => ({ status: "UNSUPPORTED", reasonCode, reason: "로그용 문장", percent: null, optionsPercent: null, pointsPercent: null, options: [], series: [], ruleVersion: "ark-grid-real-v1" });
-  if (name === "아크없음" || name === "효율준비중") {
+  if (name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD) {
     const efficiency = (real) => ({ percent: null, coresPercent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "ark-grid-efficiency-v1", real });
     if (name === "아크없음") {
       envelope.data.loadout.arkGrid = null;
       envelope.data.arkGridEfficiency = efficiency(unsupportedReal("UNAVAILABLE"));
-    } else envelope.data.arkGridEfficiency = efficiency(unsupportedReal("INPUT_PENDING"));
+    } else if (name === ARK_UNREAD)
+      // api #1183: under this code the reason names the part it could not read (the card never shows it).
+      envelope.data.arkGridEfficiency = efficiency({ ...unsupportedReal("CHARACTER_DATA_UNREADABLE"), reason: "젬 효과 수치를 읽지 못해 계산하지 않았어요." });
+    else envelope.data.arkGridEfficiency = efficiency(unsupportedReal("INPUT_PENDING"));
     envelope.data.braceletEfficiency = {
       percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
-      real: { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
+      real: name === ARK_UNREAD
+        // api #1183: the code can come from another part than the cell's own; the reason names it (the card never shows it).
+        ? { status: "UNSUPPORTED", reasonCode: "CHARACTER_DATA_UNREADABLE", reason: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요.", role: "DEALER", percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" }
+        : { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
     };
   }
   // 2부 guard on 상세's gear: the bracelet and the grid are there, their real efficiency held.

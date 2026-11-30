@@ -539,7 +539,10 @@ function Editors({
     label: GRADE_LABEL[grade] ?? grade,
   }));
   return (
-    <div className={styles.editors}>
+    // Drawn once whole (data-fp-whole): the first HTML can arrive in parts, and a row's select half-in sat beside its
+    // name, then wrapped under it (CI 11-30, 320); the 보석 heading dropped when its 모두 select came. Its end mark also
+    // lets the column below it (one-column screens) wait, so the cards arriving never push it down.
+    <div className={styles.editors} data-fp-whole="">
       <section className={styles.card} aria-labelledby="cp-gems">
         <header className={styles.cardHead}>
           <h2 id="cp-gems">보석</h2>
@@ -997,6 +1000,9 @@ function Editors({
           도약을 바꿀 수 있어요. 방어구 재련·상급 재련·아크 패시브 깨달음·혼돈의 별 무기 코어는 계산식을 확인하는 대로 열어요.
         </p>
       )}
+      {/* The side waits for this (combat-power.module.css, one-column screens); never drawn. */}
+      <template data-cp-editors-end="" />
+      <FpEnd />
     </div>
   );
 }

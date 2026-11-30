@@ -10,6 +10,10 @@ const CASES = [
   ["/tools", 360, (page) => page.getByRole("link", { name: /재련 기대 비용/ })],
   ["/tools/loa-shop", 360, (page) => page.getByText("로열 크리스탈", { exact: true }).first()],
   ["/tools/combat-power", 320, (page) => page.getByRole("button", { name: "불러오기", exact: true })],
+  // With a character in the first HTML (CI 11-30, game-update-guard at 320: a row's select drawn half-in sat beside
+  // the name, then wrapped under it when whole and widened the name, before waking).
+  [`/tools/combat-power?character=${encodeURIComponent("효율업데이트가드")}`, 320, (page) => page.getByText(/^지금 아크 그리드 효율/)],
+  [`/tools/combat-power?character=${encodeURIComponent("전투력계산")}`, 320, (page) => page.getByRole("combobox", { name: "보석 모두 같은 레벨로" })],
   ["/tools/crit-speed", 1280, (page) => page.getByRole("button", { name: "계산하기", exact: true })],
   // 360: the output is drawn above the settings (CSS order), the cut that ends the settings (#1772) must hold.
   ["/tools/crit-speed", 360, (page) => page.getByRole("button", { name: "계산하기", exact: true })],

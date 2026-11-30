@@ -6,13 +6,6 @@ import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
 type Env = Record<string, string | undefined>;
 
 /**
- * The crit-speed tool stays hidden on production until every row is
- * re-verified. `CRIT_SPEED_TOOL=on|off` overrides; otherwise it is
- * hidden only where SITE_URL explicitly names the production host (www
- * included), so local, e2e and staging keep it. Production also sets
- * CRIT_SPEED_TOOL=off explicitly (PM-프론트 23:41).
- */
-/**
  * T4 악세 경매 검색기 (N13, backend #431). The backend route exists only with
  * loakraken.features.auction-search on, so the screen stays hidden on
  * production until both are opened. `ACCESSORY_SEARCH_TOOL=on|off` overrides,
@@ -46,11 +39,27 @@ export function isBraceletSimEnabled(env: Env = process.env) {
   return env.BRACELET_SIM?.trim().toLowerCase() === "on";
 }
 
+/**
+ * The crit-speed tool (치적·뭉가·음돌). Open on production since v0.3.16 (계산 검증 M40 PASS on api #1077, the
+ * deploy sheet sets CRIT_SPEED_TOOL=on with the api's CRIT_SPEED_ENABLED). `CRIT_SPEED_TOOL=on|off` overrides;
+ * otherwise it is hidden only where SITE_URL names the production host, so local, e2e and staging keep it.
+ */
 export function isCritSpeedEnabled(env: Env = process.env) {
   const flag = env.CRIT_SPEED_TOOL?.trim().toLowerCase();
   if (flag === "on") return true;
   if (flag === "off") return false;
   return !isProductionHost(env.SITE_URL);
+}
+
+/**
+ * 스킬별 치명타 적중률 in the crit-speed tool. The api already sends the rows, but M40 passed the tool without them
+ * ('per-skill rows are still outside this bar'), and 계산 검증 holds them until 백엔드's fix (11-30), so this switch fails
+ * closed: shown only where `CRIT_SPEED_SKILLS=on` exactly, on every host (staging too), and only where the tool
+ * itself is (PM-프론트, codex P2 on #2077). The e2e server sets it on.
+ */
+export function isCritSkillsEnabled(env: Env = process.env) {
+  if (!isCritSpeedEnabled(env)) return false;
+  return env.CRIT_SPEED_SKILLS?.trim().toLowerCase() === "on";
 }
 
 /**
