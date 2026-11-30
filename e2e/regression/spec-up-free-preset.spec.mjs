@@ -2,7 +2,7 @@
 // '저장한 선택 불러오기'는 그것을 다시 고른다. 저장한 선택은 단추를 눌러야만 쓰인다: free 없는 링크는 저장한 것이 있어도 모든 재료를
 // 시세로 센다(보낸 사람과 같은 답). 아무 일도 하지 않을 단추는 꺼져 있다(이미 저장한 선택, 저장한 것 없음). 두 단추는 첫
 // 화면부터 그 자리라, 저장한 것을 읽어도 · 누르고 새 목록이 와도 아무것도 움직이지 않는다. 저장이 막힌 브라우저에서도 오류 없이.
-import { test, expect, expectNoHorizontalOverflow, specUpListPath } from "../support/fixtures.mjs";
+import { test, expect, characterPath, expectNoHorizontalOverflow, specUpListPath } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const LIST = "/api/characters/spec-up";
@@ -28,6 +28,8 @@ for (const width of [320, 1280])
     // Nothing saved yet: saving is on, putting back is off.
     await expect(saveButton(page)).not.toHaveAttribute("aria-disabled", "true");
     await expect(loadButton(page)).toHaveAttribute("aria-disabled", "true");
+    // An off button says why (codex P3 on #2053).
+    await expect(loadButton(page)).toHaveAccessibleDescription("저장한 선택이 아직 없어요.");
     const box = await pageBox(preset(page));
     await chip(page, "재련 책").click();
     await chip(page, "운명의 파편").click();
@@ -38,6 +40,8 @@ for (const width of [320, 1280])
     // The choice on screen is the saved one: both off (what a sighted user sees after saving).
     await expect(saveButton(page)).toHaveAttribute("aria-disabled", "true");
     await expect(loadButton(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(saveButton(page)).toHaveAccessibleDescription("지금 고른 재료가 저장한 선택과 같아요.");
+    await expect(loadButton(page)).toHaveAccessibleDescription("지금 고른 재료가 저장한 선택과 같아요.");
     // Both chips off: putting back is on; pressing it chooses the saved two again.
     await chip(page, "운명의 파편").click();
     await chip(page, "재련 책").click();
@@ -101,9 +105,41 @@ test("저장이 막힌 브라우저: 오류 없이 단추는 그대로, 저장�
   await expect(chips(page)).toBeVisible();
   await chip(page, "수호석").click();
   await saveButton(page).click();
+  // Not kept, so not said as kept (codex P2 on #2053).
+  await expect(page.getByRole("status").filter({ hasText: "이 브라우저에서는 저장하지 못했어요." })).toBeAttached();
+  await expect(page.getByRole("status").filter({ hasText: "저장했어요." })).toHaveCount(0);
   await expect(loadButton(page)).toHaveAttribute("aria-disabled", "true");
   await expect(chip(page, "수호석")).toHaveAttribute("aria-pressed", "true");
   expect(errors, "페이지 오류 없음").toEqual([]);
+});
+
+// 추천 순서 shows no list status line, so a load there is said by the preset line (codex P2 on #2053).
+test("추천 순서에서 불러오면 알림 한 줄, 순서 요청에 그 값 @regression", async ({ page }) => {
+  await page.addInitScript((key) => localStorage.setItem(key, "DESTRUCTION,GUARDIAN"), KEY);
+  await page.goto(characterPath("스펙순서", "specup"));
+  await expect(loadButton(page)).not.toHaveAttribute("aria-disabled", "true");
+  const asked = page.waitForRequest((r) => r.url().includes("/api/characters/spec-up/path?") && r.url().includes("freeCurrencies="));
+  await loadButton(page).click();
+  expect(new URL((await asked).url()).searchParams.get("freeCurrencies")).toBe("DESTRUCTION,GUARDIAN");
+  await expect(page.getByRole("status").filter({ hasText: "저장한 선택을 불러왔어요." })).toBeAttached();
+});
+
+// The same words said again are a new node, so they are read again (codex P3 on #2053).
+test("두 번 저장하면 두 번 다 알린다(같은 문장도 새로) @regression", async ({ page }) => {
+  await page.goto(specUpListPath("전투력계산"));
+  await expect(chips(page)).toBeVisible();
+  await page.evaluate(() => {
+    window.__presetSaid = 0;
+    const region = [...document.querySelectorAll('[role="status"]')].find((el) => el.previousElementSibling?.getAttribute("aria-label") === "저장한 선택");
+    new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) if (n.textContent?.includes("저장했어요")) window.__presetSaid++;
+    }).observe(region, { childList: true, subtree: true });
+  });
+  await chip(page, "파괴석").click();
+  await saveButton(page).click();
+  await chip(page, "수호석").click();
+  await saveButton(page).click();
+  await expect.poll(() => page.evaluate(() => window.__presetSaid)).toBe(2);
 });
 
 test.describe("320 터치", () => {
