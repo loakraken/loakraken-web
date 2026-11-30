@@ -167,7 +167,7 @@ test.describe("전투력 시뮬레이터 @smoke", () => {
     await chooseOption(page, page.getByRole("combobox", { name: "장갑 품질" }), "100");
     const changes = page.getByRole("region", { name: "바꾼 것" });
     await expect(changes.getByText("±0.00")).toBeVisible();
-    await expect(changes.getByText("방어구 품질은 체력에만 붙어 전투력이 바뀌지 않습니다.")).toBeVisible();
+    await expect(changes.getByText("방어구 품질은 체력에만 붙어 전투력이 바뀌지 않아요.")).toBeVisible();
     await expect(page.getByText("바꾼 항목은 전투력에 영향이 없어요.", { exact: false })).toBeVisible();
   });
 
@@ -220,7 +220,7 @@ test.describe("전투력 시뮬레이터 @smoke", () => {
     const gem = page.getByRole("combobox", { name: / 레벨$/ }).first();
     await gem.click();
     await page.getByRole("option").first().click();
-    const note = page.getByText("서포터 전투력 계산식은 아직 적용하지 않았습니다.");
+    const note = page.getByText("서포터 전투력 계산식은 아직 적용하지 않았어요.");
     await expect(note).toHaveCount(1);
     await expect(note).toBeVisible();
   });

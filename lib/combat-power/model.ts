@@ -125,7 +125,7 @@ export const WEAPON_CORE = "혼돈의 별 코어 : 무기";
 export const isCoreOpen = (name: string) => isOpen("ARK_GRID_CORE") && !name.trim().startsWith(WEAPON_CORE);
 
 /** 전율 gear has no advanced refining (the backend's refine model reads the
- * same name: "전율 장비에는 상급 재련이 없습니다."). */
+ * same name: "전율 장비에는 상급 재련이 없어요."). */
 export const hasNoAdvancedRefine = (name: string | null | undefined) => !!name?.includes("전율");
 export const NO_ADVANCED_REFINE = "전율 장비에는 상급 재련이 없어요.";
 
