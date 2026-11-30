@@ -7,7 +7,7 @@ import { isBraceletSimEnabled } from "@/lib/tools/flags";
 
 const metadata: Metadata = {
   title: "팔찌 효과 시뮬레이터",
-  description: "T4 팔찌 효과 부여와 변환을 공식 확률표대로 돌려 보고, 잠금과 재변환권까지 시도 횟수와 실링으로 따라가 봅니다.",
+  description: "T4 팔찌 효과 부여와 변환을 공식 확률표대로 돌려 보고, 잠금과 재변환권까지 시도 횟수와 실링으로 따라가 봐요.",
   alternates: { canonical: "/tools/bracelet" },
 };
 

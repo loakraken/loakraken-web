@@ -7,7 +7,7 @@ import { isHellRewardEnabled } from "@/lib/tools/flags";
 
 const metadata: Metadata = {
   title: "지옥 · 나락 보상",
-  description: "지옥 · 나락 열쇠 단계별 고정 보상을 지금 거래소 시세와 직접 정한 값으로 매겨 단계마다 비교합니다.",
+  description: "지옥 · 나락 열쇠 단계별 고정 보상을 지금 거래소 시세와 직접 정한 값으로 매겨 단계마다 비교해요.",
   alternates: { canonical: "/tools/hell-reward" },
 };
 

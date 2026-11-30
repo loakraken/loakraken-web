@@ -121,7 +121,7 @@ export function failureCopy(error: QueryFailure) {
     case "LOST_ARK_NOT_CONFIGURED":
       return {
         title: "조회 서비스 연결을 준비하고 있어요",
-        text: "서비스 연결 설정이 완료되면 캐릭터를 조회할 수 있습니다.",
+        text: "서비스 연결 설정이 완료되면 캐릭터를 조회할 수 있어요.",
       };
     case "CHARACTER_CACHE_UNAVAILABLE":
     case "CHARACTER_STORAGE_UNAVAILABLE":
@@ -133,7 +133,7 @@ export function failureCopy(error: QueryFailure) {
     case "INVALID_API_RESPONSE":
       return {
         title: "조회 결과를 확인할 수 없어요",
-        text: "응답 형식이 예상과 달라 정보를 표시하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        text: "받은 정보가 예상과 달라 보여 주지 못했어요. 잠시 후 다시 시도해 주세요.",
       };
     default:
       return {

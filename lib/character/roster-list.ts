@@ -139,6 +139,27 @@ export function levelBands(siblings: readonly Sibling[]): Share[] {
   return shares(groups).sort((a, b) => order.get(a.label)! - order.get(b.label)!);
 }
 
+/**
+ * Roles in the roster (api #1201: DEALER · SUPPORT, null when the api has not observed that character yet), in this
+ * order whatever the counts (PM 총괄 12-01), '확인 전' only when someone is not observed. Empty when nobody is
+ * observed: the screen says so instead of one 100% '확인 전' bar.
+ */
+export const ROLE_LABEL = { DEALER: "딜러", SUPPORT: "서포터", unknown: "확인 전" } as const;
+export const ROLE_EMPTY = "아직 확인한 캐릭터가 없어 역할을 셀 수 없어요.";
+export function roleMix(siblings: readonly { position?: string | null }[]): Share[] {
+  const dealer = siblings.filter((s) => s.position === "DEALER").length;
+  const support = siblings.filter((s) => s.position === "SUPPORT").length;
+  if (dealer + support === 0) return [];
+  const groups: { label: string; count: number }[] = [
+    { label: ROLE_LABEL.DEALER, count: dealer },
+    { label: ROLE_LABEL.SUPPORT, count: support },
+    // Anything else (null, or a role a later api adds) is not one of the two yet.
+    { label: ROLE_LABEL.unknown, count: siblings.length - dealer - support },
+  ];
+  const order = new Map(groups.map((g, i) => [g.label, i]));
+  return shares(groups).sort((a, b) => order.get(a.label)! - order.get(b.label)!);
+}
+
 /** Classes in the roster, biggest first. */
 export function classMix(siblings: readonly (Sibling & { className: string })[]): Share[] {
   const counts = new Map<string, number>();

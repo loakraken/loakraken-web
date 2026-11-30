@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   classMix,
+  roleMix,
+  ROLE_EMPTY,
   levelBands,
   maskName,
   powerByName,
@@ -92,6 +94,17 @@ test("shares add up to exactly 100.0, biggest first", () => {
     { label: "블레이드", count: 2, percent: 66.7 },
     { label: "리퍼", count: 1, percent: 33.3 },
   ]);
+});
+
+// api #1201 (PM 총괄 12-01 copy): 딜러 · 서포터 · 확인 전 in that order whatever the counts, 확인 전 only when someone is
+// not observed (null or a role a later api adds), nothing when nobody is observed (the screen says so).
+test("roles keep 딜러 · 서포터 · 확인 전 order, skip empty rows, and are empty when nobody is observed", () => {
+  const roles = roleMix([{ position: "SUPPORT" }, { position: "SUPPORT" }, { position: "DEALER" }, { position: null }, { position: "LATER" }]);
+  assert.deepEqual(roles.map((r) => [r.label, r.count]), [["딜러", 1], ["서포터", 2], ["확인 전", 2]]);
+  assert.equal(Math.round(roles.reduce((a, r) => a + r.percent, 0) * 10), 1000);
+  assert.deepEqual(roleMix([{ position: "DEALER" }, { position: "DEALER" }]).map((r) => r.label), ["딜러"]);
+  assert.deepEqual(roleMix([{ position: null }, {}]), []);
+  assert.equal(ROLE_EMPTY, "아직 확인한 캐릭터가 없어 역할을 셀 수 없어요.");
 });
 
 test("level bands keep high-to-low order and skip empty bands", () => {

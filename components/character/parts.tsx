@@ -50,7 +50,7 @@ export function SourceText({ value }: { value: string | null | undefined }) {
 export function Empty({ state }: { state: CoverageState | null | undefined }) {
   return (
     <p className={styles.empty}>
-      {state ? emptyObservation(state) : "이 요청에서는 조회하지 않았습니다."}
+      {state ? emptyObservation(state) : "이번 조회에서는 이 정보를 가져오지 않았어요."}
     </p>
   );
 }
@@ -90,7 +90,7 @@ export function Evidence({
       <pre>
         {evidence.found
           ? JSON.stringify(evidence.value, null, 2)
-          : "현재 응답에서 해당 근거를 찾지 못했습니다."}
+          : "이번 조회 결과에서 이 근거를 찾지 못했어요."}
       </pre>
       <button type="button" onClick={copy}>
         {copied ? <TickCircle size={14} /> : <Copy size={14} />}
