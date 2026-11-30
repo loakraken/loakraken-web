@@ -44,16 +44,13 @@ export function isCritSpeedEnabled(env: Env = process.env) {
 
 /**
  * 스킬별 치명타 적중률 in the crit-speed tool. The api already sends the rows, but M40 passed the tool without them
- * ('per-skill rows are still outside this bar'), so they stay hidden on production until 계산 검증 passes them
- * (PM 총괄 11-30), a gate of their own beside the tool's. `CRIT_SPEED_SKILLS=on|off` overrides; otherwise hidden only
- * on the production host. Only shown where the tool itself is.
+ * ('per-skill rows are still outside this bar'), and 계산 검증 holds them until 백엔드's fix (11-30), so this switch fails
+ * closed: shown only where `CRIT_SPEED_SKILLS=on` exactly, on every host (staging too), and only where the tool
+ * itself is (PM-프론트, codex P2 on #2077). The e2e server sets it on.
  */
 export function isCritSkillsEnabled(env: Env = process.env) {
   if (!isCritSpeedEnabled(env)) return false;
-  const flag = env.CRIT_SPEED_SKILLS?.trim().toLowerCase();
-  if (flag === "on") return true;
-  if (flag === "off") return false;
-  return !isProductionHost(env.SITE_URL);
+  return env.CRIT_SPEED_SKILLS?.trim().toLowerCase() === "on";
 }
 
 /**

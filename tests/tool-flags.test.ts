@@ -16,15 +16,18 @@ test("crit-speed is hidden only on an explicit production SITE_URL unless overri
   assert.equal(isCritSpeedEnabled({ SITE_URL: "https://loakraken.gg", CRIT_SPEED_TOOL: "yes" }), false, "unknown values keep the default");
 });
 
-// 스킬별 치명타 적중률: its own gate beside the tool's (계산 검증 has not passed the rows yet), and never without the tool.
-test("crit-speed skill rows: hidden on production even with the tool on, until CRIT_SPEED_SKILLS=on", () => {
+// 스킬별 치명타 적중률: its own gate beside the tool's, failing closed (codex P2 on #2077): shown only with
+// CRIT_SPEED_SKILLS=on exactly, on every host, and never without the tool.
+test("crit-speed skill rows: hidden unless CRIT_SPEED_SKILLS=on, on every host; never without the tool", () => {
   const prod = { SITE_URL: "https://loakraken.gg", CRIT_SPEED_TOOL: "on" };
   assert.equal(isCritSkillsEnabled(prod), false, "the tool is open on production, the rows are not");
   assert.equal(isCritSkillsEnabled({ ...prod, CRIT_SPEED_SKILLS: "on" }), true);
-  assert.equal(isCritSkillsEnabled({ ...prod, CRIT_SPEED_SKILLS: "yes" }), false, "unknown values keep the default");
-  assert.equal(isCritSkillsEnabled({}), true, "local and e2e");
-  assert.equal(isCritSkillsEnabled({ SITE_URL: "https://staging.loakraken.gg" }), true);
-  assert.equal(isCritSkillsEnabled({ CRIT_SPEED_SKILLS: "off" }), false);
+  assert.equal(isCritSkillsEnabled({ ...prod, CRIT_SPEED_SKILLS: " ON " }), true, "case and spaces as the other switches");
+  // Unset or anything but "on": hidden everywhere, staging and local too.
+  for (const value of [undefined, "", "yes", "true", "1", "enabled", "off", "o n"])
+    for (const site of [undefined, "https://staging.loakraken.gg", "https://loakraken.gg"])
+      assert.equal(isCritSkillsEnabled({ SITE_URL: site, CRIT_SPEED_SKILLS: value }), false, `${site} ${String(value)}`);
+  assert.equal(isCritSkillsEnabled({ CRIT_SPEED_SKILLS: "on" }), true, "local / e2e with it set");
   assert.equal(isCritSkillsEnabled({ CRIT_SPEED_TOOL: "off", CRIT_SPEED_SKILLS: "on" }), false, "never without the tool");
 });
 

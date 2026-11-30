@@ -669,8 +669,9 @@ function Results({
       </section>
 
       {/* 스킬별 치명타 적중률: behind its own switch until 계산 검증 passes the rows (CRIT_SPEED_SKILLS); not on a
-          backend that does not send them. */}
-      {showSkills && Array.isArray(data.skills) && (
+          backend that does not send them, and not when the crit stat could not be read (each row is built on it; the
+          reason stands in the crit section above, codex P2 on #2077). */}
+      {showSkills && Array.isArray(data.skills) && !critReason && (
         <section className={styles.block} aria-labelledby="skill-crit-heading">
           <p className={styles.kicker} id="skill-crit-heading">
             스킬별 치명타 적중률
