@@ -2,6 +2,7 @@
 // 홈 첫 HTML은 서버가 일정·공지를 미리 받아 그린다(#71). 그래서 응답을 가로채지 않고
 // 브라우저 시계만 고정한다. 목 일정의 모험 섬은 매일 09·11·13·19·21·23시 정각이다.
 import { test, expect, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
+import { pinScheduleShape } from "../support/schedule-day.mjs";
 
 const DAY = 86_400_000;
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -48,18 +49,27 @@ test.describe("홈 대시보드 @smoke", () => {
   }
 });
 
+// The time legs run on a pinned day, not today (PM-프론트 12-01, codex on #2089): with today's date the server renders at
+// the real time, and when that lands inside the leg's own minute (a run at 08:00:xx or 13:30:xx KST) clampNow takes the
+// later server time and the countdown reads one minute less. A Thursday ahead of the server's date (support/schedule-day.mjs)
+// is never inside that minute, always has a tomorrow, and the page's own schedule request asks for it.
+const atPinned = async (page, hhmm) => {
+  const pinned = await pinScheduleShape(page, hhmm);
+  await gotoReady(page, "/");
+  await pinned.answered;
+  return pinned.date;
+};
+
 test.describe("홈 일정 시각 상태 @regression", () => {
   test("08:00 — 오늘 첫 회차까지 남은 시간", async ({ page }) => {
-    await page.clock.setFixedTime(kstAt("08:00"));
-    await gotoReady(page, "/");
+    await atPinned(page, "08:00");
     const header = page.getByRole("region", { name: "모험 섬" }).locator("header");
     await expect(header).toContainText(/09:00 · 1시간 0분/);
     await expect(header).not.toContainText("남음");
   });
 
   test("13:30 — 다음 회차, 지난 회차 시각은 숨김", async ({ page }) => {
-    await page.clock.setFixedTime(kstAt("13:30"));
-    await gotoReady(page, "/");
+    await atPinned(page, "13:30");
     const islands = page.getByRole("region", { name: "모험 섬" });
     await expect(islands.locator("header")).toContainText(/19:00 · 5시간 30분/);
     await expect(page.getByRole("button", { name: "지난 회차 숨김" })).toHaveAttribute("aria-pressed", "true");
@@ -70,23 +80,18 @@ test.describe("홈 일정 시각 상태 @regression", () => {
   });
 
   test("23:30 — 오늘 일정 종료와 내일 일정 보기", async ({ page }) => {
-    await page.clock.setFixedTime(kstAt("23:30"));
-    await gotoReady(page, "/");
+    const date = await atPinned(page, "23:30");
     const islands = page.getByRole("region", { name: "모험 섬" });
     await expect(islands.locator("header")).toContainText("오늘 일정 종료");
-    const tomorrow = islands.getByRole("button", { name: "내일 일정 보기" });
-    // 주간 범위의 마지막 날(화요일)에는 내일이 범위 밖이라 버튼이 없다.
-    if (await tomorrow.count()) {
-      await tomorrow.click();
-      const pressed = page.getByRole("group", { name: "요일 선택" }).locator('[aria-pressed="true"]');
-      const tomorrowDay = Number(new Date(kstAt("12:00", 1) + 9 * 3_600_000).toISOString().slice(8, 10));
-      await expect(pressed).toHaveAccessibleName(new RegExp(`^${tomorrowDay}일`));
-    }
+    // The pinned day is a Thursday, never the week's last (Tuesday), so there is always a tomorrow.
+    await islands.getByRole("button", { name: "내일 일정 보기" }).click();
+    const pressed = page.getByRole("group", { name: "요일 선택" }).locator('[aria-pressed="true"]');
+    const tomorrowDay = Number(new Date(Date.parse(date) + DAY).toISOString().slice(8, 10));
+    await expect(pressed).toHaveAccessibleName(new RegExp(`^${tomorrowDay}일`));
   });
 
   test("23:30 — 지난 회차 숨김을 끄면 지난 회차가 취소선으로 다시 보인다", async ({ page }) => {
-    await page.clock.setFixedTime(kstAt("23:30"));
-    await gotoReady(page, "/");
+    await atPinned(page, "23:30");
     const islands = page.getByRole("region", { name: "모험 섬" });
     await expect(islands.locator("header")).toContainText("오늘 일정 종료");
     // 숨김 켬(기본): 오늘 회차가 모두 지난 행도 남고, 시각 자리는 숨긴 채 "오늘 종료"로 읽힌다(PM-프론트 10-13).
