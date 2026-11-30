@@ -165,7 +165,8 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
     await page.getByRole("button", { name: "효과 부여" }).click();
     await expect(page.getByRole("button", { name: "변환", exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    const small = await page.locator("main button:visible").evaluateAll((buttons) =>
+    // This tool's own buttons: the three cards (section with an h2), not the shared header and tab row above them.
+    const small = await page.locator("main section:has(> h2) button:visible").evaluateAll((buttons) =>
       buttons.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent?.trim()),
     );
     expect(small, "버튼은 44px 이상").toEqual([]);
@@ -173,12 +174,10 @@ test.describe("팔찌 효과 시뮬레이터 @regression", () => {
 });
 
 test(`@flag 팔찌 효과 시뮬레이터: ${on ? "보임" : "스위치가 꺼지면 404"} @regression`, async ({ page }) => {
-  const response = await page.goto("/tools/bracelet");
-  if (on) {
-    expect(response?.status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "팔찌 효과 시뮬레이터", level: 1 })).toBeVisible();
-    return;
-  }
-  expect(response?.status()).toBe(404);
-  await expect(page.getByRole("heading", { name: "팔찌 효과 시뮬레이터" })).toHaveCount(0);
+  // The status through the request API: a 404 navigation logs a console error the fixture would count (as byok-off).
+  const response = await page.request.get("/tools/bracelet");
+  expect(response.status()).toBe(on ? 200 : 404);
+  const html = await response.text();
+  if (on) expect(html).toContain("팔찌 효과 시뮬레이터");
+  else expect(html, "꺼지면 화면 글이 첫 HTML에도 없다").not.toContain("효과 부여");
 });
