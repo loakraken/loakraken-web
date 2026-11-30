@@ -76,6 +76,7 @@ import { failureCopy } from "@/lib/character/model";
 import {
   BOSS_LEVEL_NOTE,
   SUPPORT_SCORE_NOTE,
+  arkEfficiencyMeaning,
   arkGridRealView,
   braceletRealView,
   type ArkGridRealView,
@@ -802,21 +803,20 @@ function BraceletBody({
  * nothing, PM-프론트 P3); a grid not worked out: '준비 중', held by the 2부
  * guard: '업데이트로 계산 안 함'. The term carries its definition (A22).
  */
-function ArkRealHead({ view }: { view: ArkGridRealView }) {
+function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; supporter?: boolean }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   if (view.state === "hidden") return null;
+  // A supporter's percent is on their supporter score, not damage (계산 검증 11-30 18:43; codex P2 on #2069).
+  const meaning = arkEfficiencyMeaning(supporter);
   return (
     <>
       <p className={styles.braceletEffHead}>
         <Tooltip>
-          <TooltipTrigger
-            className={styles.braceletEffTerm}
-            aria-label="아크 그리드 효율: 아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요."
-          >
+          <TooltipTrigger className={styles.braceletEffTerm} aria-label={`아크 그리드 효율: ${meaning}`}>
             아크 그리드 효율
           </TooltipTrigger>
-          <TooltipContent>아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요.</TooltipContent>
+          <TooltipContent>{meaning}</TooltipContent>
         </Tooltip>
         {view.state === "ready" ? (
           <>
@@ -1042,7 +1042,7 @@ function ArkGridPanel({ data }: { data: Character }) {
   if (!grid)
     return (
       <Panel title="아크 그리드">
-        <ArkRealHead view={real} />
+        <ArkRealHead view={real} supporter={role === "SUPPORT"} />
         <Empty state={data.coverage.arkGrid.state} />
       </Panel>
     );
@@ -1064,7 +1064,7 @@ function ArkGridPanel({ data }: { data: Character }) {
         </span>
       }
     >
-      <ArkRealHead view={real} />
+      <ArkRealHead view={real} supporter={role === "SUPPORT"} />
       {grid.effects.length > 0 && (
         <ul className={styles.effectGrid}>
           {grid.effects.map((effect, i) => {

@@ -56,6 +56,11 @@ export const bossLevel = (percent: number) =>
   });
 /** In a supporter's 보스 피해 환산 place: their percent is on the supporter score (no Lv). */
 export const SUPPORT_SCORE_NOTE = "서포터 점수 기준";
+/** What 아크 그리드 효율 is, by role: damage for a dealer, the supporter score for a supporter (the term's tooltip). */
+export const arkEfficiencyMeaning = (supporter: boolean) =>
+  supporter
+    ? "아크 그리드 젬(옵션·코어 포인트)이 서포터 점수를 몇 % 올려 주는지예요."
+    : "아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요.";
 /** What the level is, in our words (the tooltip and its accessible name). */
 export const BOSS_LEVEL_NOTE =
   "아크 그리드 효율을 젬 옵션 ‘보스 피해’ 레벨로 바꿔 나타낸 값이에요. 보스 피해 1레벨을 1/12%로 보고 효율에 12를 곱해 셈해요.";
