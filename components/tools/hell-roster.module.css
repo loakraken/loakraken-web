@@ -87,6 +87,28 @@
 .list li {
   flex: none;
 }
+/* By server (row 13): each server's cards in the same row, its name at the start as a card-high label, so the row
+   keeps its height whether the roster is on one server or several. */
+.serverGroup {
+  display: flex;
+  gap: 8px;
+}
+.serverGroup > .list {
+  height: auto;
+  padding: 0;
+}
+.server {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  margin: 0;
+  padding: 0 4px 0 10px;
+  border-left: 2px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
 .card {
   display: grid;
   gap: 1px;
