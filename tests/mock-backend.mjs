@@ -303,6 +303,8 @@ const ARMOR_CLOSED = "방어구문닫힘";
 const ARMOR_GATE_NAMES = [ARMOR_OPEN, ARMOR_CLOSED];
 const ARMOR_RESIDUAL_CODE = "ARMOR_CP_RESIDUAL_HIGH";
 const ARMOR_RESIDUAL_TEXT = "장비로 계산한 전투력이 공식 전투력과 맞지 않아 방어구 재련 · 상급 재련 · 완갑 전투력은 계산하지 않았어요.";
+/** QA v0.3.17 P2-2 on the card: the api could not read the ark grid gems' effects (real efficiency, 백엔드 11-30). */
+const ARK_UNREAD = "아크효율못읽음";
 /** QA v0.3.17 P2-2: the api could not read the arm guard's 기본 공격력(+N) (its own code, agreed with 백엔드 11-30). */
 const ARM_GUARD_UNREAD = "완갑읽지못함";
 const ARM_GUARD_UNREAD_TEXT = "팔 보호구의 기본 공격력(+N)을 읽지 못해 계산하지 않았어요.";
@@ -3675,7 +3677,7 @@ createServer(async (req, res) => {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -4065,15 +4067,21 @@ createServer(async (req, res) => {
   // Real efficiency states (backend #570·#571): no ark grid at all, and a
   // grid not worked out yet (an older search, worked out on the next).
   const unsupportedReal = (reasonCode) => ({ status: "UNSUPPORTED", reasonCode, reason: "로그용 문장", percent: null, optionsPercent: null, pointsPercent: null, options: [], series: [], ruleVersion: "ark-grid-real-v1" });
-  if (name === "아크없음" || name === "효율준비중") {
+  if (name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD) {
     const efficiency = (real) => ({ percent: null, coresPercent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "ark-grid-efficiency-v1", real });
     if (name === "아크없음") {
       envelope.data.loadout.arkGrid = null;
       envelope.data.arkGridEfficiency = efficiency(unsupportedReal("UNAVAILABLE"));
-    } else envelope.data.arkGridEfficiency = efficiency(unsupportedReal("INPUT_PENDING"));
+    } else if (name === ARK_UNREAD)
+      // api #1183: under this code the reason names the part it could not read (the card never shows it).
+      envelope.data.arkGridEfficiency = efficiency({ ...unsupportedReal("CHARACTER_DATA_UNREADABLE"), reason: "젬 효과 수치를 읽지 못해 계산하지 않았어요." });
+    else envelope.data.arkGridEfficiency = efficiency(unsupportedReal("INPUT_PENDING"));
     envelope.data.braceletEfficiency = {
       percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
-      real: { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
+      real: name === ARK_UNREAD
+        // api #1183: the code can come from another part than the cell's own; the reason names it (the card never shows it).
+        ? { status: "UNSUPPORTED", reasonCode: "CHARACTER_DATA_UNREADABLE", reason: "무기와 팔 보호구 정보를 읽지 못해 계산하지 않았어요.", role: "DEALER", percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" }
+        : { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
     };
   }
   // 2부 guard on 상세's gear: the bracelet and the grid are there, their real efficiency held.
