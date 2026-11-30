@@ -702,7 +702,7 @@ export default function SpecUpGuide({
             });
           }}
         >
-          저장한 선택
+          저장한 선택 불러오기
         </button>
       </div>
       <span className={styles.sr} role="status">

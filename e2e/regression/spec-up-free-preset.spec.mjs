@@ -1,5 +1,5 @@
 // 스펙업 '재화 가치' 저장한 선택(backlog row 8, presets): 칩 아래 두 단추. '이 선택 저장'은 지금 고른 칩을 이 브라우저에 두고,
-// '저장한 선택'은 그것을 다시 고른다. 저장한 선택은 단추를 눌러야만 쓰인다: free 없는 링크는 저장한 것이 있어도 모든 재료를
+// '저장한 선택 불러오기'는 그것을 다시 고른다. 저장한 선택은 단추를 눌러야만 쓰인다: free 없는 링크는 저장한 것이 있어도 모든 재료를
 // 시세로 센다(보낸 사람과 같은 답). 아무 일도 하지 않을 단추는 꺼져 있다(이미 저장한 선택, 저장한 것 없음). 두 단추는 첫
 // 화면부터 그 자리라, 저장한 것을 읽어도 · 누르고 새 목록이 와도 아무것도 움직이지 않는다. 저장이 막힌 브라우저에서도 오류 없이.
 import { test, expect, expectNoHorizontalOverflow, specUpListPath } from "../support/fixtures.mjs";
@@ -11,7 +11,7 @@ const chips = (page) => page.getByRole("group", { name: "0골드로 셀 재료" 
 const chip = (page, name) => chips(page).getByRole("button", { name, exact: true });
 const preset = (page) => page.getByRole("group", { name: "저장한 선택" });
 const saveButton = (page) => preset(page).getByRole("button", { name: "이 선택 저장", exact: true });
-const loadButton = (page) => preset(page).getByRole("button", { name: "저장한 선택", exact: true });
+const loadButton = (page) => preset(page).getByRole("button", { name: "저장한 선택 불러오기", exact: true });
 const KEY = "loakraken:spec-up-free";
 const pageBox = (locator) =>
   locator.evaluate((el) => {
