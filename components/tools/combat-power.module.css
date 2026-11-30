@@ -153,12 +153,24 @@
 .redoIcon {
   transform: scaleX(-1);
 }
-.toolbarNote {
-  /* One line held, so a notice arriving does not push the list down. */
-  min-height: 1lh;
-  margin: 0;
+/* The notice and hidden copies of the longest notices share one cell, so the slot holds the longest one's lines at
+   any width (two or three at 320) and a notice arriving does not push the list down. */
+.noteSlot {
+  display: grid;
   color: var(--muted-foreground);
   font-size: var(--text-caption);
+}
+.noteSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.toolbarNote {
+  min-height: 1lh;
+  margin: 0;
+}
+.noteSizer {
+  visibility: hidden;
+  pointer-events: none;
 }
 .gain {
   color: var(--gain);
@@ -469,6 +481,12 @@
      the bottom, as before, so nothing covers the inputs. */
   .rail {
     display: contents;
+  }
+  /* Here the side (buttons, 바꾼 것) comes before the editors in the HTML but is drawn under them: until the
+     editors' own end mark is in, it is not drawn, so the cards arriving never push it down (first HTML in parts).
+     Its own mark, not the group's [data-fp-end]: :has() cannot hold another :has(). */
+  .columns:not(:has([data-cp-editors-end])) .side {
+    visibility: hidden;
   }
   .railHead {
     grid-area: head;

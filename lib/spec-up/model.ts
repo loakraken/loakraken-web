@@ -564,7 +564,10 @@ export function krakenUnavailableCopy(reason: string | null | undefined): string
             ? "서포터의 크라켄 점수 (10만G당) 정렬은 준비 중이에요."
             : reason === "SCORE_UNAVAILABLE"
               ? "이 캐릭터의 크라켄 점수를 계산하지 못했어요."
-              : "지금은 크라켄 점수 (10만G당)으로 정렬할 수 없어요.";
+              : // api #1183: a part of the character the api could not read (PM 총괄 11-30).
+                reason === "CHARACTER_DATA_UNREADABLE"
+                ? "이 캐릭터의 정보를 읽지 못해 크라켄 점수를 계산하지 않았어요."
+                : "지금은 크라켄 점수 (10만G당)으로 정렬할 수 없어요.";
   return `${why} ${sortName("EFFICIENCY")}으로 보여 드려요.`;
 }
 
@@ -575,6 +578,7 @@ const KRAKEN_NOTES: Record<string, string> = {
   ROLE_UNKNOWN: "역할 확인 못 함",
   SUPPORTER_PENDING: "서포터 점수 준비 중",
   SCORE_UNAVAILABLE: "점수 계산 못 함",
+  CHARACTER_DATA_UNREADABLE: "캐릭터 정보 못 읽음",
 };
 const KRAKEN_NOTE_OTHER = "지금은 점수 정렬 불가";
 

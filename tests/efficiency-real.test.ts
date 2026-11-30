@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BOSS_LEVELS_PER_PERCENT, arkGridRealView, bossLevel, braceletRealView } from "../lib/character/efficiency-real";
+import { BOSS_LEVELS_PER_PERCENT, arkGridRealView, bossLevel, braceletRealView, type ArkGridRealView } from "../lib/character/efficiency-real";
+
+type ReadyLine = Extract<ArkGridRealView, { state: "ready" }>["lines"][number];
 
 const arkOk = {
   status: "OK" as const,
@@ -39,10 +41,93 @@ test("아크 그리드 실 효율: total, parts, series with a value, option lin
     bossLevel: "56.04",
     series: [{ label: "질서", percent: "+2.66%" }],
     lines: [
-      { name: "공격력", level: 28, percent: "+0.99%" },
-      { name: "보스 피해", level: 4, percent: null },
+      { name: "공격력", level: 28, percent: "+0.99%", bossLevel: "11.88" },
+      { name: "보스 피해", level: 4, percent: null, bossLevel: null },
     ],
+    points: { percent: "+1.41%", bossLevel: "16.92" },
   });
+});
+
+// Row 6 (계산 검증 11-30 18:25, five dealers from the api's real output for the saved raws): each option line alone,
+// percent × 12; the core points their own line; a 0 % option (outside this character's model) is '—', not '0 Lv';
+// the total stays the live number, never the sum of the lines.
+test("보스 피해 환산 Lv per option: the 계산 검증 samples, core points apart, 0 % lines outside", () => {
+  const real = (percent: number, optionsPercent: number, pointsPercent: number, options: [string, number][]) => ({
+    ...arkOk,
+    percent,
+    optionsPercent,
+    pointsPercent,
+    options: options.map(([name, p]) => ({ name, level: 1, inGamePercent: null, percent: p })),
+    series: [],
+  });
+  const cases: [string, ReturnType<typeof real>, Record<string, string | "—">, string, string][] = [
+    ["딜러 1", real(4.31, 4.31, 0, [["추가 피해", 2.97], ["아군 피해 강화", 0], ["낙인력", 0], ["공격력", 0.96], ["보스 피해", 0.33]]),
+      { "추가 피해": "35.64", "아군 피해 강화": "—", 낙인력: "—", 공격력: "11.52", "보스 피해": "3.96" }, "0.00", "51.72"],
+    ["딜러 2", real(9.39, 6.69, 2.52, [["공격력", 1.14], ["추가 피해", 3.25], ["낙인력", 0], ["아군 피해 강화", 0], ["보스 피해", 2.16], ["아군 공격 강화", 0]]),
+      { 공격력: "13.68", "추가 피해": "39.00", 낙인력: "—", "아군 피해 강화": "—", "보스 피해": "25.92", "아군 공격 강화": "—" }, "30.24", "112.68"],
+    ["딜러 3", real(10.24, 8.19, 1.89, [["아군 공격 강화", 0], ["보스 피해", 2.49], ["추가 피해", 3.68], ["공격력", 1.8], ["낙인력", 0], ["아군 피해 강화", 0]]),
+      { "보스 피해": "29.88", "추가 피해": "44.16", 공격력: "21.60" }, "22.68", "122.88"],
+    ["딜러 4", real(8.53, 6.98, 1.44, [["공격력", 1.9], ["추가 피해", 3.09], ["낙인력", 0], ["보스 피해", 1.83]]),
+      { 공격력: "22.80", "추가 피해": "37.08", 낙인력: "—", "보스 피해": "21.96" }, "17.28", "102.36"],
+    ["딜러 5", real(11.83, 9.24, 2.37, [["공격력", 1.52], ["추가 피해", 3.71], ["보스 피해", 3.75], ["아군 공격 강화", 0]]),
+      { 공격력: "18.24", "추가 피해": "44.52", "보스 피해": "45.00", "아군 공격 강화": "—" }, "28.44", "141.96"],
+  ];
+  for (const [who, input, lines, points, total] of cases) {
+    const view = arkGridRealView(input, true);
+    assert.equal(view.state, "ready", who);
+    if (view.state !== "ready") continue;
+    assert.equal(view.bossLevel, total, `${who} total`);
+    assert.equal(view.points?.bossLevel, points, `${who} 코어 포인트`);
+    for (const [name, lv] of Object.entries(lines)) {
+      const line: ReadyLine = view.lines.find((l) => l.name === name)!;
+      if (lv === "—") assert.deepEqual([line.outside, line.bossLevel, line.percent], [true, null, null], `${who} ${name}`);
+      else assert.equal(line.bossLevel, lv, `${who} ${name}`);
+    }
+    // The lines are each option alone: their sum is not the total (the api multiplies, and adds the core points).
+    // (Checked below, after the dealer values.)
+    const sum = view.lines.reduce((s, l) => s + (l.bossLevel ? Number(l.bossLevel) : 0), 0);
+    assert.ok(sum < Number(total), `${who}: Σ lines ${sum} < total ${total}`);
+  }
+});
+
+// A supporter's percent is the change in their own supporter score, not damage: no 보스 피해 환산 Lv anywhere, total
+// included; the percents stay, and a 0 % (damage) option is '—' as for a dealer (계산 검증 11-30 18:43; a real-raw
+// supporter's shape).
+test("보스 피해 환산 Lv: a supporter gets the percents only, no Lv anywhere", () => {
+  const view = arkGridRealView(
+    {
+      ...arkOk,
+      percent: 2.78,
+      optionsPercent: 2.37,
+      pointsPercent: 0.39,
+      options: [
+        { name: "추가 피해", level: 1, inGamePercent: null, percent: 0 },
+        { name: "낙인력", level: 1, inGamePercent: null, percent: 0.7 },
+        { name: "아군 피해 강화", level: 1, inGamePercent: null, percent: 0.38 },
+        { name: "아군 공격 강화", level: 1, inGamePercent: null, percent: 1.27 },
+      ],
+      series: [],
+    },
+    true,
+    true,
+  );
+  assert.equal(view.state, "ready");
+  if (view.state !== "ready") return;
+  assert.equal(view.total, "+2.78%");
+  assert.equal(view.bossLevel, null);
+  assert.deepEqual(view.points, { percent: "+0.39%", bossLevel: null });
+  assert.deepEqual(
+    view.lines.map((l) => [l.name, l.percent, l.bossLevel, l.outside ?? false]),
+    [
+      ["추가 피해", null, null, true],
+      ["낙인력", "+0.70%", null, false],
+      ["아군 피해 강화", "+0.38%", null, false],
+      ["아군 공격 강화", "+1.27%", null, false],
+    ],
+  );
+  // The same character read as a dealer would get Lv (the role decides, nothing else).
+  const asDealer = arkGridRealView({ ...arkOk, percent: 2.78 }, true);
+  assert.equal(asDealer.state === "ready" && asDealer.bossLevel, "33.36");
 });
 
 test("아크 그리드 실 효율: no grid is 0% (P3), a grid not worked out is '준비 중', not sent is hidden", () => {
