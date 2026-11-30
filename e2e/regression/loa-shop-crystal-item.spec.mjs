@@ -88,8 +88,14 @@ for (const width of [320, 1280])
     const priceBox = calc(page).getByRole("textbox", { name: "블루 크리스탈 가격" });
     const COUNT_BAD = "개수는 1 이상의 정수로 넣어 주세요.";
     const PRICE_BAD = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
-    const BOTH_BAD = "개수와 블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
-    console.log(`MEASURE slot ${page.viewportSize().width}: ${await errorLine.evaluate((el) => el.parentElement.getBoundingClientRect().height)}`);
+    const BOTH_BAD = "개수와 가격은 1 이상의 정수로 넣어 주세요.";
+    // At the default size every message fits one line here, so the slot adds no empty line (a longer both-wrong
+    // message wrapped at 320 and made it two).
+    const slotLines = await errorLine.evaluate((el) => {
+      const slot = el.parentElement;
+      return Math.round(slot.getBoundingClientRect().height / parseFloat(getComputedStyle(slot).lineHeight));
+    });
+    expect(slotLines, "잘못된 값 자리는 한 줄").toBe(1);
     await countBox.fill("0");
     await expect(errorLine).toHaveText(COUNT_BAD);
     await expect(countBox).toHaveAttribute("aria-invalid", "true");
@@ -139,9 +145,9 @@ test("320 · 화면 확대 200%: 잘못된 값 줄이 여러 줄이 돼도 결�
   const lines = await errorLine.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
   expect(lines, "이 판은 줄이 넘칠 때를 잰다").toBeGreaterThan(1);
   expect(await top(), "결과 칸 위치 그대로").toBe(before);
-  // The longest line (both fields wrong) fits its slot too.
+  // The both-wrong line fits its slot too.
   await calc(page).getByRole("textbox", { name: "개수" }).fill("0");
-  await expect(errorLine).toHaveText("개수와 블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.");
+  await expect(errorLine).toHaveText("개수와 가격은 1 이상의 정수로 넣어 주세요.");
   expect(await top(), "결과 칸 위치 그대로: 둘 다 잘못").toBe(before);
 });
 

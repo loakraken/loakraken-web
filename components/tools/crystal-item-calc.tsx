@@ -24,8 +24,9 @@ const count = (value: number) => goldText(value, "awayFromZero");
 const signed = (value: number) => signedGold(value, "awayFromZero");
 const COUNT_INVALID = "개수는 1 이상의 정수로 넣어 주세요.";
 const PRICE_INVALID = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
-// Both wrong: one line names both (codex P3 on #2043: the price field had no error until the count was fixed).
-const BOTH_INVALID = "개수와 블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
+// Both wrong: one line names both (codex P3 on #2043: the price field had no error until the count was fixed). Shorter
+// than the price's, so the slot stays one line at 320 (with '블루 크리스탈' it wrapped there and added an empty line).
+const BOTH_INVALID = "개수와 가격은 1 이상의 정수로 넣어 주세요.";
 // Every message sizes the error slot: it is as tall as the tallest one would be here (they wrap at 320 when zoomed).
 const MESSAGES = [COUNT_INVALID, PRICE_INVALID, BOTH_INVALID];
 
