@@ -23,6 +23,9 @@ const api = {
   SPECIAL_STONE: "on",
   // 젬 가공 순위 in the simulator (web #1969), off by default everywhere.
   GEM_RANKING: "on",
+  // 스킬별 치명타 적중률 in 치적·뭉가·음돌 (web #2077), off unless exactly "on" everywhere. A run can set it off
+  // (CRIT_SPEED_SKILLS=off) to see the hidden state (crit-skills-flag.spec).
+  CRIT_SPEED_SKILLS: process.env.CRIT_SPEED_SKILLS ?? "on",
   DEV_NOTES_DIR: fileURLToPath(new URL("./support/dev-notes", import.meta.url)),
 };
 // E2E_BASE_URL points the suite at an already running preview (e.g. a PR
