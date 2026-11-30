@@ -48,7 +48,8 @@ test("흔들림 기록: 움직인 글자는 요소 안 위치 · 글꼴 준비 �
   await page.evaluate(() => {
     document.getElementById("glyph-probe").style.paddingTop = "12px";
   });
-  await expect.poll(async () => (await shiftsSince(page, mark)).all, { message: "글자 흔들림이 기록되지 않음", timeout: 5000 }).toBeGreaterThan(0);
+  // A small text box scores ~0.0001, which rounds to 0 in `all`: wait for the text entry itself.
+  await expect.poll(async () => (await shiftsSince(page, mark)).moved, { message: "글자 흔들림이 기록되지 않음", timeout: 5000 }).toContain("p>#text");
   const { moved } = await shiftsSince(page, mark);
   expect(moved).toMatch(/p>#text \S+ \S+→\S+ \S+ \[글자 위치 요소 위 \+\d+\.\d→\+1\d\.\d, 글꼴 \d+ 13px 준비 (true|false)\]/);
   expect(moved).toMatch(/글꼴 도착 (\S+ \S+ (도착|실패) \d+ms(; )?)+|글꼴 도착 -/);
