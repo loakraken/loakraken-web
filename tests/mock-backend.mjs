@@ -2226,6 +2226,7 @@ createServer(async (req, res) => {
         ["나쁜 이름", "도화가", 1760],
       ].map(([characterName, className, itemLevel]) => ({ characterName, serverName: "아만", className, characterLevel: 70, itemLevel }));
     else if (who === "역할원정대") base.data.siblings = ROLE_ROSTER(who);
+    else if (who === "역할딜러만") base.data.siblings = ROLE_ROSTER(who).map((s) => ({ ...s, position: "DEALER" }));
     else if (who === "지옥모두나쁨")
       base.data.siblings = [
         { characterName: "나쁜 이름", serverName: "아만", className: "바드", characterLevel: 70, itemLevel: 1700 },
