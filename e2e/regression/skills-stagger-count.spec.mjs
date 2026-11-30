@@ -5,7 +5,8 @@ import { test, expect, gotoReady, characterPath } from "../support/fixtures.mjs"
 import { watchShifts, shiftMark, shiftsSince } from "../support/shifts.mjs";
 
 const NAME = "목캐릭터A";
-const stagger = (page) => page.locator("dl").filter({ has: page.locator("dt", { hasText: /^무력화$/ }) }).locator("div", { has: page.locator("dt", { hasText: /^무력화$/ }) }).locator("dd");
+// The summary row is dl > div > (dt, dd); toHaveText reads textContent, so '—' + the sr-only '알 수 없음' read as one string.
+const stagger = (page) => page.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^무력화$/ }) }).locator("dd");
 
 for (const width of [320, 1280])
   test(`${width}: 무력화 수는 툴팁이 오기 전 '—', 온 뒤 숫자, 아무것도 움직이지 않는다 @regression`, async ({ page }) => {
@@ -33,7 +34,10 @@ for (const width of [320, 1280])
 
 test("툴팁 요청이 실패하면 무력화 수는 '—'로 남는다(0개라고 하지 않음) @regression", async ({ page }) => {
   await page.route("**/api/characters/item-tooltips**", (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+  // The tooltips query has retry: false, so this one 503 is its final state.
+  const failed = page.waitForResponse((r) => r.url().includes("/api/characters/item-tooltips") && r.status() === 503);
   await gotoReady(page, characterPath(NAME, "skills"));
-  await page.waitForTimeout(1500);
+  await failed;
+  await page.waitForTimeout(300); // let the error state render
   await expect(stagger(page)).toHaveText(/^—알 수 없음$/);
 });
