@@ -21,9 +21,12 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-/** A move to a character page started from code (a search that pushes the route). */
-export function startNavPending() {
-  set(true);
+/** The same page as now: pushing it changes nothing on screen, so there is no move to wait for. */
+const isHere = (href: string) => new URL(href, window.location.href).pathname === window.location.pathname;
+
+/** A move to a character page started from code (a search that pushes the route); none to the page already open. */
+export function startNavPending(href: string) {
+  if (!isHere(href)) set(true);
 }
 
 /** A plain left click on a same-site link to another character page (not a new tab or window). */
@@ -64,5 +67,5 @@ export function NavPending() {
     const id = window.setTimeout(() => set(false), GIVE_UP_MS);
     return () => window.clearTimeout(id);
   }, [on]);
-  return <div className={styles.bar} data-pending={on || undefined} aria-hidden="true" />;
+  return <div className={styles.bar} data-nav-pending="" data-pending={on || undefined} aria-hidden="true" />;
 }

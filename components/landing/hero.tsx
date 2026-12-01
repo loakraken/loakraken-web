@@ -96,7 +96,7 @@ export function Hero({
       return;
     }
     setError(""); setSearching(true);
-    startNavPending();
+    startNavPending(`/character/${encodeURIComponent(name)}`);
     router.push(`/character/${encodeURIComponent(name)}`);
   }
 

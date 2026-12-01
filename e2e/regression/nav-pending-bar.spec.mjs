@@ -4,7 +4,7 @@
 import { test, expect, gotoReady, fixtureIgnoresConsole } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
-const bar = (page) => page.locator("[data-pending][aria-hidden='true']");
+const bar = (page) => page.locator("[data-nav-pending][data-pending]");
 // The router's fetches for a character page (the move itself and the prefetch of its loading screen): held or failed
 // from before the list opens, so no prefetched loading screen ends the move at once.
 const isMove = (url) => url.pathname.startsWith("/character/") && url.searchParams.has("_rsc");
@@ -76,6 +76,24 @@ test.describe("옮기기 실패", () => {
     await expect(bar(page)).toHaveCount(0, { timeout: 12_000 });
     expect(other).toEqual([]);
   });
+});
+
+test("지금 보는 캐릭터를 다시 검색하면 옮기기가 없어 막대도 켜지지 않는다 @regression", async ({ page }) => {
+  await gotoReady(page, `/character/${encodeURIComponent("상세")}`);
+  // Any moment the bar is on counts, however short.
+  await page.evaluate(() => {
+    window.__barOn = 0;
+    const el = document.querySelector("[data-nav-pending]");
+    new MutationObserver(() => el.hasAttribute("data-pending") && window.__barOn++).observe(el, { attributes: true });
+  });
+  // The header search (Ctrl+K), the same name as the page.
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("dialog", { name: "캐릭터 검색" }).getByPlaceholder("캐릭터 · 메뉴 · 기능 검색…");
+  await box.fill("상세");
+  await box.press("Enter");
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__barOn)).toBe(0);
+  await expect(bar(page)).toHaveCount(0);
 });
 
 test("새 탭으로 여는 클릭(수정 키)과 같은 화면 안의 탭 링크는 막대가 없다 @regression", async ({ page, context }) => {

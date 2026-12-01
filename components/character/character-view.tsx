@@ -82,7 +82,7 @@ function SearchBox({ name }: { name: string }) {
       return;
     }
     setMoving(true);
-    startNavPending();
+    startNavPending(`/character/${encodeURIComponent(normalized)}`);
     router.push(`/character/${encodeURIComponent(normalized)}`);
   }
   return (

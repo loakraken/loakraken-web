@@ -149,7 +149,7 @@ export function useSearchResults({ open, text, onLeave }: { open: boolean; text:
   const goCharacter = (name: string) => {
     onLeave()
     reset()
-    startNavPending()
+    startNavPending(`/character/${encodeURIComponent(name)}`)
     router.push(`/character/${encodeURIComponent(name)}`)
   }
   /** The typed name: opens it, or says what is wrong (false). */
