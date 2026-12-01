@@ -3,7 +3,7 @@
 // backend's path — spec-up steps in efficiency order, the same item possibly
 // several steps up — until the target. Every combat power on it is the
 // simulator's; the screen only formats the answer (lib/spec-up/goal.ts).
-import { useContext, useId, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { RATE_LIMITED, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
@@ -81,6 +81,32 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
   const busy = goal.isFetching || limit.seconds > 0;
   const blockedId = `${inputId}-blocked`;
 
+  // How many steps the held room shows (folded): measured before paint, one step fewer until the answer fits
+  // (its '단계 모두 보기' line counted), so it is never drawn cut or taller than the room. Per answer and width.
+  const [expanded, setExpanded] = useState(false);
+  const [fit, setFit] = useState<{ key: string; shown: number } | null>(null);
+  const [width, setWidth] = useState(0);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const answerKey = goal.data ? `${goal.dataUpdatedAt}:${goal.data.data.steps.length}:${width}` : null;
+  const shown = !expanded && fit && fit.key === answerKey ? fit.shown : undefined;
+  useLayoutEffect(() => {
+    const layer = layerRef.current;
+    if (!layer || expanded || !answerKey || !goal.data) return;
+    const total = goal.data.data.steps.length;
+    const now = fit && fit.key === answerKey ? fit.shown : total;
+    const over = layer.scrollHeight > layer.clientHeight + 0.5 && now > 0;
+    // Sized from the drawn room (the DOM), before paint.
+    if (over || !fit || fit.key !== answerKey) setFit({ key: answerKey, shown: over ? now - 1 : now });
+  }, [expanded, answerKey, goal.data, fit]);
+  // Another width wraps the lines differently: count again.
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(layer);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <section className={styles.goal} aria-labelledby="spec-up-goal">
       <h3 id="spec-up-goal">목표 전투력</h3>
@@ -93,6 +119,9 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
         onSubmit={(event) => {
           event.preventDefault();
           if (target === null || error || blocked || busy) return;
+          // A new ask folds a grown answer back into its room on the press itself (the user's own input), so the
+          // answer arriving later lands in the held room and moves nothing.
+          setExpanded(false);
           // The same target after a failed read (a busy 429 once its wait is over, a timeout): ask again.
           // setAsked with the same value would change nothing (codex on api #922).
           if (target === asked && goal.isError) void goal.refetch();
@@ -127,23 +156,39 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
         </button>
       </form>
 
-      <div className={styles.result} aria-live="polite" aria-busy={goal.isFetching || undefined}>
-        {failure && !goal.isFetching ? (
-          <p className={styles.muted} role="alert">
-            {failureText(failure, goal.error instanceof SpecUpQueryError ? goal.error.info.limit : undefined)}
-          </p>
-        ) : goal.data ? (
-          // Another target keeps the last answer, dimmed, until its own arrives (A7).
-          <div className={styles.answer} data-stale={goal.isPlaceholderData || expired || undefined}>
-            <GoalAnswer name={name} goal={goal.data.data} gearType={gearTypeOf(data)} fetchedAt={data.fetchedAt} free={free} />
-          </div>
-        ) : asked !== null && goal.isPending ? (
+      {/* The answer's room is held from the first paint (N1, PM 총괄 12-02): the 3-step skeleton, drawn hidden, sets the
+          height, and what shows sits over it. An answer shows the steps that fit there and '단계 모두 보기'; only that
+          tap grows the room. So neither the press nor a late answer moves the lists below (11-03 placement kept). */}
+      <div className={styles.result} data-expanded={expanded || undefined}>
+        <div className={styles.reserve} aria-hidden="true">
           <GoalSkeleton simulator={simulator} />
-        ) : (
-          <p id={blockedId} className={styles.muted}>
-            {blocked ?? ""}
-          </p>
-        )}
+        </div>
+        <div ref={layerRef} className={styles.layer} aria-live="polite" aria-busy={goal.isFetching || undefined}>
+          {failure && !goal.isFetching ? (
+            <p className={styles.muted} role="alert">
+              {failureText(failure, goal.error instanceof SpecUpQueryError ? goal.error.info.limit : undefined)}
+            </p>
+          ) : goal.data ? (
+            // Another target keeps the last answer, dimmed, until its own arrives (A7).
+            <div className={styles.answer} data-stale={goal.isPlaceholderData || expired || undefined}>
+              <GoalAnswer
+                name={name}
+                goal={goal.data.data}
+                gearType={gearTypeOf(data)}
+                fetchedAt={data.fetchedAt}
+                free={free}
+                shown={shown}
+                onShowAll={() => setExpanded(true)}
+              />
+            </div>
+          ) : asked !== null && goal.isPending ? (
+            <GoalSkeleton simulator={simulator} />
+          ) : (
+            <p id={blockedId} className={styles.muted}>
+              {blocked ?? "목표를 넣으면 여기에 단계가 나와요."}
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -189,6 +234,8 @@ function GoalAnswer({
   gearType,
   fetchedAt,
   free,
+  shown,
+  onShowAll,
 }: {
   name: string;
   goal: Goal;
@@ -197,8 +244,12 @@ function GoalAnswer({
   fetchedAt: string | null | undefined;
   /** The 재화 가치 the goal was counted with: its steps' details ask with it, so their cost matches. */
   free: readonly string[];
+  /** Steps shown in the held room (the rest behind '단계 모두 보기'); all when undefined. */
+  shown?: number;
+  onShowAll: () => void;
 }) {
   const steps = goal.steps;
+  const visible = shown == null ? steps : steps.slice(0, shown);
   const known = (PATH_STOPS as readonly string[]).includes(goal.stopReasonCode);
   const final = goal.finalCombatPower;
   const cost = goal.totalCost != null ? `${koreanGold(goal.totalCost)}G` : null;
@@ -237,7 +288,7 @@ function GoalAnswer({
       {!goal.reached && <p className={styles.note}>{goal.stopReason}</p>}
       {steps.length > 0 && (
         <ol className={styles.steps} aria-label="효율 순으로 고른 경로">
-          {steps.map((step) => (
+          {visible.map((step) => (
             <li key={`${step.order}-${step.candidateId}`}>
               <span className={styles.kind}>{stepKindLabel(step.kind)}</span>
               {/* The target opens this step's own detail, counted after the earlier steps with this goal's target and
@@ -259,6 +310,11 @@ function GoalAnswer({
             </li>
           ))}
         </ol>
+      )}
+      {visible.length < steps.length && (
+        <button type="button" className={`${styles.showAll} hit-44`} onClick={onShowAll}>
+          단계 모두 보기
+        </button>
       )}
       {simulator && steps.length > 0 && (
         <p className={styles.note}>

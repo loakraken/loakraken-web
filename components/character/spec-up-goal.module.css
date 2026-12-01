@@ -80,9 +80,36 @@
     filter: brightness(1.08);
   }
 }
+/* The answer's room (N1): the hidden 3-step skeleton sets the height from the first paint, and what shows is laid over
+   it, cut to it, so a press or a late answer never moves the lists below. '단계 모두 보기' (the user's tap) lets the
+   answer take its own height. */
 .result {
-  min-height: 1lh;
+  position: relative;
   margin-top: 8px;
+}
+.reserve {
+  visibility: hidden;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.result[data-expanded] .reserve {
+  display: none;
+}
+.result[data-expanded] .layer {
+  position: static;
+  overflow: visible;
+}
+.showAll {
+  margin-top: 6px;
+  padding: 0;
+  color: var(--link);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .answer[data-stale] {
   opacity: 0.6;

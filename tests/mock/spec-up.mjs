@@ -315,6 +315,12 @@ export async function specUp({ req, url, send }) {
       step.combatPowerAfter = shift(step.combatPowerAfter);
       if (step.change.kind === "GEM_LEVEL") step.change.slot = 1;
     }
+    // A long path (N1, the held answer room): 13001 answers twelve steps for any dealer, the sample's first one repeated
+    // with its own order and id (neutral values; the screen only lays them out).
+    if (target === 13001) {
+      const [first] = d.steps;
+      d.steps = Array.from({ length: 12 }, (_, i) => ({ ...first, order: i + 1, candidateId: `${first.candidateId}#${i + 1}` }));
+    }
     // 스펙업무기재련 (#1567): a weapon refine step and an armour one at the end of the path.
     if (who === "스펙업무기재련") {
       const [gem] = d.steps;
