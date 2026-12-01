@@ -55,10 +55,11 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
   const [text, setText] = useState("");
   const [asked, setAsked] = useState<number | null>(null);
   const current = data.combatPower ?? null;
+  const freeKey = freeParam(free);
 
   const goal = useQuery({
     // 재화 가치 (api #1162): the list's choice; another choice is another answer.
-    queryKey: ["spec-up-goal", name, data.fetchedAt, asked, freeParam(free)],
+    queryKey: ["spec-up-goal", name, data.fetchedAt, asked, freeKey],
     queryFn: ({ signal }) => fetchSpecUpGoal(name, asked!, signal, free),
     enabled: asked !== null,
     // Same character snapshot and target: the backend caches it for 10 minutes.
@@ -84,6 +85,14 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
   // How many steps the held room shows (folded): measured before paint, one step fewer until the answer fits
   // (its '단계 모두 보기' line counted), so it is never drawn cut or taller than the room. Per answer and width.
   const [expanded, setExpanded] = useState(false);
+  // Another 재화 가치 choice is the user's tap (a chip above), and its answer comes later: the grown list folds back on
+  // the tap's own render, so the new answer lands in the held room and moves nothing (PM 총괄 P3 on #2211). A key that
+  // changes without the user's input (the character read again) keeps the list as it is.
+  const [freeSeen, setFreeSeen] = useState(freeKey);
+  if (freeSeen !== freeKey) {
+    setFreeSeen(freeKey);
+    setExpanded(false);
+  }
   const [fit, setFit] = useState<{ key: string; shown: number } | null>(null);
   const [width, setWidth] = useState(0);
   const layerRef = useRef<HTMLDivElement>(null);
