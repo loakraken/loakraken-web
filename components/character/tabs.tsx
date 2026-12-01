@@ -7,6 +7,7 @@ import {
   memo,
   Suspense,
   type ComponentType,
+  type ErrorInfo,
   useContext,
   useEffect,
   useId,
@@ -214,14 +215,22 @@ function TabCodeLoading() {
 
 /**
  * The tab's code did not come, even fetched again: this tab only, with a fresh try and a reload (after a deploy).
- * Focus stays where it is (the alert reads the line out; a late failure must not pull a keyboard user back).
+ * Focus is never pulled here (the alert reads the line out; a late failure must not pull a keyboard user back), except
+ * after '다시 불러오기' failed again while the focus was on it: the button went with the failed try and the focus fell
+ * to the page, so it comes back to the new button, unless the user has moved on meanwhile.
  */
-function TabCodeFailed({ onRetry }: { onRetry: () => void }) {
+function TabCodeFailed({ onRetry, refocus }: { onRetry: (focusInside: boolean) => void; refocus: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const now = document.activeElement;
+    if (refocus && (!now || now === document.body || root.current?.contains(now))) retry.current?.focus();
+  }, [refocus]);
   return (
-    <div className={styles.tabCodeFailed} role="alert">
+    <div ref={root} className={styles.tabCodeFailed} role="alert">
       <p>이 탭을 불러오지 못했어요. 연결을 확인하거나 새로고침해 주세요.</p>
       <div className={styles.tabCodeActions}>
-        <Button size="sm" onClick={onRetry}>
+        <Button ref={retry} size="sm" onClick={() => onRetry(Boolean(root.current?.contains(document.activeElement)))}>
           다시 불러오기
         </Button>
         <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
@@ -232,21 +241,52 @@ function TabCodeFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Catches a tab whose code failed: the first failure tries again at once (`onRetry`), a later one asks. */
+/** The tab's code came but drawing it failed (a bug, not the connection): its own line, and a reload. */
+function TabRenderFailed() {
+  return (
+    <div className={styles.tabCodeFailed} role="alert">
+      <p>이 탭을 보여 주지 못했어요. 새로고침해 주세요.</p>
+      <div className={styles.tabCodeActions}>
+        <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+          새로고침
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** A script that did not come (offline, a chunk gone after a deploy), as webpack and the browsers word it. */
+const CHUNK_ERROR = /ChunkLoadError|Loading chunk|Failed to load chunk|dynamically imported module|Importing a module script failed/i;
+const isChunkError = (error: unknown) =>
+  error instanceof Error ? CHUNK_ERROR.test(`${error.name} ${error.message}`) : CHUNK_ERROR.test(String(error));
+
+/**
+ * Catches a tab that failed. Code that did not come: the first failure tries again at once (`onRetry`), a later one
+ * asks. Anything else is a bug in the tab: its own line, and it is logged (the error and where it happened).
+ */
 class TabCodeBoundary extends Component<
-  { attempt: number; onRetry: () => void; children: ReactNode },
-  { failed: boolean }
+  { attempt: number; refocus: boolean; onRetry: (focusInside: boolean) => void; children: ReactNode },
+  { failed: boolean; chunk: boolean }
 > {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+  state = { failed: false, chunk: true };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, chunk: isChunkError(error) };
   }
-  componentDidCatch() {
-    if (this.props.attempt === 0) this.props.onRetry();
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    if (!isChunkError(error)) {
+      console.error("[캐릭터 탭] 탭을 그리지 못했어요", error, info.componentStack);
+      return;
+    }
+    if (this.props.attempt === 0) this.props.onRetry(false);
   }
   render() {
     if (!this.state.failed) return this.props.children;
-    return this.props.attempt === 0 ? <TabCodeLoading /> : <TabCodeFailed onRetry={this.props.onRetry} />;
+    if (!this.state.chunk) return <TabRenderFailed />;
+    return this.props.attempt === 0 ? (
+      <TabCodeLoading />
+    ) : (
+      <TabCodeFailed onRetry={this.props.onRetry} refocus={this.props.refocus} />
+    );
   }
 }
 
@@ -266,11 +306,16 @@ function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
       }),
     );
   function LazyTab(props: P) {
-    const [tried, setTried] = useState<{ attempt: number; Body: ComponentType<P> }>(() => ({ attempt: 0, Body: loaded ?? First }));
-    const retry = () => setTried((now) => ({ attempt: now.attempt + 1, Body: fresh() }));
-    const { attempt, Body } = tried;
+    const [tried, setTried] = useState<{ attempt: number; refocus: boolean; Body: ComponentType<P> }>(() => ({
+      attempt: 0,
+      refocus: false,
+      Body: loaded ?? First,
+    }));
+    const retry = (focusInside: boolean) =>
+      setTried((now) => ({ attempt: now.attempt + 1, refocus: focusInside, Body: fresh() }));
+    const { attempt, refocus, Body } = tried;
     return (
-      <TabCodeBoundary key={attempt} attempt={attempt} onRetry={retry}>
+      <TabCodeBoundary key={attempt} attempt={attempt} refocus={refocus} onRetry={retry}>
         <Suspense fallback={<TabCodeLoading />}>
           <Body {...props} />
         </Suspense>
