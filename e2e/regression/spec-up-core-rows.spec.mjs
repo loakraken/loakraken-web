@@ -26,7 +26,8 @@ for (const width of [320, 1280]) {
   test(`${width}: 코어 줄 '적용해 보기'는 그 코어를 목표 포인트로 바꿔 시뮬레이터를 연다 · 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
-    await page.goto(characterPath(NAME, "specup"));
+    // The 효율 list (a dealer's tab opens on 추천 순서 while SPEC_UP_PATH is on).
+    await page.goto(`${characterPath(NAME, "specup")}&sort=EFFICIENCY`);
     const table = listTable(page);
     await expandAll(page);
     const link = table.getByRole("link", { name: "테스트 코어 유물 15P 시뮬레이터에서 적용해 보기" });
