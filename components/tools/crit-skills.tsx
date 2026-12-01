@@ -113,8 +113,10 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
       !now || now.key !== key ? { key, dir: FIRST_DIR[key] } : now.dir === FIRST_DIR[key] ? { key, dir: now.dir === "asc" ? "desc" : "asc" } : null,
     );
   const ariaSort = (key: SortKey) => (active?.key === key ? (active.dir === "asc" ? "ascending" : "descending") : undefined);
+  // Explicit table roles: below 640px the cells are re-laid out (display block/contents), which drops the table
+  // semantics in WebKit; the roles keep each card's numbers tied to their column for screen readers.
   const header = (key: SortKey) => (
-    <th scope="col" data-col={key} aria-sort={ariaSort(key)}>
+    <th scope="col" role="columnheader" data-col={key} aria-sort={ariaSort(key)}>
       <button type="button" className={styles.skillSortButton} onClick={() => press(key)}>
         {SORT_NAME[key]}
         <span aria-hidden="true" className={styles.skillSortMark}>
@@ -139,7 +141,7 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
           onValueChange={(next) => setSort(options.find((o) => o.value === next)?.sort ?? null)}
         />
       </div>
-      <table className={styles.skillTable} aria-label="스킬별 치명타 적중률">
+      <table role="table" className={styles.skillTable} aria-label="스킬별 치명타 적중률">
         <colgroup>
           <col className={styles.skillColName} />
           {hasCooldown && <col className={styles.skillColNumber} />}
@@ -147,16 +149,16 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
           {hasDamage && <col className={styles.skillColNumber} />}
           <col />
         </colgroup>
-        <thead>
-          <tr>
-            <th scope="col">스킬</th>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">스킬</th>
             {hasCooldown && header("cooldown")}
             {header("rate")}
             {hasDamage && header("damage")}
-            <th scope="col">더한 항목</th>
+            <th scope="col" role="columnheader">더한 항목</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
       {rows.map((s) => {
         const conditional = list(s.conditional);
         // Counted on a condition the player meets by how the skill is used (api #1189: '퍼펙트 존 성공 시', '차지 완료
@@ -174,25 +176,25 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
         const attack = s.attackType ? ATTACK_LABEL[s.attackType] : undefined;
         const cooldown = cooldownOf(s);
         return (
-          <tr key={s.name}>
-            <th scope="row" data-cell="name">
+          <tr key={s.name} role="row">
+            <th scope="row" role="rowheader" data-cell="name">
               <strong>{s.name}</strong>
               {attack && <small className={styles.kind}>{attack}</small>}
             </th>
             {hasCooldown && (
-              <td data-cell="cooldown" data-label="보석 반영 쿨타임">
+              <td role="cell" data-cell="cooldown" data-label="보석 반영 쿨타임">
                 {cooldown == null ? "—" : seconds(cooldown)}
               </td>
             )}
-            <td data-cell="rate" data-label="치명타 적중률">
+            <td role="cell" data-cell="rate" data-label="치명타 적중률">
               <b>{finite(s.effective) ? percent(s.effective) : "—"}</b>
             </td>
             {hasDamage && (
-              <td data-cell="damage" data-label="치명타 피해">
+              <td role="cell" data-cell="damage" data-label="치명타 피해">
                 <b>{finite(damage) ? percent(damage) : "—"}</b>
               </td>
             )}
-            <td data-cell="parts" data-label="더한 항목">
+            <td role="cell" data-cell="parts" data-label="더한 항목">
             <p className={styles.skillParts}>
               {partsOf(s) || "더한 항목이 없어요."}
               {capped && ` · 합계 ${percent(s.total as number)}에서 상한 ${percent(s.effective as number)}`}

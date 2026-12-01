@@ -549,6 +549,10 @@
   width: 1em;
   text-align: center;
 }
+.skillSortButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .skillSortButton:focus-visible {
   outline: 2px solid var(--action-text);
   outline-offset: 2px;
