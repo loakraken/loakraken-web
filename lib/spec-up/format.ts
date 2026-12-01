@@ -22,6 +22,17 @@ export const rateTwo = (value: number) => {
   return v < 0 ? `−${two(-v)}` : two(v);
 };
 
+/**
+ * A core gem swap's 페온, apart from its gold (api #1261 cost.pheonCount, an expected count with two decimals): one
+ * decimal with a trailing zero dropped, '약' because it is an expected value (PM 총괄 12-01). 24.5 → '페온 약 24.5개 별도',
+ * 24 → '페온 약 24개 별도'. Null when there is none to show (absent, or 0 as shown).
+ */
+export const pheonText = (count: number | null | undefined) => {
+  if (count == null || !Number.isFinite(count)) return null;
+  const v = shown(count, 1);
+  return v > 0 ? `페온 약 ${v.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}개 별도` : null;
+};
+
 /** A percent (of combat power), three decimals: '1.147%', '−0.050%', '0.000%'. */
 export const ratePercent = (value: number) => {
   const v = shown(value, 3);
