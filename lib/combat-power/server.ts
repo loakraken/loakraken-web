@@ -1,5 +1,5 @@
 import "server-only";
-import { isArkGemSimEnabled, isArmorCpSimEnabled, isKarmaSimEnabled } from "../tools/flags";
+import { isArkGemSimEnabled, isArmorCpSimEnabled, isKarmaSimEnabled, simRemovedKinds } from "../tools/flags";
 import { requestGemRanking, requestOptions, requestSimulation } from "./upstream";
 
 export const simulateCombatPower = (body: unknown, signal?: AbortSignal) =>
@@ -8,6 +8,7 @@ export const simulateCombatPower = (body: unknown, signal?: AbortSignal) =>
     karma: isKarmaSimEnabled(),
     armor: isArmorCpSimEnabled(),
     gem: isArkGemSimEnabled(),
+    removed: simRemovedKinds(),
   });
 
 export const getCombatPowerOptions = (signal?: AbortSignal) =>

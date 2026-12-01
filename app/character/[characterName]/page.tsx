@@ -14,6 +14,7 @@ import {
   isSpecUpPathEnabled,
   isGuildTabEnabled,
   isTitleStatsEnabled,
+  simRemovedKinds,
 } from "@/lib/tools/flags";
 import type { Metadata } from "next";
 import {
@@ -124,6 +125,7 @@ export default async function CharacterPage({
         guildTab={isGuildTabEnabled()}
         characterEfficiency={isCharacterEfficiencyEnabled()}
         byok={byokEnabled()}
+        simRemovedKinds={simRemovedKinds()}
       />
     </HydrationBoundary>
   );

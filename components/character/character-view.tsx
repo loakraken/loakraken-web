@@ -39,6 +39,11 @@ import { Entrance } from "./entrance";
 import { kstTime, level, number, text } from "./parts";
 import { CritSpeedEnabled } from "./analysis-menu";
 import { GemRankingEnabled } from "@/components/tools/gem-processing-ranking";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
+import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
+
+/** No simulator kind removed (SIM_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly SimRemovable[] = [];
 import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
@@ -482,6 +487,7 @@ export function CharacterView({
   critSpeed = true,
   guildTab = true,
   characterEfficiency = true,
+  simRemovedKinds = NO_REMOVED,
   ...props
 }: {
   name: string;
@@ -517,6 +523,8 @@ export function CharacterView({
   characterEfficiency?: boolean;
   /** BYOK on this deployment (server flag): the shared-quota notice links to /settings/api-key. */
   byok?: boolean;
+  /** SIM_REMOVED_KINDS on this deployment (server flag, 2부 day): the simulator kinds hidden in its tab. */
+  simRemovedKinds?: readonly SimRemovable[];
 }) {
   return (
     <ReceiptEnabled.Provider value={receipt}>
@@ -526,6 +534,7 @@ export function CharacterView({
           <ArmorSimEnabled.Provider value={armorSim}>
           <GemSimEnabled.Provider value={gemSim}>
           <GemRankingEnabled.Provider value={gemRanking}>
+          <SimRemovedKinds.Provider value={simRemovedKinds}>
           <SpecUpEnabled.Provider value={specUp}>
           <SpecUpPathEnabled.Provider value={specUpPath}>
             <ArmoryPageEnabled.Provider value={armoryPage}>
@@ -543,6 +552,7 @@ export function CharacterView({
             </ArmoryPageEnabled.Provider>
           </SpecUpPathEnabled.Provider>
           </SpecUpEnabled.Provider>
+          </SimRemovedKinds.Provider>
           </GemRankingEnabled.Provider>
           </GemSimEnabled.Provider>
           </ArmorSimEnabled.Provider>

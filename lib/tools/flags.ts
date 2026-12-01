@@ -2,6 +2,7 @@
 // server-only env: the image is built once and promoted from staging to
 // production, so a build-time value could not tell the two apart.
 import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
+import { parseSimRemovedKinds } from "../combat-power/removed-kinds";
 
 type Env = Record<string, string | undefined>;
 
@@ -373,4 +374,13 @@ function isProductionHost(value: string | undefined) {
   } catch {
     return false;
   }
+}
+
+/**
+ * 2부 day for the simulator (SIM_REMOVED_KINDS, comma or space separated): the kinds the update removes, hidden from
+ * the simulator and refused by its proxy. Empty or unset: nothing changes. Unknown names are ignored; 깨달음 cannot be
+ * listed (lib/combat-power/removed-kinds).
+ */
+export function simRemovedKinds(env: Env = process.env) {
+  return parseSimRemovedKinds(env.SIM_REMOVED_KINDS);
 }
