@@ -3009,17 +3009,18 @@ function HistoryCells({ summary }: { summary?: ReturnType<typeof historySummary>
 
 /**
  * The three chart panels and the table panel with nothing drawn yet, holding the charts' height, so the records
- * arriving (or not) move nothing below (user 10-11: text jumping on first load). `children` is the one line in the
- * first chart's place: loading, or that there is no record yet.
+ * arriving (or not) move nothing below (user 10-11: text jumping on first load). `line(i)` is what the i-th chart's
+ * held box says: the loading line in the first, or that there is no record yet in each (PM 총괄 12-02: no box left
+ * blank at rest). The table's toggle stays in place, disabled.
  */
-function HeldHistoryPanels({ children }: { children: ReactNode }) {
+function HeldHistoryPanels({ line }: { line: (index: number) => ReactNode }) {
   return (
     <>
       <div className={styles.chartGrid}>
         {METRICS.map(({ key, label }, i) => (
           <Panel key={key} title={label}>
             <HistoryCells />
-            <div className={styles.chartHold}>{i === 0 && children}</div>
+            <div className={styles.chartHold}>{line(i)}</div>
           </Panel>
         ))}
       </div>
@@ -3064,11 +3065,15 @@ export function StatsTab({ data }: { data: Character }) {
         시점만 점으로 남고, 마지막 값은 최근 확인 시각까지 이어서 그려요.
       </p>
       {query.isPending ? (
-        <HeldHistoryPanels>
-          <p className={styles.muted} role="status">
-            <InlineOrb /> 기록을 불러오고 있어요.
-          </p>
-        </HeldHistoryPanels>
+        <HeldHistoryPanels
+          line={(i) =>
+            i === 0 && (
+              <p className={styles.muted} role="status">
+                <InlineOrb /> 기록을 불러오고 있어요.
+              </p>
+            )
+          }
+        />
       ) : query.isError ? (
         <Panel title="통계" wide>
           <QueryProblem
@@ -3080,9 +3085,13 @@ export function StatsTab({ data }: { data: Character }) {
       ) : !points.length ? (
         // No record yet: the loading state's panels, its line replaced, so nothing below moves (PM 총괄 12-02: it
         // collapsed to one panel and the title records jumped up).
-        <HeldHistoryPanels>
-          <p className={styles.muted}>아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.</p>
-        </HeldHistoryPanels>
+        <HeldHistoryPanels
+          line={(i) => (
+            <p className={styles.muted}>
+              {i === 0 ? "아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요." : "아직 기록이 없어요."}
+            </p>
+          )}
+        />
       ) : (
         <>
           <div ref={fade} className={styles.chartGrid}>

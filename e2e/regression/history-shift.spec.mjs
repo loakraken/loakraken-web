@@ -11,7 +11,16 @@ const nextFrame = (page) => page.evaluate(() => new Promise((done) => requestAni
 
 const CASES = [
   // [mock name, what the answer draws]
-  ["기록없음", async (page) => expect(page.getByText("아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.")).toBeVisible()],
+  [
+    "기록없음",
+    async (page) => {
+      // Every chart box says so (none left blank), the longer sentence once; the table toggle held, disabled.
+      await expect(page.getByRole("region", { name: "아이템 레벨", exact: true })).toContainText("아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.");
+      for (const label of METRICS.slice(1))
+        await expect(page.getByRole("region", { name: label, exact: true }).getByText("아직 기록이 없어요.", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "기록 보기" })).toBeDisabled();
+    },
+  ],
   [
     "기록하나",
     async (page) => {
