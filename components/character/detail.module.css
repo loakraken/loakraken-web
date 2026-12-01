@@ -967,6 +967,13 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+/* Fewer trees in the data (2부 day: 깨달음 alone): the row is theirs, no empty tracks beside them. */
+.points[data-trees="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.points[data-trees="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .points div {
   padding: 10px 12px;
   border-radius: 16px;
@@ -2194,6 +2201,12 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+.passiveColumns[data-trees="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.passiveColumns[data-trees="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 @media (max-width: 900px) {
   .passiveColumns {

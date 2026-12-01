@@ -67,6 +67,19 @@ for (const [shape, name] of SHAPES)
             await expect(trees).toHaveText(name === "이부필드없음" ? [/^깨달음 95$/] : [/^진화 0$/, /^깨달음 95$/, /^도약 0$/]);
             await expect(page.getByRole("region", { name: "깨달음 활성 효과" })).toContainText("테스트 깨달음 노드");
             if (name === "이부필드없음") await expect(page.locator("main")).not.toContainText(/진화|도약/);
+            // The grids are sized by the trees drawn: 깨달음 alone takes its row (no two empty tracks beside it); with
+            // all three the grids are as before (no data-trees on them).
+            const grids = page.locator("main [data-trees]");
+            if (name === "이부필드없음") {
+              await expect(grids).toHaveCount(2);
+              const fill = await grids.evaluateAll((list) =>
+                list.map((grid) => {
+                  const width = grid.getBoundingClientRect().width;
+                  return { trees: grid.dataset.trees, full: [...grid.children].every((cell) => Math.abs(cell.getBoundingClientRect().width - width) < 1) };
+                }),
+              );
+              expect(fill).toEqual([{ trees: "1", full: true }, { trees: "1", full: true }]);
+            } else await expect(grids).toHaveCount(0);
           }
           const { all, moved } = await shiftsSince(page, 0);
           expect(all, `흔들림 (${moved})`).toBe(0);

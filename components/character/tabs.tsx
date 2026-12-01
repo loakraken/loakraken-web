@@ -1551,6 +1551,9 @@ function passiveByTree(data: Character) {
   return known.length ? known : all;
 }
 
+/** The grids' track count when fewer than three trees are drawn (none with all three: the 1부 HTML as before). */
+const treeCount = (trees: readonly unknown[]) => (trees.length < ARK_TREES.length ? trees.length : undefined);
+
 function ArkPassiveSummary({
   data,
   detailed = false,
@@ -1579,7 +1582,7 @@ function ArkPassiveSummary({
         )
       }
     >
-      <dl className={styles.points}>
+      <dl className={styles.points} data-trees={treeCount(trees)}>
         {trees.map(({ tree, point }) => (
           <div key={tree} data-tree={tree}>
             <dt>{tree}</dt>
@@ -2415,7 +2418,7 @@ export function ArkPassiveTab({ data }: { data: Character }) {
             ))}
           </PillTabs>
           <Panel title="활성 효과" wide>
-            <div className={styles.passiveColumns}>
+            <div className={styles.passiveColumns} data-trees={treeCount(trees)}>
               {trees.map((item) => (
                 <section key={item.tree} aria-label={`${item.tree} 활성 효과`}>
                   <h3>{item.tree}</h3>
