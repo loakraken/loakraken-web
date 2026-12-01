@@ -298,7 +298,7 @@ test("rows sharing a toggle key become one switch with every axis value (backend
 
 test("2부 guard (api #1127): the 422 keeps its code through the proxy and has its own sentence", async () => {
   const fetcher = (async () =>
-    new Response(JSON.stringify({ code: "GAME_UPDATE_UNSUPPORTED", message: "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요" }), {
+    new Response(JSON.stringify({ code: "GAME_UPDATE_UNSUPPORTED", message: "게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요" }), {
       status: 422,
       headers: { "Content-Type": "application/json" },
     })) as typeof fetch;
@@ -307,6 +307,6 @@ test("2부 guard (api #1127): the 422 keeps its code through the proxy and has i
   if (!held.ok) {
     assert.equal(held.error.code, "GAME_UPDATE_UNSUPPORTED");
     assert.equal(held.error.status, 422);
-    assert.match(critSpeedFailureCopy(held.error).text, /게임 업데이트로 바뀐 장비 정보라 아직 치명 · 신속을 계산하지 않아요/);
+    assert.match(critSpeedFailureCopy(held.error).text, /게임 업데이트로 바뀐 캐릭터 정보라 아직 치명 · 신속을 계산하지 않아요/);
   }
 });
