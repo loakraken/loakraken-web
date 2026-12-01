@@ -32,3 +32,23 @@ test("the scope note never names a kind the 2부 day removes (not yet, nor cover
   assert.equal(note({}, ["POLISH"]), "깨달음 카르마 단계는 아직 추천 순서에 넣지 않아요.");
   assert.equal(note({ karmaStepsConsidered: true }, ["POLISH"], "KARMA_LEVEL"), "이 순서는 깨달음 카르마 단계도 다뤄요.");
 });
+
+// PM 총괄 12-02 (b): the env value goes through the same parser as the server (exact upper-case names); an unknown or
+// lower-case name removes nothing, so both sentences stay today's.
+test("WEB_REMOVED_KINDS with only unknown or lower-case names changes neither sentence", async () => {
+  const { simRemovedKinds } = await import("../lib/tools/flags");
+  for (const raw of ["polish,equipment_quality", "UNKNOWN_KIND", "Ability_Stone, karma_level", " , ", ""]) {
+    const removed = simRemovedKinds({ WEB_REMOVED_KINDS: raw });
+    assert.deepEqual(removed, [], raw);
+    assert.equal(pathScopeLead(removed), PATH_SCOPE_LEAD, raw);
+    assert.equal(
+      pathScopeNote({ steps: [], polishStepsConsidered: false, karmaStepsConsidered: false } as unknown as Parameters<typeof pathScopeNote>[0], removed),
+      "깨달음 카르마 · 장신구 연마 단계는 아직 추천 순서에 넣지 않아요.",
+      raw,
+    );
+  }
+  // Unset: the same.
+  assert.deepEqual(simRemovedKinds({}), []);
+  // The real names next to an unknown one: only the real ones count.
+  assert.equal(pathScopeLead(simRemovedKinds({ WEB_REMOVED_KINDS: "EQUIPMENT_QUALITY,nope" })), "보석·재련·상급 재련·각인·완갑·어빌리티 스톤 단계를 다뤄요.");
+});
