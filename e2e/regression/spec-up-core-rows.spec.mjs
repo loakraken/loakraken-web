@@ -76,9 +76,9 @@ for (const width of [320, 1280]) {
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
-  // #2182 P3: one sign rule on every change cell (ΔCP and its percent, Δk, both per-gold cells): '+' up, '−' (U+2212)
-  // down. The mock's sign row goes down in every figure.
-  test(`${width}: 변화 칸 부호 하나 — 오르면 '+', 내리면 '−', '+-'나 ASCII '-' 없음 @regression`, async ({ page }) => {
+  // #2182 P3 (PM 총괄 12-01): a change (ΔCP, Δk) reads '+' up and '−' (U+2212) down; a rate (per gold, %) stays unsigned
+  // when positive, as before, and reads '−' when negative. The mock's sign row goes down in every figure.
+  test(`${width}: 변화는 '+' · '−', 비율은 양수 부호 없음 · 음수 '−', '+-'나 ASCII '-' 없음 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const cellsOf = (table) =>
       table.locator('tbody tr [data-cell="gain"], tbody tr [data-cell="eff"]').evaluateAll((cells) => cells.map((c) => c.textContent.trim()));
@@ -91,7 +91,10 @@ for (const width of [320, 1280]) {
     await expect(sign).toHaveCount(1);
     await expect(sign.locator('[data-cell="gain"]')).toHaveText("−3.21 (−0.050%)");
     await expect(sign.locator('[data-cell="eff"]')).toHaveText("−0.42");
-    await expect(table.locator("tbody tr").first().locator('[data-cell="eff"]')).toHaveText(/^\+[\d,]+\.\d\d$/);
+    // A rising row: its change has '+', its rate and percent have no sign.
+    const first = table.locator("tbody tr").first();
+    await expect(first.locator('[data-cell="gain"]')).toHaveText(/^\+[\d,]+\.\d\d \([\d.]+%\)$/);
+    await expect(first.locator('[data-cell="eff"]')).toHaveText(/^[\d,]+\.\d\d$/);
     for (const text of await cellsOf(table)) {
       expect(text, `부호: ${text}`).not.toMatch(/\+[-−]|(^|[\s(])-\d/);
     }
@@ -104,6 +107,8 @@ for (const width of [320, 1280]) {
     await expect(sign.locator('[data-cell="gain"]')).toHaveText(`−12.34 ${DROP}`);
     await expect(sign.locator('[data-cell="eff"]')).toHaveText("−1.50");
     await expect(byGain(table, "+120.50")).toHaveCount(1);
+    // A positive 10만G당 rate has no '+'.
+    await expect(table.locator("tbody tr").first().locator('[data-cell="eff"]')).toHaveText(/^[\d,]+\.\d\d$/);
     for (const text of await cellsOf(table)) {
       expect(text, `부호: ${text}`).not.toMatch(/\+[-−]|(^|[\s(])-\d/);
     }

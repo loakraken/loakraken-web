@@ -78,7 +78,7 @@ import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expir
 import { Warning } from "@/components/ui/icons";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
-import { signedTwo, signedPercent } from "@/lib/spec-up/format";
+import { rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format";
 
 /** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
 const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
@@ -518,20 +518,20 @@ export default function SpecUpGuide({
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
                 {noCombatPower(c) ? "—" : signedTwo(c.deltaCombatPower ?? 0)}
-                {c.deltaPercent != null && <small> ({signedPercent(c.deltaPercent)})</small>}
+                {c.deltaPercent != null && <small> ({ratePercent(c.deltaPercent)})</small>}
               </td>
             )}
             <CostCell candidate={c} pulse={pulseOf(c.id, "cost")} now={now} />
             {krakenShown ? (
               <td data-cell="eff" data-label="10만G당" data-figure="">
                 <ChangeMark key={c.krakenScorePer100kGold ?? "none"} pulse={pulseOf(c.id, "eff")}>
-                  {c.krakenScorePer100kGold == null ? <NoFigure candidate={c} /> : signedTwo(c.krakenScorePer100kGold)}
+                  {c.krakenScorePer100kGold == null ? <NoFigure candidate={c} /> : rateTwo(c.krakenScorePer100kGold)}
                 </ChangeMark>
               </td>
             ) : (
               <td data-cell="eff" data-label="1만G당" data-figure="">
                 <ChangeMark key={c.combatPowerPer10kGold ?? "none"} pulse={pulseOf(c.id, "eff")}>
-                  {c.combatPowerPer10kGold == null ? <NoFigure candidate={c} /> : signedTwo(c.combatPowerPer10kGold)}
+                  {c.combatPowerPer10kGold == null ? <NoFigure candidate={c} /> : rateTwo(c.combatPowerPer10kGold)}
                 </ChangeMark>
               </td>
             )}
