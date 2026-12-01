@@ -4,7 +4,8 @@
 import { test, expect, chooseOption, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
-const ASSASSINS = /^(블레이드|데모닉|리퍼|소울이터)\b/;
+// No \b: Hangul is not a regex word character, so \b never matches after a class name.
+const ASSASSINS = /^(블레이드|데모닉|리퍼|소울이터)(?:\s|$)/;
 const table = (page) => page.locator("main table").first();
 // 순위 · 캐릭터(행 머리) · 서버 · 직업: the class is the third data cell.
 const classCells = (page) => table(page).locator("tbody tr").locator("td:nth-of-type(3)");
