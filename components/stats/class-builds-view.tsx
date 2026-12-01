@@ -187,6 +187,7 @@ const SECTION_NAMES = [
   "피해 증가 보석",
   "재사용 대기시간 감소 보석",
   "팔찌 전투 특성",
+  "아크 그리드 코어",
 ] as const;
 
 /** The ark passive trees 2부 removes (WEB_REMOVED_KINDS EVOLUTION / LEAP): their sections are not drawn. 깨달음 stays. */
@@ -360,7 +361,9 @@ function CoreSections({ details }: { details: ClassBuildDetails | undefined }) {
     );
   // An api before #1283 sends no combinations: the slots alone (the note moves to the first of them).
   const combos = details.arkGridCoreCombos as ClassBuildDetails["arkGridCoreCombos"] | undefined;
-  const read = `코어 이름을 읽은 ${whole(details.detailedSamples)}명${details.coverage != null ? `(표본의 ${percent(details.coverage)})` : ""}으로 셌어요`;
+  // The share as the api sends it (no web division, no rounding past its own 2 decimals); none sent, none said.
+  const share = details.coverage != null ? `(표본의 ${details.coverage.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%)` : "";
+  const read = `코어 이름을 읽은 캐릭터 ${whole(details.detailedSamples)}명${share}으로 셌어요.`;
   return (
     <>
       {combos && (

@@ -89,7 +89,7 @@ for (const width of [1280, 360])
     await expect(page.getByText(/버스트 표본이 아직 20명이라/)).toBeVisible();
     // The held room is not blank: the sections to come, by name, inside it.
     const upcoming = page.getByRole("list", { name: "표본이 모이면 보여 드릴 항목" });
-    await expect(upcoming.getByRole("listitem")).toHaveCount(10);
+    await expect(upcoming.getByRole("listitem")).toHaveCount(11);
     const room = await upcoming.evaluate((el) => {
       const hold = el.closest("[data-short]").getBoundingClientRect();
       return { bottom: el.getBoundingClientRect().bottom, hold: hold.bottom };
