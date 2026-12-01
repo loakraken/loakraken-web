@@ -13,13 +13,22 @@ const listTable = (page) => page.getByRole("table", { name: /스펙업 후보/ }
 const simulateRequest = (page) =>
   page.waitForRequest((r) => r.url().includes("/api/combat-power/simulate") && r.method() === "POST");
 
+/** The two core rows share a target, so 16P folds under 15P (#26): open every group first. */
+async function expandAll(page) {
+  const table = listTable(page);
+  await table.locator("tbody tr").first().waitFor();
+  const more = table.getByRole("button", { name: /^자세히 · 다른 단계/ });
+  for (let i = 0; i < 20 && (await more.count()) > 0; i += 1) await more.first().click();
+  await expect(more).toHaveCount(0);
+}
+
 for (const width of [320, 1280]) {
   test(`${width}: 코어 줄 '적용해 보기'는 그 코어를 목표 포인트로 바꿔 시뮬레이터를 연다 · 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
     await page.goto(characterPath(NAME, "specup"));
     const table = listTable(page);
-    await table.locator("tbody tr").first().waitFor();
+    await expandAll(page);
     const link = table.getByRole("link", { name: "테스트 코어 유물 15P 시뮬레이터에서 적용해 보기" });
     await expect(link).toHaveCount(1);
     await expect(table.getByRole("link", { name: "테스트 코어 유물 16P 시뮬레이터에서 적용해 보기" })).toHaveCount(1);
@@ -40,7 +49,8 @@ for (const width of [320, 1280]) {
   test(`${width}: 크라켄 점수가 낮아지는 코어 줄은 '−449.83'과 한 줄 설명, 오르는 줄은 설명 없음 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${characterPath(NAME, "specup")}&sort=KRAKEN`);
-    const table = page.getByRole("table", { name: /스펙업 후보/ });
+    const table = listTable(page);
+    await expandAll(page);
     const drop = table.locator("tbody tr").filter({ hasText: "유물 16P" });
     const rise = table.locator("tbody tr").filter({ hasText: "유물 15P" });
     await expect(drop).toHaveCount(1);
