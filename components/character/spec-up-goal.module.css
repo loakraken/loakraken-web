@@ -102,6 +102,15 @@
   position: static;
   overflow: visible;
 }
+/* Where a step's target is a 44px tap button (detail.module.css .specUpTargetInline, same query), the room's stand-in
+   rows are as tall, so a three-step answer fits it whole. */
+@media (max-width: 699px), (pointer: coarse) {
+  .skeleton .target {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .showAll {
   margin-top: 6px;
   padding: 0;
