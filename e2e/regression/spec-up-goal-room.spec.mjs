@@ -89,3 +89,29 @@ test(`${width} 펼친 긴 답에서 재화 가치 칩을 누르면 그 자리에
   const after = await shiftsSince(page, tapped);
   expect(after.quiet, `칩을 누른 뒤 입력 밖 흔들림 (${after.moved})`).toBe(0);
 });
+
+// PM-프론트 on #2211 @5d019fe6 (a): 갱신 reads the character again and the goal with it, later. The list folds on the
+// press itself, so nothing moves outside its input window until the new answer is drawn.
+for (const width of [320, 1280])
+test(`${width} 펼친 긴 답에서 갱신을 누르면 그 자리에서 접히고, 새 답이 와도 입력 밖 흔들림 0 @regression`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await watchShifts(page);
+  await page.goto(specUpListPath("전투력계산"));
+  const goal = page.getByRole("region", { name: "목표 전투력" });
+  await goal.getByRole("textbox", { name: "목표 전투력" }).fill(LONG);
+  await goal.getByRole("button", { name: "경로 찾기" }).click();
+  const steps = goal.getByRole("list", { name: "효율 순으로 고른 경로" }).getByRole("listitem");
+  const more = goal.getByRole("button", { name: "단계 모두 보기" });
+  await more.click();
+  await expect(steps).toHaveCount(12);
+  await page.waitForTimeout(600);
+
+  const tapped = await shiftMark(page);
+  await page.getByRole("button", { name: "갱신", exact: true }).click();
+  await expect(page.getByText("갱신이 완료됐어요.", { exact: true })).toBeAttached();
+  // Folded back into the held room on the press (soft: a red run goes on to the shift it is for).
+  await expect.soft(more).toBeVisible();
+  await page.waitForTimeout(800);
+  const after = await shiftsSince(page, tapped);
+  expect(after.quiet, `갱신을 누른 뒤 입력 밖 흔들림 (${after.moved})`).toBe(0);
+});

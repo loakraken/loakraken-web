@@ -5,7 +5,7 @@
 // simulator's; the screen only formats the answer (lib/spec-up/goal.ts).
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useIsFetching, useQuery } from "@tanstack/react-query";
 import { RATE_LIMITED, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
@@ -85,13 +85,22 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
   // How many steps the held room shows (folded): measured before paint, one step fewer until the answer fits
   // (its '단계 모두 보기' line counted), so it is never drawn cut or taller than the room. Per answer and width.
   const [expanded, setExpanded] = useState(false);
-  // Another 재화 가치 choice is the user's tap (a chip above), and its answer comes later: the grown list folds back on
-  // the tap's own render, so the new answer lands in the held room and moves nothing (PM 총괄 P3 on #2211). A key that
-  // changes without the user's input (the character read again) keeps the list as it is.
+  // An action of the user's that will replace the answer folds the grown list on that action's own render, so the new
+  // answer, coming later, lands in the held room and moves nothing (PM 총괄 P3 on #2211): another 재화 가치 choice (a
+  // chip above), and 갱신 (the only reader of ['character', name]: its fetch starts on the press). A new target folds
+  // in onSubmit. A step detail that finds its step gone reads the goal again when its own answer comes, not on an
+  // input: folding then would itself move the page, so the list stays as the user opened it.
   const [freeSeen, setFreeSeen] = useState(freeKey);
   if (freeSeen !== freeKey) {
     setFreeSeen(freeKey);
     setExpanded(false);
+  }
+  // On the press only (the start of the fetch): '단계 모두 보기' tapped while it runs still opens the list.
+  const refreshing = useIsFetching({ queryKey: ["character", name] }) > 0;
+  const [wasRefreshing, setWasRefreshing] = useState(refreshing);
+  if (wasRefreshing !== refreshing) {
+    setWasRefreshing(refreshing);
+    if (refreshing) setExpanded(false);
   }
   const [fit, setFit] = useState<{ key: string; shown: number } | null>(null);
   const [width, setWidth] = useState(0);
