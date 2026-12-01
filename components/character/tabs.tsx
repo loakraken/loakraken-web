@@ -24,6 +24,7 @@ import Link from "next/link";
 import { ArrowRight, Bookmark, BookmarkBold, ChevronDown, InfoCircle, RefreshArrow, Share } from "@/components/ui/icons";
 import { InlineOrb } from "@/components/landing/orb";
 import { Reveal } from "@/components/landing/motion";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import {
   ARK_TREES,
   COMBAT_STATS,
@@ -621,8 +622,12 @@ export function TabBar({
 
 /* Panels -------------------------------------------------------------------- */
 
+/** WEB_REMOVED_KINDS EQUIPMENT_QUALITY (2부 day, as the simulator and multi-search): no quality on this screen. */
+const useQualityRemoved = () => useContext(SimRemovedKinds).includes("EQUIPMENT_QUALITY");
+
 function Quality({ value }: { value: number | null | undefined }) {
-  if (value == null) return null;
+  const removed = useQualityRemoved();
+  if (value == null || removed) return null;
   return (
     <span
       className={styles.quality}
@@ -712,7 +717,8 @@ function EquipmentPanel({ data }: { data: Character }) {
     equipmentExtra(extra, data.loadout.equipment.indexOf(item), item.type);
   // Accessory lines that do not count for this role go grey (user 10-26).
   const role = positionOf(data);
-  const qualityGroups = data.analysis.equipment?.qualityGroups;
+  // 2부 day: no average quality above the columns either (the badges are gone too).
+  const qualityGroups = useQualityRemoved() ? undefined : data.analysis.equipment?.qualityGroups;
   const armorQ = averageQuality(qualityGroups, "WEAPON_ARMOR");
   const accQ = averageQuality(qualityGroups, "ACCESSORY");
   if (!data.loadout.equipment.length)

@@ -549,6 +549,36 @@ export async function specUp({ req, url, send }) {
     // score; combat power is UNSUPPORTED (role reason) on every row.
     // "서포터옛응답" is a backend from before #722: the supporter's 크라켄 answer
     // comes back as EFFICIENCY with SUPPORTER_PENDING.
+    // '스펙업코어' (api #1259): two 아크 그리드 코어 rows for the mock's core (slot 0, 테스트 코어, 유물 14P), from the api's own
+    // sample row: 15P (+4.74, Δk +120.50) and 16P (+9.21, Δk −449.83: the score engine judged another build, PM 총괄 12-01).
+    // Cost unknown (CORE_COST_UNCONFIRMED). They replace the single '준비 중' core line, as the api does once a core has rows.
+    const withCoreRows = (envelope) => {
+      if (who !== "스펙업코어") return envelope;
+      const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
+      const row = (point, dcp, dk) => ({
+        ...structuredClone(sample),
+        id: `ARK_GRID_CORE:0:${point}`,
+        target: "테스트 코어",
+        from: "유물 14P",
+        to: `유물 ${point}P`,
+        deltaCombatPower: dcp,
+        deltaKrakenScore: dk,
+        change: { ...sample.change, slotIndex: 0, grade: "유물", point },
+      });
+      const list = envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE");
+      // One sign row (#2182 P3, synthetic values): the last OK row of another kind goes down in every figure, so the
+      // shared sign rule is pinned on ΔCP, its percent and both per-gold cells too ('−', never '+-' or an ASCII '-').
+      const sign = [...list].reverse().find((c) => c.status === "OK");
+      if (sign)
+        Object.assign(sign, {
+          deltaCombatPower: -3.21,
+          deltaPercent: -0.05,
+          combatPowerPer10kGold: -0.42,
+          ...(envelope.data.sort === "KRAKEN" ? { deltaKrakenScore: -12.34, krakenScorePer100kGold: -1.5 } : {}),
+        });
+      envelope.data.candidates = [...list, row(15, 4.74, 120.5), row(16, 9.21, -449.83)];
+      return envelope;
+    };
     if (url.searchParams.get("sort") === "KRAKEN") {
       const off = who === "스펙업점수꺼짐" || who === "서포터옛응답";
       const kraken = specUp(off ? "character-spec-up-kraken-unavailable.json" : "character-spec-up-kraken.json");
@@ -561,7 +591,7 @@ export async function specUp({ req, url, send }) {
       if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
         Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
       if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
-      return send(kraken);
+      return send(withCoreRows(kraken));
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
     if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who?.startsWith("실표본")) envelope.data.supportOrderAvailable = true;
@@ -695,7 +725,7 @@ export async function specUp({ req, url, send }) {
       envelope.data.candidates = [...ok, ...envelope.data.candidates.filter((c) => c.status !== "OK")];
     }
     if (freeEchoOf()) envelope.data.freeCurrencies = freeEchoOf();
-    return send(envelope);
+    return send(withCoreRows(envelope));
   }
   return NEXT;
 }

@@ -2828,6 +2828,15 @@
   font-size: 11px;
   font-weight: 400;
 }
+/* A row's own short note under its target (a 크라켄 점수 that drops): wraps, never cut. */
+.specUpRowNote {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
 /* A last-known price (stale) is not today's: the amount is muted too. */
 .specUpTable [data-cell="cost"][data-stale] {
   color: var(--muted-foreground);
