@@ -118,7 +118,7 @@ test("크라켄 점수 2부 막기: held, 갱신하라는 말 없음, 다른 코
   assert.deepEqual(held, {
     state: "held",
     value: "업데이트로 계산 안 함",
-    long: "게임 업데이트로 계산 방식이 바뀌어 지금은 계산하지 않아요. 새 방식이 확인되면 다시 보여 드려요.",
+    long: "게임 업데이트로 캐릭터 정보가 바뀌어 지금은 계산하지 않아요. 바뀐 정보를 확인하면 다시 보여 드려요.",
   });
   assert.doesNotMatch(JSON.stringify(held), /갱신|0점|준비 중/);
   for (const code of ["GAME_UPDATE_UNSUPPORTED_V2", "A_CODE_FROM_LATER"]) {
