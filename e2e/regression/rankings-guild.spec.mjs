@@ -71,6 +71,40 @@ for (const width of [320, 1280])
     await expect(heads(page).nth(2)).toHaveText("서버");
   });
 
+// 한글 입력기(#2203 리뷰 P2): 마지막 글자는 Enter · 띄어쓰기 · 칸을 떠날 때까지 조합 중이라, 조합 중에도 길드가 적용돼야 한다.
+// fill()은 조합을 만들지 않으므로 Chrome의 입력기 흉내(CDP Input.imeSetComposition)로 진짜 조합 이벤트를 낸다.
+test("한글 입력기: 마지막 글자를 조합하는 동안에도 길드가 적용되고, 조합이 끝나면 그대로 @regression", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "CDP input method");
+  await gotoReady(page, `/rankings?server=${encodeURIComponent("아만")}`);
+  const guild = page.getByRole("textbox", { name: "길드" });
+  await guild.click();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.insertText", { text: "테스트길" });
+  // '드' still composing: compositionstart / compositionupdate and input events with isComposing.
+  await cdp.send("Input.imeSetComposition", { text: "드", selectionStart: 1, selectionEnd: 1 });
+  expect(await guild.evaluate((el) => el.value)).toBe("테스트길드");
+  // Without Enter, a space or leaving the field, the name applies (300 ms after typing).
+  await expect(page).toHaveURL(/[?&]guild=%ED%85%8C%EC%8A%A4%ED%8A%B8%EA%B8%B8%EB%93%9C(&|$)/);
+  await expect(heads(page).nth(2)).toHaveText("길드");
+  // Committing it (compositionend) keeps the name.
+  await cdp.send("Input.insertText", { text: "드" });
+  await expect(guild).toHaveValue("테스트길드");
+  await expect(guild).toBeFocused();
+});
+
+test("뺀 글자가 있어도 커서는 그 자리에 남는다 @regression", async ({ page }) => {
+  await gotoReady(page, `/rankings?server=${encodeURIComponent("아만")}`);
+  const guild = page.getByRole("textbox", { name: "길드" });
+  await guild.fill("테스트길드");
+  await guild.evaluate((el) => el.setSelectionRange(2, 2));
+  // A symbol typed after '테스': taken out, the caret stays after '테스' (not at the end).
+  await page.keyboard.type("#");
+  await expect(guild).toHaveValue("테스트길드");
+  expect(await guild.evaluate((el) => [el.selectionStart, el.selectionEnd])).toEqual([2, 2]);
+  await page.keyboard.type("X");
+  await expect(guild).toHaveValue("테스X트길드");
+});
+
 test("서버 없이 길드만 든 주소는 길드를 버리고 연다 @regression", async ({ page }) => {
   await gotoReady(page, "/rankings?guild=테스트길드&role=SUPPORT");
   await expect(page.getByRole("textbox", { name: "길드" })).toBeDisabled();
