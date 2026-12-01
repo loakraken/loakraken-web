@@ -1071,8 +1071,12 @@
   border-radius: 3px;
   /* The track: a groove of the page's own tone in the panel (lighter in light,
      darker in dark and dim), so every role and 직업군 bar is >= 3:1 against
-     it as well as against the panel (PM 총괄 11-08, hues unchanged). */
+     it as well as against the panel (11-08, hues unchanged). That tone is only
+     ~1.05:1 from the panel and cannot go further without taking the light
+     theme's bars under 3:1, so the site's hairline rings it (~1.35:1 in every
+     theme): the empty part reads as a track; a bar covers the ring it fills. */
   background: color-mix(in oklab, var(--background) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
 }
 .partBar i,
