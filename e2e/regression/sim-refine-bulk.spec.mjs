@@ -51,6 +51,19 @@ for (const width of [320, 1280])
     await expect(row("장갑")).toHaveText("18");
   });
 
+// 계산 검증 12-01 (#2195): one stage outside the options' range makes the api refuse the whole body, so the stage select
+// offers exactly the options' range (refineMin..refineMax, the per-part select's source; 10–25 in the options fixture).
+test("단계 보기는 옵션 범위(+10~+25)뿐이고 처음 고른 단계도 그 안 @regression", async ({ page }) => {
+  await gotoReady(page, tool(OPEN));
+  const stage = page.getByRole("group", { name: "재련 한꺼번에" }).getByRole("combobox", { name: "고른 부위의 재련 단계" });
+  await expect(stage).toHaveText(/^\+(1\d|2[0-5])$/);
+  await stage.click();
+  const labels = await page.getByRole("listbox").getByRole("option").allTextContents();
+  expect(labels.map((label) => label.trim())).toEqual(Array.from({ length: 16 }, (_, i) => `+${10 + i}`));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+});
+
 test("부위를 하나도 고르지 않으면 적용할 수 없다 @regression", async ({ page }) => {
   await gotoReady(page, tool(OPEN));
   const bulk = page.getByRole("group", { name: "재련 한꺼번에" });
