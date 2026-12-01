@@ -3007,6 +3007,39 @@ function HistoryCells({ summary }: { summary?: ReturnType<typeof historySummary>
   );
 }
 
+/**
+ * The three chart panels and the table panel with nothing drawn yet, holding the charts' height, so the records
+ * arriving (or not) move nothing below (user 10-11: text jumping on first load). `children` is the one line in the
+ * first chart's place: loading, or that there is no record yet.
+ */
+function HeldHistoryPanels({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <div className={styles.chartGrid}>
+        {METRICS.map(({ key, label }, i) => (
+          <Panel key={key} title={label}>
+            <HistoryCells />
+            <div className={styles.chartHold}>{i === 0 && children}</div>
+          </Panel>
+        ))}
+      </div>
+      <Panel
+        title="기록 표"
+        wide
+        meta={
+          <button type="button" className={styles.textButton} disabled>
+            기록 보기
+          </button>
+        }
+      >
+        <p className={styles.muted} aria-hidden="true">
+          &nbsp;
+        </p>
+      </Panel>
+    </>
+  );
+}
+
 export function StatsTab({ data }: { data: Character }) {
   const query = useQuery({
     queryKey: ["history", data.characterName, data.serverName],
@@ -3031,38 +3064,11 @@ export function StatsTab({ data }: { data: Character }) {
         시점만 점으로 남고, 마지막 값은 최근 확인 시각까지 이어서 그려요.
       </p>
       {query.isPending ? (
-        // The same three chart panels and the table panel, holding the
-        // charts' height, so the records arriving move nothing below
-        // (user 10-11: text jumping on first load).
-        <>
-          <div className={styles.chartGrid}>
-            {METRICS.map(({ key, label }, i) => (
-              <Panel key={key} title={label}>
-                <HistoryCells />
-                <div className={styles.chartHold}>
-                  {i === 0 && (
-                    <p className={styles.muted} role="status">
-                      <InlineOrb /> 기록을 불러오고 있어요.
-                    </p>
-                  )}
-                </div>
-              </Panel>
-            ))}
-          </div>
-          <Panel
-            title="기록 표"
-            wide
-            meta={
-              <button type="button" className={styles.textButton} disabled>
-                기록 보기
-              </button>
-            }
-          >
-            <p className={styles.muted} aria-hidden="true">
-              &nbsp;
-            </p>
-          </Panel>
-        </>
+        <HeldHistoryPanels>
+          <p className={styles.muted} role="status">
+            <InlineOrb /> 기록을 불러오고 있어요.
+          </p>
+        </HeldHistoryPanels>
       ) : query.isError ? (
         <Panel title="통계" wide>
           <QueryProblem
@@ -3072,11 +3078,11 @@ export function StatsTab({ data }: { data: Character }) {
           />
         </Panel>
       ) : !points.length ? (
-        <Panel title="통계" wide>
-          <p className={styles.muted}>
-            아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.
-          </p>
-        </Panel>
+        // No record yet: the loading state's panels, its line replaced, so nothing below moves (PM 총괄 12-02: it
+        // collapsed to one panel and the title records jumped up).
+        <HeldHistoryPanels>
+          <p className={styles.muted}>아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.</p>
+        </HeldHistoryPanels>
       ) : (
         <>
           <div ref={fade} className={styles.chartGrid}>

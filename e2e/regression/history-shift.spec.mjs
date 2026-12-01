@@ -18,8 +18,8 @@ const CASES = [
       for (const label of METRICS) {
         const panel = page.getByRole("region", { name: label, exact: true });
         await expect(panel).toContainText(SINGLE);
-        // The change needs two records: '—', and no chart drawn.
-        await expect(panel.locator("dl dd").nth(2)).toHaveText("—");
+        // One record shows no change ('0' once re-confirmed later, '—' if never), never a rise or fall; no chart drawn.
+        await expect(panel.locator("dl dd").nth(2)).toHaveText(/^(0|—)$/);
         await expect(panel.locator("svg")).toHaveCount(0);
       }
     },
