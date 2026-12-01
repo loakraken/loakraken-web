@@ -2122,11 +2122,16 @@ createServer(async (req, res) => {
     // 치명타 피해 per skill (api #1216, crit-speed-v17): damage = crit damage total + damageNodes (a skill's own node /
     // core / group lines) + damageTripod (counted tripods, conditions said in their rows); damageConditional never
     // counted. '치명피해구버전' answers as an api before #1216 (no damageTripod(s) / damageConditional / skillUnconfirmed).
-    const cd = d.crit.damage?.total ?? 200;
+    // damageBase (계산 검증 12-01): 200 + observed + class state, never the assumed crit-damage toggles — '치명피해가정켬'
+    // has one on (+20 in crit.damage, the skill numbers unchanged, and the api's sentence saying it is left out).
+    const cdAssumed = request.characterName === "치명피해가정켬" ? 20 : 0;
+    if (d.crit.damage && cdAssumed) Object.assign(d.crit.damage, { assumed: cdAssumed, total: r2(d.crit.damage.total + cdAssumed) });
+    const cd = r2((d.crit.damage?.total ?? 200) - cdAssumed);
     const dmg = ({ tripods = [], nodes = [], out = [] } = {}) => {
       const tripod = tripods.reduce((s, t) => s + t.value, 0);
       return {
         damage: r2(cd + tripod + nodes.reduce((s, n) => s + n.value, 0)),
+        damageBase: cd,
         damageNodes: nodes,
         damageTripod: tripods.length ? r2(tripod) : null,
         damageTripods: tripods,
@@ -2170,8 +2175,13 @@ createServer(async (req, res) => {
       d.crit.damage.skillUnconfirmed = [
         { name: "신속 포격", value: 8, text: "포격 스킬의 치명타 피해량이 8.0% 증가한다.", condition: "포격 스킬에 어느 스킬이 해당하는지 공식 자료로 확인하지 못해 넣지 않았어요." },
       ];
+    if (d.crit.damage) d.crit.damage.skillExcludedNote = cdAssumed ? "켠 가정(치명타 피해 가정) 치명타 피해 +20%는 스킬별 값에 넣지 않았어요." : null;
+    // '치명피해기본없음': an api with the per-skill rows (#1216) but before damageBase: no '기본' part is drawn.
+    if (request.characterName === "치명피해기본없음") for (const s of d.skills) delete s.damageBase;
     if (request.characterName === "치명피해구버전") {
+      if (d.crit.damage) delete d.crit.damage.skillExcludedNote;
       for (const s of d.skills) {
+        delete s.damageBase;
         delete s.damageTripod;
         delete s.damageTripods;
         delete s.damageConditional;
