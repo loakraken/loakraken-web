@@ -203,8 +203,10 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
 function GoalSkeleton({ simulator }: { simulator: boolean }) {
   return (
     <div className={styles.skeleton} aria-hidden="true">
+      {/* Stand-ins as long as a real three-step answer's longest lines (an unpriced step's cost words, the simulator
+          line's skip clause), so a three-step answer fits the held room whole (N1). */}
       <p className={styles.summary}>
-        <span>3단계면 전투력 00,000.00(목표 00,000.00) · 기대 비용 000만G</span>
+        <span>3단계면 전투력 00,000.00(목표 00,000.00) · 기대 비용 미정(비용을 모르는 단계 0개)</span>
       </p>
       <ol className={styles.steps}>
         {["스킬 이름 · 8레벨 겁화", "스킬 이름 · 9레벨 겁화", "+20 장비 이름"].map((target) => (
@@ -218,7 +220,7 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
       </ol>
       {simulator && (
         <p className={styles.note}>
-          <span>이 경로를 시뮬레이터에서 열기</span>
+          <span>이 경로를 시뮬레이터에서 열기 · 0개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.</span>
         </p>
       )}
       <p className={styles.note}>
