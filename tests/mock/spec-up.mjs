@@ -558,6 +558,26 @@ export async function specUp({ req, url, send }) {
     //   (#1273's shape: no build-switch line, the drop can come from the swapped gem's options, PM 총괄 12-02); 18P −2.50 (no
     //   per-gold), Δk null with KRAKEN_SCORE_CORE_GEM_SWAP_PENDING (folds unscored in the 크라켄 list).
     const withCoreRows = (envelope) => {
+      // '스펙업코어넷' (F1 12-02): 4 cores × 4 points, the api's core row shape (slot · index · name null, told apart by
+      // slotIndex), cost not confirmed: one target a core, its other 3 points under it.
+      if (who === "스펙업코어넷") {
+        const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
+        const names = ["질서의 해 코어 : 넷", "질서의 달 코어 : 넷", "혼돈의 해 코어 : 넷", "혼돈의 달 코어 : 넷"];
+        const rows = names.flatMap((name, slotIndex) =>
+          [17, 18, 19, 20].map((point) => ({
+            ...structuredClone(sample),
+            id: `ARK_GRID_CORE:${slotIndex}:${point}`,
+            target: name,
+            from: "유물 16P",
+            to: `유물 ${point}P`,
+            deltaCombatPower: point - 15 + slotIndex,
+            deltaPercent: null,
+            change: { ...sample.change, slotIndex, grade: "유물", point },
+          })),
+        );
+        envelope.data.candidates = [...envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE"), ...rows];
+        return envelope;
+      }
       if (who !== "스펙업코어") return envelope;
       const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
       // api #1267's basis for a gem swap (#1273 adds 크라켄 점수 to its wording; the web shows the api's sentence as is). The
