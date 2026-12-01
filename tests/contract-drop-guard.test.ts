@@ -194,7 +194,9 @@ test("sync-contract refuses a source that would drop a committed field, unless -
     const allowed = sync("master.json", "--allow-drop");
     assert.equal(allowed.status, 0, allowed.stderr);
     assert.match(allowed.stderr, /dropping 1 \(--allow-drop\)/);
-    assert.ok(!readFileSync(target, "utf8").includes("SPEC_UP_BUSY: 목표"));
+    // The goal's own 429 lost the code (the goal steps endpoint, api #1218, has its own SPEC_UP_BUSY line, kept).
+    const written = JSON.parse(readFileSync(target, "utf8"));
+    assert.ok(!written.paths["/api/v1/characters/spec-up/goal"].get.responses["429"].description.includes("SPEC_UP_BUSY"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

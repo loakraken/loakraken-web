@@ -24,6 +24,7 @@ import {
   LIST_BUSY,
   SpecUpQueryError,
   fetchSpecUpDetail,
+  fetchSpecUpGoalStep,
   fetchSpecUpPathStep,
   listBusyRetry,
   seatRetry,
@@ -195,11 +196,14 @@ function DetailBody({ detail, characterName }: { detail: SpecUpDetail; character
 
 /** A 추천 순서 row's step: its order and the path answer it came from (sort, character and price times). */
 export type PathStepSource = { order: number; sort: PathSort; fetchedAt: string | null; pricesAt: string | null };
+/** A 목표 전투력 row's step (api #1218): its order, the goal's target and the goal answer's character and price times. */
+export type GoalStepSource = { goal: true; order: number; target: number; fetchedAt: string | null; pricesAt: string | null };
 
 /**
  * The target cell of a candidate row as a button that opens its detail. Opens
  * on a press only (moving across the table must not fetch or pop cards).
- * With `step` (a 추천 순서 row, api #1208) it opens that step's own detail, counted after the earlier steps.
+ * With `step` (a 추천 순서 row, api #1208, or a 목표 전투력 row, api #1218) it opens that step's own detail, counted after the
+ * earlier steps.
  */
 export function SpecUpRowDetail({
   characterName,
@@ -208,6 +212,7 @@ export function SpecUpRowDetail({
   cooldownGemsIncluded = null,
   free = [],
   step,
+  inline = false,
   krakenScoreNote = null,
 }: {
   characterName: string;
@@ -223,7 +228,12 @@ export function SpecUpRowDetail({
   cooldownGemsIncluded?: boolean | null;
   /** The list's own 재화 가치 (its echo, api #1162), sent with the detail so its cost matches the row's. */
   free?: readonly string[];
-  step?: PathStepSource;
+  step?: PathStepSource | GoalStepSource;
+  /**
+   * The target as text in the row's own line (the 목표 전투력 list): no icon or table width, so the row keeps the height its
+   * skeleton held; the card still shows the picture.
+   */
+  inline?: boolean;
 }) {
   // Asked to open; the card itself opens once its detail (or an error) is in,
   // so it opens at its final size. Opening first with a one-line "loading"
@@ -232,11 +242,15 @@ export function SpecUpRowDetail({
   const queryClient = useQueryClient();
   const detail = useQuery({
     queryKey: step
-      ? ["spec-up-path-step", characterName, step.fetchedAt, step.pricesAt, step.sort, step.order, freeParam(free)]
+      ? "goal" in step
+        ? ["spec-up-goal-step", characterName, step.fetchedAt, step.pricesAt, step.target, step.order, freeParam(free)]
+        : ["spec-up-path-step", characterName, step.fetchedAt, step.pricesAt, step.sort, step.order, freeParam(free)]
       : specUpDetailQuery(characterName, fetchedAt, candidate.id, cooldownGemsIncluded, free),
     queryFn: ({ signal }) =>
       step
-        ? fetchSpecUpPathStep(characterName, step.order, step.sort, candidate.id, signal, free)
+        ? "goal" in step
+          ? fetchSpecUpGoalStep(characterName, step.order, step.target, candidate.id, signal, free)
+          : fetchSpecUpPathStep(characterName, step.order, step.sort, candidate.id, signal, free)
         : fetchSpecUpDetail(characterName, candidate.id, signal, cooldownGemsIncluded, free),
     enabled: wanted,
     staleTime: DETAIL_STALE_MS,
@@ -265,7 +279,8 @@ export function SpecUpRowDetail({
   // Read again once per changed answer (codex P1 on #2117): the deps are primitives (the row's `step` object is new on
   // every render), and the key names the answer that did not match, so a path read again with the same times does
   // not start another read; a later, different answer may.
-  const isStep = !!step;
+  // The answer to read again: the list, the path or the goal path (each keyed by its own root).
+  const readRoot = step ? ("goal" in step ? "spec-up-goal" : "spec-up-path") : "spec-up";
   const goneKey = gone
     ? mismatch
       ? `mismatch ${answer?.data.fetchedAt} ${answer?.data.pricesAt ?? ""}`
@@ -275,8 +290,8 @@ export function SpecUpRowDetail({
   useEffect(() => {
     if (goneKey == null || readAgain.current === goneKey) return;
     readAgain.current = goneKey;
-    void queryClient.invalidateQueries({ queryKey: [isStep ? "spec-up-path" : "spec-up", characterName] });
-  }, [goneKey, isStep, queryClient, characterName]);
+    void queryClient.invalidateQueries({ queryKey: [readRoot, characterName] });
+  }, [goneKey, readRoot, queryClient, characterName]);
   // A 추천 순서 step may come without its picture (a new engraving, 0 → 1, user
   // 11-08); the card then takes the detail answer's own (사용자 결정 02:2x).
   const icon = safeGameImage(candidate.icon || data?.candidate.icon);
@@ -287,14 +302,18 @@ export function SpecUpRowDetail({
     <ItemTooltip open={open} onOpenChange={(next) => setWanted(next)}>
       <ItemTooltipTrigger
         openOnHover={false}
-        className={styles.specUpTargetButton}
+        className={inline ? styles.specUpTargetInline : styles.specUpTargetButton}
         aria-busy={(wanted && !ready) || undefined}
         data-loading={(wanted && !ready) || undefined}
       >
-        <span className={styles.specUpTarget}>
-          <GameIcon src={candidate.icon} grade={candidate.grade} size={28} />
-          <span>{target}</span>
-        </span>
+        {inline ? (
+          target
+        ) : (
+          <span className={styles.specUpTarget}>
+            <GameIcon src={candidate.icon} grade={candidate.grade} size={28} />
+            <span>{target}</span>
+          </span>
+        )}
       </ItemTooltipTrigger>
       <ItemTooltipContent aria-label={`${target} 상세`}>
         <ItemDetail

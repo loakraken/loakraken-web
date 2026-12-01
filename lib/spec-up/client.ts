@@ -132,6 +132,36 @@ export async function fetchSpecUpPathStep(
   }
 }
 
+/** The web's own code for an api before #1218 (lib/spec-up/upstream.ts GOAL_STEP_UNAVAILABLE). */
+export const GOAL_STEP_UNAVAILABLE = "SPEC_UP_GOAL_STEP_UNAVAILABLE";
+
+/**
+ * One 목표 전투력 step's detail, counted after the earlier steps (api #1218), asked with the goal's own target (sent as the
+ * goal request sends it) and 재화 가치. `step: false` = an api before #1218: the candidate's detail as before (current gear).
+ */
+export async function fetchSpecUpGoalStep(
+  characterName: string,
+  order: number,
+  target: number,
+  candidateId: string,
+  signal?: AbortSignal,
+  free: readonly string[] = [],
+): Promise<DetailEnvelope & { step: boolean }> {
+  const params = withFree(new URLSearchParams({ characterName, targetCombatPower: target.toFixed(2).replace(/\.?0+$/, "") }), free);
+  try {
+    const response = await fetch(`/api/characters/spec-up/goal/steps/${order}?${params}`, { cache: "no-store", signal });
+    const result: BackendResult<DetailEnvelope> = await response.json();
+    if (!result.ok) throw new SpecUpQueryError(result.error);
+    if (!response.ok || !result.envelope) throw new Error("Invalid result");
+    return { ...result.envelope, step: true };
+  } catch (error) {
+    if (error instanceof SpecUpQueryError && error.info.code === GOAL_STEP_UNAVAILABLE)
+      return { ...(await fetchSpecUpDetail(characterName, candidateId, signal, null, free)), step: false };
+    if (error instanceof SpecUpQueryError || signal?.aborted) throw error;
+    throw new SpecUpQueryError({ code: "LOST_ARK_API_ERROR", status: 502 });
+  }
+}
+
 export async function fetchSpecUp(
   characterName: string,
   sort: Sort,

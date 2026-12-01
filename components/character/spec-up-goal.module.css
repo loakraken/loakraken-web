@@ -141,6 +141,15 @@
 .cost {
   text-align: right;
 }
+/* Phones and touch: a step's first line is 44px high, so its target (the step's detail) is a whole tap target of its
+   own box, never a 44px area reaching over the next step's (rows are 6px apart). The skeleton's rows are the same
+   list, so they hold the same height until the answer comes. */
+@media (max-width: 699px), (pointer: coarse) {
+  .steps li {
+    grid-template-rows: minmax(44px, auto);
+    align-items: center;
+  }
+}
 @media (max-width: 560px) {
   .steps li {
     grid-template-columns: 1.5rem minmax(0, 1fr) auto;
