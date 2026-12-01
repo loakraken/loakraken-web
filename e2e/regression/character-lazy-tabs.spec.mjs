@@ -54,7 +54,9 @@ function onlyExpectedErrors(page, allowed = /ChunkLoadError|Failed to load chunk
     if (allowed.test(message.text())) return;
     errors.push(message.text());
   });
-  page.on("pageerror", (error) => errors.push(String(error)));
+  // The probe's own error may also surface outside React (it breaks a browser API for the whole page); any other page
+  // error still fails.
+  page.on("pageerror", (error) => !allowed.test(String(error)) && errors.push(String(error)));
   return () => expect(errors, "예상한 것 말고 다른 콘솔 오류가 없어야 한다").toEqual([]);
 }
 
