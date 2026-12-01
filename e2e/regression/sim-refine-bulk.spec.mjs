@@ -43,7 +43,7 @@ for (const width of [320, 1280])
     await expect(row("투구")).toHaveText("20");
 
     // 이전: the per-part pick, then the whole bulk in one step.
-    const undo = page.getByRole("button", { name: "이전" });
+    const undo = page.getByRole("button", { name: "이전", exact: true });
     await undo.click();
     await expect(row("장갑")).toHaveText("20");
     await undo.click();
