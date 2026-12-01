@@ -11,6 +11,7 @@ import {
   estherText,
   parseEfficiencyQuery,
   parseRankingQuery,
+  rankingApiSearch,
   rankingSearch,
 } from "../lib/stats/rankings";
 import { isEfficiencyEnvelope, isRankingEnvelope, requestEfficiencyRanking, requestRankings } from "../lib/stats/rankings.backend";
@@ -40,6 +41,30 @@ test("ranking query: defaults, allow-list and a short shareable URL", () => {
     assert.equal(parseRankingQuery(new URLSearchParams(bad)), null, bad);
   assert.equal(rankingSearch({ metric: "COMBAT_POWER", page: 1 }).toString(), "");
   assert.equal(rankingSearch({ metric: "ITEM_LEVEL", page: 2, server: "아만" }).toString(), "server=%EC%95%84%EB%A7%8C&metric=ITEM_LEVEL&page=2");
+});
+
+test("직업군 (M19): the address keeps the group, the api gets its classes as className repeated; 직업 wins over it", async () => {
+  const q = parseRankingQuery(new URLSearchParams("classGroup=암살자"))!;
+  assert.equal(q.classGroup, "암살자");
+  assert.equal(rankingSearch(q).toString(), new URLSearchParams("classGroup=암살자").toString());
+  assert.deepEqual(rankingApiSearch(q).getAll("className"), ["블레이드", "데모닉", "리퍼", "소울이터"]);
+  assert.equal(rankingApiSearch(q).has("classGroup"), false);
+  // A class and a group in one (hand-made) link: the class, never both.
+  const both = parseRankingQuery(new URLSearchParams("classGroup=암살자&className=바드"))!;
+  assert.deepEqual([both.className, both.classGroup], ["바드", undefined]);
+  // A group we do not know (and '기타', which is no filter) is invalid.
+  for (const bad of ["classGroup=도적", "classGroup=기타"]) assert.equal(parseRankingQuery(new URLSearchParams(bad)), null, bad);
+  // The efficiency boards keep one class: a group in their address is dropped.
+  assert.equal(parseEfficiencyQuery(new URLSearchParams("type=bracelets&classGroup=헌터")).classGroup, undefined);
+  // The request: each class once, beside the other filters.
+  let seen: URL | undefined;
+  const fetcher = (async (input: URL) => {
+    seen = input;
+    return Response.json(fixture());
+  }) as unknown as typeof fetch;
+  await requestRankings({ metric: "COMBAT_POWER", page: 1, classGroup: "가디언나이트", server: "아만" }, "http://127.0.0.1:8080", { fetcher });
+  assert.deepEqual(seen?.searchParams.getAll("className"), ["가디언나이트"]);
+  assert.equal(seen?.searchParams.get("server"), "아만");
 });
 
 test("requests always send metric, page and size 50", async () => {

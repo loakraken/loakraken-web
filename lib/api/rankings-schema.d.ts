@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * 랭킹
-         * @description 전투력 또는 아이템 레벨 순위. 서버·직업·역할 등 필터로 범위를 정합니다. 동률은 같은 순위입니다. 50개 단위 페이지, 최대 10,000위까지. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
+         * @description 전투력 또는 아이템 레벨 순위. 서버·직업·역할 등 필터로 범위를 정합니다. 동률은 같은 순위입니다. 50개 단위 페이지, 최대 10,000위까지. classEngraving(직업 각인)을 주면 마지막으로 관측한 장비의 직업 각인이 그 값인 캐릭터만 순위·모집단(meta.population)에 넣습니다. className과 함께만 받고, 그 직업의 직업 각인(GET /api/v1/rankings/class-engravings)이 아니면 400 INVALID_REQUEST입니다. className을 여러 번 주면(className=A&className=B) 그 직업들 안에서 순위를 매깁니다(직업군). 이때 모두 알려진 직업이어야 하고(아니면 400 INVALID_REQUEST) classEngraving은 받지 않습니다(400). meta.conditions.classNames에 정렬한 목록이 있고 className은 null입니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
          */
         get: operations["rankings"];
         put?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * 팔찌 효율 랭킹
-         * @description 팔찌 효율 %(지금 전투력이 팔찌를 뺀 전투력보다 몇 % 높은지) 순위. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
+         * @description 팔찌 효율 % 순위. 값의 정의는 ruleVersion으로 구분합니다: combat-power-sim-*는 지금 전투력이 팔찌를 뺀 전투력보다 몇 % 높은지, bracelet-real-*는 캐릭터 응답 braceletEfficiency.real.percent와 같은 값(팔찌 실 효율)입니다. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
          */
         get: operations["braceletRanking"];
         put?: never;
@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * 젬 효율 랭킹
-         * @description 아크 그리드 젬 옵션 합계 효율 %(지금 전투력이 젬 옵션을 모두 뺀 전투력보다 몇 % 높은지, 코어 제외) 순위. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
+         * @description 아크 그리드 젬 효율 % 순위. 값의 정의는 ruleVersion으로 구분합니다: ark-grid-efficiency-*는 젬 옵션 합계 효율(지금 전투력이 젬 옵션을 모두 뺀 전투력보다 몇 % 높은지, 코어 제외), ark-grid-real-*는 캐릭터 응답 arkGridEfficiency.real.percent와 같은 값(젬 실 효율)입니다. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
          */
         get: operations["arkGridGemRanking"];
         put?: never;
@@ -132,20 +132,21 @@ export interface components {
         };
         /** @description 정규화한 조건(기본값 포함) */
         StatsConditionsResponse: {
-            server: (((((((((string | null) | null) | null) | null) | null) | null) | null) | null) | null) | null;
-            role: (((((((((("DEALER" | "SUPPORT") | null) | null) | null) | null) | null) | null) | null) | null) | null) | null;
-            className: (((((((((string | null) | null) | null) | null) | null) | null) | null) | null) | null) | null;
+            server: string | null;
+            role: ("DEALER" | "SUPPORT") | null;
+            className: string | null;
             /**
              * Format: int32
              * @description 최근 확인 기간(일): 7, 30, 90
              */
             activeDays: number;
             itemLevelMin: number;
-            itemLevelMax: (((((((((number | null) | null) | null) | null) | null) | null) | null) | null) | null) | null;
-            combatPowerMin: (((((((((number | null) | null) | null) | null) | null) | null) | null) | null) | null) | null;
-            combatPowerMax: (((((((((number | null) | null) | null) | null) | null) | null) | null) | null) | null) | null;
+            itemLevelMax: number | null;
+            combatPowerMin: number | null;
+            combatPowerMax: number | null;
             /** @description 원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만 */
             representativeOnly: boolean;
+            classNames?: string[] | null;
         };
         /** @description 수집 범위. 표본이 어디까지 모였는지 보여 줍니다. */
         StatsCoverageResponse: {
@@ -183,7 +184,6 @@ export interface components {
             arkPassivePoints: components["schemas"]["StatsArkPassivePointsResponse"] | null;
             classEngraving: string | null;
             estherWeapon: components["schemas"]["StatsEstherWeaponResponse"] | null;
-            /** @description Official CDN portrait URL passed through by the API; absent on older responses. Hotlink only. */
             imageUrl?: string | null;
         };
         StatsArkPassivePointsResponse: {
@@ -221,11 +221,14 @@ export interface components {
         StatsEfficiencyRankingResponse: {
             meta: components["schemas"]["StatsMetaResponse"];
             /**
-             * @description BRACELET(팔찌 효율) 또는 ARK_GRID_GEM(젬 옵션 합계 효율)
+             * @description BRACELET(팔찌 효율) 또는 ARK_GRID_GEM(젬 효율)
              * @enum {string}
              */
             kind: "BRACELET" | "ARK_GRID_GEM";
-            /** @description 순위에 쓴 계산 규칙 버전. 이 버전으로 계산된 값만 셉니다 */
+            /**
+             * @description 순위에 쓴 계산 규칙 버전. 이 버전으로 계산된 값만 셉니다. 값의 정의도 이 버전으로 구분합니다(경로 설명)
+             * @example bracelet-real-v1
+             */
             ruleVersion: string;
             /** @description 순위 대상: 캐릭터 검색으로 장비를 관측해 효율을 계산한 캐릭터(딜러, 계산이 된 값만)입니다. 수집기만 거친 캐릭터는 들어가지 않습니다. 계산 모델이 바뀌면 다음 관측 때 갱신된 캐릭터부터 다시 셉니다. */
             populationNote: string;
@@ -248,7 +251,7 @@ export interface components {
             position: ("DEALER" | "SUPPORT") | null;
             itemLevel: number;
             combatPower: number;
-            /** @description 효율 %(소수 둘째 자리): 지금 전투력이 그 항목을 뺀 전투력보다 몇 % 높은지 */
+            /** @description 효율 %(소수 둘째 자리). 정의는 ruleVersion에 따릅니다(경로 설명) */
             valuePercent: number;
             /**
              * Format: date-time
@@ -257,7 +260,6 @@ export interface components {
             observedAt: string;
             topPercent: number | null;
             tier: ("TOP1" | "TOP5" | "TOP10" | "TOP25" | "TOP50" | "REST") | null;
-            /** @description Official CDN portrait URL passed through by the API; absent on older responses. Hotlink only. */
             imageUrl?: string | null;
         };
     };
@@ -276,8 +278,8 @@ export interface operations {
                 server?: string;
                 /** @description DEALER 또는 SUPPORT. 생략하면 전체 */
                 role?: "DEALER" | "SUPPORT";
-                /** @description 직업명. 생략하면 전체 */
-                className?: string;
+                /** @description 직업명. 생략하면 전체. 여러 번 주면(className=A&className=B) 그 직업들 가운데에서 순위(직업군). 하나면 예전과 같고, 둘 이상이면 모두 알려진 직업이어야 한다(아니면 400 INVALID_REQUEST). 직업 각인(classEngraving)은 직업 하나일 때만 */
+                className?: string[];
                 /** @description 최근 확인 기간(일): 7, 30, 90 */
                 activeDays?: number;
                 /** @description 최소 아이템 레벨 */
@@ -293,6 +295,8 @@ export interface operations {
                 page?: number;
                 /** @description 페이지 크기(기본 50, 최대 100) */
                 size?: number;
+                /** @description 직업 각인(공식 아크 패시브 칭호). className 필요. 공백은 비교하지 않습니다 */
+                classEngraving?: string;
             };
             header?: never;
             path?: never;

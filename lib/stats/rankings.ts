@@ -4,6 +4,7 @@
 import type { components } from "../api/rankings-schema";
 
 import { conditionsKey, parseStatsQuery, statsSearch, type Metric, type StatsQuery } from "./model";
+import { classesOfGroup, isClassGroup, type CLASS_GROUPS } from "./class-groups";
 
 type Schemas = components["schemas"];
 export type RankingEnvelope = Schemas["ApiResponseStatsRankingResponse"];
@@ -15,14 +16,23 @@ export type EfficiencyRow = Schemas["StatsEfficiencyRankedCharacterResponse"];
 
 export const PAGE_SIZE = 50;
 export const MAX_PAGE = 200;
-export type RankingQuery = StatsQuery & { metric: Metric; page: number; className?: string };
+/**
+ * 직업 or 직업군 (M19, PM 총괄 12-01), never both: a group goes to the api as its classes, className repeated. In the
+ * address it stays the group's name (classGroup=전사).
+ */
+export type RankingQuery = StatsQuery & {
+  metric: Metric;
+  page: number;
+  className?: string;
+  classGroup?: (typeof CLASS_GROUPS)[number];
+};
 
 const NAME = /^[\p{L}\p{N}]{1,32}$/u;
 
 /** Filters plus metric (default combat power), page and class; null when invalid. */
 export function parseRankingQuery(input: URLSearchParams): RankingQuery | null {
   const filters = new URLSearchParams(input);
-  for (const key of ["metric", "page", "className", "width", "percentileOf"]) filters.delete(key);
+  for (const key of ["metric", "page", "className", "classGroup", "width", "percentileOf"]) filters.delete(key);
   const base = parseStatsQuery(filters);
   if (!base) return null;
   const metric = input.get("metric") ?? "COMBAT_POWER";
@@ -32,14 +42,29 @@ export function parseRankingQuery(input: URLSearchParams): RankingQuery | null {
   if (!(page >= 1 && page <= MAX_PAGE)) return null;
   const className = input.get("className") || undefined;
   if (className && !NAME.test(className)) return null;
-  return { ...base, metric, page, ...(className && { className }) };
+  // A group name we do not know is invalid; with a class too (a hand-made link), the class wins.
+  const group = input.get("classGroup") || undefined;
+  if (group && !isClassGroup(group)) return null;
+  const classGroup = className ? undefined : (group as RankingQuery["classGroup"]);
+  return { ...base, metric, page, ...(className && { className }), ...(classGroup && { classGroup }) };
+}
+
+/** The api's parameters for a query: the page's own, with a 직업군 sent as its classes (className repeated). */
+export function rankingApiSearch(query: RankingQuery) {
+  const out = rankingSearch(query);
+  if (query.classGroup) {
+    out.delete("classGroup");
+    for (const name of classesOfGroup(query.classGroup)) out.append("className", name);
+  }
+  return out;
 }
 
 export function rankingSearch(query: RankingQuery) {
-  const { page, metric, className, ...filters } = query;
+  const { page, metric, className, classGroup, ...filters } = query;
   const out = statsSearch(filters);
   if (metric !== "COMBAT_POWER") out.set("metric", metric);
   if (className) out.set("className", className);
+  if (classGroup) out.set("classGroup", classGroup);
   if (page > 1) out.set("page", String(page));
   return out;
 }
@@ -78,6 +103,8 @@ export function parseEfficiencyQuery(input: URLSearchParams): EfficiencyQuery {
   const params = new URLSearchParams(input);
   params.delete("type");
   params.delete("metric");
+  // 직업군 is the character board's (its api takes className repeated); the efficiency boards keep one class.
+  params.delete("classGroup");
   const parsed = parseRankingQuery(params);
   if (!parsed) return { page: 1 };
   const { metric: _metric, ...rest } = parsed;
