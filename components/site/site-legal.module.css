@@ -56,10 +56,3 @@
     text-decoration: underline;
   }
 }
-/* A move whose page is not drawn yet: the router puts the new path in before the page's content (about 0.1 s when its
-   code is not in yet), so for a frame nothing stands between the top bar (NavPending, the layout's first block) and
-   this footer. The footer then sat at the top of the screen and the page arriving pushed it away (0.205 at 320). With
-   no page drawn above it, the footer waits; a page always draws something there. */
-:global([data-nav-pending]) + .legal {
-  display: none;
-}
