@@ -1,7 +1,7 @@
 "use client";
 
 import { FpEnd } from "@/components/ui/fp-end";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -105,8 +105,6 @@ export function RankingsView({
   const [guildNote, setGuildNote] = useState("");
   const guildTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const guildInput = useRef<HTMLInputElement>(null);
-  // Where the caret goes after the field's text is cleaned (set before the render, placed after it).
-  const guildCaret = useRef<number | null>(null);
   /**
    * `composing`: a Korean input method keeps the last syllable open until Enter, a space or blur, so the field shows
    * it as typed (cleaning it would break the syllable) and is cleaned on compositionend; the filter still follows the
@@ -115,9 +113,14 @@ export function RankingsView({
   function typeGuild(raw: string, composing: boolean, caret: number | null) {
     const clean = raw.replace(GUILD_STRIP, "").slice(0, GUILD_MAX);
     if (!composing) {
-      if (clean !== raw && caret != null) guildCaret.current = raw.slice(0, caret).replace(GUILD_STRIP, "").length;
       setGuildNote(clean !== raw ? GUILD_NOTE : "");
       setGuildText(clean);
+      // A cleaned value goes back into the field as a new value (React restores it even when the state is unchanged),
+      // and the browser puts the caret at the end: put it back after what was kept, once that restore is done.
+      if (clean !== raw && caret != null) {
+        const at = Math.min(raw.slice(0, caret).replace(GUILD_STRIP, "").length, clean.length);
+        requestAnimationFrame(() => guildInput.current?.setSelectionRange(at, at));
+      }
     } else setGuildText(raw);
     clearTimeout(guildTimer.current);
     guildTimer.current = setTimeout(() => {
@@ -125,13 +128,6 @@ export function RankingsView({
       if (name !== latest.current.guild) filter({ guild: name });
     }, 300);
   }
-  // A cleaned value is a new value: the browser would put the caret at the end; put it back after what was kept.
-  useLayoutEffect(() => {
-    const at = guildCaret.current;
-    if (at == null || !guildInput.current) return;
-    guildCaret.current = null;
-    guildInput.current.setSelectionRange(at, at);
-  }, [guildText]);
   useEffect(() => () => clearTimeout(guildTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
