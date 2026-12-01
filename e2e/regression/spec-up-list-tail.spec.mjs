@@ -9,6 +9,13 @@ const NAME = "스펙업꼬리";
 const listTable = (page) => page.getByRole("table", { name: /스펙업 후보/ });
 // The rank cells of the target rows: 1..50 for the ranked ones, then the 4 tail core targets with no number.
 const RANKS = [...Array.from({ length: 50 }, (_, i) => `${i + 1}`), ...Array(4).fill("—순위 없음")];
+// Every tail row, all 16 (4 core targets × 4 stages): the web shows one row a target with its other stages under it, so
+// a target row reads '—' (순위 없음) and its 3 stages '같은 대상' — none of the 16 carries a number.
+async function expectTailUnnumbered(table) {
+  const tail = table.locator("tbody tr").filter({ has: table.locator('[data-cell="kind"]', { hasText: "아크 그리드" }) });
+  await expect(tail).toHaveCount(16);
+  await expect(tail.locator('[data-cell="rank"]')).toHaveText(Array(4).fill(["—순위 없음", "같은 대상", "같은 대상", "같은 대상"]).flat());
+}
 
 for (const width of [320, 1280])
   test(`${width}: 잘린 긴 목록 — 꼬리 코어 줄 16개가 보이고 '계산된 후보 63개 중 위에서 50개', 흔들림 0 @regression`, async ({ page }) => {
@@ -37,6 +44,7 @@ for (const width of [320, 1280])
     await expect(table.locator("tbody tr").filter({ hasText: "꼬리 보석 50" })).toHaveCount(1);
     // 순위 only on the ranked rows (their own 1만G당 figure); the tail heads get '—', read as '순위 없음'.
     await expect(table.locator("tbody tr:not([data-sub]) [data-cell='rank']")).toHaveText(RANKS);
+    await expectTailUnnumbered(table);
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
@@ -50,10 +58,7 @@ for (const width of [320, 1280])
     await expect(table.locator("tbody tr").filter({ hasText: "꼬리 보석 50" })).toHaveCount(1);
     await expect(page.getByText("계산된 후보 63개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
     await expect(table.locator("tbody tr:not([data-sub]) [data-cell='rank']")).toHaveText(RANKS);
-    // The tail's own stages carry no number either ('같은 대상' only, for screen readers).
-    const tailRanks = table.locator("tbody tr[data-sub] [data-cell='rank']");
-    await expect(tailRanks).toHaveCount(12);
-    await expect(tailRanks).toHaveText(Array(12).fill("같은 대상"));
+    await expectTailUnnumbered(table);
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
