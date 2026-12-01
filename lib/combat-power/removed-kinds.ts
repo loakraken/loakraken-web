@@ -11,8 +11,14 @@ export const SIM_REMOVABLE = [
   "KARMA_LEVEL",
   "BRACELET_EFFECT",
   "EQUIPMENT_ADVANCED_REFINE",
+  // The 진화 / 도약 trees' point editors (web-only names, as on the statistics pages); 깨달음 is not one of them.
+  "EVOLUTION",
+  "LEAP",
 ] as const;
 export type SimRemovable = (typeof SIM_REMOVABLE)[number];
+
+/** The ark passive tree a name removes (진화 / 도약); 깨달음 has none. */
+export const REMOVED_TREE: Readonly<Record<string, SimRemovable>> = { 진화: "EVOLUTION", 도약: "LEAP" };
 
 /** The simulator's kinds in the list, in its own order (other pages' names are left to them). */
 export function parseSimRemovedKinds(raw: string | null | undefined): SimRemovable[] {
@@ -21,7 +27,10 @@ export function parseSimRemovedKinds(raw: string | null | undefined): SimRemovab
 }
 
 /** A change the list removes (the proxy refuses it; the screen never makes one). */
-export function isRemovedChange(change: Pick<Change, "kind"> & { karmaLevel?: number | null }, removed: readonly SimRemovable[]) {
+export function isRemovedChange(
+  change: Pick<Change, "kind"> & { karmaLevel?: number | null; tree?: string | null },
+  removed: readonly SimRemovable[],
+) {
   if (!removed.length) return false;
   const has = (kind: SimRemovable) => removed.includes(kind);
   switch (change.kind) {
@@ -35,9 +44,12 @@ export function isRemovedChange(change: Pick<Change, "kind"> & { karmaLevel?: nu
       return has("BRACELET_EFFECT");
     case "EQUIPMENT_ADVANCED_REFINE":
       return has("EQUIPMENT_ADVANCED_REFINE");
-    case "ARK_PASSIVE_POINT":
-      // Only the 깨달음 karma level; the tree's own points are never removed here.
-      return has("KARMA_LEVEL") && change.karmaLevel != null;
+    case "ARK_PASSIVE_POINT": {
+      // The 깨달음 karma level (KARMA_LEVEL), or a removed tree's points (진화 / 도약); 깨달음's points never.
+      if (change.karmaLevel != null) return has("KARMA_LEVEL");
+      const tree = change.tree ? REMOVED_TREE[change.tree] : undefined;
+      return tree != null && has(tree);
+    }
     default:
       return false;
   }

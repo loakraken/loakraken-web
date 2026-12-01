@@ -58,6 +58,21 @@ for (const width of [320, 1280]) {
     await steady(page);
   });
 
+  test(`${width}: 대세 빌드 비교(?character=)에도 진화 · 도약 줄이 없고 깨달음 줄은 있다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.goto(
+      `/stats/classes/${encodeURIComponent("블레이드")}?classEngraving=${encodeURIComponent("잔재된 기운")}&character=${encodeURIComponent("대세블레이드")}`,
+    );
+    const compare = page.getByRole("region", { name: "대세블레이드의 세팅과 대세" });
+    const titles = compare.getByRole("heading", { level: 3 });
+    await expect(titles.filter({ hasText: /^아크 패시브 깨달음$/ })).toHaveCount(1);
+    await expect(titles.filter({ hasText: /^아크 패시브 (진화|도약)$/ })).toHaveCount(0);
+    // The rest of the comparison stays.
+    await expect(titles.filter({ hasText: /^각인 조합$/ })).toHaveCount(1);
+    await steady(page);
+  });
+
   test(`${width}: 멀티서치에 장비 품질 칸 · 카드 줄이 없고, 예전 ?sort=quality는 정렬하지 않는다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);

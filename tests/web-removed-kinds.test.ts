@@ -5,7 +5,7 @@ import { parseWebRemovedKinds, unknownWebRemovedKinds, WEB_REMOVABLE } from "../
 import { openNote } from "../lib/combat-power/open-note";
 import { simRemovedKinds, webRemovedKinds } from "../lib/tools/flags";
 
-const ALL = "EQUIPMENT_QUALITY,POLISH,ABILITY_STONE,KARMA_LEVEL,BRACELET_EFFECT,EQUIPMENT_ADVANCED_REFINE";
+const ALL = "EQUIPMENT_QUALITY,POLISH,ABILITY_STONE,KARMA_LEVEL,BRACELET_EFFECT,EQUIPMENT_ADVANCED_REFINE,EVOLUTION,LEAP";
 
 test("one web list: the api's names (#1252) and the web-only ones; the simulator takes its part only", () => {
   assert.deepEqual(
@@ -13,16 +13,16 @@ test("one web list: the api's names (#1252) and the web-only ones; the simulator
     ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "EQUIPMENT_ADVANCED_REFINE", "BRACELET_EFFECT", "EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"],
   );
   assert.deepEqual(parseWebRemovedKinds("CUBE, EVOLUTION ,LEAP,BLOODSTONE_SHOP"), ["EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"]);
-  // Other pages' names are known (no warning) but not the simulator's.
+  // Other pages' names are known (no warning); the simulator takes its own (EVOLUTION / LEAP: the 진화 / 도약 points).
   assert.deepEqual(unknownWebRemovedKinds("EVOLUTION,LEAP,CUBE,BLOODSTONE_SHOP"), []);
-  assert.deepEqual(simRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, POLISH" }), ["POLISH"]);
+  assert.deepEqual(simRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, POLISH" }), ["POLISH", "EVOLUTION", "LEAP"]);
   assert.deepEqual(webRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, POLISH" }), ["POLISH", "EVOLUTION"]);
 });
 
-test("the simulator's names are the api's (#1252) plus BRACELET_EFFECT", () => {
+test("the simulator's names are the api's (#1252) plus BRACELET_EFFECT, EVOLUTION and LEAP", () => {
   assert.deepEqual(
     [...SIM_REMOVABLE],
-    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "BRACELET_EFFECT", "EQUIPMENT_ADVANCED_REFINE"],
+    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "BRACELET_EFFECT", "EQUIPMENT_ADVANCED_REFINE", "EVOLUTION", "LEAP"],
   );
 });
 
@@ -62,6 +62,25 @@ test("깨달음 can never be removed: no name reaches it, and KARMA_LEVEL takes 
   assert.equal(isRemovedChange({ kind: "ARK_PASSIVE_POINT", tree: "깨달음", points: 40 } as never, all), false);
   assert.equal(isRemovedChange({ kind: "ARK_PASSIVE_POINT", tree: "깨달음", karmaLevel: 3 } as never, all), true);
   assert.equal(isRemovedChange({ kind: "ARK_PASSIVE_POINT", tree: "깨달음", karmaLevel: 3 } as never, ["POLISH"]), false);
+});
+
+test("EVOLUTION / LEAP (2부 day): that tree's points are refused, the other's and 깨달음's are not", () => {
+  const points = (tree: string) => ({ kind: "ARK_PASSIVE_POINT", tree, points: 40 }) as never;
+  assert.equal(isRemovedChange(points("진화"), ["EVOLUTION"]), true);
+  assert.equal(isRemovedChange(points("도약"), ["EVOLUTION"]), false);
+  assert.equal(isRemovedChange(points("도약"), ["LEAP"]), true);
+  assert.equal(isRemovedChange(points("깨달음"), ["EVOLUTION", "LEAP"]), false);
+  assert.equal(isRemovedChange(points("진화"), []), false);
+  // The karma level is KARMA_LEVEL's alone.
+  assert.equal(isRemovedChange({ kind: "ARK_PASSIVE_POINT", tree: "깨달음", karmaLevel: 3 } as never, ["EVOLUTION", "LEAP"]), false);
+  // The note names only the trees left, with the particle its new last word takes (도약을, 진화를, 코어를).
+  const without = (...names: string[]) => (kind: string) => names.includes(kind);
+  assert.ok(openNote(true, without("EVOLUTION")).includes("·아크 그리드 코어·아크 패시브 도약을 바꿀 수 있어요."));
+  assert.ok(openNote(true, without("LEAP")).includes("·아크 그리드 코어·아크 패시브 진화를 바꿀 수 있어요."));
+  const neither = openNote(true, without("EVOLUTION", "LEAP"));
+  assert.ok(neither.includes("·아크 그리드 코어를 바꿀 수 있어요."), neither);
+  assert.ok(!/진화|도약/.test(neither), neither);
+  assert.ok(neither.includes("아크 패시브 깨달음"));
 });
 
 test("a change is refused only for a listed kind", () => {

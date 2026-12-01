@@ -635,6 +635,7 @@ export function ClassBuildsView({
                 activeDays={query.activeDays}
                 missing={compareMissing}
                 builds={data}
+                removed={removed}
               />
             )}
           </div>
