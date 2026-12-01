@@ -267,7 +267,7 @@ export interface components {
             damageTripods?: components["schemas"]["CritSpeedSkillTripodResponse"][];
             /** @description 조건부라 합산하지 않은 트라이포드 치명타 피해(확률로 걸리는 효과, 다른 대상, '…상태에서'·'…일 때' 등). condition에 조건이 늘 있다 */
             damageConditional?: components["schemas"]["CritSpeedSkillTripodResponse"][];
-            /** @description 이 스킬의 기본 치명타 피해(%): 200 + 관측 + 직업 상태 가정. damage = damageBase + damageTripod(null이면 0) + damageNodes 값 합. 켠 가정(crit.damage.skillExcludedNote)은 들지 않는다 */
+            /** @description 이 스킬의 기본 치명타 피해(%): 200 + 관측 + 켠 자기 상태 가정(직업 상태·직업 버프·자기 상황 토글, 예: 단련·팔찌 8초). damage = damageBase + damageTripod(null이면 0) + damageNodes 값 합. 바깥 가정(crit.damage.skillExcludedNote)은 들지 않는다 */
             damageBase?: number;
         };
         CritSpeedToggleResponse: {
