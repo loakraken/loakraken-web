@@ -272,13 +272,17 @@ export function keepOrder(list: Candidate[], ids: readonly string[] | null) {
  * one part's +19 / +20) as one row (사용자 제보 #26): the first stage in the list's
  * order heads the group, so the group takes the place of its best stage; the
  * other stages follow under it, in the same order. A candidate without a
- * change is a target of its own.
+ * change is a target of its own. A core is told by its slotIndex (api #1259: slot, index and name are null on a core
+ * row), so each core is its own target and its points are its stages (F1 12-02: all 16 core rows of 4 cores were
+ * one target before); a karma step by its tree.
  */
 export function groupStages(list: Candidate[]): { head: Candidate; more: Candidate[] }[] {
   const groups = new Map<string, { head: Candidate; more: Candidate[] }>();
   for (const c of list) {
     const ch = c.change;
-    const key = ch ? `${ch.kind}:${ch.slot ?? ""}:${ch.index ?? ""}:${ch.name ?? ""}` : `id:${c.id}`;
+    const key = ch
+      ? `${ch.kind}:${ch.slot ?? ""}:${ch.index ?? ""}:${ch.name ?? ""}:${ch.slotIndex ?? ""}:${ch.tree ?? ""}`
+      : `id:${c.id}`;
     const group = groups.get(key);
     if (group) group.more.push(c);
     else groups.set(key, { head: c, more: [] });

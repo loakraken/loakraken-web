@@ -188,6 +188,11 @@ test("stages of one target group under their best stage, in the list's order (#2
   assert.deepEqual(groups.map((g) => g.head.id), ["e2", "g0-9", "g1-9", "x"]);
   assert.deepEqual(groups[0].more.map((c) => c.id), ["e4", "e3"]);
   assert.deepEqual(groups[1].more.map((c) => c.id), ["g0-10"]);
+  // Cores (api #1259 shape: slot, index and name null): one target per slotIndex, its points as stages (F1 12-02).
+  const core = (slotIndex: number, point: number) => ({ kind: "ARK_GRID_CORE", slot: null, index: null, level: null, refine: null, quality: null, name: null, grade: "유물", slotIndex, point });
+  const cores = groupStages([row("c0-17", core(0, 17)), row("c1-17", core(1, 17)), row("c0-18", core(0, 18)), row("c2-17", core(2, 17)), row("c1-18", core(1, 18))]);
+  assert.deepEqual(cores.map((g) => g.head.id), ["c0-17", "c1-17", "c2-17"]);
+  assert.deepEqual(cores.map((g) => g.more.map((c) => c.id)), [["c0-18"], ["c1-18"], []]);
   assert.deepEqual(groups[2].more, []);
   assert.deepEqual(groups[3].more, []);
 });
