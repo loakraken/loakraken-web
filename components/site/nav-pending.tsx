@@ -4,9 +4,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import styles from "./nav-pending.module.css";
 
-// A character page has no route-level loading screen (it draws at once when its data is quick, and streams in behind
-// its loading screen otherwise), so an in-app move to one would show nothing until the answer starts. This bar is the
-// immediate answer to the click: fixed at the top (it moves nothing), from the click until the new page is in.
+// An in-app move to a character page answers the click at once: a bar fixed at the top (it moves nothing), from the
+// click until the new page or its loading screen is in. Before it, a click showed nothing for ~0.3-0.5 s at 360 / 4x
+// CPU (the router fetches the page before it draws its loading screen), and a search for a cached character showed
+// nothing at all until the page.
 
 let pending = false;
 const listeners = new Set<() => void>();
@@ -34,23 +35,33 @@ function movesToCharacter(event: MouseEvent) {
   return url.origin === window.location.origin && url.pathname.startsWith("/character/") && url.pathname !== window.location.pathname;
 }
 
+/** The longest the bar stays on its own: a move that never completes (offline, a failed fetch) never leaves it on. */
+const GIVE_UP_MS = 10_000;
+
 export function NavPending() {
   const pathname = usePathname();
   const on = useSyncExternalStore(subscribe, () => pending, () => false);
-  // The new page is in: the bar goes.
+  // The new page (or its loading screen) is in: the bar goes.
   useEffect(() => set(false), [pathname]);
   useEffect(() => {
     // Capturing, before the link's own handler (a Next link prevents the browser's move and makes its own).
     const onClick = (event: MouseEvent) => {
       if (movesToCharacter(event)) set(true);
     };
+    // Back / forward (it may land on the same page the move started from) and leaving the page end it too.
+    const off = () => set(false);
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    window.addEventListener("popstate", off);
+    window.addEventListener("pagehide", off);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", off);
+      window.removeEventListener("pagehide", off);
+    };
   }, []);
-  // A move that never completes (offline, cancelled) does not leave the bar on.
   useEffect(() => {
     if (!on) return;
-    const id = window.setTimeout(() => set(false), 15_000);
+    const id = window.setTimeout(() => set(false), GIVE_UP_MS);
     return () => window.clearTimeout(id);
   }, [on]);
   return <div className={styles.bar} data-pending={on || undefined} aria-hidden="true" />;

@@ -1,0 +1,75 @@
+// 사이트 안에서 캐릭터 화면으로 옮길 때(목록의 이름 링크, 검색) 누른 순간 위쪽에 가는 막대가 나온다: 위에 고정이라 아무것도 밀지
+// 않고(흔들림 0), 새 화면이나 그 불러오는 화면이 오면 사라진다. 뒤로 · 앞으로, 옮기기 실패, 화면 떠나기에서도 남지 않는다.
+// 새 탭(수정 키) · 같은 화면 안의 탭 링크는 옮기기가 아니라 막대가 없다.
+import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const bar = (page) => page.locator("[data-pending][aria-hidden='true']");
+const isMove = (url) => url.pathname.startsWith("/character/") && url.searchParams.has("_rsc");
+
+test("목록의 이름 링크: 누르면 바로 막대, 고정이라 흔들림 없음, 새 화면이 오면 사라짐 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await watchShifts(page);
+  await gotoReady(page, "/rankings");
+  const link = page.locator('main a[href^="/character/"]').first();
+  await link.waitFor();
+  // Held for a moment so the bar is seen on its own, before anything of the new page.
+  await page.route((url) => isMove(url), async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  const mark = await page.evaluate(() => performance.now());
+  await link.click();
+  await expect(bar(page)).toBeVisible();
+  await expect(bar(page)).toHaveCSS("position", "fixed");
+  await page.waitForURL(/\/character\//);
+  await expect(bar(page)).toHaveCount(0, { timeout: 10_000 });
+  await page.locator("dl time").first().waitFor();
+  const { all, moved } = await shiftsSince(page, mark);
+  expect(all, `흔들림 (${moved})`).toBe(0);
+});
+
+test("검색으로 옮길 때도 바로 막대, 새 화면이 오면 사라짐 @regression", async ({ page }) => {
+  await gotoReady(page, "/");
+  await page.route((url) => isMove(url), async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  const box = page.locator("main input").first();
+  await box.fill("상세");
+  await box.press("Enter");
+  await expect(bar(page)).toBeVisible();
+  await page.waitForURL(/\/character\//);
+  await expect(bar(page)).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("옮기는 중에 뒤로 가면 막대가 남지 않는다 @regression", async ({ page }) => {
+  await gotoReady(page, "/");
+  await gotoReady(page, "/rankings");
+  // The move never answers: it stays pending until the user goes back.
+  await page.route((url) => isMove(url), () => {});
+  await page.locator('main a[href^="/character/"]').first().click();
+  await expect(bar(page)).toBeVisible();
+  await page.goBack();
+  await expect(bar(page)).toHaveCount(0, { timeout: 5_000 });
+});
+
+test("옮기기가 실패해도 막대가 남지 않는다 @regression", async ({ page }) => {
+  await gotoReady(page, "/rankings");
+  await page.route((url) => isMove(url), (route) => route.abort("failed"));
+  await page.locator('main a[href^="/character/"]').first().click();
+  // A failed fetch: the router loads the page in full (the bar leaves with the page), or the bar gives up on its own.
+  await expect(bar(page)).toHaveCount(0, { timeout: 12_000 });
+});
+
+test("새 탭으로 여는 클릭(수정 키)과 같은 화면 안의 탭 링크는 막대가 없다 @regression", async ({ page, context }) => {
+  await gotoReady(page, "/rankings");
+  const opened = context.waitForEvent("page");
+  await page.locator('main a[href^="/character/"]').first().click({ modifiers: ["Control"] });
+  await (await opened).close();
+  await expect(bar(page)).toHaveCount(0);
+  await gotoReady(page, `/character/${encodeURIComponent("상세")}`);
+  await page.getByRole("navigation", { name: "캐릭터 정보 탭" }).getByRole("link", { name: "스킬", exact: true }).click();
+  await expect(page).toHaveURL(/tab=skills/);
+  await expect(bar(page)).toHaveCount(0);
+});
