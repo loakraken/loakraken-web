@@ -373,7 +373,10 @@ export default function SpecUpGuide({
   }
   // Known before the press: the efficiency list already says why (the reason
   // does not depend on the sort), so the bar changes in the same frame (the pressed chip's sort).
-  const chipSort: Sort = chip === "PATH" ? (supporter ? "KRAKEN" : DEFAULT_SORT) : chip;
+  // Under 추천 순서 the bar's slot is its 기준 group's: no list sort there, so no cooldown toggle and no
+  // why-off note (a supporter's path is scored too, and the toggle drew over its 점수 효율, W-SO walk 12-01;
+  // the path request does not carry the cooldown choice).
+  const chipSort: Sort | null = chip === "PATH" ? null : chip;
   const offReason =
     chipSort === "KRAKEN" ? (krakenKnown === false ? "DISABLED" : (guide?.krakenSortUnavailableReason ?? null)) : null;
   const notice = krakenUnavailableCopy(offReason);

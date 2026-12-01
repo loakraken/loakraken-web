@@ -69,11 +69,20 @@ for (const width of [320, 1280]) {
     await expect(page.getByRole("link", { name: "이 순서를 시뮬레이터에서 열기" })).toHaveCount(0);
     expect(sorts).toEqual(["KRAKEN"]);
     await expectNoHorizontalOverflow(page);
+    // The bar's slot is the 기준 group's alone: the list's cooldown toggle is not drawn over it, and the
+    // chip takes its own click (W-SO walk 12-01: the toggle covered it at 1280 and took the click at 320).
+    const cooldown = page.getByRole("button", { name: "작열 보석 포함" });
+    await expect(cooldown).toBeHidden();
+    await rule(page).getByRole("button", { name: "점수 효율" }).click({ timeout: 5_000 });
+    await expect(rule(page).getByRole("button", { name: "점수 효율" })).toHaveAttribute("aria-pressed", "true");
+    expect(sorts).toEqual(["KRAKEN"]);
 
-    // The list is still there, one chip away.
+    // The list is still there, one chip away, with its cooldown toggle back in the slot.
     await chips(page).getByRole("button", { name: "서포터 점수 기준" }).click();
     await expect(chips(page).getByRole("button", { name: "서포터 점수 기준" })).toHaveAttribute("aria-pressed", "true");
     await expect(pathTable(page)).toHaveCount(0);
+    await expect(cooldown).toBeVisible();
+    await expect(rule(page)).toBeHidden();
   });
 }
 
