@@ -1,0 +1,69 @@
+// 2부 날 캐릭터 화면(2부 대비 화면 목록 4): 공식 데이터에서 품질 · 연마 · 어빌리티 스톤 · 카르마 · 진화 · 도약이 빠져도
+// (api가 null · 빈 값으로 보내는 꼴과 0 · 빈 목록으로 보내는 꼴 둘 다) 모든 탭이 오류 없이 그려진다: 콘솔 오류 없음,
+// 'undefined' · 'NaN' 글자 없음, 내용 없이 테두리만 남은 상자 없음, 흔들림 없음(320 · 1280), 깨달음은 남는다.
+import { test, expect, characterPath, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+// tests/mock/gear.mjs TWO_PART_ABSENT / TWO_PART_EMPTY.
+const SHAPES = [
+  ["빠진 값(null)", "이부필드없음"],
+  ["빈 값(0 · 빈 목록)", "이부필드빈값"],
+];
+const TABS = [
+  ["combat", "전투"],
+  ["simulator", "시뮬레이터"],
+  ["specup", "스펙업"],
+  ["skills", "스킬"],
+  ["arkpassive", "아크 패시브"],
+  ["collectibles", "내실"],
+  ["avatars", "아바타"],
+  ["stats", "통계"],
+  ["siblings", "원정대"],
+  ["guild", "길드"],
+  ["evidence", "세팅 점검"],
+];
+
+/** Boxes drawn with a border on all four sides but nothing inside (no text, no image, no control), bigger than a dot. */
+const emptyBoxes = (page) =>
+  page.locator("main").evaluate((main) => {
+    const out = [];
+    for (const el of main.querySelectorAll("*")) {
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || style.display === "none") continue;
+      const sides = ["Top", "Right", "Bottom", "Left"].filter((side) => parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== "none");
+      if (sides.length < 4) continue;
+      const box = el.getBoundingClientRect();
+      if (box.width < 24 || box.height < 24) continue;
+      if (el.innerText.trim() || el.querySelector("img, svg, input, select, textarea, canvas, button, [role=img], [role=progressbar], [role=meter]"))
+        continue;
+      if (el.closest("[aria-hidden=true], [aria-busy=true]")) continue;
+      out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+    return out;
+  });
+
+for (const [shape, name] of SHAPES)
+  for (const width of [320, 1280])
+    test.describe(`${shape} ${width}`, () => {
+      for (const [tab, label] of TABS)
+        test(`${label} 탭: 오류 · undefined · NaN · 빈 상자 · 흔들림 없음 @regression`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 900 });
+          await watchShifts(page);
+          await gotoReady(page, characterPath(name, tab));
+          await expect(page.getByRole("heading", { name: `${label} 탭` })).toBeAttached();
+          // Lazy parts and late answers settle.
+          await page.waitForLoadState("networkidle");
+          await page.waitForTimeout(500);
+          const text = await page.locator("main").innerText();
+          expect(text, "undefined · NaN · null 글자").not.toMatch(/\bundefined\b|\bNaN\b|\bnull\b/);
+          expect(await emptyBoxes(page), "내용 없이 테두리만 남은 상자").toEqual([]);
+          await expectNoHorizontalOverflow(page);
+          if (tab === "arkpassive") {
+            // 깨달음 stays: its points and its node; 진화 / 도약 are not drawn as trees with points.
+            const panel = page.locator("main");
+            await expect(panel.getByText("깨달음", { exact: false }).first()).toBeVisible();
+          }
+          const { all, moved } = await shiftsSince(page, 0);
+          expect(all, `흔들림 (${moved})`).toBe(0);
+        });
+    });
