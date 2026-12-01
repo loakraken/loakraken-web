@@ -5,16 +5,16 @@ import { parseWebRemovedKinds, unknownWebRemovedKinds, WEB_REMOVABLE } from "../
 import { openNote } from "../lib/combat-power/open-note";
 import { simRemovedKinds, webRemovedKinds } from "../lib/tools/flags";
 
-const ALL = "EQUIPMENT_QUALITY POLISH ABILITY_STONE KARMA_LEVEL BRACELET_EFFECT EQUIPMENT_ADVANCED_REFINE";
+const ALL = "EQUIPMENT_QUALITY,POLISH,ABILITY_STONE,KARMA_LEVEL,BRACELET_EFFECT,EQUIPMENT_ADVANCED_REFINE";
 
 test("one web list: the api's names (#1252) and the web-only ones; the simulator takes its part only", () => {
   assert.deepEqual(
     [...WEB_REMOVABLE],
     ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "EQUIPMENT_ADVANCED_REFINE", "BRACELET_EFFECT", "EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"],
   );
-  assert.deepEqual(parseWebRemovedKinds("cube, evolution LEAP bloodstone_shop"), ["EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"]);
+  assert.deepEqual(parseWebRemovedKinds("CUBE, EVOLUTION ,LEAP,BLOODSTONE_SHOP"), ["EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"]);
   // Other pages' names are known (no warning) but not the simulator's.
-  assert.deepEqual(unknownWebRemovedKinds("EVOLUTION LEAP CUBE BLOODSTONE_SHOP"), []);
+  assert.deepEqual(unknownWebRemovedKinds("EVOLUTION,LEAP,CUBE,BLOODSTONE_SHOP"), []);
   assert.deepEqual(simRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, POLISH" }), ["POLISH"]);
   assert.deepEqual(webRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, POLISH" }), ["POLISH", "EVOLUTION"]);
 });
@@ -30,11 +30,15 @@ test("WEB_REMOVED_KINDS: empty or unset removes nothing; known names in a fixed 
   assert.deepEqual(simRemovedKinds({}), []);
   assert.deepEqual(simRemovedKinds({ WEB_REMOVED_KINDS: "" }), []);
   assert.deepEqual(simRemovedKinds({ WEB_REMOVED_KINDS: "  ,  " }), []);
-  assert.deepEqual(parseSimRemovedKinds("polish, equipment_quality POLISH"), ["EQUIPMENT_QUALITY", "POLISH"]);
-  assert.deepEqual(parseSimRemovedKinds(ALL.split(" ").reverse().join(",")), [...SIM_REMOVABLE]);
+  assert.deepEqual(parseSimRemovedKinds("POLISH , EQUIPMENT_QUALITY,POLISH"), ["EQUIPMENT_QUALITY", "POLISH"]);
+  // The api's form only (#1252): comma separated, exact upper case. A lower-case name or names split by spaces are unknown.
+  assert.deepEqual(parseSimRemovedKinds("polish, equipment_quality"), []);
+  assert.deepEqual(parseSimRemovedKinds("POLISH EQUIPMENT_QUALITY"), []);
+  assert.deepEqual(unknownWebRemovedKinds("polish, POLISH EQUIPMENT_QUALITY"), ["polish", "POLISH EQUIPMENT_QUALITY"]);
+  assert.deepEqual(parseSimRemovedKinds(ALL.split(",").reverse().join(", ")), [...SIM_REMOVABLE]);
   // The short names of an earlier draft, and the simulator's own kind names, are not accepted.
-  assert.deepEqual(parseSimRemovedKinds("QUALITY KARMA ADVANCED_REFINE STONE_ENGRAVING FOO"), []);
-  assert.deepEqual(unknownWebRemovedKinds("QUALITY, POLISH, karma"), ["QUALITY", "KARMA"]);
+  assert.deepEqual(parseSimRemovedKinds("QUALITY,KARMA,ADVANCED_REFINE,STONE_ENGRAVING,FOO"), []);
+  assert.deepEqual(unknownWebRemovedKinds("QUALITY, POLISH, karma"), ["QUALITY", "karma"]);
   assert.deepEqual(unknownWebRemovedKinds(ALL), []);
 });
 
@@ -53,7 +57,7 @@ test("unknown names are warned about once, with the accepted list", () => {
 });
 
 test("깨달음 can never be removed: no name reaches it, and KARMA_LEVEL takes the karma level only", () => {
-  assert.deepEqual(parseSimRemovedKinds("깨달음 ENLIGHTENMENT ARK_PASSIVE ARK_PASSIVE_POINT"), []);
+  assert.deepEqual(parseWebRemovedKinds("깨달음,ENLIGHTENMENT,ARK_PASSIVE,ARK_PASSIVE_POINT"), []);
   const all = parseSimRemovedKinds(ALL);
   assert.equal(isRemovedChange({ kind: "ARK_PASSIVE_POINT", tree: "깨달음", points: 40 } as never, all), false);
   assert.equal(isRemovedChange({ kind: "ARK_PASSIVE_POINT", tree: "깨달음", karmaLevel: 3 } as never, all), true);

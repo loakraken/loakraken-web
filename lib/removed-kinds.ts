@@ -20,13 +20,15 @@ export const WEB_REMOVABLE = [
 ] as const;
 export type WebRemovable = (typeof WEB_REMOVABLE)[number];
 
+// The api's form (#1252): comma separated, exact upper-case names, spaces around a comma allowed. Anything else (a
+// lower-case name, names split by spaces) is an unknown name, so one value behaves the same on both sides.
 const names = (raw: string | null | undefined) =>
   (raw ?? "")
-    .split(/[\s,]+/)
-    .map((name) => name.trim().toUpperCase())
+    .split(",")
+    .map((name) => name.trim())
     .filter(Boolean);
 
-/** The listed names the web knows, in its own order, once each (comma or space separated, any case). */
+/** The listed names the web knows, in its own order, once each. */
 export function parseWebRemovedKinds(raw: string | null | undefined): WebRemovable[] {
   const asked = new Set(names(raw));
   return WEB_REMOVABLE.filter((kind) => asked.has(kind));
