@@ -155,7 +155,7 @@ for (const width of [320, 1280])
     expect((await shiftsSince(page)).all, "첫 로드 흔들림").toBe(0);
     await box.getByRole("button", { name: "크라켄 점수 안내" }).click();
     const help = page.getByRole("dialog");
-    await expect(help).toContainText("게임 업데이트로 계산 방식이 바뀌어 지금은 계산하지 않아요. 새 방식이 확인되면 다시 보여 드려요.");
+    await expect(help).toContainText("게임 업데이트로 캐릭터 정보가 바뀌어 지금은 계산하지 않아요. 바뀐 정보를 확인하면 다시 보여 드려요.");
     await expect(help).not.toContainText("갱신");
     await page.keyboard.press("Escape");
   });

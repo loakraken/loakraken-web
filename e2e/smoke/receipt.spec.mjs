@@ -100,7 +100,7 @@ test.describe("원정대 영수증 합계 @smoke", () => {
     const held = page.locator("details").filter({ has: page.locator("summary", { hasText: "업데이트로 계산 안 함" }) });
     await expect(held).toHaveCount(1);
     await held.locator("summary").click();
-    await expect(held).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 이 캐릭터의 재련 비용을 계산하지 않아요.");
+    await expect(held).toContainText("게임 업데이트로 바뀐 캐릭터 정보라 아직 이 캐릭터의 재련 비용을 계산하지 않아요.");
     await expect(page.getByRole("status").filter({ hasText: "1명 업데이트로 계산 안 함" })).toBeVisible();
     await expect(page.getByText("확인 못 함")).toHaveCount(0);
     // The short word fits its amount cell on a phone (one line, nothing pushed sideways).
@@ -113,7 +113,7 @@ test.describe("원정대 영수증 합계 @smoke", () => {
     await page.goto(receiptPath("영수증업데이트전부"));
     await expect(total(page)).toHaveAttribute("data-status", "UNAVAILABLE");
     await expect(total(page).getByText("합계 없음")).toBeVisible();
-    await expect(total(page)).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 원정대 재련 비용을 계산하지 않아요.");
+    await expect(total(page)).toContainText("게임 업데이트로 바뀐 캐릭터 정보라 아직 원정대 재련 비용을 계산하지 않아요.");
     // Nowhere in the panel an amount: not the total, not the 장비 재련 · 보석 headings (PM-프론트 #1997 P2).
     const panel = page.getByRole("region", { name: "원정대 영수증" });
     await expect(panel.getByRole("heading", { name: /장비 재련/ })).toContainText("업데이트로 계산 안 함");

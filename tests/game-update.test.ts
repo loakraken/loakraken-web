@@ -30,5 +30,5 @@ test("game update: a guide is guarded when every candidate (or the sort reason) 
 });
 
 test("game update: the simulator line counts the changes", () => {
-  assert.equal(GAME_UPDATE_COPY.simulator(2), "바꾼 2개 항목은 게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요.");
+  assert.equal(GAME_UPDATE_COPY.simulator(2), "바꾼 2개 항목은 게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요.");
 });

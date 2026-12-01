@@ -150,7 +150,7 @@ export const ROLE_ROSTER = (who) => [
 // with the guard enforcing (GAME_UPDATE_UNSUPPORTED + its sentence). Gem-swap gear, so the gem cards show too.
 export const GUARDED = "업데이트가드";
 export const GUARD_CODE = "GAME_UPDATE_UNSUPPORTED";
-export const GUARD_TEXT = "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요";
+export const GUARD_TEXT = "게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요";
 // 아바타 등급 (api #1169, switch combat-power-sim.avatar-grade.enabled): the api answers avatarGrades for every character
 // once its switch is on; here only '아바타등급' has rows (everyone else: no field, as an api before #1169). The options'
 // avatarParts / avatarTargetGrades stay empty here (switch off): the switch-on specs add them on the options answer.

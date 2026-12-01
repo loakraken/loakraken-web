@@ -236,7 +236,7 @@ export async function combatPower({ req, url, send }) {
     if (request.characterName === "미존재") return send({ code: "CHARACTER_NOT_FOUND" }, 404);
     // 업데이트막힘 (2부 guard, api #1127): guarded or killed → 422 GAME_UPDATE_UNSUPPORTED, no numbers.
     if (request.characterName === "업데이트막힘")
-      return send({ code: "GAME_UPDATE_UNSUPPORTED", message: "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요" }, 422);
+      return send({ code: "GAME_UPDATE_UNSUPPORTED", message: "게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요" }, 422);
     // Synthetic numbers that move with the assumptions; not game formulas.
     const base = JSON.parse(readFileSync(new URL("../crit-speed-fixtures/crit-speed.json", import.meta.url), "utf8"));
     const a = request.assumptions ?? {};

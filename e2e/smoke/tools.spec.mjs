@@ -300,7 +300,7 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
     await page.getByRole("button", { name: "계산하기" }).click();
     const alert = page.getByRole("alert").filter({ hasText: "아직 계산하지 않아요" });
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 치명 · 신속을 계산하지 않아요.");
+    await expect(alert).toContainText("게임 업데이트로 바뀐 캐릭터 정보라 아직 치명 · 신속을 계산하지 않아요.");
     await expect(page.getByText("계산하지 못했어요")).toHaveCount(0);
   });
 });
