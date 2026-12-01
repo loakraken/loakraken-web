@@ -39,8 +39,10 @@ export const hasSkillDamage = (s: Skill) => Array.isArray((s as { damageTripods?
 /**
  * "기본 200% · 트라이포드 +30%(급소 공략) · 노드·코어 +12%(분노의 망치)": what the skill's crit damage adds, every part the
  * api's own (PM 총괄 · 계산 검증 12-01: the api owns the breakdown, the web computes nothing). '기본' is the skill's own
- * damageBase (200 + observed + class state), which leaves out the assumed crit-damage toggles the crit total holds, so
- * the parts sum to the skill's number; an api without it gets no '기본' part rather than the crit total.
+ * damageBase: 200 + observed + the user's own assumed states that are on (class state, class buffs, own-situation
+ * toggles such as 단련 or the bracelet's 8초). Category-limited toggles (해방 · 랜스 스킬) sit in the skill's node part, and
+ * outside assumptions are in none (crit.damage.skillExcludedNote says so), so the parts sum to the skill's number. An
+ * api without damageBase gets no '기본' part rather than the crit total.
  */
 function damagePartsOf(s: Skill): string {
   const parts: string[] = [];
