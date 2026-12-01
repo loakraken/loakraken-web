@@ -217,10 +217,10 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
             wait for an answer's words must not find them here). */}
         {[
           ["보석", "스킬 이름 · 0레벨 겁화", "0레벨 → 0레벨", "000만G"],
-          ["보석", "스킬 이름 · 0레벨 겁화 ", "0레벨 → 00레벨", "0,000만G"],
+          ["보석", "스킬 이름 · 0레벨 겁화", "0레벨 → 00레벨", "0,000만G"],
           ["장비", "+00 장비 이름", "품질 00 → 품질 000", "000만G"],
-        ].map(([kind, target, change, cost]) => (
-          <li key={target}>
+        ].map(([kind, target, change, cost], i) => (
+          <li key={i}>
             <span className={styles.kind}>{kind}</span>
             <span className={styles.target}>{target}</span>
             <span className={styles.change}>{change}</span>
