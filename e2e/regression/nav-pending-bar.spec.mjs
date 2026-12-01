@@ -45,7 +45,11 @@ for (const path of ["/rankings", "/no-such-page-for-footer"])
     const legal = page.getByRole("navigation", { name: "사이트 정책" });
     await legal.scrollIntoViewIfNeeded();
     await expect(legal).toBeVisible();
-    await expect(legal.getByRole("link", { name: "개인정보 처리방침" })).toBeVisible();
+    // Reachable by keyboard too (one scroll away on a short page).
+    const privacy = legal.getByRole("link", { name: "개인정보 처리방침" });
+    await expect(privacy).toBeVisible();
+    await privacy.focus();
+    await expect(privacy).toBeFocused();
   });
   });
 
