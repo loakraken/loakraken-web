@@ -12,6 +12,22 @@ const read = (name) =>
     readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"),
   );
 const counts = {};
+// 스킬 탭 요약 무력화 수 (#2111 P3): 12 active skills (level 10), for a two-digit count and an older tooltip cache.
+const STAGGER_MANY = "무력화많음";
+const STAGGER_OLD = "툴팁옛모양";
+const staggerSkills = () =>
+  Array.from({ length: 12 }, (_, i) => ({
+    name: `무력화 스킬 ${i + 1}`,
+    icon: "skill.png",
+    level: 10,
+    type: "일반",
+    partBreakLevel: null,
+    counter: null,
+    tripods: [],
+    rune: null,
+    gemEffects: [],
+    attackType: null,
+  }));
 // Client addresses that already had their one busy goal answer (api #922, spec-up-goal-retry spec).
 const goalBusyOnce = new Map();
 const rankAsks = new Map();
@@ -3574,10 +3590,21 @@ createServer(async (req, res) => {
       type: item.type,
       extraLines: ["분해불가", "[제작] 대도시", "내구도 61 / 66"],
     }));
+    // 무력화 count (#2111 P3): STAGGER_MANY's 12 skills, 11 with a '무력화' line (a two-digit count); STAGGER_OLD the same
+    // skills as an older cache sends them (info lines empty).
+    const skills = [STAGGER_MANY, STAGGER_OLD].includes(who)
+      ? staggerSkills().map((skill, i) => ({
+          name: skill.name,
+          titleLines: [],
+          runeExtraLines: [],
+          tripodOptions: [],
+          infoLines: who === STAGGER_OLD ? [] : ["PvE", "스킬 레벨 10", ...(i < 11 ? ["무력화 : 중"] : []), "공격 타입 : 백 어택"],
+        }))
+      : [];
     return send({
       code: "CHARACTER_ITEM_TOOLTIPS_SUCCESS",
       message: "성공",
-      data: { characterName: who, hidden: false, fetchedAt: new Date().toISOString(), equipment, gems: [], cards: [], skills: [] },
+      data: { characterName: who, hidden: false, fetchedAt: new Date().toISOString(), equipment, gems: [], cards: [], skills },
     });
   }
   if (url.pathname !== "/api/v1/characters/search") return send({}, 404);
@@ -3654,6 +3681,7 @@ createServer(async (req, res) => {
   // The guard holds the grid's real efficiency too (the simulator's '지금 아크 그리드 효율' line).
   if (name === GUARDED) envelope.data.arkGridEfficiency.real = guardedArkReal();
   if (name === MANY_GEMS) withManyGems(envelope.data);
+  if (name === STAGGER_MANY || name === STAGGER_OLD) envelope.data.loadout.skills = staggerSkills();
   if (name.startsWith("실표본")) withSampleGear(envelope.data, name.slice(3));
   if (name === "재련상급") withAdvancedGear(envelope.data);
   if (KARMA_NAMES.includes(name)) withKarma(envelope.data);
