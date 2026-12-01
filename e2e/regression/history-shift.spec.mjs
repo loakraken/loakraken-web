@@ -50,7 +50,8 @@ for (const width of [320, 1280])
       const asked = page.waitForRequest((r) => r.url().includes("/api/characters/history"));
       // Not gotoReady: the held request keeps the network busy.
       await page.goto(characterPath(name, "stats"), { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("기록을 불러오고 있어요.")).toBeVisible();
+      // The charts' own loading line (the title-record panel below says the same words).
+      await expect(page.getByRole("region", { name: "아이템 레벨", exact: true }).getByText("기록을 불러오고 있어요.")).toBeVisible();
       await asked;
       const mark = await shiftMark(page);
       release();
