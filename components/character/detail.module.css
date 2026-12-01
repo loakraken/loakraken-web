@@ -3533,6 +3533,12 @@
    middle. A group head's '자세히 · 다른 단계 N개' under it gets its own 44px box right below (no shared margin), so
    its centred 44px area no longer reaches up over the target's lower part (it covered about 13px, PM-프론트 11-29). */
 @media (max-width: 699px), (pointer: coarse) {
+  /* A row's text target (the goal steps): its own 44px box, filling the row's 44px first line. */
+  .specUpTargetInline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .specUpTargetButton {
     display: flex;
     align-items: center;

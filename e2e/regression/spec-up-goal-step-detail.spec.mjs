@@ -56,8 +56,26 @@ for (const width of [320, 1280])
     // The row's own text as the button: no picture, inline (the table's 28px picture button would make the row taller
     // than the room its skeleton held).
     await expect(target.locator("img, [data-grade]")).toHaveCount(0);
-    // A button set to inline computes as inline-block (it is its own box); either way it flows with the row's text.
-    expect(["inline", "inline-block"]).toContain(await target.evaluate((el) => getComputedStyle(el).display));
+    if (width === 1280) {
+      // A button set to inline computes as inline-block (it is its own box); either way it flows with the row's text.
+      expect(["inline", "inline-block"]).toContain(await target.evaluate((el) => getComputedStyle(el).display));
+    } else {
+      // Phones: every step's target is its own 44px-high box inside its own row, so no tap area reaches over the next
+      // step's (rows are 6px apart; a centred 44px area on a 20px line would).
+      const boxes = await steps(page).evaluateAll((items) =>
+        items.map((li) => {
+          const row = li.getBoundingClientRect();
+          const button = li.querySelector("button").getBoundingClientRect();
+          return { top: row.top, bottom: row.bottom, buttonTop: button.top, buttonBottom: button.bottom, height: button.height };
+        }),
+      );
+      for (const [i, box] of boxes.entries()) {
+        expect(box.height, `${i + 1}단계 대상 높이`).toBeGreaterThanOrEqual(44);
+        expect(box.buttonTop).toBeGreaterThanOrEqual(box.top - 0.5);
+        expect(box.buttonBottom).toBeLessThanOrEqual(box.bottom + 0.5);
+        if (i > 0) expect(box.top).toBeGreaterThanOrEqual(boxes[i - 1].bottom);
+      }
+    }
     await target.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
