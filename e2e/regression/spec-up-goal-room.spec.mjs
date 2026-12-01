@@ -86,9 +86,18 @@ test(`${width} 펼친 긴 답에서 재화 가치 칩을 누르면 그 자리에
     },
   );
   const answered = page.waitForResponse((r) => chipGoal(new URL(r.url())));
+  // The list's own line below the goal, on the page (not the viewport): it may be out of view, where no shift is counted.
+  const below = page.locator("p[role=status][tabindex='-1']").first();
+  const pageTop = () => below.evaluate((el) => el.getBoundingClientRect().top + scrollY);
   const tapped = await shiftMark(page);
   await page.getByRole("group", { name: "0골드로 셀 재료" }).getByRole("button", { name: "재련 책", exact: true }).click();
+  // Right after the tap (in its input window), before the late answer.
+  await page.waitForTimeout(200);
+  const atTap = await pageTop();
   await answered;
+  await page.waitForTimeout(300);
+  // The late answer moves nothing below, in view or not.
+  expect.soft(await pageTop(), "늦은 답에 아래 줄이 움직임").toBe(atTap);
   // Folded back into the held room, '단계 모두 보기' again (soft: a red run goes on to the shift it is for).
   await expect.soft(more).toBeVisible();
   expect.soft(await steps.count()).toBeLessThan(12);
