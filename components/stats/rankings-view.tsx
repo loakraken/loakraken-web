@@ -111,11 +111,7 @@ export function RankingsView({
   }
   // Text that cannot be a guild name filters nothing, so the line says what a name is (never silently ignored).
   const guildInvalid = !!query.server && guildText.trim() !== "" && !GUILD_NAME.test(guildText.trim());
-  const guildNote = !query.server
-    ? "길드로 거르려면 서버를 먼저 골라 주세요."
-    : guildInvalid
-      ? "길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요."
-      : "";
+  const guildNote = guildInvalid ? "길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요." : "";
   useEffect(() => () => clearTimeout(guildTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
@@ -178,7 +174,7 @@ export function RankingsView({
               autoComplete="off"
               spellCheck={false}
               aria-invalid={guildInvalid || undefined}
-              aria-describedby={guildNote ? ids.guildNote : undefined}
+              aria-describedby={guildInvalid ? ids.guildNote : undefined}
               onChange={(e) => typeGuild(e.target.value)}
             />
           </label>
@@ -238,12 +234,15 @@ export function RankingsView({
             />
           </label>
           <LevelPresets level={query.itemLevelMin} onPick={pickLevel} />
-          {/* The guild field's line (#2203 review P3s, PM 총괄 copy): why it is off, or why the typed text filters
-              nothing. A whole row at the bar's foot, its height held whether it says anything or not (0 shift); a line
-              under the field itself would lift that field above the others, which sit on the bar's bottom line. */}
-          <p id={ids.guildNote} className={styles.filtersNote} aria-live="polite">
-            {guildNote}
-          </p>
+          {/* The guild field's line (#2203 review P3, PM 총괄 copy and (c)): why the typed text filters nothing. Only
+              while a server is picked (the placeholder says to pick one first), so the bar is as before until the user's
+              own pick; then a whole row at the bar's foot, its height held whether it says anything or not, so typing
+              moves nothing. A line under the field itself would lift that field above the others (bottom-aligned). */}
+          {query.server && (
+            <p id={ids.guildNote} className={styles.filtersNote} aria-live="polite">
+              {guildNote}
+            </p>
+          )}
           {/* Last: the bar is drawn once all of it is here (data-fp-whole). */}
           <FpEnd />
         </form>

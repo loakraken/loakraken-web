@@ -1,7 +1,8 @@
 // 랭킹 길드(M19, api #1271): 길드 이름은 서버를 고른 뒤에만 쓸 수 있고(api가 서버 없이는 거절), 이름을 다 쓰면 그 길드 캐릭터만,
 // 주소에 남아 새로 열어도 그대로다. 그때 표의 서버 칸은 길드 칸이 되고(모든 줄이 그 서버라, 칸 폭은 그대로) 서버를 바꾸면
-// 길드가 풀린다. 서버가 없을 때와 길드 이름이 될 수 없는 글일 때는 칸에 묶인 안내 줄이 말하고(그 줄의 자리는 늘 잡혀 있음),
-// 32자를 넘게는 들어가지 않는다. 320 · 1280, 흔들림 · 가로 넘침 없음.
+// 길드가 풀린다. 서버가 없을 때는 보기 글이 말하고(막대 높이는 그대로), 서버를 고르면 안내 줄 자리가 생겨 길드 이름이 될 수 없는
+// 글일 때 칸에 묶인 줄이 말한다(그 뒤 입력으로는 아무것도 움직이지 않음). 32자를 넘게는 들어가지 않는다. 320 · 1280, 흔들림 ·
+// 가로 넘침 없음.
 import { test, expect, chooseOption, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
@@ -14,12 +15,12 @@ for (const width of [320, 1280])
     await watchShifts(page);
     await gotoReady(page, "/rankings");
     const guild = page.getByRole("textbox", { name: "길드" });
-    // No server: the field cannot be used (the api asks for one), and a visible line tied to it says why.
+    // No server: the field cannot be used (the api asks for one); its placeholder says so, and the bar has no extra line
+    // (its height as before the guild field came).
     await expect(guild).toBeDisabled();
-    await expect(guild).toHaveAccessibleDescription("길드로 거르려면 서버를 먼저 골라 주세요.");
-    const note = page.getByText("길드로 거르려면 서버를 먼저 골라 주세요.", { exact: true });
-    await expect(note).toBeVisible();
-    const noteHeight = await note.evaluate((el) => el.getBoundingClientRect().height);
+    await expect(guild).toHaveAttribute("placeholder", "서버를 먼저 골라 주세요");
+    const line = page.getByRole("form", { name: "랭킹 조건" }).locator("p[aria-live]");
+    await expect(line).toHaveCount(0);
     await expect(heads(page).nth(2)).toHaveText("서버");
     await expectNoHorizontalOverflow(page);
     await page.waitForTimeout(400);
@@ -28,10 +29,12 @@ for (const width of [320, 1280])
 
     await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
     await expect(guild).toBeEnabled();
-    // The line empties but keeps its room.
-    const line = page.getByRole("form", { name: "랭킹 조건" }).locator("p[aria-live]");
+    // With a server (the user's own pick) the line's room comes, empty; from here typing moves nothing.
+    await expect(guild).toHaveAttribute("placeholder", "길드 이름");
+    await expect(line).toHaveCount(1);
     await expect(line).toHaveText("");
-    expect(await line.evaluate((el) => el.getBoundingClientRect().height)).toBe(noteHeight);
+    const noteHeight = await line.evaluate((el) => el.getBoundingClientRect().height);
+    expect(noteHeight).toBeGreaterThan(0);
 
     // Text that cannot be a guild name: said, not silently ignored; nothing filtered; the line's room unchanged.
     const before = await shiftMark(page);

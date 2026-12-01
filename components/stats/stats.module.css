@@ -29,8 +29,8 @@
   font-size: 12px;
   font-weight: 600;
 }
-/* A bar's own line at its foot (the ranking guild field's hint, #2203): a whole row, one line high whether it says
-   anything or not, so a hint coming or going moves nothing. */
+/* A bar's own line at its foot (the ranking guild field's invalid-name line, #2203; drawn once a server is picked):
+   a whole row, one line high whether it says anything or not, so the message coming or going moves nothing. */
 .filtersNote {
   flex-basis: 100%;
   min-height: 18px;
