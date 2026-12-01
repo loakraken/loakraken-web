@@ -213,10 +213,12 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
         <span>더 올릴 수 있는 후보가 없어요</span>
       </p>
       <ol className={styles.steps}>
+        {/* Zero-digit stand-ins as long as real rows, never a real answer's text (the room is always in the page, and a
+            wait for an answer's words must not find them here). */}
         {[
-          ["보석", "스킬 이름 · 8레벨 겁화", "8레벨 → 9레벨", "000만G"],
-          ["보석", "스킬 이름 · 9레벨 겁화", "9레벨 → 10레벨", "0,000만G"],
-          ["장비", "+20 장비 이름", "품질 00 → 품질 000", "000만G"],
+          ["보석", "스킬 이름 · 0레벨 겁화", "0레벨 → 0레벨", "000만G"],
+          ["보석", "스킬 이름 · 0레벨 겁화 ", "0레벨 → 00레벨", "0,000만G"],
+          ["장비", "+00 장비 이름", "품질 00 → 품질 000", "000만G"],
         ].map(([kind, target, change, cost]) => (
           <li key={target}>
             <span className={styles.kind}>{kind}</span>
