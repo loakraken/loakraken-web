@@ -23,7 +23,7 @@ import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
-import { NO_EDITS } from "@/lib/combat-power/model";
+import { NO_EDITS, isCoreOpen } from "@/lib/combat-power/model";
 import { LIST_BUSY, SpecUpQueryError, fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   SORTS,
@@ -455,6 +455,8 @@ export default function SpecUpGuide({
           simulator &&
           !supporter &&
           c.kind !== "POLISH" &&
+          // A core the simulator keeps locked (the weapon core) opens nothing there: no button for its row.
+          (c.kind !== "ARK_GRID_CORE" || isCoreOpen(c.target)) &&
           editsFor(c.change, NO_EDITS, gearType, armor) != null &&
           c.change;
         return (

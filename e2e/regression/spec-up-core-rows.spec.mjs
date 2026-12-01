@@ -1,0 +1,62 @@
+// 스펙업 목록의 아크 그리드 코어 줄(api #1259, PM 총괄 12-01):
+// - '적용해 보기'는 그 코어를 줄의 목표 포인트로 바꿔 시뮬레이터를 연다(change.slotIndex · grade · point, 시뮬레이터의
+//   Edits.core와 같은 모양). 열린 뒤 흔들림 0.
+// - 크라켄 점수가 낮아지는 줄(Δk < 0)은 대상 아래에 한 줄 설명이 있고, 점수 칸은 빼기표 하나('−449.83',
+//   '+-449.83'이 아님). 오르는 줄에는 설명이 없다.
+// 목 '스펙업코어': 테스트 코어(0번, 유물 14P) 줄 둘 — 15P(+4.74, Δk +120.50), 16P(+9.21, Δk −449.83), 비용 모름.
+import { test, expect, characterPath, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const NAME = "스펙업코어";
+const DROP = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
+const listTable = (page) => page.getByRole("table", { name: /스펙업 후보/ });
+const simulateRequest = (page) =>
+  page.waitForRequest((r) => r.url().includes("/api/combat-power/simulate") && r.method() === "POST");
+
+for (const width of [320, 1280]) {
+  test(`${width}: 코어 줄 '적용해 보기'는 그 코어를 목표 포인트로 바꿔 시뮬레이터를 연다 · 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.goto(characterPath(NAME, "specup"));
+    const table = listTable(page);
+    await table.locator("tbody tr").first().waitFor();
+    const link = table.getByRole("link", { name: "테스트 코어 유물 15P 시뮬레이터에서 적용해 보기" });
+    await expect(link).toHaveCount(1);
+    await expect(table.getByRole("link", { name: "테스트 코어 유물 16P 시뮬레이터에서 적용해 보기" })).toHaveCount(1);
+    const asked = simulateRequest(page);
+    await link.click();
+    const body = (await asked).postDataJSON();
+    const mark = await shiftMark(page);
+    expect(body).toEqual({ characterName: NAME, changes: [{ kind: "ARK_GRID_CORE", slotIndex: 0, grade: "유물", point: 15 }] });
+    const tabs = page.getByRole("navigation", { name: "캐릭터 정보 탭" });
+    await expect(tabs.getByRole("link", { name: "시뮬레이터", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("combobox", { name: "테스트 코어 포인트" })).toHaveText("15");
+    await page.waitForTimeout(500);
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `흔들림 (${moved})`).toBe(0);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test(`${width}: 크라켄 점수가 낮아지는 코어 줄은 '−449.83'과 한 줄 설명, 오르는 줄은 설명 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${characterPath(NAME, "specup")}&sort=KRAKEN`);
+    const table = page.getByRole("table", { name: /스펙업 후보/ });
+    const drop = table.locator("tbody tr").filter({ hasText: "유물 16P" });
+    const rise = table.locator("tbody tr").filter({ hasText: "유물 15P" });
+    await expect(drop).toHaveCount(1);
+    await expect(drop.locator('[data-cell="gain"]')).toHaveText("−449.83");
+    await expect(drop.getByText(DROP, { exact: true })).toBeVisible();
+    await expect(rise.locator('[data-cell="gain"]')).toHaveText("+120.50");
+    await expect(rise.getByText(DROP, { exact: true })).toHaveCount(0);
+    // One minus sign on every negative score, never '+-' or '+−'.
+    await expect(table).not.toContainText("+-");
+    await expect(table).not.toContainText("+−");
+    // Wrapped inside the row, never cut (320 card too).
+    const fit = await drop.getByText(DROP, { exact: true }).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return el.scrollWidth <= el.clientWidth + 1 && style.textOverflow !== "ellipsis" && style.whiteSpace !== "nowrap";
+    });
+    expect(fit, "설명은 줄바꿈, 말줄임 없음").toBe(true);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+}
