@@ -25,6 +25,11 @@ export type RankingQuery = StatsQuery & {
   page: number;
   className?: string;
   classGroup?: (typeof CLASS_GROUPS)[number];
+  /**
+   * 길드 (M19, api #1271): its exact name, never without a server (a guild name is unique per server; the api answers
+   * 400 without one). The rows then carry guildName.
+   */
+  guild?: string;
 };
 
 const NAME = /^[\p{L}\p{N}]{1,32}$/u;
@@ -32,7 +37,7 @@ const NAME = /^[\p{L}\p{N}]{1,32}$/u;
 /** Filters plus metric (default combat power), page and class; null when invalid. */
 export function parseRankingQuery(input: URLSearchParams): RankingQuery | null {
   const filters = new URLSearchParams(input);
-  for (const key of ["metric", "page", "className", "classGroup", "width", "percentileOf"]) filters.delete(key);
+  for (const key of ["metric", "page", "className", "classGroup", "guild", "width", "percentileOf"]) filters.delete(key);
   const base = parseStatsQuery(filters);
   if (!base) return null;
   const metric = input.get("metric") ?? "COMBAT_POWER";
@@ -46,7 +51,11 @@ export function parseRankingQuery(input: URLSearchParams): RankingQuery | null {
   const group = input.get("classGroup") || undefined;
   if (group && !isClassGroup(group)) return null;
   const classGroup = className ? undefined : (group as RankingQuery["classGroup"]);
-  return { ...base, metric, page, ...(className && { className }), ...(classGroup && { classGroup }) };
+  // A guild only with a server (a link without one drops it rather than asking the api for a 400).
+  const guildText = input.get("guild")?.trim() || undefined;
+  if (guildText && !NAME.test(guildText)) return null;
+  const guild = base.server ? guildText : undefined;
+  return { ...base, metric, page, ...(className && { className }), ...(classGroup && { classGroup }), ...(guild && { guild }) };
 }
 
 /** The api's parameters for a query: the page's own, with a 직업군 sent as its classes (className repeated). */
@@ -60,11 +69,12 @@ export function rankingApiSearch(query: RankingQuery) {
 }
 
 export function rankingSearch(query: RankingQuery) {
-  const { page, metric, className, classGroup, ...filters } = query;
+  const { page, metric, className, classGroup, guild, ...filters } = query;
   const out = statsSearch(filters);
   if (metric !== "COMBAT_POWER") out.set("metric", metric);
   if (className) out.set("className", className);
   if (classGroup) out.set("classGroup", classGroup);
+  if (guild) out.set("guild", guild);
   if (page > 1) out.set("page", String(page));
   return out;
 }
@@ -105,6 +115,7 @@ export function parseEfficiencyQuery(input: URLSearchParams): EfficiencyQuery {
   params.delete("metric");
   // 직업군 is the character board's (its api takes className repeated); the efficiency boards keep one class.
   params.delete("classGroup");
+  params.delete("guild");
   const parsed = parseRankingQuery(params);
   if (!parsed) return { page: 1 };
   const { metric: _metric, ...rest } = parsed;

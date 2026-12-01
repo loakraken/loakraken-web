@@ -64,7 +64,10 @@ export async function rankingsStats({ url, send }) {
     // 직업군 (M19, api #1269): the api takes className repeated; the rows spread over the classes picked, and meta.conditions says
     // className null + classNames (sorted) for 2 or more.
     const picked = q.getAll("className");
-    const population = q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
+    // 길드 (M19, api #1271): only with a server (else 400); a guild's members, each row with guildName; '없는길드' has none.
+    const guild = q.get("guild");
+    if (guild && !q.get("server")) return send({ code: "INVALID_REQUEST", message: "guild needs server" }, 400);
+    const population = guild ? (guild === "없는길드" ? 0 : 24) : q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
     const servers = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
     const classes = ["바드", "블래스터", "소울이터", "홀리나이트", "슬레이어", "기상술사", "도화가", "버서커"];
     const rows = [];
@@ -86,6 +89,7 @@ export async function rankingsStats({ url, send }) {
         arkPassivePoints: real ? { evolution: 140, enlightenment: 101, leap: 70 } : rank % 3 === 0 ? null : { evolution: 140, enlightenment: 101 - (rank % 4), leap: 70 },
         classEngraving: real ? "분노의 망치" : rank % 3 === 0 ? null : ["광기", "버스트", "절정", "잔재된 기운"][rank % 4],
         estherWeapon: real ? { refineLevel: 10, ellaStage: 3 } : rank % 5 === 0 ? { refineLevel: 25, ellaStage: 2 } : rank % 5 === 1 ? { refineLevel: 8, ellaStage: null } : null,
+        ...(guild && { guildName: "테스트길드" }),
       });
     }
     return send({
@@ -93,7 +97,7 @@ export async function rankingsStats({ url, send }) {
       message: "성공",
       data: {
         meta: {
-          population, conditions: { server: q.get("server"), role: q.get("role"), className: picked.length > 1 ? null : q.get("className"), ...(picked.length > 1 && { classNames: [...picked].sort() }), activeDays: Number(q.get("activeDays") || 30), itemLevelMin: Number(q.get("itemLevelMin") || 1640), itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+          population, conditions: { server: q.get("server"), role: q.get("role"), className: picked.length > 1 ? null : q.get("className"), ...(picked.length > 1 && { classNames: [...picked].sort() }), ...(guild && { guild }), activeDays: Number(q.get("activeDays") || 30), itemLevelMin: Number(q.get("itemLevelMin") || 1640), itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
           aggregatedAt: new Date(Date.now() - 600_000).toISOString(), snapshot: "latest", ruleVersion: "stats-v1", minSample: 30,
           sampleStatus: population >= 30 ? "READY" : "COLLECTING", coverage: { observedCharacters: population, knownCharacters: population * 3, discoveredAccounts: 100 },
         },

@@ -64,7 +64,7 @@ export function RankingsView({
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
   const latest = useRef(initial);
   const levelTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const ids = { server: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
+  const ids = { server: useId(), guild: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
   const list = useQuery({
     queryKey: ["rankings", conditionsKey(rankingSearch(query))],
     queryFn: ({ signal }) => fetchRankings(query, signal),
@@ -93,6 +93,19 @@ export function RankingsView({
     }, 300);
   }
   useEffect(() => () => clearTimeout(levelTimer.current), []);
+  // The guild name, applied once typing stops (as the level), whole names only (letters and digits, as the address).
+  const [guildText, setGuildText] = useState(initial.guild ?? "");
+  const guildTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function typeGuild(text: string) {
+    setGuildText(text);
+    clearTimeout(guildTimer.current);
+    guildTimer.current = setTimeout(() => {
+      const name = text.trim() || undefined;
+      if (name !== undefined && !/^[\p{L}\p{N}]{1,32}$/u.test(name)) return;
+      if (name !== latest.current.guild) filter({ guild: name });
+    }, 300);
+  }
+  useEffect(() => () => clearTimeout(guildTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
     clearTimeout(levelTimer.current);
@@ -133,8 +146,26 @@ export function RankingsView({
             <Select
               id={ids.server}
               value={query.server ?? ""}
-              onValueChange={(v) => filter({ server: v || undefined })}
+              // A guild name is unique per server only: another server (or none) clears it.
+              onValueChange={(v) => {
+                clearTimeout(guildTimer.current);
+                setGuildText("");
+                filter({ server: v || undefined, guild: undefined });
+              }}
               items={[{ value: "", label: "전체" }, ...SERVERS.map((s) => ({ value: s, label: s }))]}
+            />
+          </label>
+          {/* 길드 (M19, api #1271): its exact name, only with a server (the api asks for one). */}
+          <label htmlFor={ids.guild}>
+            길드
+            <input
+              id={ids.guild}
+              value={guildText}
+              placeholder={query.server ? "길드 이름" : "서버를 고르면 입력"}
+              disabled={!query.server}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => typeGuild(e.target.value)}
             />
           </label>
           {/* 직업군 (M19, PM 총괄 12-01): one or the other with 직업; picking one clears the other. */}
@@ -249,7 +280,8 @@ export function RankingsView({
                 <tr>
                   <th scope="col">순위</th>
                   <th scope="col">캐릭터</th>
-                  <th scope="col" className={styles.left}>서버</th>
+                  {/* With a guild filter every row is that server's: the slot names the guild instead (widths unchanged). */}
+                  <th scope="col" className={styles.left}>{query.guild ? "길드" : "서버"}</th>
                   <th scope="col" className={styles.left}>직업</th>
                   <th scope="col">아이템 레벨</th>
                   <th scope="col">전투력</th>
@@ -269,7 +301,11 @@ export function RankingsView({
                         {row.characterName}
                       </Link>
                     </th>
-                    <td className={styles.left} title={row.serverName}>{row.serverName}</td>
+                    {query.guild ? (
+                      <td className={styles.left} title={row.guildName ?? undefined}>{row.guildName ?? "-"}</td>
+                    ) : (
+                      <td className={styles.left} title={row.serverName}>{row.serverName}</td>
+                    )}
                     <td className={styles.left} title={`${row.className}${row.position === "SUPPORT" ? " · 서포터" : ""}`}>
                       {row.className}
                       {row.position === "SUPPORT" && <span className={styles.role}> · 서포터</span>}

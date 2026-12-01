@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * 랭킹
-         * @description 전투력 또는 아이템 레벨 순위. 서버·직업·역할 등 필터로 범위를 정합니다. 동률은 같은 순위입니다. 50개 단위 페이지, 최대 10,000위까지. classEngraving(직업 각인)을 주면 마지막으로 관측한 장비의 직업 각인이 그 값인 캐릭터만 순위·모집단(meta.population)에 넣습니다. className과 함께만 받고, 그 직업의 직업 각인(GET /api/v1/rankings/class-engravings)이 아니면 400 INVALID_REQUEST입니다. className을 여러 번 주면(className=A&className=B) 그 직업들 안에서 순위를 매깁니다(직업군). 이때 모두 알려진 직업이어야 하고(아니면 400 INVALID_REQUEST) classEngraving은 받지 않습니다(400). meta.conditions.classNames에 정렬한 목록이 있고 className은 null입니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
+         * @description 전투력 또는 아이템 레벨 순위. 서버·직업·역할 등 필터로 범위를 정합니다. 동률은 같은 순위입니다. 50개 단위 페이지, 최대 10,000위까지. classEngraving(직업 각인)을 주면 마지막으로 관측한 장비의 직업 각인이 그 값인 캐릭터만 순위·모집단(meta.population)에 넣습니다. className과 함께만 받고, 그 직업의 직업 각인(GET /api/v1/rankings/class-engravings)이 아니면 400 INVALID_REQUEST입니다. className을 여러 번 주면(className=A&className=B) 그 직업들 안에서 순위를 매깁니다(직업군). 이때 모두 알려진 직업이어야 하고(아니면 400 INVALID_REQUEST) classEngraving은 받지 않습니다(400). meta.conditions.classNames에 정렬한 목록이 있고 className은 null입니다. guild(길드 이름, 대소문자 구분 없음)는 server와 함께만 받고(아니면 400 INVALID_REQUEST) 그 길드 캐릭터만 순위에 넣으며, 이때 행마다 guildName이 붙습니다. 캐릭터의 길드는 마지막으로 조회·수집한 때의 공식 프로필 값입니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
          */
         get: operations["rankings"];
         put?: never;
@@ -147,6 +147,7 @@ export interface components {
             /** @description 원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만 */
             representativeOnly: boolean;
             classNames?: string[] | null;
+            guild?: string | null;
         };
         /** @description 수집 범위. 표본이 어디까지 모였는지 보여 줍니다. */
         StatsCoverageResponse: {
@@ -185,6 +186,7 @@ export interface components {
             classEngraving: string | null;
             estherWeapon: components["schemas"]["StatsEstherWeaponResponse"] | null;
             imageUrl?: string | null;
+            guildName?: string | null;
         };
         StatsArkPassivePointsResponse: {
             evolution: number | null;
@@ -289,6 +291,8 @@ export interface operations {
                 combatPowerMax?: number;
                 /** @description 원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만 */
                 representativeOnly?: boolean;
+                /** @description 길드 이름(대소문자 구분 없음). 길드 이름은 서버마다 하나라 server와 함께만 받는다(아니면 400 INVALID_REQUEST). 캐릭터의 길드는 그 캐릭터를 마지막으로 조회·수집한 때의 공식 프로필 값이다. 주면 행에 guildName이 붙는다 */
+                guild?: string;
                 /** @description COMBAT_POWER(기본) 또는 ITEM_LEVEL */
                 metric?: "COMBAT_POWER" | "ITEM_LEVEL";
                 /** @description 1부터 */
