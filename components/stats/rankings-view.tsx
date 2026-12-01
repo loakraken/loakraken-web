@@ -161,7 +161,7 @@ export function RankingsView({
             <input
               id={ids.guild}
               value={guildText}
-              placeholder={query.server ? "길드 이름" : "서버를 고르면 입력"}
+              placeholder={query.server ? "길드 이름" : "서버를 먼저 골라 주세요"}
               disabled={!query.server}
               autoComplete="off"
               spellCheck={false}
