@@ -3,7 +3,10 @@
 //   Edits.core와 같은 모양). 열린 뒤 흔들림 0.
 // - 크라켄 점수가 낮아지는 줄(Δk < 0)은 대상 아래에 한 줄 설명이 있고, 점수 칸은 빼기표 하나('−449.83',
 //   '+-449.83'이 아님). 오르는 줄에는 설명이 없다.
-// 목 '스펙업코어': 테스트 코어(0번, 유물 14P) 줄 둘 — 15P(+4.74, Δk +120.50), 16P(+9.21, Δk −449.83), 비용 모름.
+// - 젬 교체로 값을 매긴 줄(CORE_GEM_SWAP_EXPECTED, api #1267): 대상 아래 api의 문장(coreGemSwap.label), '적용해 보기' 없음
+//   (여러 젬 결과의 기대값), 크라켄 점수가 낮아져도 빌드 설명 없음(바뀌는 젬 옵션 때문일 수 있음, PM 총괄 12-02).
+// 목 '스펙업코어': 테스트 코어(0번, 유물 14P) — 15P · 16P는 비용 모름(적용해 보기 있음, Δk +120.50 · −449.83),
+// 17P · 18P는 젬 교체(골드 · 페온 · 시세 시각, 17P Δk −30.25, 18P Δk 없음).
 import { test, expect, characterPath, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
@@ -85,14 +88,14 @@ for (const width of [320, 1280]) {
     const table = listTable(page);
     await expandAll(page);
     const mark = await shiftMark(page);
-    const at15 = table.locator("tbody tr").filter({ hasText: "유물 15P" });
-    const at16 = table.locator("tbody tr").filter({ hasText: "유물 16P" });
-    await expect(at15.locator('[data-cell="cost"]')).toContainText("123만 4,567G");
-    await expect(at15.locator('[data-cell="cost"]').getByText("페온 약 24.5개 별도", { exact: true })).toBeVisible();
-    await expect(at16.locator('[data-cell="cost"]').getByText("페온 약 24개 별도", { exact: true })).toBeVisible();
+    const at17 = table.locator("tbody tr").filter({ hasText: "유물 17P" });
+    const at18 = table.locator("tbody tr").filter({ hasText: "유물 18P" });
+    await expect(at17.locator('[data-cell="cost"]')).toContainText("123만 4,567G");
+    await expect(at17.locator('[data-cell="cost"]').getByText("페온 약 24.5개 별도", { exact: true })).toBeVisible();
+    await expect(at18.locator('[data-cell="cost"]').getByText("페온 약 24개 별도", { exact: true })).toBeVisible();
     // The real cell is three lines (PM-프론트 #2190 review): gold, the 페온 line, then the gem price time (the api always
     // sends it on these costs). All inside the cell, each line whole, at 320 too.
-    const cost = at15.locator('[data-cell="cost"]');
+    const cost = at17.locator('[data-cell="cost"]');
     await expect(cost.locator("small")).toHaveCount(2);
     await expect(cost.locator("small").nth(0)).toHaveText("페온 약 24.5개 별도");
     await expect(cost.locator("small").nth(1)).toHaveText(/시세$/);
@@ -106,16 +109,58 @@ for (const width of [320, 1280]) {
       };
     });
     expect(fit, "비용 칸 세 줄이 칸 안에, 잘리지 않고, 차례대로").toEqual({ inside: true, uncut: true, ordered: true });
-    // Unranked: no per-gold figure on these rows.
-    await expect(at15.locator('[data-cell="eff"]')).not.toContainText(/\d/);
-    // The basis once, under the table (both rows share the code).
-    await expect(page.getByText(/^젬을 사서 가공해 이 포인트를 맞출 기대 비용/)).toHaveCount(1);
+    // api #1267: a swap with ΔCP > 0 is ranked (its per-gold as sent), one with ΔCP ≤ 0 has no figure.
+    await expect(at17.locator('[data-cell="eff"]')).toHaveText("0.10");
+    await expect(at18.locator('[data-cell="eff"]')).not.toContainText(/\d/);
+    // The basis once, under the table (both swap rows share the code).
+    await expect(page.getByText(/^젬 하나를 사서 가공해 바꿔 이 포인트를 맞출 때의 기대 비용/)).toHaveCount(1);
     // Other rows have no 페온 line.
     await expect(table.getByText(/^페온 약/)).toHaveCount(2);
     await page.waitForTimeout(500);
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `흔들림 (${moved})`).toBe(0);
     if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
+  // api #1267 (PM 총괄 12-02): a row priced by a gem swap says which swap under its target (the api's sentence), has no
+  // '적용해 보기' (change null: an expected value over many gem outcomes), and a 크라켄 점수 drop there gets no build-switch
+  // line (it can come from the swapped gem's options). Unpriced core rows keep the button and the line.
+  test(`${width}: 젬 교체 줄은 대상 아래 '2번 젬을 영웅 안정 젬으로 바꿀 때', 적용해 보기 · 빌드 설명 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.goto(`${characterPath(NAME, "specup")}&sort=EFFICIENCY`);
+    let table = listTable(page);
+    await expandAll(page);
+    const mark = await shiftMark(page);
+    const row = (p) => table.locator("tbody tr").filter({ hasText: `유물 ${p}P` });
+    await expect(row(17).locator('[data-cell="target"]').getByText("2번 젬을 영웅 안정 젬으로 바꿀 때", { exact: true })).toBeVisible();
+    await expect(row(18).locator('[data-cell="target"]').getByText("1번 젬을 희귀 견고 젬으로 바꿀 때", { exact: true })).toBeVisible();
+    // The sentence names the row, so it is part of the row header (read with the target).
+    await expect(row(17).getByRole("rowheader")).toHaveAccessibleName(/2번 젬을 영웅 안정 젬으로 바꿀 때/);
+    for (const p of [17, 18]) await expect(row(p).getByRole("link", { name: /적용해 보기/ })).toHaveCount(0);
+    for (const p of [15, 16]) await expect(row(p).getByRole("link", { name: /적용해 보기/ })).toHaveCount(1);
+    // Unpriced rows have no swap sentence.
+    await expect(row(15).getByText(/젬으로 바꿀 때$/)).toHaveCount(0);
+    const fit = await row(17).locator('[data-cell="target"]').getByText("2번 젬을 영웅 안정 젬으로 바꿀 때", { exact: true }).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return el.scrollWidth <= el.clientWidth + 1 && style.textOverflow !== "ellipsis" && style.whiteSpace !== "nowrap";
+    });
+    expect(fit, "문장은 줄바꿈, 말줄임 없음").toBe(true);
+    await page.waitForTimeout(500);
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `흔들림 (${moved})`).toBe(0);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+
+    // The 크라켄 list: the swap row's drop reads '−30.25' with no build-switch line (seen or read); the unpriced row's
+    // drop keeps it; the swap row the api could not score folds with the api's sentence.
+    await page.goto(`${characterPath(NAME, "specup")}&sort=KRAKEN`);
+    table = listTable(page);
+    await expandAll(page);
+    await expect(row(17).locator('[data-cell="gain"]')).toHaveText("−30.25");
+    await expect(row(17).getByText(DROP, { exact: true })).toHaveCount(0);
+    await expect(row(16).locator('[data-cell="target"]').getByText(DROP, { exact: true })).toBeVisible();
+    await expect(table.locator("tbody tr").filter({ hasText: "유물 18P" })).toHaveCount(0);
+    await expect(page.getByText("젬 교체의 크라켄 점수 변화는 셀 수 없어 매기지 않았어요.").first()).toBeAttached();
   });
 
   // #2182 P3 (PM 총괄 12-01): a change (ΔCP, Δk) reads '+' up and '−' (U+2212) down; a rate (per gold, %) stays unsigned
