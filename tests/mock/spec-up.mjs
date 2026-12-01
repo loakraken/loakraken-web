@@ -559,6 +559,10 @@ export async function specUp({ req, url, send }) {
       // stays null (unranked, the api tails them). 24.5 and 24.00 pin both shown formats.
       const SWAP_BASIS =
         "젬을 사서 가공해 이 포인트를 맞출 기대 비용(젬 시세·가공 골드)이에요. 페온은 골드에 넣지 않았고, 이 방법으로 셈한 기대 비용이라 실제보다 높을 수 있어요. 바꾸는 젬의 효과 변화는 전투력에 넣지 않아 효율 순위에는 넣지 않았어요.";
+      // The api always sends the gem price time on these costs (PM-프론트 #2190 review): the list's own gem price time,
+      // so the cell is the real three lines (gold, 페온, price time).
+      const observedAt =
+        envelope.data.candidates.find((c) => c.kind === "GEM_LEVEL" && c.cost?.priceObservedAt)?.cost.priceObservedAt ?? "2026-10-11T07:00:00Z";
       const row = (point, dcp, dk, gold, pheonCount) => ({
         ...structuredClone(sample),
         id: `ARK_GRID_CORE:0:${point}`,
@@ -568,7 +572,7 @@ export async function specUp({ req, url, send }) {
         deltaCombatPower: dcp,
         deltaKrakenScore: dk,
         change: { ...sample.change, slotIndex: 0, grade: "유물", point },
-        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: null, stale: null, pheonCount },
+        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
       });
       const list = envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE");
       // One sign row (#2182 P3, synthetic values): the last OK row of another kind goes down in every figure, so the

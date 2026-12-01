@@ -90,6 +90,22 @@ for (const width of [320, 1280]) {
     await expect(at15.locator('[data-cell="cost"]')).toContainText("123만 4,567G");
     await expect(at15.locator('[data-cell="cost"]').getByText("페온 약 24.5개 별도", { exact: true })).toBeVisible();
     await expect(at16.locator('[data-cell="cost"]').getByText("페온 약 24개 별도", { exact: true })).toBeVisible();
+    // The real cell is three lines (PM-프론트 #2190 review): gold, the 페온 line, then the gem price time (the api always
+    // sends it on these costs). All inside the cell, each line whole, at 320 too.
+    const cost = at15.locator('[data-cell="cost"]');
+    await expect(cost.locator("small")).toHaveCount(2);
+    await expect(cost.locator("small").nth(0)).toHaveText("페온 약 24.5개 별도");
+    await expect(cost.locator("small").nth(1)).toHaveText(/시세$/);
+    const fit = await cost.evaluate((cell) => {
+      const box = cell.getBoundingClientRect();
+      const lines = [...cell.querySelectorAll("small")].map((s) => s.getBoundingClientRect());
+      return {
+        inside: lines.every((l) => l.left >= box.left - 0.5 && l.right <= box.right + 0.5),
+        uncut: cell.scrollWidth <= cell.clientWidth + 1,
+        ordered: lines.length === 2 && lines[0].bottom <= lines[1].top + 0.5,
+      };
+    });
+    expect(fit, "비용 칸 세 줄이 칸 안에, 잘리지 않고, 차례대로").toEqual({ inside: true, uncut: true, ordered: true });
     // Unranked: no per-gold figure on these rows.
     await expect(at15.locator('[data-cell="eff"]')).not.toContainText(/\d/);
     // The basis once, under the table (both rows share the code).
