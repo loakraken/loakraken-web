@@ -1,0 +1,30 @@
+/* The in-app move's immediate answer (nav-pending.tsx): fixed at the top edge, so it moves nothing. */
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 3px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+.bar[data-pending] {
+  opacity: 1;
+  animation: grow 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar[data-pending] {
+    animation: none;
+    transform: scaleX(0.6);
+  }
+}

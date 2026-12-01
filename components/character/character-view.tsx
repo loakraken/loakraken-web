@@ -51,6 +51,7 @@ import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { BotNote } from "@/components/bot/bot-note";
+import { startNavPending } from "@/components/site/nav-pending";
 
 // The header search's result panel under this box (#1113), loaded on the
 // first focus so the page's first JS does not grow.
@@ -86,6 +87,7 @@ function SearchBox({ name }: { name: string }) {
       return;
     }
     setMoving(true);
+    startNavPending(`/character/${encodeURIComponent(normalized)}`);
     router.push(`/character/${encodeURIComponent(normalized)}`);
   }
   return (
