@@ -24,6 +24,9 @@
    here now say so themselves (stats `.filters`/`.statsBar`, simulator `.select`/`.bulk`). */
 .page :where([data-slot="select"]) {
   font: inherit;
+}
+/* The pointer keeps the full weight: no module sets one, and the trigger's own `cursor-default` must not win. */
+.page [data-slot="select"] {
   cursor: pointer;
 }
 .page button:disabled,
