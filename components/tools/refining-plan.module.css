@@ -1,15 +1,18 @@
 /* Refining estimate — extends the material-quote gallery tokens (same page
    class supplies --ink/--slate/--mist/--action). Flat surfaces, hairlines,
    blue reserved for the active choice. */
+/* The loaded character's line, held from the first frame (A7): two lines on a phone, where a long name wraps it,
+   one line above. */
 .loaded {
-  display: grid;
-  gap: 4px;
+  min-height: 40px;
   margin-top: 20px;
   font-size: var(--text-body);
+  line-height: 20px;
 }
-.loaded small {
-  color: var(--slate);
-  font-size: var(--text-meta);
+@media (min-width: 700px) {
+  .loaded {
+    min-height: 20px;
+  }
 }
 .chips {
   display: flex;
@@ -258,6 +261,13 @@
   font-size: var(--text-body);
   font-weight: 600;
 }
+/* "실패 n회로 계산했어요": its line is held from the start, so the answer moves nothing (A7). */
+.progressList .derived {
+  grid-column: 1 / -1;
+  min-height: 1lh;
+  color: var(--slate);
+  font-size: var(--text-caption);
+}
 .switches {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -430,6 +440,16 @@
     flex-basis: 100%;
     margin-top: 0;
     text-align: right;
+  }
+  /* The two gold outputs take a whole row each (QA v0.3.16 P3-1, web #1994): in a half-width cell the purchase line
+     ('100개 묶음 294개 구매 · 96개 남음') ran ~50px past it at 320. Every card has both, so its shape is the same from
+     the first paint; a longer unit (주머니) wraps inside the row instead of running out. */
+  .table[data-wide] td.cost,
+  .table[data-wide] td.marketValue {
+    grid-column: 1 / -1;
+  }
+  .table[data-wide] td.cost small {
+    white-space: normal;
   }
   .table[data-wide] td::before {
     content: attr(data-label);

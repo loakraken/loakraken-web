@@ -3,15 +3,16 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Setting } from "@/components/ui/icons";
 import { SiteHeader } from "@/components/site/site-header";
+import { FpEnd } from "@/components/ui/fp-end";
 import { TOOLS, visibleTools } from "@/lib/tools/catalog";
-import { isAccessorySearchEnabled, isCombatPowerEnabled, isCritSpeedEnabled } from "@/lib/tools/flags";
+import { isAccessorySearchEnabled, isBraceletSimEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "@/components/tools/tool-list.module.css";
 
 export const metadata: Metadata = {
   title: "성장 도구",
   description:
-    "재련 기대 비용·재료 견적·경매 입찰가·더보기 손익·레이드 보상표·숙제 체크 등 로스트아크 성장 도구 모음입니다.",
+    "재련 기대 비용·재료 견적·경매 입찰가·더보기 손익·레이드 보상표·숙제 체크 등 로스트아크 성장 도구 모음이에요.",
   alternates: { canonical: "/tools" },
 };
 
@@ -24,6 +25,8 @@ export default async function ToolsPage() {
     critSpeed: isCritSpeedEnabled(),
     combatPower: isCombatPowerEnabled(),
     accessorySearch: isAccessorySearchEnabled(),
+    hellReward: isHellRewardEnabled(),
+    braceletSim: isBraceletSimEnabled(),
   });
   return (
     <div className={quote.page}>
@@ -33,12 +36,12 @@ export default async function ToolsPage() {
       <SiteHeader />
       <main id="tools-main">
         <section className={quote.hero} aria-labelledby="tools-heading">
-          <span className={quote.heroIcon} aria-hidden="true">
-            <Setting size={18} />
-          </span>
           <p className={quote.heroKicker}>성장 도구</p>
           <h1 id="tools-heading">도구 모음</h1>
           <p className={quote.heroCopy}>재련·경매·레이드 보상까지, 계산은 공식 자료와 시세로.</p>
+          <span className={quote.heroIcon} aria-hidden="true">
+            <Setting size={18} />
+          </span>
           <Link href="/" className={quote.back}>
             <ArrowLeft size={14} aria-hidden="true" /> 홈으로
           </Link>
@@ -56,9 +59,12 @@ export default async function ToolsPage() {
                     .map((tool) => (
                       <li key={tool.href}>
                         <Link href={tool.href} className={styles.card}>
-                          <span>
+                          {/* Drawn once whole (data-fp-whole, A7 rest sweep): the text is centred in the card, so the description
+                              arriving under the name moved the name up. */}
+                          <span data-fp-whole="">
                             <strong>{tool.label}</strong>
                             <small>{tool.description}</small>
+                            <FpEnd />
                           </span>
                           <ChevronRight size={16} aria-hidden="true" />
                         </Link>

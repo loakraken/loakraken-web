@@ -35,6 +35,14 @@
   margin: 0 auto;
   padding: 0 28px;
 }
+/* The OverflowRow box round the tabs: the scroller spills 8px past it on every
+   side (its focus room, below), which the ‹ › buttons follow. */
+.tabsRow {
+  --row-start: -8px;
+  --row-end: -8px;
+  --row-top: -8px;
+  --row-bottom: -8px;
+}
 .tabs {
   position: relative; /* the pill copy scrolls with the tabs */
   display: flex;
@@ -163,7 +171,7 @@
 .refresh:not(:disabled):active {
   transform: scale(0.97);
 }
-.refresh canvas {
+.refresh :is(canvas, :global(.orb-still)) {
   filter: brightness(0) invert(1);
 }
 .tooltip {
@@ -259,8 +267,11 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* A link inside the meta line's text is told apart by more than its colour (WCAG 1.4.1, a11y sweep 12-01). */
 .panelMeta a {
   color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .muted {
   color: var(--muted-foreground);
@@ -374,6 +385,13 @@
   background: var(--secondary);
   color: var(--foreground);
 }
+/* An accessory's 힘·민첩·지능 below its slot's 연마 3단계 range (negative %): a
+   quieter outlined badge; the minus sign carries the meaning too. */
+.levelBadge[data-below] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--muted-foreground);
+}
 /* In-game quality tiers */
 .quality[data-tier="max"] {
   background: var(--quality-max);
@@ -421,6 +439,47 @@
   margin-left: auto;
   text-align: right;
   font-size: 12px;
+}
+/* Rows with effect lines on the right (accessories, the stone; user 11-01):
+   the name column took only what the lines left, so at 320 '귀걸이' got 19px
+   and broke one letter a line (A37). The name now breaks only between words
+   and its column is at least its longest word; the lines, which wrap, give up
+   the room and stay on the right. */
+.item:has(> .gradeList:not([data-flow])) > .itemText {
+  min-width: min-content;
+}
+.item:has(> .gradeList:not([data-flow])) .itemText > strong {
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+/* Narrow phones, accessory rows with the range badge: beside the effect lines
+   the name column is about 27px at 320, too narrow for '범위 −277.24%' (A37).
+   Only the badge row moves: it takes its own line under the name, lined up
+   with the name's text. The name and the effect lines stay side by side, the
+   lines on the right as on every other width (user 11-01). */
+@media (max-width: 380px) {
+  /* The name keeps its one-line width ('귀걸이 T4'); the effect lines start
+     from 0 and take the rest of the line (wrapping inside when it is short),
+     so they never drop under the name; the badges take the next line. */
+  .item:has(> .itemText [data-stat-range]) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .item:has(> .itemText [data-stat-range]) > .itemText {
+    display: contents;
+  }
+  .item:has(> .itemText [data-stat-range]) > .itemText > strong {
+    flex: none;
+    white-space: nowrap;
+  }
+  .item:has(> .itemText [data-stat-range]) > .gradeList {
+    flex: 1 1 0;
+  }
+  .item:has(> .itemText [data-stat-range]) > .itemText > .badges {
+    order: 1;
+    flex: 0 0 calc(100% - 56px);
+    margin: 0 0 0 56px;
+  }
 }
 .gradeList[data-flow] {
   margin-left: 0;
@@ -996,24 +1055,23 @@
   gap: 10px;
   min-width: 0;
 }
-.engravingGrade {
-  flex: none;
-  width: 4px;
-  height: 18px;
-  border-radius: 2px;
-  background: var(--muted-foreground);
+/* The engraving icon's ring in its grade's colour (user 11-08, in place of a
+   separate mark): the grade text tokens, >= 4.5:1 on the panel; any other or
+   unknown grade a neutral ring. */
+.engravingIcon {
+  box-shadow: 0 0 0 2px var(--muted-foreground);
 }
-.engravingGrade[data-grade="relic"] {
-  background: var(--grade-relic-text);
+.engravingIcon[data-grade="relic"] {
+  box-shadow: 0 0 0 2px var(--grade-relic-text);
 }
-.engravingGrade[data-grade="legendary"] {
-  background: var(--grade-legendary-text);
+.engravingIcon[data-grade="legendary"] {
+  box-shadow: 0 0 0 2px var(--grade-legendary-text);
 }
-.engravingGrade[data-grade="epic"] {
-  background: var(--grade-epic-text);
+.engravingIcon[data-grade="epic"] {
+  box-shadow: 0 0 0 2px var(--grade-epic-text);
 }
-.engravingGrade[data-grade="ancient"] {
-  background: var(--grade-ancient-text);
+.engravingIcon[data-grade="ancient"] {
+  box-shadow: 0 0 0 2px var(--grade-ancient-text);
 }
 .engravings span {
   color: var(--muted-foreground);
@@ -1197,6 +1255,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 18px;
+  /* The roster sort stacks against this row's width (SegmentedControl frame={false}). */
+  container-type: inline-size;
 }
 .rosterSwitch {
   display: inline-flex;
@@ -1358,8 +1418,8 @@
     flex: 1 0 100%;
     justify-content: flex-end;
   }
-  .tabs {
-    flex: 0 0 calc(100% + 16px); /* the full row, with its focus room */
+  .tabsRow {
+    flex: 0 0 100%; /* the full row; the tabs inside add their focus room */
   }
 }
 
@@ -1393,7 +1453,10 @@
   display: grid;
   /* A 320px column, or the whole row when the screen is narrower: a fixed
      320px minimum widened the page on a 320 screen (+12px, QA 10-25). */
-  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  /* auto-fill, not auto-fit: the empty tracks stay, so a panel is its final width from its start tag. With
+     auto-fit the first panel took the whole row until the next came (552 → 361 px at 1280, A7 character
+     sweep). The three panels fill the tracks the layout ever has (at most 3), so it looks as before. */
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 20px;
 }
 /* While the records load: the chart figure's height (history-chart). */
@@ -2138,6 +2201,16 @@
   gap: 6px;
   min-width: 0;
 }
+/* Phones and touch (QA live 11-28): each 24px icon carries the shared 44px tap area (hit-44), so the rows are 44px apart
+   and one row's area never lies over the next row's icon (at 30px apart it covered the lower part of it). */
+@media (max-width: 699px), (pointer: coarse) {
+  .passiveSummaryList {
+    gap: 0;
+  }
+  .passiveSummaryList li {
+    min-height: 44px;
+  }
+}
 .passiveSummaryList span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2193,6 +2266,13 @@
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+/* A count that arrives after the page wakes (무력화, from the item tooltips): its room is held for two digits and '개',
+   and the text starts at the slot's left edge, so the placeholder turning into the number moves nothing (a right-aligned
+   text start would move). */
+.skillCounts dd.countSlot {
+  min-width: 4.5ch;
+  text-align: left;
 }
 .spRing {
   display: flex;
@@ -2398,6 +2478,83 @@
   background: var(--foreground);
   color: var(--background);
 }
+/* 재화 가치 chips (api #1162): the sort chips' look, quieter (a filter, not the list's choice). Eight fixed chips that
+   wrap: the row is the same height from its first paint, and a press only changes colours, never width. 36px chips with
+   8px between rows: their 44px tap areas (hit-44) meet but never overlap a chip above or below. */
+.specUpFree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 6px;
+  /* Room under the rule buttons above (32px, so their hit-44 reaches 6px below) for the chips' own (4px above):
+     touching, they overlapped by up to about 8px at 320 (#2033). */
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+.specUpFreeLabel {
+  margin-right: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.specUpFree button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpFree button:active {
+  scale: var(--press-scale);
+}
+.specUpFree button[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.specUpFree button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+/* 저장한 선택 (row 8): two actions in their own row under the chips (the chips' 12px below them is this row's room
+   above). The chips' shape with a dashed edge, so they do not read as two more materials; never pressed, only on or
+   off. */
+.specUpPreset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin-bottom: 12px;
+}
+.specUpPreset button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px dashed var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpPreset button:active {
+  scale: var(--press-scale);
+}
+.specUpPreset button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.specUpPreset button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.specUpPreset button[aria-disabled="true"]:active {
+  scale: none;
+}
 .specUpPrices {
   /* A fixed line, empty or not: with line-height normal the empty line was
      4px taller than the text and the list moved up when it arrived. */
@@ -2536,14 +2693,17 @@
   .specUpTable thead {
     display: none;
   }
+  /* Four columns so '적용해 보기' and the cost do not share one: the cost (7.5em plus its label) set that column, and
+     the target name beside the link was left a sliver (four lines at 320, QA v0.3.15 RC P3-2). The target spans up to
+     the link; the cost spans the last two. */
   .specUpTable tr {
     display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-columns: 24px minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "rank target try"
-      "rank change change"
-      "rank gain cost"
-      "rank eff eff";
+      "rank target target try"
+      "rank change change change"
+      "rank gain cost cost"
+      "rank eff eff eff";
     gap: 4px 10px;
     padding: 12px 0;
     border-bottom: 1px solid var(--secondary);
@@ -2585,9 +2745,16 @@
   .specUpTable [data-cell="eff"] {
     grid-area: eff;
   }
+  /* Its own column now: one line, so the column is the link's width (min-content would wrap it to '적용해'). */
   .specUpTable [data-cell="try"] {
     grid-area: try;
     align-self: center;
+    white-space: nowrap;
+  }
+  /* The link has no border to reach over, so its tap area (hit-44) is its own width, as '자세히' (#1167): the
+     default + 4px would stick out of a column exactly the link's width (A37 at 320). Still 44px tall. */
+  .specUpTable [data-cell="try"] a::after {
+    width: max(100%, 44px);
   }
   .specUpTable [data-label]::before {
     content: attr(data-label) " ";
@@ -2713,6 +2880,13 @@
   font-variant-numeric: tabular-nums;
   word-break: keep-all;
 }
+/* 보스 피해 환산 Lv (X2): its term and value kept together (wraps as one piece at 320). */
+.arkBossLevel {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
 /* 질서·혼돈 apart (backend #570), one line under the total. */
 .arkRealSeries {
   display: flex;
@@ -2751,6 +2925,17 @@
 .arkRealLines small {
   color: var(--muted-foreground);
   font-size: 12px;
+}
+/* The value side stays one piece (a line's Lv never wraps away from its percent at 320). */
+.arkRealLines li > span:last-child {
+  white-space: nowrap;
+}
+/* Row 6: what the lines are (each option alone), once under them. */
+.arkRealNote {
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
 }
 .arkEffGem {
   display: flex;
@@ -2819,6 +3004,18 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Below 400px three equal cells leave a bold 15px value less room than it needs
+   (A37, 11-16: '1,780.83' and '▲580.29' ran 5–6px, '289,000G' 11.7px past their
+   cells at 320 with the site font). The first value takes its own row, the other
+   two share the next; no number is shortened and the type stays the same. */
+@media (max-width: 399px) {
+  .historyCells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .historyCells div:first-child {
+    grid-column: 1 / -1;
+  }
+}
 .historyCells dd[data-direction="up"] {
   color: var(--gain, var(--foreground));
 }
@@ -2886,6 +3083,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Reserved rows (web #2093 P3): what is shown and a hidden sizer share one grid cell, so the cell is as tall as the
+   taller of the two — the rows or the line arriving later move nothing below. */
+.shareSlot {
+  display: grid;
+}
+.shareSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.shareSlot > p {
+  margin: 0;
+}
+.shareSizer {
+  visibility: hidden;
 }
 .shareTrack {
   display: block;
@@ -3157,6 +3369,32 @@
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
+/* The 목표 전투력 list's target: the row's own text as a button (no icon, no table width), so the row keeps its height. */
+.specUpTargetInline {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.specUpTargetInline:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.specUpTargetInline[data-loading] {
+  cursor: progress;
+  opacity: 0.6;
+}
 .specUpTargetButton:active {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
 }
@@ -3199,7 +3437,7 @@
   opacity: 0.6;
 }
 
-/* 크라켄 점수 순 (#908): the cooldown-gem choice and why the sort is not in use. */
+/* 크라켄 점수 정렬 (#908): the cooldown-gem choice and why the sort is not in use. */
 .specUpCooldown {
   min-height: 36px;
   padding: 0 14px;
@@ -3238,7 +3476,7 @@
   white-space: nowrap;
 }
 
-/* Off (other sorts, or 크라켄 점수 순 not available): its room stays so the bar never re-flows;
+/* Off (other sorts, or 크라켄 점수 정렬 not available): its room stays so the bar never re-flows;
    visibility also takes it out of the reading order and the tab order. */
 .specUpCooldown[data-off] {
   visibility: hidden;
@@ -3284,10 +3522,38 @@
   .rosterViews {
     margin-bottom: 8px;
   }
-  .panel:has(> .siblingGrid) {
+  .panel[data-dense] {
     padding-top: 14px;
   }
-  .panel:has(> .siblingGrid) > .panelHead {
+  .panel[data-dense] > .panelHead {
     margin-bottom: 10px;
+  }
+}
+/* Phones and touch (#2018): a target button is at least 44px high, a whole tap target, with its icon and name in the
+   middle. A group head's '자세히 · 다른 단계 N개' under it gets its own 44px box right below (no shared margin), so
+   its centred 44px area no longer reaches up over the target's lower part (it covered about 13px, PM-프론트 11-29). */
+@media (max-width: 699px), (pointer: coarse) {
+  /* A row's text target (the goal steps): its own 44px box, filling the row's 44px first line. */
+  .specUpTargetInline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .specUpTargetButton {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 0;
+  }
+  .specUpMore {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
+  }
+  /* Its own 44px box is the tap area: the hit-44 + 4px (for a border it has not got) would reach 2px over the
+     target above. */
+  .specUpMore::after {
+    height: 100%;
   }
 }

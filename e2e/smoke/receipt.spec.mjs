@@ -93,6 +93,36 @@ test.describe("원정대 영수증 합계 @smoke", () => {
     await expect(page.locator("details summary").filter({ hasText: /일부\s*일부만 계산/ }).first()).toBeVisible();
   });
 
+  // 2부 guard (api #1127 / #1129): a held member is found but not computed — its own word and sentence, counted apart
+  // from '확인 못 함'; every member held (CP_KILL_RECEIPT) says the reason at the total, never '0G'.
+  test("게임 업데이트로 막힌 캐릭터는 '업데이트로 계산 안 함', 모두 막히면 합계 자리에 이유", async ({ page }) => {
+    await page.goto(receiptPath("영수증업데이트한명"));
+    const held = page.locator("details").filter({ has: page.locator("summary", { hasText: "업데이트로 계산 안 함" }) });
+    await expect(held).toHaveCount(1);
+    await held.locator("summary").click();
+    await expect(held).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 이 캐릭터의 재련 비용을 계산하지 않아요.");
+    await expect(page.getByRole("status").filter({ hasText: "1명 업데이트로 계산 안 함" })).toBeVisible();
+    await expect(page.getByText("확인 못 함")).toHaveCount(0);
+    // The short word fits its amount cell on a phone (one line, nothing pushed sideways).
+    await page.setViewportSize({ width: 320, height: 900 });
+    await expect(held.locator("summary b")).toHaveText("업데이트로 계산 안 함");
+    const lines = await held.locator("summary b").evaluate((b) => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)));
+    expect(lines).toBe(1);
+    await expectNoHorizontalOverflow(page);
+
+    await page.goto(receiptPath("영수증업데이트전부"));
+    await expect(total(page)).toHaveAttribute("data-status", "UNAVAILABLE");
+    await expect(total(page).getByText("합계 없음")).toBeVisible();
+    await expect(total(page)).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 원정대 재련 비용을 계산하지 않아요.");
+    // Nowhere in the panel an amount: not the total, not the 장비 재련 · 보석 headings (PM-프론트 #1997 P2).
+    const panel = page.getByRole("region", { name: "원정대 영수증" });
+    await expect(panel.getByRole("heading", { name: /장비 재련/ })).toContainText("업데이트로 계산 안 함");
+    await expect(panel.getByRole("heading", { name: /보석/ })).toContainText("업데이트로 계산 안 함");
+    await expect(panel).not.toContainText(/\d\s?G\b|\dG/);
+    // The gem count line ("거래 가능 N개 중 M개 환산 …") is hidden; the method note under the panel keeps its own words.
+    await expect(panel).not.toContainText(/거래 가능 \d+개 중/);
+  });
+
   for (const width of [null, 320]) {
   test(`${width ? `${width}px: ` : ""}대기 중인 캐릭터는 패널이 스스로 채우고, 그동안은 '갱신 중'이며 다시 계산 단추가 없다`, async ({ page }) => {
     if (width) await page.setViewportSize({ width, height: 900 });
@@ -156,8 +186,13 @@ test.describe("원정대 영수증 합계 @smoke", () => {
     test.slow();
     const answers = [];
     page.on("response", (r) => r.url().includes("/api/characters/receipt?") && answers.push(r.status()));
-    // Its own roster per run: the mock keeps one fill per name.
-    await page.goto(receiptPath(`영수증대원정대${Math.floor(Math.random() * 90) + 10}`));
+    // Its own roster per run: the mock keeps one fill per name for a minute after its last request, and
+    // the projects of a shard share one mock, so a name drawn from 90 could collide and find the fill
+    // already COMPLETE (run 43742049055, tablet-768: 1 answer instead of 10). Project, worker, retry,
+    // repeat and time make the name unique; letters and digits only, as a character name allows.
+    const info = test.info();
+    const unique = `${info.project.name.replace(/[^\p{L}\p{N}]/gu, "")}${info.workerIndex}${info.retry}${info.repeatEachIndex}${Date.now()}`;
+    await page.goto(receiptPath(`영수증대원정대${unique}`));
     await expect(total(page)).toHaveAttribute("data-status", "COMPLETE", { timeout: 120_000 });
     await expect(page.getByText("원정대 20명 중 20명 계산")).toBeVisible();
     // 10 answers of 2 members each, and none of them a rate limit.

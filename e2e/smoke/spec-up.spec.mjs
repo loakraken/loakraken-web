@@ -141,11 +141,28 @@ test.describe("스펙업 가이드 @smoke", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("정렬을 바꾸면 1만 골드당 효율 순으로 다시 받는다", async ({ page }) => {
+  // The chips are short on purpose (PM 총괄 11-08): the full "per how much gold" wording
+  // made the bar three rows on a phone (+42px). Captions and sentences keep it in full.
+  for (const width of [320, 360, 390])
+    test(`${width}: 정렬 단추 줄은 두 줄을 넘지 않는다`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(specUpListPath(NAME));
+      const buttons = page.getByRole("group", { name: "정렬" }).getByRole("button");
+      await expect(buttons).toHaveText(["추천 순서", "전투력 증가", "전투력 / 1만G", "크라켄 / 10만G"]);
+      // The short chips keep their visible name; the full wording is read as their description.
+      await expect(buttons.nth(2)).toHaveAccessibleName("전투력 / 1만G");
+      await expect(buttons.nth(2)).toHaveAccessibleDescription("1만 골드당 전투력 순");
+      await expect(buttons.nth(3)).toHaveAccessibleDescription("10만 골드당 크라켄 점수 순");
+      const rows = await buttons.evaluateAll((all) => new Set(all.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+      expect(rows, "정렬 단추 줄 수").toBeLessThanOrEqual(2);
+      await expectNoHorizontalOverflow(page);
+    });
+
+  test("정렬을 바꾸면 전투력 효율 순으로 다시 받는다", async ({ page }) => {
     await page.goto(specUpListPath(NAME));
-    await page.getByRole("button", { name: "1만 골드당 효율" }).click();
-    await expect(page.getByRole("button", { name: "1만 골드당 효율" })).toHaveAttribute("aria-pressed", "true");
-    const rows = page.getByRole("table", { name: /1만 골드당 효율 순/ }).locator("tbody tr");
+    await page.getByRole("button", { name: "전투력 / 1만G" }).click();
+    await expect(page.getByRole("button", { name: "전투력 / 1만G" })).toHaveAttribute("aria-pressed", "true");
+    const rows = page.getByRole("table", { name: /전투력 효율 \(1만G당\)/ }).locator("tbody tr");
     // The new list's groups (another stage heads each one) open on their own press.
     await expect(rows.first()).toBeVisible();
     await expandAll(page);
@@ -193,6 +210,38 @@ test.describe("스펙업 가이드 @smoke", () => {
     // 오류 응답에 다시 요청하는 고리가 없어야 한다. 운영 빌드는 1번, 개발 서버는
     // React StrictMode가 처음 한 번을 두 번 보낼 수 있다.
     expect(requests).toBeLessThanOrEqual(2);
+  });
+
+  // api #1146 SPEC_UP_LIST_BUSY (429, Retry-After 1): one more try after the wait, then the screen's own line — one
+  // chain, never a loop.
+  test("목록 계산이 몰리면(429) 잠시 뒤 한 번 더 묻고, 그 뒤 목록이 나온다", async ({ page }) => {
+    const name = `스펙업몰림한번${Date.now() % 100000}`;
+    const asked = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/characters/spec-up?")) asked.push(Date.now());
+    });
+    await page.goto(specUpListPath(name));
+    await expect(page.getByRole("table", { name: /스펙업 후보/ })).toBeVisible();
+    expect(asked).toHaveLength(2);
+    // The second came after the Retry-After (1 s), not at once.
+    expect(asked[1] - asked[0]).toBeGreaterThanOrEqual(900);
+    await expect(page.getByText("후보 계산이 몰려 있어요")).toHaveCount(0);
+  });
+
+  test("계속 몰리면 한 번 더 물은 뒤 멈추고, 몰렸다고 말한다", async ({ page }) => {
+    const name = `스펙업몰림${Date.now() % 100000}`;
+    let asked = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/characters/spec-up?")) asked++;
+    });
+    await page.goto(specUpListPath(name));
+    const alert = page.getByRole("alert").filter({ hasText: "후보 계산이 몰려 있어요" });
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("잠시 뒤 다시 불러와 주세요.");
+    await expect(alert.getByRole("button", { name: /다시 불러오기/ })).toBeVisible();
+    // No loop: the first request and its one retry, nothing more while the failure is shown.
+    await page.waitForTimeout(3000);
+    expect(asked).toBe(2);
   });
 
   // api #592(spec-up-goal-v2): 보석 단계 비용은 단계마다 따로 계산한 '지금부터 그 레벨까지',
@@ -264,6 +313,17 @@ test.describe("스펙업 가이드 @smoke", () => {
   });
 
   test("경로를 시뮬레이터에서 열면 받는 단계가 한꺼번에 들어간다(PM-프론트 20:28)", async ({ page }) => {
+    // CI 11-30 (develop run 46371846653, #2057 run 46386873913; never locally in 40 runs): the 바꾼 것 region never
+    // came, i.e. no simulation answer was drawn. On a miss the message says what the simulator showed and how each
+    // options / simulate request ended, so the next hit names the cause (a hung or failed request, or no changes sent).
+    const start = Date.now();
+    const calls = [];
+    const ms = () => `${Date.now() - start}ms`;
+    const watched = (url) => /\/api\/combat-power\/(options|simulate)/.test(url);
+    const short = (url) => url.replace(/^.*\/api\/combat-power\//, "").split("?")[0];
+    page.on("request", (r) => watched(r.url()) && calls.push(`${short(r.url())} 보냄 ${ms()}`));
+    page.on("response", (r) => watched(r.url()) && calls.push(`${short(r.url())} ${r.status()} ${ms()}`));
+    page.on("requestfailed", (r) => watched(r.url()) && calls.push(`${short(r.url())} 실패(${r.failure()?.errorText}) ${ms()}`));
     await page.goto(specUpListPath(NAME));
     const goal = page.getByRole("region", { name: "목표 전투력" });
     await goal.getByRole("textbox", { name: "목표 전투력" }).fill("12450");
@@ -272,7 +332,13 @@ test.describe("스펙업 가이드 @smoke", () => {
     await expect(page).toHaveURL(/tab=simulator/);
     const changes = page.getByRole("region", { name: "바꾼 것" });
     // 같은 보석 칸 8→9→10은 마지막 레벨 하나로, 무기 품질 90→100.
-    await expect(changes).toContainText("8 → 10");
+    try {
+      await expect(changes).toContainText("8 → 10");
+    } catch (error) {
+      const panel = page.getByRole("region", { name: "전투력 시뮬레이터" });
+      const shown = (await panel.count()) ? (await panel.innerText()).replace(/\s+/g, " ").slice(0, 300) : "패널 없음";
+      throw new Error(`${error.message}\n시뮬레이터에 보인 것: ${shown}\n요청: ${calls.join(" | ") || "없음"} (${ms()})`);
+    }
     await expect(changes).toContainText("90 → 100");
   });
 
@@ -287,7 +353,7 @@ test.describe("스펙업 가이드 @smoke", () => {
     // Phones (≤700px) show one card per candidate without the header row.
     if ((page.viewportSize()?.width ?? 0) > 700) {
       await expect(table.getByRole("columnheader", { name: "서포터 점수" })).toBeVisible();
-      await expect(table.getByRole("columnheader", { name: "10만 골드당 점수" })).toBeVisible();
+      await expect(table.getByRole("columnheader", { name: "10만G당 점수" })).toBeVisible();
     }
     await expect(table.getByRole("columnheader", { name: /전투력/, includeHidden: true })).toHaveCount(0);
     await expect(table.locator("tbody tr").first()).toContainText("+98.81");
@@ -417,30 +483,30 @@ test.describe("스펙업 가이드 @smoke", () => {
     expect(await page.evaluate(() => window.__shifts)).toEqual([]);
   });
 
-  // 크라켄 점수 순(#908, api #573): 점수 변화가 있는 후보를 응답 순서대로, 열 이름은 점수로 바뀐다.
-  test("크라켄 점수 순: 점수 열로 바뀌고, 전투력을 못 구한 각인 줄도 점수로 순위에 들고, 작열 보석을 포함할 수 있다", async ({ page }) => {
+  // 크라켄 점수 정렬(#908, api #573): 점수 변화가 있는 후보를 응답 순서대로, 열 이름은 점수로 바뀐다.
+  test("크라켄 점수 정렬: 점수 열로 바뀌고, 전투력을 못 구한 각인 줄도 점수로 순위에 들고, 작열 보석을 포함할 수 있다", async ({ page }) => {
     const asked = [];
     page.on("request", (r) => r.url().includes("/api/characters/spec-up?") && asked.push(new URL(r.url()).searchParams));
     await page.goto(specUpListPath(NAME));
     const table = page.getByRole("table", { name: /스펙업 후보/ });
     await expandAll(page);
     await expect(table.locator("tbody tr")).toHaveCount(3);
-    const krakenSort = page.getByRole("button", { name: "크라켄 점수 순" });
+    const krakenSort = page.getByRole("button", { name: "크라켄 / 10만G" });
     await krakenSort.click();
-    await expect(page.getByRole("table", { name: /크라켄 점수 순/ })).toBeVisible();
+    await expect(page.getByRole("table", { name: /크라켄 점수 \(10만G당\)/ })).toBeVisible();
     // The list area is drawn anew for another list; the press stays where it was,
     // and there is one table, named once for the new list.
     await expect(krakenSort).toBeFocused();
     await expect(page.getByRole("table", { name: /스펙업 후보/ })).toHaveCount(1);
     // Told in one sentence on the status line; the table is in no live region (#921).
-    await expect(page.getByRole("status").filter({ hasText: "크라켄 점수 순으로 정렬했어요" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "크라켄 점수 (10만G당)으로 정렬했어요" })).toBeVisible();
     await expect(page.locator('[aria-live] table, [role="status"] table')).toHaveCount(0);
     expect(asked.at(-1).get("sort")).toBe("KRAKEN");
     expect(asked.at(-1).get("includeCooldownGems")).toBe("false");
-    const kraken = page.getByRole("table", { name: /크라켄 점수 순/ });
+    const kraken = page.getByRole("table", { name: /크라켄 점수 \(10만G당\)/ });
     // 휴대폰 표는 카드라 머리줄이 숨는다: 머리가 바뀐 것만 본다(칸 이름표는 data-label).
     await expect(kraken.locator("thead th").filter({ hasText: /^크라켄 점수$/ })).toHaveCount(1);
-    await expect(kraken.locator("thead th").filter({ hasText: /^10만 골드당 점수$/ })).toHaveCount(1);
+    await expect(kraken.locator("thead th").filter({ hasText: /^10만G당 점수$/ })).toHaveCount(1);
     const first = kraken.locator("tbody tr").first();
     await expect(first).toContainText("+98.81");
     await expect(first).toContainText("88.22");
@@ -453,36 +519,36 @@ test.describe("스펙업 가이드 @smoke", () => {
     await expect.poll(() => asked.at(-1).get("includeCooldownGems")).toBe("true");
   });
 
-  test("크라켄 점수 순을 쓸 수 없으면 이유와 함께 효율 순으로 보인다", async ({ page }) => {
+  test("크라켄 점수 정렬을 쓸 수 없으면 이유와 함께 효율 순으로 보인다", async ({ page }) => {
     await page.goto(specUpListPath("스펙업점수꺼짐"));
     await expandAll(page);
     await expect(page.getByRole("table", { name: /스펙업 후보/ }).locator("tbody tr")).toHaveCount(3);
-    await page.getByRole("button", { name: "크라켄 점수 순" }).click();
+    await page.getByRole("button", { name: "크라켄 / 10만G" }).click();
     // Short in the bar, the whole sentence for a screen reader (the same status).
     await expect(page.getByRole("status").getByText("점수 정렬 준비 중 · 효율 순", { exact: true })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "크라켄 점수 순은 아직 준비 중이에요. 1만 골드당 효율 순으로 보여 드려요." })).toHaveCount(1);
-    await expect(page.getByRole("table", { name: /1만 골드당 효율 순/ })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "크라켄 점수 (10만G당) 정렬은 아직 준비 중이에요. 전투력 효율 (1만G당)으로 보여 드려요." })).toHaveCount(1);
+    await expect(page.getByRole("table", { name: /전투력 효율 \(1만G당\)/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /작열 보석/ })).toBeHidden(); // visibility: hidden, room kept
   });
 
-  test("점수를 모르는 이전 백엔드에는 크라켄 점수 순을 보내지 않는다", async ({ page }) => {
+  test("점수를 모르는 이전 백엔드에는 크라켄 점수 정렬을 보내지 않는다", async ({ page }) => {
     const sorts = [];
     page.on("request", (r) => r.url().includes("/api/characters/spec-up?") && sorts.push(new URL(r.url()).searchParams.get("sort")));
     await page.goto(specUpListPath("스펙업옛응답"));
     await expandAll(page);
     await expect(page.getByRole("table", { name: /스펙업 후보/ }).locator("tbody tr")).toHaveCount(3);
-    await page.getByRole("button", { name: "크라켄 점수 순" }).click();
+    await page.getByRole("button", { name: "크라켄 / 10만G" }).click();
     await expect(page.getByRole("status").getByText("점수 정렬 준비 중 · 효율 순", { exact: true })).toBeVisible();
     expect(sorts).not.toContain("KRAKEN");
   });
 
   // api #573: 각인 줄 id에는 한글·공백이 있다(줄 상세는 %20으로 보냄).
-  test("크라켄 점수 순의 각인 줄을 누르면 각인서 줄 상세가 열린다", async ({ page }) => {
+  test("크라켄 점수 정렬의 각인 줄을 누르면 각인서 줄 상세가 열린다", async ({ page }) => {
     const ids = [];
     page.on("request", (r) => r.url().includes("/api/characters/spec-up/candidates/") && ids.push(r.url()));
     await page.goto(specUpListPath(NAME));
-    await page.getByRole("button", { name: "크라켄 점수 순" }).click();
-    const kraken = page.getByRole("table", { name: /크라켄 점수 순/ });
+    await page.getByRole("button", { name: "크라켄 / 10만G" }).click();
+    const kraken = page.getByRole("table", { name: /크라켄 점수 \(10만G당\)/ });
     await kraken.locator("tbody tr").filter({ hasText: "기습의 대가 각인" }).first().getByRole("button").first().click();
     await expect(page.getByRole("dialog")).toContainText("구매");
     expect(ids.at(-1)).toContain("%20");

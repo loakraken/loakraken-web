@@ -4,7 +4,7 @@
 // simulator's (never a sum of single deltas). The web only formats it.
 import { isOpen } from "../combat-power/model";
 import type { components } from "../api/spec-up-schema";
-import { editsFor, SPEC_UP_KIND_LABEL, type SpecUpChange } from "./model";
+import { editsFor, isKarmaChange, SPEC_UP_KIND_LABEL, type GearType, type SpecUpChange } from "./model";
 import { NO_EDITS } from "../combat-power/model";
 
 type Schemas = components["schemas"];
@@ -22,7 +22,7 @@ const STEP_KIND_LABEL: Record<string, string> = {
   // 완갑 steps (api #809) and 스톤 steps (api #812, ABILITY_STONE from the list's labels).
   ARM_GUARD: "완갑",
 };
-export const stepKindLabel = (kind: string) => STEP_KIND_LABEL[kind] ?? "기타 단계";
+export const stepKindLabel = (kind: string) => (Object.hasOwn(STEP_KIND_LABEL, kind) ? STEP_KIND_LABEL[kind] : "기타 단계");
 
 /** Stop codes the screen words itself; any other code shows the backend's stopReason. */
 export const PATH_STOPS = ["REACHED", "ALREADY_REACHED", "NO_CANDIDATE", "STEP_LIMIT", "TIME_LIMIT"] as const;
@@ -49,16 +49,21 @@ export function targetError(target: number | null, current: number | null): stri
 }
 
 /**
- * The goal answer whose gem steps cost from now to that level (api #592): each
- * is max(that level's lowest price − the current gem's, 0), worked out on its
- * own, so an unknown step leaves the others as they are.
+ * Whether an answer's gem steps cost from now to that level (api #592,
+ * spec-up-goal-v2): each is max(that level's lowest price − the current gem's,
+ * 0), worked out on its own, so an unknown step leaves the others as they are.
+ * v2 and every later version (api #894 is v3, a v4 is coming; they change other
+ * rules, not this one). Before v2, no version, or a name we cannot read: no.
  */
-export const GOAL_FROM_NOW = "spec-up-goal-v2";
+export function costsFromNow(ruleVersion?: string | null): boolean {
+  const match = /^spec-up-goal-v(\d+)$/.exec(ruleVersion ?? "");
+  return match != null && Number(match[1]) >= 2;
+}
 
-/** "62만G", "지금부터 260만G" (a gem step of a v2 answer), "추가 비용 없음" (0), "시세 준비 중" or "비용 미확인" for one step. */
+/** "62만G", "지금부터 260만G" (a gem step of a v2+ answer), "추가 비용 없음" (0), "시세 준비 중" or "비용 미확인" for one step. */
 export function stepCost(step: GoalStep, gold: (amount: number) => string, ruleVersion?: string | null): string {
   const cost = step.cost;
-  const fromNow = ruleVersion === GOAL_FROM_NOW && step.kind === "GEM_LEVEL" ? "지금부터 " : "";
+  const fromNow = costsFromNow(ruleVersion) && step.kind === "GEM_LEVEL" ? "지금부터 " : "";
   if (cost.status === "OK" && cost.amount === 0) return "추가 비용 없음";
   if (cost.status === "OK" && cost.amount != null)
     return cost.unit === "GOLD" ? `${fromNow}${gold(cost.amount)}G` : `${cost.amount} ${cost.unit}`;
@@ -69,8 +74,22 @@ export function stepCost(step: GoalStep, gold: (amount: number) => string, ruleV
  * The path as simulator input (시뮬레이터에서 열기): only the changes the
  * simulator takes today, in order; `skipped` counts the steps left out
  * (PM-프론트 10-12 20:28 — the /simulate proxy refuses kinds it does not know).
+ * Refine is open per slot, not per kind: a weapon step goes in, an armour step
+ * is skipped (api #884, #1567), told apart by `gearType`. A 깨달음 카르마 step (api #1004) goes in only where the
+ * simulator edits the karma level (`karma`, isKarmaSimEnabled): elsewhere it could not show or undo it.
+ * Armour 재련 · 상급 재련 steps go in only with the armour CP gate (`armor`, ARMOR_CP_SIM); editsFor decides per slot.
  */
-export function simulatorPath(steps: GoalStep[]): { changes: SpecUpChange[]; skipped: number } {
+export function simulatorPath(
+  steps: GoalStep[],
+  gearType?: GearType,
+  karma = false,
+  armor = false,
+): { changes: SpecUpChange[]; skipped: number } {
+  const takes = (change: SpecUpChange) =>
+    (isKarmaChange(change)
+      ? karma
+      : isOpen(change.kind as never) || change.kind === "EQUIPMENT_REFINE" || change.kind === "EQUIPMENT_ADVANCED_REFINE") &&
+    editsFor(change, NO_EDITS, gearType, armor) != null;
   const changes: SpecUpChange[] = [];
   let skipped = 0;
   for (const step of steps) {
@@ -78,8 +97,23 @@ export function simulatorPath(steps: GoalStep[]): { changes: SpecUpChange[]; ski
     // engravings, `changes`; `change` is only its first). The whole step goes
     // in or none of it: half a stone would be a stone that does not exist.
     const all = (step.changes?.length ? step.changes : [step.change]) as SpecUpChange[];
-    if (all.every((change) => isOpen(change.kind as never) && editsFor(change, NO_EDITS))) changes.push(...all);
-    else skipped += 1;
+    if (!all.every(takes)) {
+      skipped += 1;
+      continue;
+    }
+    // 연마 steps (api #951) merge per line, the later step winning (PM 총괄 11-15, review P1 #1700): a later
+    // step's change for a line replaces that line, in its place (path order kept), and a line the later step
+    // does not name keeps the earlier one's. Right whether a step lists every line that differs from the worn
+    // accessory plus reset lines back to it (the form #951 sends, PM 총괄 11-15) or only what it changes
+    // from the step before. A reset line (the worn option and grade) reads as the worn line in the simulator.
+    for (const change of all) {
+      const at =
+        change.kind === "POLISH"
+          ? changes.findIndex((c) => c.kind === "POLISH" && c.index === change.index && c.line === change.line)
+          : -1;
+      if (at < 0) changes.push(change);
+      else changes[at] = change;
+    }
   }
   // In path order: the simulator applies them one after another, so a later
   // value for the same slot (보석 9 → 10, the same engraving again) wins.

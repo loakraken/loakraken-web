@@ -35,8 +35,11 @@ import { whole } from "@/lib/stats/model";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
 import own from "./class-builds.module.css";
+import { EngravingIcon } from "@/components/ui/engraving-icon";
 import { BasisNote } from "./basis-note";
 import { BuildCompare } from "./build-compare";
+import { FpEnd } from "@/components/ui/fp-end";
+import { OverflowRow } from "@/components/ui/overflow-row";
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -65,6 +68,7 @@ function Section({
   unit = "명",
   wrap = false,
   fixing,
+  icons = false,
 }: {
   title: string;
   definition?: string;
@@ -77,6 +81,8 @@ function Section({
   /** Long names that are the point (engraving sets, card sets) wrap instead of cutting off. */
   wrap?: boolean;
   fixing?: Fixing;
+  /** Rows named by one engraving each: its icon before the name (user 11-08). */
+  icons?: boolean;
 }) {
   const hide = hiddenText(hidden, people);
   const headingId = useId();
@@ -85,6 +91,7 @@ function Section({
     <>
       <span className={own.label}>
         {row.fix && hasFix(fixing?.fix, row.fix) && <TickCircle size={14} className={own.fixMark} aria-hidden="true" />}
+        {icons && <EngravingIcon name={row.label} size={18} className={own.engravingIcon} />}
         {row.label}
       </span>
       <span className={own.track} aria-hidden="true">
@@ -102,7 +109,7 @@ function Section({
       <h2 id={headingId}>{title}</h2>
       {definition && <p className={own.definition}>{definition}</p>}
       {rows.length ? (
-        <ol className={own.bars} data-wrap={wrap || undefined} data-fixable={(fixing && rows.some((row) => row.fix)) || undefined}>
+        <ol className={own.bars} data-wrap={wrap || undefined} data-icons={icons || undefined} data-fixable={(fixing && rows.some((row) => row.fix)) || undefined}>
           {rows.map((row) => {
             if (!row.fix || !fixing) return <li key={row.label}>{cells(row)}</li>;
             const fixed = hasFix(fixing.fix, row.fix);
@@ -155,6 +162,7 @@ function ClassEngravings({ data }: { data: ClassBuilds }) {
       rows={names(data.classEngravings?.cells)}
       hidden={data.classEngravings?.hidden}
       people
+      icons
     />
   );
 }
@@ -182,9 +190,11 @@ function UpcomingSections() {
   return (
     <ul className={own.upcoming} aria-label="표본이 모이면 보여 드릴 항목">
       {SECTION_NAMES.map((name) => (
-        <li key={name}>
+        // Drawn once whole (data-fp-whole, A7 rest sweep): the card centres its two lines, so the second arriving moved the name up.
+        <li key={name} data-fp-whole="">
           <b>{name}</b>
           <small>표본이 모이면 보여요</small>
+          <FpEnd />
         </li>
       ))}
     </ul>
@@ -217,6 +227,7 @@ function Sections({ data, fixing }: { data: ClassBuilds; fixing: Fixing }) {
         hidden={data.engravings?.hidden}
         people={false}
         fixing={fixing}
+        icons
       />
       <Section
         title="주력 전투 특성"
@@ -311,37 +322,40 @@ function FixBar({ fixing, onClear, population }: { fixing: Fixing; onClear: () =
     bar.current?.focus({ preventScroll: true });
   };
   return (
-    <div ref={bar} className={own.fixBar} role="group" aria-label="고정한 세팅" tabIndex={-1}>
-      {/* Drawn anew for each set of fixes: chips sliding over to fill a freed
-          one's place counted as moving (A7); new chips are just drawn. */}
-      <span key={items.map((item) => `${item.kind}-${item.value}`).join("|")} className={own.fixItems}>
-        {items.length ? (
-          <>
-            {items.map((item) => (
-              <button
-                key={`${item.kind}-${item.value}`}
-                type="button"
-                className={own.fixChip}
-                aria-label={`${item.label} 고정 풀기`}
-                onClick={() => free(() => fixing.onFix(item))}
-              >
-                {item.label}
-                <CloseCircle size={14} aria-hidden="true" />
+    // Wider than the line: scrolls sideways (OverflowRow: ‹ › on a mouse, drag).
+    <OverflowRow>
+      <div ref={bar} className={own.fixBar} role="group" aria-label="고정한 세팅" tabIndex={-1}>
+        {/* Drawn anew for each set of fixes: chips sliding over to fill a freed
+            one's place counted as moving (A7); new chips are just drawn. */}
+        <span key={items.map((item) => `${item.kind}-${item.value}`).join("|")} className={own.fixItems}>
+          {items.length ? (
+            <>
+              {items.map((item) => (
+                <button
+                  key={`${item.kind}-${item.value}`}
+                  type="button"
+                  className={own.fixChip}
+                  aria-label={`${item.label} 고정 풀기`}
+                  onClick={() => free(() => fixing.onFix(item))}
+                >
+                  {item.label}
+                  <CloseCircle size={14} aria-hidden="true" />
+                </button>
+              ))}
+              <button type="button" className={own.fixClear} onClick={() => free(onClear)}>
+                모두 풀기
               </button>
-            ))}
-            <button type="button" className={own.fixClear} onClick={() => free(onClear)}>
-              모두 풀기
-            </button>
-            <span className={own.fixNote}>
-              {population != null ? `이 세팅을 쓰는 ${whole(population)}명으로 다시 셌어요` : "이 세팅을 쓰는 캐릭터로 다시 세요"}
-              {items.length >= MAX_FIXES ? " · 고정은 3개까지" : ""}
-            </span>
-          </>
-        ) : (
-          <span className={own.fixHint}>세팅을 누르면 그 세팅을 쓰는 캐릭터만 남겨 다시 세요(3개까지)</span>
-        )}
-      </span>
-    </div>
+              <span className={own.fixNote}>
+                {population != null ? `이 세팅을 쓰는 ${whole(population)}명으로 다시 셌어요` : "이 세팅을 쓰는 캐릭터로 다시 세요"}
+                {items.length >= MAX_FIXES ? " · 고정은 3개까지" : ""}
+              </span>
+            </>
+          ) : (
+            <span className={own.fixHint}>세팅을 누르면 그 세팅을 쓰는 캐릭터만 남겨 다시 세요(3개까지)</span>
+          )}
+        </span>
+      </div>
+    </OverflowRow>
   );
 }
 
@@ -516,7 +530,8 @@ export function ClassBuildsView({
           <p>LOAKraken이 확인한 {query.className} 캐릭터가 마지막으로 보인 장비로 센 빌드 통계예요.</p>
         </section>
 
-        <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="직업 통계 조건">
+        {/* Drawn once whole (data-fp-whole, A7 rest sweep): the segments size the row together, and each later button grew it. */}
+        <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="직업 통계 조건" data-fp-whole="">
           <span className={styles.segment} role="group" aria-label="직업 각인">
             <button type="button" aria-pressed={!query.classEngraving} onClick={() => apply({ classEngraving: undefined })}>
               전체
@@ -540,10 +555,11 @@ export function ClassBuildsView({
                 aria-pressed={query.activeDays === days}
                 onClick={() => apply({ activeDays: days })}
               >
-                {days}일
+                {`${days}일`}
               </button>
             ))}
           </span>
+          <FpEnd />
         </form>
 
         {meta && data && (
@@ -557,14 +573,18 @@ export function ClassBuildsView({
           // and the sections dropped 10px (A7, build-fix @M26 360 in CI).
           <div ref={noticeRef} style={{ display: "flow-root", ...(noticeHeight ? { minHeight: noticeHeight } : {}) }}>
             {/* Drawn anew when what it says changes: text rewritten in place moves (A7). */}
+            {/* Drawn once whole (data-fp-whole): a first HTML cut after '최근 30' put '30' at a line's end, then '일'
+                arriving made one word that wrapped to the next line (CI, some fonts and digits only; flake audit 12-01). */}
             <p
               key={`${meta.population}-${data.classPopulation}-${meta.conditions?.itemLevelMin}-${meta.conditions?.activeDays}-${meta.aggregatedAt}`}
               className={styles.notice}
+              data-fp-whole=""
             >
               표본 {whole(meta.population ?? 0)}명(장비를 확인한 캐릭터) · {query.className} 전체 {whole(data.classPopulation)}명 ·
               아이템 레벨 {whole(Number(meta.conditions?.itemLevelMin ?? 1680))} 이상 · 최근 {meta.conditions?.activeDays ?? query.activeDays}일 ·{" "}
               {kst.format(new Date(meta.aggregatedAt))} 기준 · 공식 통계가 아니에요
               {collecting && <strong> · 표본 {whole(meta.minSample)}명이 모이면 보여 드려요</strong>}
+              <FpEnd />
             </p>
           </div>
         )}

@@ -75,7 +75,7 @@ export function CharacterCockpit() {
                       <div className={styles.cardHeading}><span>다음으로 살펴볼 것</span><ExportCircle size={16} /></div>
                       <span className={styles.diagnosticLabel}><span /> 확인 필요</span>
                       <h4>9레벨 보석 {belowMaxGems.length}개,<br />다음 성장 후보예요.</h4>
-                      <p>{belowMaxGems.map((g) => `${g.skill} ${g.kind}`).join(" · ")}.<br />수치와 근거를 함께 살펴봅니다.</p>
+                      <p>{belowMaxGems.map((g) => `${g.skill} ${g.kind}`).join(" · ")}.<br />수치와 근거를 함께 살펴봐요.</p>
                       <a href="#evidence" className={styles.cardLink}>근거 보기 <ChevronRight size={14} /></a>
                     </div>
                   </> : <div className={styles.gemPanel}>
@@ -97,7 +97,7 @@ export function CharacterCockpit() {
                         <GameIcon src={g.icon} grade={g.level === 10 ? "고대" : "유물"} size={34} />
                         <b>{g.level}{g.kind === "겁화" ? "겁" : "작"}</b>
                       </li>)}</ul>
-                      <p className={styles.gemNote}><span className={styles.diagnosticLabel}><span /> 예시 점검</span> 9레벨 {belowMaxGems.length}개를 10레벨로 바꾸면 보석 평균이 10.0이 됩니다.</p>
+                      <p className={styles.gemNote}><span className={styles.diagnosticLabel}><span /> 예시 점검</span> 9레벨 {belowMaxGems.length}개를 10레벨로 바꾸면 보석 평균이 10.0이 돼요.</p>
                     </div>
                   </div>}
                 </PillTabsPanel>
@@ -110,7 +110,7 @@ export function CharacterCockpit() {
           <PillTab value="equipment">장비·보석</PillTab>
         </PillTabs>
       </div>
-      <div className={styles.cockpitFooter}><span><i /> 디자인 미리보기</span><span>실제 캐릭터 정보가 아닙니다</span></div>
+      <div className={styles.cockpitFooter}><span><i /> 디자인 미리보기</span><span>실제 캐릭터 정보가 아니에요</span></div>
     </div>
   );
 }

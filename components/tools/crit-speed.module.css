@@ -477,6 +477,68 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* 스킬별 치명타 적중률: one card a skill, its rate at the end of the name line, how it is made under it. */
+.skillList {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.skillHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+/* A long skill name wraps inside its line instead of pushing the rate off it (codex P3 on #2077). */
+.skillHead strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skillHead b {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.skillParts,
+.skillNote {
+  margin-top: 2px;
+  color: var(--slate);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+/* A skill's conditions, one a line in its own words: wrapped, never cut with an ellipsis (PM 총괄 11-30, 320). */
+.skillConds {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--slate);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+.condTag {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* The skill's crit damage (api #1216) under its rate: the number, then what made it (wraps, never cut). */
+.skillDamage {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+.skillDamageValue {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.skillDamage .skillParts {
+  display: block;
+  margin-top: 0;
+}
 
 @media (max-width: 900px) {
   .columns {

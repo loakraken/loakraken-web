@@ -1,14 +1,17 @@
 "use client";
 // 스펙업 tab (PM-프론트 10-11 16:37 ⑤): loaded when the tab opens, like the
 // simulator, so the other tabs do not carry it.
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { Character } from "@/lib/character/model";
 import { positionOf } from "@/lib/character/detail";
-import { fetchSpecUp } from "@/lib/spec-up/client";
-import { DEFAULT_SORT, specUpQuery } from "@/lib/spec-up/model";
+import { fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
+import { DEFAULT_SORT, specUpLead, specUpQuery } from "@/lib/spec-up/model";
+import { parseFree } from "@/lib/spec-up/free-currencies";
 import { Panel } from "./panel";
+import { SpecUpPathEnabled } from "./tabs";
 import styles from "./detail.module.css";
 
 const loadGuide = () => import("./spec-up-guide");
@@ -29,7 +32,7 @@ export function SpecUpTab({ data }: { data: Character }) {
   // list arriving after the guide was laid out during the tab panel's
   // entrance motion and counted as a layout shift.
   // A supporter has no combat-power model: their list is ranked by the
-  // supporter score per 100,000 gold (api #722, 크라켄 점수 순 for a
+  // supporter score per 100,000 gold (api #722, 크라켄 점수 정렬 for a
   // supporter), so that list is the one asked for. An answer that is not
   // scored (an older backend, or no score for this character) keeps the one
   // plain line instead of a list of "not calculated" rows.
@@ -39,14 +42,23 @@ export function SpecUpTab({ data }: { data: Character }) {
   // The guide's own first query for this list (KRAKEN carries the cooldown-gem
   // choice, off at first), so the two share one cache entry and one request.
   const cooldown = supporter ? false : null;
+  // 재화 가치 (api #1162): the chips the address holds when the tab opens (the guide's own field, same key), known
+  // groups only. Kept from then on (#2033): this answer only says what runs for the character (supportOrderAvailable,
+  // the supporter score), which no choice changes, so a press never asks this list again (it costs a list seat) and
+  // the lead and the guide never wait for it.
+  const params = useSearchParams();
+  const [free] = useState(() => parseFree(params.get("free")));
   useEffect(() => {
     void loadGuide();
   }, []);
   const list = useQuery({
-    queryKey: specUpQuery(data.characterName, data.fetchedAt, firstSort, cooldown),
-    queryFn: ({ signal }) => fetchSpecUp(data.characterName, firstSort, signal, cooldown),
+    queryKey: specUpQuery(data.characterName, data.fetchedAt, firstSort, cooldown, free),
+    queryFn: ({ signal }) => fetchSpecUp(data.characterName, firstSort, signal, cooldown, free),
     staleTime: 60_000,
-    retry: false,
+    // The guide's rule for the same list (it starts this fetch first): a busy answer (SPEC_UP_LIST_BUSY, api #1146)
+    // once more after its Retry-After; anything else as before.
+    retry: listBusyRetry,
+    retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
   });
   // Once shown the guide stays: a retry clears the error while it runs, and
@@ -55,6 +67,15 @@ export function SpecUpTab({ data }: { data: Character }) {
   if (!shown && (list.data || list.error)) setShown(true);
   const answer = list.data?.data;
   const supporterScored = !!answer && answer.sort === "KRAKEN" && !answer.krakenSortUnavailableReason;
+  // The lead sentence, drawn here so it is in the server HTML with the panel (#1858: it was the tab's LCP and
+  // came only after the guide's code and the first answer, ~5s on a slow phone). A dealer's is known now; a
+  // supporter's once their first answer (or its error) is in, as the guide was (the guide's pathOpen).
+  const pathEnabled = useContext(SpecUpPathEnabled);
+  const pathOpen = pathEnabled && (!supporter || answer?.supportOrderAvailable === true);
+  // A supporter's sentence waits for their first answer on purpose (it depends on supportOrderAvailable), so it is
+  // not in the server HTML. An unknown role (positionOf null) is asked and shown the dealer list (supporter false),
+  // so the dealer sentence describes what is on screen (PM-프론트 11-21, #1862).
+  const lead = !supporter || shown ? specUpLead({ supporter, pathOpen, pathEnabled }) : null;
   if (supporter && answer && !supporterScored)
     return (
       <Panel title="스펙업 가이드" wide>
@@ -66,8 +87,9 @@ export function SpecUpTab({ data }: { data: Character }) {
   return (
     <Panel title="스펙업 가이드" wide>
       <div className={styles.specUpBody}>
+        {lead && <p className={styles.simulatorLead}>{lead}</p>}
         {shown ? (
-          <Guide data={data} supporter={supporter} />
+          <Guide data={data} supporter={supporter} firstFree={free} />
         ) : (
           <p className={styles.specUpLoading} role="status">
             스펙업 가이드를 준비하고 있어요…

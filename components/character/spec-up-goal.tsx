@@ -9,7 +9,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { RATE_LIMITED, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
-import { SpecUpQueryError, fetchSpecUpGoal } from "@/lib/spec-up/client";
+import { SpecUpQueryError, fetchSpecUpGoal, seatRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   PATH_STOPS,
   parseTarget,
@@ -19,13 +19,18 @@ import {
   targetError,
   type Goal,
 } from "@/lib/spec-up/goal";
-import { koreanGold, notCachedText, tryPathParam } from "@/lib/spec-up/model";
+import { stepCandidate } from "@/lib/spec-up/path";
+import { gearTypeOf, koreanGold, notCachedText, tryPathParam, type GearType } from "@/lib/spec-up/model";
+import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import styles from "./spec-up-goal.module.css";
-import { SimulatorEnabled } from "./tabs";
+import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { freeParam } from "@/lib/spec-up/free-currencies";
 
 const two = (value: number) =>
   value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const BUSY = "SPEC_UP_BUSY";
 
 function failureText(code: string | null, limit?: "client") {
   switch (code) {
@@ -35,6 +40,8 @@ function failureText(code: string | null, limit?: "client") {
       return "목표는 지금 전투력의 2배까지 넣을 수 있어요.";
     case "SPEC_UP_DISABLED":
       return "스펙업 목표는 아직 열리지 않았어요.";
+    case BUSY:
+      return "경로를 찾는 요청이 몰려 지금은 계산하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
     case RATE_LIMITED:
       return `${rateLimitCopy({ limit }).title}. ${rateLimitCopy({ limit }).text}`;
     default:
@@ -42,7 +49,7 @@ function failureText(code: string | null, limit?: "client") {
   }
 }
 
-export function SpecUpGoal({ data }: { data: Character }) {
+export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readonly string[] }) {
   const name = data.characterName;
   const inputId = useId();
   const [text, setText] = useState("");
@@ -50,17 +57,20 @@ export function SpecUpGoal({ data }: { data: Character }) {
   const current = data.combatPower ?? null;
 
   const goal = useQuery({
-    queryKey: ["spec-up-goal", name, data.fetchedAt, asked],
-    queryFn: ({ signal }) => fetchSpecUpGoal(name, asked!, signal),
+    // 재화 가치 (api #1162): the list's choice; another choice is another answer.
+    queryKey: ["spec-up-goal", name, data.fetchedAt, asked, freeParam(free)],
+    queryFn: ({ signal }) => fetchSpecUpGoal(name, asked!, signal, free),
     enabled: asked !== null,
     // Same character snapshot and target: the backend caches it for 10 minutes.
     staleTime: 600_000,
     placeholderData: keepPreviousData,
-    retry: false,
+    // A new target while the last one is still computing: this client's seat is taken (api #989), asked again.
+    retry: seatRetry,
+    retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
   });
   const simulator = useContext(SimulatorEnabled);
-  const limit = useRateLimit(goal.error);
+  const limit = useRateLimit(goal.error, [BUSY]);
   useMarkExpired(goal.error);
   const { expired } = useContext(SpecUpExpired);
   const failure = goal.error instanceof SpecUpQueryError ? goal.error.info.code : goal.error ? "ERROR" : null;
@@ -82,7 +92,11 @@ export function SpecUpGoal({ data }: { data: Character }) {
         className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
-          if (target !== null && !error && !blocked && !busy) setAsked(target);
+          if (target === null || error || blocked || busy) return;
+          // The same target after a failed read (a busy 429 once its wait is over, a timeout): ask again.
+          // setAsked with the same value would change nothing (codex on api #922).
+          if (target === asked && goal.isError) void goal.refetch();
+          else setAsked(target);
         }}
       >
         <div className={styles.field}>
@@ -121,7 +135,7 @@ export function SpecUpGoal({ data }: { data: Character }) {
         ) : goal.data ? (
           // Another target keeps the last answer, dimmed, until its own arrives (A7).
           <div className={styles.answer} data-stale={goal.isPlaceholderData || expired || undefined}>
-            <GoalAnswer name={name} goal={goal.data.data} />
+            <GoalAnswer name={name} goal={goal.data.data} gearType={gearTypeOf(data)} fetchedAt={data.fetchedAt} free={free} />
           </div>
         ) : asked !== null && goal.isPending ? (
           <GoalSkeleton simulator={simulator} />
@@ -169,14 +183,28 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
   );
 }
 
-function GoalAnswer({ name, goal }: { name: string; goal: Goal }) {
+function GoalAnswer({
+  name,
+  goal,
+  gearType,
+  fetchedAt,
+  free,
+}: {
+  name: string;
+  goal: Goal;
+  gearType: GearType;
+  /** The character's own read time (the card's list-detail fallback keys on it). */
+  fetchedAt: string | null | undefined;
+  /** The 재화 가치 the goal was counted with: its steps' details ask with it, so their cost matches. */
+  free: readonly string[];
+}) {
   const steps = goal.steps;
   const known = (PATH_STOPS as readonly string[]).includes(goal.stopReasonCode);
   const final = goal.finalCombatPower;
   const cost = goal.totalCost != null ? `${koreanGold(goal.totalCost)}G` : null;
   const costLine =
     cost ?? (goal.unpricedSteps > 0 ? `미정(비용을 모르는 단계 ${goal.unpricedSteps}개)` : null);
-  const path = simulatorPath(steps);
+  const path = simulatorPath(steps, gearType, useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
   // The simulator tab exists only with COMBAT_POWER_SIM on (#1260).
   const simulator = useContext(SimulatorEnabled);
 
@@ -212,7 +240,18 @@ function GoalAnswer({ name, goal }: { name: string; goal: Goal }) {
           {steps.map((step) => (
             <li key={`${step.order}-${step.candidateId}`}>
               <span className={styles.kind}>{stepKindLabel(step.kind)}</span>
-              <span className={styles.target}>{step.target}</span>
+              {/* The target opens this step's own detail, counted after the earlier steps with this goal's target and
+                  재화 가치 (api #1218); an api before it opens the candidate as it is now and the card says so. */}
+              <span className={styles.target}>
+                <SpecUpRowDetail
+                  characterName={name}
+                  fetchedAt={fetchedAt}
+                  candidate={stepCandidate(step)}
+                  free={free}
+                  inline
+                  step={{ goal: true, order: step.order, target: goal.targetCombatPower, fetchedAt: goal.fetchedAt ?? null, pricesAt: goal.pricesAt ?? null }}
+                />
+              </span>
               <span className={styles.change}>
                 {step.from} → {step.to}
               </span>
@@ -233,7 +272,7 @@ function GoalAnswer({ name, goal }: { name: string; goal: Goal }) {
           ) : (
             <span>이 경로의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
           )}
-          {path.changes.length > 0 && path.skipped > 0 && ` · ${path.skipped}단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`}
+          {path.changes.length > 0 && path.skipped > 0 && ` · ${path.skipped}개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`}
         </p>
       )}
       <p className={styles.note}>

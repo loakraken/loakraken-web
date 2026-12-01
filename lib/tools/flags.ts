@@ -6,12 +6,19 @@ import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
 type Env = Record<string, string | undefined>;
 
 /**
- * The crit-speed tool stays hidden on production until every row is
- * re-verified. `CRIT_SPEED_TOOL=on|off` overrides; otherwise it is
- * hidden only where SITE_URL explicitly names the production host (www
- * included), so local, e2e and staging keep it. Production also sets
- * CRIT_SPEED_TOOL=off explicitly (PM-프론트 23:41).
+ * 2부 (official notice 13608): live pages the update takes the base of — 재련 기대 비용 (slot refining replaces it) and
+ * 장신구 시세 (built on 연마, which goes). On unless the switch is exactly `off` (case and spaces as the other switches),
+ * on every host; `off` shows the page's title and one line saying why instead (PausedPage), not indexed. Turned off
+ * on 2부 day with the api's change (PM 총괄 12-01).
  */
+export function isRefiningToolEnabled(env: Env = process.env) {
+  return env.REFINING_TOOL?.trim().toLowerCase() !== "off";
+}
+
+export function isAccessoryBoardEnabled(env: Env = process.env) {
+  return env.ACCESSORY_BOARD?.trim().toLowerCase() !== "off";
+}
+
 /**
  * T4 악세 경매 검색기 (N13, backend #431). The backend route exists only with
  * loakraken.features.auction-search on, so the screen stays hidden on
@@ -25,11 +32,48 @@ export function isAccessorySearchEnabled(env: Env = process.env) {
   return !isProductionHost(env.SITE_URL);
 }
 
+/**
+ * 지옥 · 나락 보상 (빈틈 #3) stays hidden on production until 계산 검증 passes the
+ * values (PM 총괄 11-09). `HELL_REWARD_TOOL=on|off` overrides, otherwise hidden
+ * only on the production host.
+ */
+export function isHellRewardEnabled(env: Env = process.env) {
+  const flag = env.HELL_REWARD_TOOL?.trim().toLowerCase();
+  if (flag === "on") return true;
+  if (flag === "off") return false;
+  return !isProductionHost(env.SITE_URL);
+}
+
+/**
+ * T4 팔찌 효과 시뮬레이터 (PM 총괄 11-30). Fail-closed, the rule for new calc screens (PM 총괄 11-30): shown only
+ * when `BRACELET_SIM` is exactly `on` (case and spaces as the other switches), on every host. Unset or any other
+ * value hides it, staging included; e2e and staging set it explicitly.
+ */
+export function isBraceletSimEnabled(env: Env = process.env) {
+  return env.BRACELET_SIM?.trim().toLowerCase() === "on";
+}
+
+/**
+ * The crit-speed tool (치적·뭉가·음돌). Open on production since v0.3.16 (계산 검증 M40 PASS on api #1077, the
+ * deploy sheet sets CRIT_SPEED_TOOL=on with the api's CRIT_SPEED_ENABLED). `CRIT_SPEED_TOOL=on|off` overrides;
+ * otherwise it is hidden only where SITE_URL names the production host, so local, e2e and staging keep it.
+ */
 export function isCritSpeedEnabled(env: Env = process.env) {
   const flag = env.CRIT_SPEED_TOOL?.trim().toLowerCase();
   if (flag === "on") return true;
   if (flag === "off") return false;
   return !isProductionHost(env.SITE_URL);
+}
+
+/**
+ * 스킬별 치명타 적중률 in the crit-speed tool. The api already sends the rows, but M40 passed the tool without them
+ * ('per-skill rows are still outside this bar'), and 계산 검증 holds them until 백엔드's fix (11-30), so this switch fails
+ * closed: shown only where `CRIT_SPEED_SKILLS=on` exactly, on every host (staging too), and only where the tool
+ * itself is (PM-프론트, codex P2 on #2077). The e2e server sets it on.
+ */
+export function isCritSkillsEnabled(env: Env = process.env) {
+  if (!isCritSpeedEnabled(env)) return false;
+  return env.CRIT_SPEED_SKILLS?.trim().toLowerCase() === "on";
 }
 
 /**
@@ -92,6 +136,52 @@ export function isSpecUpEnabled(env: Env = process.env) {
 export function isSpecUpPathEnabled(env: Env = process.env) {
   if (!isSpecUpEnabled(env)) return false;
   const flag = env.SPEC_UP_PATH?.trim().toLowerCase();
+  if (flag === "on") return true;
+  if (flag === "off") return false;
+  return !isProductionHost(env.SITE_URL);
+}
+
+/**
+ * 깨달음 카르마 레벨 in the combat-power simulator (api #1004, web #1781): the field, the karmaLevel change it
+ * sends, and spec-up steps that open with it. The api computes it only with spec-up.karma-cp.enabled
+ * (SPEC_UP_KARMA_CP_ENABLED, off on production until 계산 검증 passes it) and otherwise answers 계산 준비 중,
+ * so the field stays hidden on production until both are opened. Same rule: `KARMA_SIM=on|off` overrides,
+ * otherwise hidden only on the production host (and with the simulator itself).
+ */
+export function isKarmaSimEnabled(env: Env = process.env) {
+  if (!isCombatPowerEnabled(env)) return false;
+  const flag = env.KARMA_SIM?.trim().toLowerCase();
+  if (flag === "on") return true;
+  if (flag === "off") return false;
+  return !isProductionHost(env.SITE_URL);
+}
+
+/**
+ * Armour combat power in the simulator (the api's armour CP gate, spec-up.armor-cp-gate.enabled): armour
+ * 재련 and 상급 재련 open in the simulator, the spec-up '적용해 보기' and the path's simulator hand-off. The api
+ * computes them only for a dealer whose item-built CP matches the official CP; others come back
+ * ARMOR_CP_RESIDUAL_HIGH with the api's sentence. Turned on together with the api switch (the deploy sheet's
+ * paired block). Same rule as KARMA_SIM: `ARMOR_CP_SIM=on|off` overrides, otherwise hidden only on the production
+ * host (and with the simulator itself). Off, every screen, request body and the proxy guard are as before.
+ */
+export function isArmorCpSimEnabled(env: Env = process.env) {
+  if (!isCombatPowerEnabled(env)) return false;
+  const flag = env.ARMOR_CP_SIM?.trim().toLowerCase();
+  if (flag === "on") return true;
+  if (flag === "off") return false;
+  return !isProductionHost(env.SITE_URL);
+}
+
+/**
+ * 아크 그리드 젬 바꾸기 in the simulator (api #1079, ARK_GRID_GEM, web #1935): the gem editors, the swaps they send,
+ * the 바꿔 본 젬 순위 and the proxy forwarding them. A production api without #1079 refuses the kind (400 for the
+ * whole simulation), so it opens with that api release (the deploy sheet's paired block). Same rule as KARMA_SIM:
+ * `ARK_GEM_SIM=on|off` overrides, otherwise hidden only on the production host (and with the simulator itself).
+ * Off, every screen, request body and the proxy guard are as before.
+ */
+export function isArkGemSimEnabled(env: Env = process.env) {
+  if (!isCombatPowerEnabled(env)) return false;
+  const flag = env.ARK_GEM_SIM?.trim().toLowerCase();
   if (flag === "on") return true;
   if (flag === "off") return false;
   return !isProductionHost(env.SITE_URL);
@@ -244,6 +334,33 @@ export function isCharacterIndexingEnabled(env: Env = process.env) {
  */
 export function isPriceAlertsEnabled(env: Env = process.env) {
   return env.PRICE_ALERTS?.trim().toLowerCase() === "on";
+}
+
+/**
+ * 상급 재련 +10 on the 재련 계산기 (X3 part 2, web #1951; api #1091 advanced-plans). Off unless `REFINING_ADVANCED=on`
+ * — every deployment — paired with the api's own switch (refining.advanced.enabled, off until 백엔드's cache follow-up;
+ * PM 총괄 11-22). Off: no 상급 card, no requests, no route.
+ */
+export function isRefiningAdvancedEnabled(env: Env = process.env) {
+  return env.REFINING_ADVANCED?.trim().toLowerCase() === "on";
+}
+
+/**
+ * 특수 재련 돌파석 가치 on the 재련 계산기 (M42, api #1099 special-stone-values). Off unless `SPECIAL_STONE=on` — every
+ * deployment — paired with the api's own switch (refining.special-stone.enabled / REFINING_SPECIAL_STONE_ENABLED,
+ * default off → 404; switch-on order api → web). Off: no section, no requests, no route.
+ */
+export function isSpecialStoneEnabled(env: Env = process.env) {
+  return env.SPECIAL_STONE?.trim().toLowerCase() === "on";
+}
+
+/**
+ * 젬 가공 순위 in the simulator (M49 phase 2, web #1969; api gem-ranking #1095). Off unless `GEM_RANKING=on` — every
+ * deployment — paired with the api's own switch (combat-power-sim.gem-ranking.enabled; switch-on order api → web), and
+ * only with the simulator itself. Off: no card, no requests, no route.
+ */
+export function isGemRankingEnabled(env: Env = process.env) {
+  return isCombatPowerEnabled(env) && env.GEM_RANKING?.trim().toLowerCase() === "on";
 }
 
 const PRODUCTION_HOST = new URL(PRODUCTION_URL).hostname;

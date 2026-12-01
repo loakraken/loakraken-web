@@ -49,7 +49,8 @@
   display: grid;
   gap: 6px;
 }
-.field span {
+/* The label's own text only: a shared select inside a field has its value in a span too. */
+.field > span {
   color: var(--slate);
   font-size: var(--text-caption);
 }
@@ -77,20 +78,35 @@
   border-color: var(--action);
   box-shadow: var(--ring-halo);
 }
+.field input[aria-invalid] {
+  border-color: var(--destructive);
+}
+/* An invalid rate is said under the field (a polite live region, empty while the rate is fine). Empty, it stays in
+   the page for the announce but out of the grid's flow (an absolutely placed child takes no cell, so no extra gap). */
+.fieldGroup {
+  display: grid;
+  gap: 6px;
+}
+/* The error's own room, kept while empty: a message appearing (or going) moves nothing below (codex P3 on #1889).
+   The unseen copy and the live line share one cell, so the room is the message's own height at this width and text
+   size (codex P3 on #1899). */
+.rateErrorSlot {
+  display: grid;
+  font-size: var(--text-caption);
+}
+.rateErrorSizer,
+.rateError {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.rateErrorSizer {
+  visibility: hidden;
+}
+.rateError {
+  color: var(--destructive);
+}
 .basis {
   margin-top: var(--space-3);
-}
-/* Below 360 the three price bases do not fit on one row; the control finds that
-   only after the fonts are ready and stacks itself then, pushing the cards down
-   at first load (320: 0.05). Stacked from the first paint here, as it would end. */
-@media (max-width: 359px) {
-  .basis [data-slot="segmented-control"][data-orientation] {
-    width: 100%;
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    row-gap: 12px;
-    border-radius: 20px;
-  }
 }
 .cards {
   display: grid;
@@ -177,6 +193,56 @@
 .table tbody th {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+/* A line's 넣기 box with its name as the label (backlog row 15): the whole name is the tap area. */
+.include {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  cursor: pointer;
+}
+.include input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--foreground);
+  cursor: pointer;
+}
+/* Phones and touch: the label is 44px high at least, so the box and its name are one 44px target. */
+@media (max-width: 699px), (pointer: coarse) {
+  .include {
+    min-height: 44px;
+    align-items: center;
+  }
+  .include input {
+    margin-top: 0;
+  }
+}
+/* A line the player left out: its name and figures in the muted tone, and '뺌' in words (not by colour alone). */
+.table tr[data-left-out] th,
+.table tr[data-left-out] td {
+  color: var(--muted-foreground);
+}
+/* An untradeable line: the box's room without a box (#2039), so its name sits where the others' do. */
+.includeSlot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* The crystal comparison line, with its 'left out' sentence in the same cell (#2039): one height either way. */
+.noteStack {
+  display: grid;
+}
+.noteStack > span {
+  grid-area: 1 / 1;
+}
+.noteStack > [data-unused] {
+  visibility: hidden;
+}
+/* The purchase count under the plan line (1 · 2 · 3+1). */
+.purchases {
+  margin-top: var(--space-2);
 }
 .table tbody th small,
 .table tfoot th small {
@@ -281,6 +347,15 @@
   /* Two lines at 360: break between words, evenly. */
   word-break: keep-all;
   text-wrap: pretty;
+}
+/* Packages whose sale the official shop screen did not show (no end notice): their own group under the
+   list, with a smaller heading than the section's. */
+.unconfirmed {
+  margin-top: var(--space-6);
+}
+.groupTitle {
+  font-size: var(--text-body);
+  font-weight: 700;
 }
 .past {
   margin-top: var(--space-4);

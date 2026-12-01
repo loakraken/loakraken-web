@@ -3,15 +3,8 @@
    links (#0066cc) and the compact conversion pill (#0071e3). No gradients or
    shadows; the orb and item icons carry the colour. */
 .page {
-  --ink: var(--foreground);
-  --slate: var(--muted-foreground);
-  --steel: var(--faint);
-  --hairline: var(--border);
-  --control: var(--secondary);
-  --mist: var(--muted);
-  /* --link: inherited from :root (#0066cc); var(--link) here would self-reference. */
-  --action: var(--primary);
-  --launch: var(--accent-warm);
+  /* --ink, --slate, --steel, --hairline, --control, --mist, --action, --launch: on :root (app/globals.css) since the
+     token sweep 12-01, so tool modules rendered elsewhere (the character page) have them too. */
   min-height: 100vh;
   background: var(--background);
   color: var(--ink);
@@ -20,9 +13,20 @@
   line-height: 1.43;
   letter-spacing: -0.01em;
 }
-.page button,
-.page [data-slot="select"] {
+.page button {
   font: inherit;
+  cursor: pointer;
+}
+/* A base for every select on a tool page, kept below any module's own select rule: :where() drops the attribute's
+   weight, so a module's `.x [data-slot="select"]` always wins, whatever order the CSS chunks load in. At equal weight
+   the later chunk won, and an unrelated import that reordered the chunks changed a select's font (rankings class
+   names 12 → 14px, 83 > 75px; the simulator's 일괄 digits went tabular; #2113, #2135). The modules that used to lose
+   here now say so themselves (stats `.filters`/`.statsBar`, simulator `.select`/`.bulk`). */
+.page :where([data-slot="select"]) {
+  font: inherit;
+}
+/* The pointer keeps the full weight: no module sets one, and the trigger's own `cursor-default` must not win. */
+.page [data-slot="select"] {
   cursor: pointer;
 }
 .page button:disabled,
@@ -113,7 +117,10 @@
    the calculator pages of the other Lost Ark sites, not a product hero. */
 .hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* The icon's column is its own 36px from the start: the icon comes last in
+     the page (see .heroIcon), and an auto column empty until then would put
+     the text 36px to the left and move it when the icon lands. */
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   grid-template-rows: auto auto auto;
   column-gap: 12px;
   align-items: center;
@@ -135,8 +142,13 @@
   transform: scale(0.5);
 }
 /* Still icon in the orb's place: tools are information screens, so no
-   repeating motion (design decision D2). */
+   repeating motion (design decision D2). It comes after the kicker, title and
+   copy in the page (drawn in the first column): it is centred on their rows,
+   so it must not arrive before them. When the first HTML came in parts, an
+   icon drawn first sat on empty rows and dropped ~13px as the text landed
+   (CLS, quote 1280 / 320). */
 .heroIcon {
+  grid-column: 1;
   grid-row: 1 / 4;
   display: grid;
   place-items: center;
@@ -146,16 +158,22 @@
   background: var(--muted);
   color: var(--link);
 }
+/* Whole-pixel line boxes down to the cards (PM 총괄 11-19, a 1px first-load move of the 2nd card's title on CI
+   @320 that no font, cut, stylesheet or scrollbar reproduced): the page's 1.43 gave 17.16 / 20.02px lines and
+   the heading 23.4, so every box below sat at a fraction (the 2nd card's title at 533.406), and a sub-pixel
+   change above it could round it a whole pixel. Each value is within 0.6px of the ratio it replaces. */
 .heroKicker {
   grid-column: 2;
   color: var(--slate);
   font-size: var(--text-caption);
   font-weight: 600;
+  line-height: 17px;
 }
 .hero h1 {
   grid-column: 2;
   font-size: var(--text-heading);
   font-weight: 700;
+  /* 1.3 is whole above 700px (20px → 26px); the 18px phone heading pins its own (@media max-width 700px). */
   line-height: 1.3;
   letter-spacing: -0.02em;
 }
@@ -163,6 +181,7 @@
   grid-column: 2;
   color: var(--slate);
   font-size: var(--text-body);
+  line-height: 20px;
 }
 .back {
   grid-column: 3;
@@ -199,6 +218,7 @@
   margin-top: 6px;
   font-size: var(--text-heading);
   font-weight: 700;
+  /* 1.1 is whole above 700px (20px → 22px); the 18px phone heading pins its own (@media max-width 700px). */
   line-height: 1.1;
   letter-spacing: 0;
 }
@@ -217,7 +237,8 @@
 .caption {
   color: var(--slate);
   font-size: var(--text-body);
-  line-height: 1.43;
+  /* Whole pixels (was 1.43 = 20.02px), see .heroKicker. */
+  line-height: 20px;
   letter-spacing: -0.016em;
 }
 .hint {
@@ -328,6 +349,30 @@
      white on black in light mode, dark text on the light fill in dark. */
   color: var(--background);
   font-size: var(--text-body);
+}
+/* The search button sits at the end of the form row, so a narrower button
+   moved its left edge (and the field) when its label came later than its start
+   tag: the first HTML arriving in parts (#1559 CI 1280). Its width now comes
+   from the start tag: the icon has its own column and a hidden copy of the
+   wider label (data-label) holds the label's cell, in any font. */
+.searchSubmit {
+  display: inline-grid;
+  grid-template-columns: 15px auto;
+  column-gap: 8px;
+}
+.searchSubmit > svg {
+  grid-area: 1 / 1;
+}
+.searchSubmit::before {
+  /* The empty alternative text keeps assistive tech from reading it. */
+  content: attr(data-label);
+  content: attr(data-label) / "";
+  grid-area: 1 / 2;
+  visibility: hidden;
+  white-space: nowrap;
+}
+.searchSubmit > .searchLabel {
+  grid-area: 1 / 2;
 }
 .outlinePill {
   height: 32px;
@@ -572,6 +617,14 @@
 }
 
 @media (max-width: 700px) {
+  /* The phone heading is 18px (--text-heading), so the ratios give 23.4 / 19.8px lines: whole pixels here
+     (see .heroKicker), within 0.6px of them. Above 700px 1.3 / 1.1 of 20px are already whole (26 / 22). */
+  .hero h1 {
+    line-height: 24px;
+  }
+  .card h2 {
+    line-height: 20px;
+  }
   .header {
     gap: 16px;
     padding: 0 20px;
@@ -639,19 +692,6 @@
 /* Spacing for the shared SegmentedControl (components/ui) on tool screens. */
 .basis {
   margin-top: 24px;
-}
-/* The three price bases need 302px on one row; the card offers the viewport
-   minus 56px. Narrower than that the row is stacked from the first HTML, not
-   after the fonts load and the control measures (0.12 shift at 320). Same
-   look as the control's own vertical state; it agrees once it measures. */
-@media (max-width: 357.98px) {
-  .basis {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    width: 100%;
-    row-gap: 12px;
-    border-radius: 20px;
-  }
 }
 
 /* Category: group pill tabs (#417) and the group's kinds as chips. Height is

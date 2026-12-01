@@ -17,6 +17,7 @@ import {
 } from "@/lib/market/model";
 import { retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
+import { boolCodec, oneOfCodec, useUrlState } from "@/lib/tools/url-state";
 import { MINUTE, useClock } from "@/components/home/clock";
 import {
   EXCHANGES,
@@ -38,6 +39,7 @@ import {
 import quote from "./material-quote.module.css";
 import { goldText as count, signedGold as signed } from "@/lib/tools/format";
 import styles from "./more-reward.module.css";
+import { FpEnd } from "@/components/ui/fp-end";
 
 /** "방금 기준" · "3분 전 기준" from the newest price reading. */
 const agoText = (now: number, iso: string) => {
@@ -196,8 +198,10 @@ function RaidRows({
 }
 
 export function MoreRewardTool() {
-  const [basis, setBasis] = useState<PriceBasis>("RECENT_PRICE");
-  const [excludeBound, setExcludeBound] = useState(false);
+  // The price basis and the bound-gold switch are kept in the address (M51, PM 총괄 11-21); typed prices are not
+  // (they are this browser's guesses, as 지옥 보상's typed values).
+  const [basis, setBasis] = useUrlState<PriceBasis>("price", "RECENT_PRICE", oneOfCodec(priceBases.map((b) => b.value)));
+  const [excludeBound, setExcludeBound] = useUrlState("bound", false, boolCodec);
   const [userUnits, setUserUnits] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
 
@@ -293,15 +297,15 @@ export function MoreRewardTool() {
       <SiteHeader />
       <main id="more-main">
         <section className={quote.hero} aria-labelledby="more-heading">
-          <span className={quote.heroIcon} aria-hidden="true">
-            <Gift size={18} />
-          </span>
           <p className={quote.heroKicker}>레이드 · 보상</p>
           <h1 id="more-heading">더보기 손익</h1>
           {/* Short enough for one line at 360 in the fallback face too: the longer
               line wrapped until the web font came and then pulled the page up
               20px (점검표 A6, 360 CLS 0.0185). */}
           <p className={quote.heroCopy}>관문마다 더보기가 남는지, 지금 시세로.</p>
+          <span className={quote.heroIcon} aria-hidden="true">
+            <Gift size={18} />
+          </span>
           <Link href="/" className={quote.back}>
             <ArrowLeft size={14} aria-hidden="true" /> 홈으로
           </Link>
@@ -375,8 +379,9 @@ export function MoreRewardTool() {
                     client-only), and placed earlier it pushed the words after it
                     onto the next line (PM-프론트 #556, 360 CLS 0.0017). */}
                 {priceBases.find((b) => b.value === basis)?.label} 기준 · 귀속 골드 제외 {excludeBound ? "켬" : "끔"} ·{" "}
-                <a href="#value-heading" className="hit-44">
+                <a href="#value-heading" className="hit-44" data-fp-whole="">
                   값 매기기 바꾸기
+                  <FpEnd />
                 </a>
                 {observedAt && now != null && (
                   <>
@@ -395,7 +400,9 @@ export function MoreRewardTool() {
                 {switching ? "이 기준으로 다시 불러오고 있어요…" : ""}
               </p>
               <div className={styles.tableScroll} aria-busy={switching || undefined} data-stale={switching || undefined}>
-                <table role="table" className={styles.table}>
+                {/* Drawn once whole (data-fp-whole, A7 rest sweep): a raid's name cell spans its difficulty rows and is centred,
+                    so each later row moved the name down. */}
+                <table role="table" className={styles.table} data-fp-whole="">
                   <caption className={styles.sr}>레이드·난이도·관문별 더보기 이득</caption>
                   {/* Explicit roles: on a phone the table is laid out as cards (display:
                   block), which can drop table semantics; the roles keep them. */}
@@ -444,6 +451,7 @@ export function MoreRewardTool() {
                       />
                     ))}
                   </tbody>
+                  <FpEnd />
                 </table>
               </div>
               </div>

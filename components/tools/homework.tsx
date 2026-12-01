@@ -9,6 +9,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
 import dynamic from "next/dynamic";
 import { CharacterQueryError, fetchSiblings } from "@/lib/character/client";
+import { onHomeworkSaved } from "@/lib/tools/homework-store";
 import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import {
@@ -566,6 +567,11 @@ export default function HomeworkTool() {
     return () => clearInterval(timer);
   }, []);
 
+  // Saved elsewhere (the character page's 주간 획득 골드 in another tab, #14):
+  // take it, so both screens show one saved state. Saving the same text back
+  // raises no new event, so two tabs do not echo each other.
+  useEffect(() => onHomeworkSaved(() => setState(load(Date.now()))), []);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -588,12 +594,12 @@ export default function HomeworkTool() {
           the fold either way, so stored rosters arriving do not push it (390 CLS). */}
       <main id="hw-main" className={styles.main}>
         <section className={quote.hero} aria-labelledby="hw-heading">
-          <span className={quote.heroIcon} aria-hidden="true">
-            <TaskSquare size={18} />
-          </span>
           <p className={quote.heroKicker}>내 진행</p>
           <h1 id="hw-heading">숙제 체크</h1>
           <p className={quote.heroCopy}>원정대 주간 레이드와 골드, 한 화면에서.</p>
+          <span className={quote.heroIcon} aria-hidden="true">
+            <TaskSquare size={18} />
+          </span>
           <Link href="/" className={quote.back}>
             <ArrowLeft size={14} aria-hidden="true" /> 홈으로
           </Link>

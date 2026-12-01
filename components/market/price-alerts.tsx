@@ -28,6 +28,7 @@ import quote from "@/components/tools/material-quote.module.css";
 import stats from "@/components/stats/stats.module.css";
 import styles from "./price-alerts.module.css";
 import { MoreDetail } from "@/components/ui/more-detail";
+import { FpEnd } from "@/components/ui/fp-end";
 
 const gold = (value: number | null | undefined) =>
   value == null ? "매물 없음" : `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}G`;
@@ -111,14 +112,14 @@ export function PriceAlertsView() {
       <SiteHeader />
       <main id="alerts-main" className={stats.main}>
         <section className={quote.hero} aria-labelledby="alerts-heading">
-          <span className={quote.heroIcon} aria-hidden="true">
-            <Notification size={18} />
-          </span>
           <p className={quote.heroKicker}>거래소</p>
           <h1 id="alerts-heading">시세 알림</h1>
           <p className={quote.heroCopy}>
             품목의 판매 최저가가 정한 가격 이하나 이상이 되면 이 브라우저로 알림을 보내요. 로그인은 필요 없어요.
           </p>
+          <span className={quote.heroIcon} aria-hidden="true">
+            <Notification size={18} />
+          </span>
           <HubTabs hub="market" />
         </section>
 
@@ -358,7 +359,9 @@ function AddCondition({
   return (
     <section className={styles.add} aria-labelledby="alerts-add">
       <h2 id="alerts-add">알림 추가</h2>
-      <form onSubmit={submit} className={styles.form}>
+      {/* Drawn once whole (data-fp-whole, A7 rest sweep): the condition and button columns are auto tracks, so
+          each part arriving re-measured the row and slid the fields before it (1280). */}
+      <form onSubmit={submit} className={styles.form} data-fp-whole="">
         <div className={styles.field}>
           <label htmlFor={ids.item}>품목</label>
           {items && items.length > 0 ? (
@@ -379,7 +382,11 @@ function AddCondition({
         </div>
         <div className={styles.field}>
           <span id={`${ids.price}-line`}>조건</span>
+          {/* One row at every width: two short labels need 224px in the widest face,
+              and the form gives this field more on phones (one column) and sizes
+              its desktop column to the row (an auto track, so no frame here). */}
           <SegmentedControl
+            orientation="horizontal"
             aria-labelledby={`${ids.price}-line`}
             value={comparator}
             onValueChange={(value) => setComparator(value as Comparator)}
@@ -418,6 +425,7 @@ function AddCondition({
         >
           알림 추가
         </button>
+        <FpEnd />
       </form>
       <p className={styles.message} role="status">
         {error ?? (own ? (full ? alertErrorText("ALERT_TOO_MANY_CONDITIONS") : " ") : "알림을 켠 뒤 추가할 수 있어요.")}

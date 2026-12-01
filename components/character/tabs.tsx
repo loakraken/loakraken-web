@@ -52,6 +52,7 @@ import { useFavorite } from "./favorite";
 import {
   characterNameError,
   coverageLabel,
+  gemOptionLevel,
   gradeKey,
   normalizeCharacterName,
   type Character,
@@ -72,7 +73,16 @@ import {
 } from "@/lib/character/history";
 import { MINUTE, useClock } from "@/components/home/clock";
 import { failureCopy } from "@/lib/character/model";
-import { arkGridRealView, braceletRealView, type ArkGridRealView } from "@/lib/character/efficiency-real";
+import {
+  BOSS_LEVEL_NOTE,
+  CHARACTER_UNREADABLE_TEXT,
+  SUPPORT_SCORE_NOTE,
+  arkEfficiencyMeaning,
+  arkGridRealView,
+  braceletRealView,
+  type ArkGridRealView,
+} from "@/lib/character/efficiency-real";
+import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { HistoryChart } from "./history-chart";
 import { AvatarsTab, CollectiblesTab } from "./inner";
 import { Panel } from "./panel";
@@ -114,6 +124,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   classMix,
+  roleMix,
+  ROLE_EMPTY,
   levelBands,
   maskName,
   ROSTER_SORTS,
@@ -152,12 +164,15 @@ import {
 } from "./parts";
 import styles from "./detail.module.css";
 import { useTallest } from "@/components/ui/use-tallest";
-import { focusClearOfFade } from "@/components/ui/focus-clear-of-fade";
+import { OverflowRow } from "@/components/ui/overflow-row";
 import expand from "@/components/site/expand.module.css";
 import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
+import { EngravingIcon } from "@/components/ui/engraving-icon";
+import { belowRange, rangeDetail, rangePercent, RANGE_BASIS, type AccessoryStats } from "@/lib/character/accessory-range";
+import { FpEnd } from "@/components/ui/fp-end";
 
 export const TABS = [
   { id: "combat", label: "전투" },
@@ -178,6 +193,12 @@ export type TabId = (typeof TABS)[number]["id"];
 export const SettingCheckEnabled = createContext(true);
 /** COMBAT_POWER_SIM (server flag): off hides the 시뮬레이터 tab the same way. */
 export const SimulatorEnabled = createContext(true);
+/** KARMA_SIM (server flag): the simulator's 깨달음 카르마 레벨 field, and spec-up karma steps opening in it. */
+export const KarmaSimEnabled = createContext(false);
+/** ARMOR_CP_SIM (server flag): armour 재련 · 상급 재련 in the simulator, and spec-up armour steps opening in it. */
+export const ArmorSimEnabled = createContext(false);
+/** ARK_GEM_SIM (server flag): 아크 그리드 젬 바꾸기 and 바꿔 본 젬 순위 in the simulator (api #1079). */
+export const GemSimEnabled = createContext(false);
 /** TITLE_STATS (server flag): the equip share beside each roster title. */
 export const TitleStatsEnabled = createContext(true);
 /** SPEC_UP_GUIDE (server flag): off hides the 스펙업 tab the same way. */
@@ -294,35 +315,40 @@ export function TabBar({
 
   return (
     <div className={styles.tabBar} data-sticky-chrome>
-      <div className={styles.tabInner}>
-        <nav
-          ref={pillNav}
-          // Fades at an end where tabs are hidden (A35).
-          className={`${styles.tabs} scroll-fade-x`}
-          aria-label="캐릭터 정보 탭"
-          onKeyDown={pillKey}
-          onPointerDown={pillPointer}
-          onFocus={focusClearOfFade}
-        >
-          {tabs.map((item) => (
-            <Link
-              key={item.id}
-              href={item.id === "combat" ? "?" : `?tab=${item.id}`}
-              replace
-              aria-current={tab === item.id ? "page" : undefined}
-            >
-              <TabLabel id={item.id} label={item.label} />
-            </Link>
-          ))}
-          {/* The selected style, clipped to the current tab (tab-pill.ts). */}
-          <span ref={pillLayer} className={styles.pillLayer} aria-hidden="true">
+      {/* Drawn once whole (A7 character sweep): the tabs and the tools share one row, so the row took its
+          height from whichever came last (29 → 51 px at 320) and each tab's tap area moved with it. */}
+      <div className={styles.tabInner} data-fp-whole="">
+        {/* ‹ › on a mouse, drag, a keyboard focus clear of the fades (OverflowRow); the current tab is
+            revealed by the pill (tab-pill.ts). */}
+        <OverflowRow className={styles.tabsRow}>
+          <nav
+            ref={pillNav}
+            // Fades at an end where tabs are hidden (A35).
+            className={`${styles.tabs} scroll-fade-x`}
+            aria-label="캐릭터 정보 탭"
+            onKeyDown={pillKey}
+            onPointerDown={pillPointer}
+          >
             {tabs.map((item) => (
-              <span key={item.id} data-current={tab === item.id || undefined}>
+              <Link
+                key={item.id}
+                href={item.id === "combat" ? "?" : `?tab=${item.id}`}
+                replace
+                aria-current={tab === item.id ? "page" : undefined}
+              >
                 <TabLabel id={item.id} label={item.label} />
-              </span>
+              </Link>
             ))}
-          </span>
-        </nav>
+            {/* The selected style, clipped to the current tab (tab-pill.ts). */}
+            <span ref={pillLayer} className={styles.pillLayer} aria-hidden="true">
+              {tabs.map((item) => (
+                <span key={item.id} data-current={tab === item.id || undefined}>
+                  <TabLabel id={item.id} label={item.label} />
+                </span>
+              ))}
+            </span>
+          </nav>
+        </OverflowRow>
         <div className={styles.tabActions}>
           <AnalysisMenu
             name={name}
@@ -358,7 +384,7 @@ export function TabBar({
           <span className={styles.refreshWrap}>
             <button
               type="button"
-              className={styles.refresh}
+              className={`${styles.refresh} hit-44`}
               // Spends official API calls: never pressed again after hydration.
               data-no-replay
               onClick={onRefresh}
@@ -401,6 +427,7 @@ export function TabBar({
             </span>
           </span>
         </div>
+        <FpEnd />
       </div>
       <span className={styles.srOnly} role="status">
         {shareStatus}
@@ -421,6 +448,30 @@ function Quality({ value }: { value: number | null | undefined }) {
       aria-label={`품질 ${value}`}
     >
       {value}
+    </span>
+  );
+}
+
+/**
+ * Where the accessory's 힘·민첩·지능 sits in its slot and polish stage range
+ * (official item dictionary): "범위 31.02%", as the market search shows it.
+ * The value and the range are in the item tooltip and read out here. Nothing
+ * when unknown or out of range.
+ */
+function StatRange({ stats }: { stats: AccessoryStats | null | undefined }) {
+  const pct = rangePercent(stats);
+  if (!pct) return null;
+  return (
+    <span
+      className={styles.levelBadge}
+      data-stat-range=""
+      // Below the 연마 3단계 range: a quieter badge (the sign says it too).
+      data-below={belowRange(stats) || undefined}
+      title={RANGE_BASIS}
+    >
+      범위 {pct}
+      {/* A name on a plain span is not read out (generic role): the detail as hidden text. */}
+      <span className={styles.srOnly}> · 힘·민첩·지능 {rangeDetail(stats)}</span>
     </span>
   );
 }
@@ -505,7 +556,9 @@ function EquipmentPanel({ data }: { data: Character }) {
                   <ItemTooltip item={item} slot={SLOT_LABEL[item.type ?? ""] ?? undefined} extra={extraOf(item)}>
                     <GameIcon src={item.icon} grade={item.grade} />
                   </ItemTooltip>
-                  <div className={styles.itemText}>
+                  {/* Drawn once whole (A7 character sweep): centred by the icon, so the first line moved up
+                      when the second came (20 → 42 px). */}
+                  <div className={styles.itemText} data-fp-whole="">
                     <strong>
                       {SLOT_LABEL[item.type ?? ""] ?? text(item.type)}
                       {refine != null && <em> +{refine}</em>}
@@ -527,6 +580,7 @@ function EquipmentPanel({ data }: { data: Character }) {
                         </span>
                       )}
                     </span>
+                    <FpEnd />
                   </div>
                 </li>
               );
@@ -541,11 +595,12 @@ function EquipmentPanel({ data }: { data: Character }) {
           )}
           <ul className={styles.itemList}>
             {groups.accessories.map((item, i) => (
-              <li key={i} {...stagger(i, styles.item)}>
+              // Drawn once whole: the icon is centred in the row, so it dropped when the polish lines came.
+              <li key={i} {...stagger(i, styles.item)} data-fp-whole="">
                 <ItemTooltip item={item} extra={extraOf(item)}>
                   <GameIcon src={item.icon} grade={item.grade} />
                 </ItemTooltip>
-                <div className={styles.itemText}>
+                <div className={styles.itemText} data-fp-whole="">
                   <strong>
                     {text(item.type)}
                     {item.detail?.tier != null && (
@@ -559,7 +614,9 @@ function EquipmentPanel({ data }: { data: Character }) {
                       accessory effect; the point stays in the item tooltip. */}
                   <span className={styles.badges}>
                     <Quality value={item.detail?.quality} />
+                    <StatRange stats={item.detail?.accessoryStats} />
                   </span>
+                  <FpEnd />
                 </div>
                 {item.detail?.polishEffects.length ? (
                   <ul className={styles.gradeList}>
@@ -570,6 +627,7 @@ function EquipmentPanel({ data }: { data: Character }) {
                     ))}
                   </ul>
                 ) : null}
+                <FpEnd />
               </li>
             ))}
             {/* Under the accessories (user 10-31 layout): the stone, then the orb;
@@ -620,7 +678,8 @@ function EquipmentPanel({ data }: { data: Character }) {
       {/* The bracelet alone, across the whole width under both columns. */}
       {groups.bracelet && (
         <div className={styles.equipFoot}>
-          <div className={styles.footItem} data-wide="">
+          {/* Drawn once whole: the bracelet's head is centred in a row its effect lines make taller. */}
+          <div className={styles.footItem} data-wide="" data-fp-whole="">
             <BraceletBody
               icon={
                 <ItemTooltip item={groups.bracelet} slot="팔찌" extra={extraOf(groups.bracelet)}>
@@ -636,6 +695,7 @@ function EquipmentPanel({ data }: { data: Character }) {
               effects={groups.bracelet.detail?.braceletEffects ?? []}
               efficiency={data.braceletEfficiency}
             />
+            <FpEnd />
           </div>
         </div>
       )}
@@ -648,8 +708,8 @@ function EquipmentPanel({ data }: { data: Character }) {
  * comparison sites' damage share, not the combat-power contribution shown
  * before): how much this bracelet adds to damage. A dealer gets the value and,
  * when sent, the '악마 피해' setting (off by default) for the value with it; a
- * supporter sees the grades only; not worked out reads '준비 중'. The term
- * carries its definition (A22).
+ * supporter sees the grades only; not worked out reads '준비 중', held by the
+ * 2부 guard '업데이트로 계산 안 함'. The term carries its definition (A22).
  */
 function BraceletBody({
   icon,
@@ -699,7 +759,7 @@ function BraceletBody({
       ) : (
         <small className={styles.braceletLines}>{name}</small>
       )}
-      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable") && (
+      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
         <p className={styles.braceletEffCell}>
           <Tooltip>
             <TooltipTrigger className={styles.braceletEffTerm} aria-label="팔찌 효율: 이 팔찌가 딜을 몇 % 올려 주는지예요.">
@@ -713,6 +773,13 @@ function BraceletBody({
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
             <span className={styles.braceletEffReason}>읽지 못한 팔찌 옵션이 있어 계산하지 않았어요</span>
+          ) : real.state === "unreadable" ? (
+            // Some of the character's data could not be read (api #1183; maybe another part than the bracelet): one fixed
+            // line naming no part, never the api's sentence (PM 총괄 11-30); not '준비 중'.
+            <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
+          ) : real.state === "held" ? (
+            // The 2부 guard held it: not worked out on purpose, so not '준비 중' (web #1997's word).
+            <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
           ) : (
             // A bracelet is there (this row only shows with one), its value not
             // worked out: never a number (PM 총괄 14:04 — the comparison site
@@ -740,32 +807,52 @@ function BraceletBody({
  * share, not the combat-power contribution shown before): how much the ark
  * grid gems add — their options and the core points above 17 — with 질서·혼돈
  * apart and each option line behind "줄별 보기". No grid: 0% (its gems add
- * nothing, PM-프론트 P3); a grid not worked out: '준비 중'. The term carries
- * its definition (A22).
+ * nothing, PM-프론트 P3); a grid not worked out: '준비 중', held by the 2부
+ * guard: '업데이트로 계산 안 함'. The term carries its definition (A22).
  */
-function ArkRealHead({ view }: { view: ArkGridRealView }) {
+function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; supporter?: boolean }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   if (view.state === "hidden") return null;
+  // A supporter's percent is on their supporter score, not damage (계산 검증 11-30 18:43; codex P2 on #2069).
+  const meaning = arkEfficiencyMeaning(supporter);
   return (
     <>
       <p className={styles.braceletEffHead}>
         <Tooltip>
-          <TooltipTrigger
-            className={styles.braceletEffTerm}
-            aria-label="아크 그리드 효율: 아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요."
-          >
+          <TooltipTrigger className={styles.braceletEffTerm} aria-label={`아크 그리드 효율: ${meaning}`}>
             아크 그리드 효율
           </TooltipTrigger>
-          <TooltipContent>아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요.</TooltipContent>
+          <TooltipContent>{meaning}</TooltipContent>
         </Tooltip>
         {view.state === "ready" ? (
           <>
             <b>{view.total}</b>
             {view.parts && <small className={styles.arkEffCores}>{view.parts}</small>}
+            {/* 보스 피해 환산 Lv (X2): our own reading of the same total (× 12), with what it is on its term. A
+                supporter's percent is on their supporter score, so no Lv: said in plain words (계산 검증 11-30). */}
+            {view.bossLevel ? (
+              <span className={styles.arkBossLevel}>
+                <Tooltip>
+                  <TooltipTrigger className={styles.braceletEffTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
+                    보스 피해 환산
+                  </TooltipTrigger>
+                  <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
+                </Tooltip>
+                <b>Lv {view.bossLevel}</b>
+              </span>
+            ) : (
+              // Only a known supporter is told why; a character of unknown role simply has no Lv (codex P3 on #2069).
+              supporter && <small className={styles.arkEffCores}>{SUPPORT_SCORE_NOTE}</small>
+            )}
           </>
         ) : view.state === "none" ? (
           <span className={styles.braceletEffReason}>0% · 아크 그리드 없음</span>
+        ) : view.state === "held" ? (
+          <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
+        ) : view.state === "unreadable" ? (
+          // Some of the character's data could not be read (QA v0.3.17 P2-2; maybe another part than the grid): why, not '준비 중'.
+          <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
         ) : (
           <span className={styles.braceletEffReason}>준비 중</span>
         )}
@@ -792,17 +879,47 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
         </p>
       )}
       {view.state === "ready" && open && (
-        <ul id={listId} className={styles.arkRealLines}>
-          {view.lines.map((line) => (
-            <li key={line.name}>
-              <span>
-                {line.name}
-                {line.level != null && <small> Lv.{line.level}</small>}
-              </span>
-              {line.percent ? <b>{line.percent}</b> : <small>계산하지 않는 줄이에요.</small>}
-            </li>
-          ))}
-        </ul>
+        <div id={listId}>
+          {/* Row 6 (계산 검증 11-30): each line is that option alone, its percent and that × 12 as its own 보스 피해
+              환산 Lv; the core points are a line of their own. The api multiplies the options, so the lines are not
+              parts of the total above, and nothing here says they are. */}
+          <ul className={styles.arkRealLines}>
+            {view.lines.map((line) => (
+              <li key={line.name}>
+                <span>
+                  {line.name}
+                  {line.level != null && <small> Lv.{line.level}</small>}
+                </span>
+                {line.outside ? (
+                  <span>
+                    <span aria-hidden="true">—</span>
+                    <span className={styles.sr}>이 캐릭터의 효율에는 들어가지 않아요</span>
+                  </span>
+                ) : line.percent ? (
+                  <span>
+                    <b>{line.percent}</b>
+                    {line.bossLevel && <small> · 환산 Lv {line.bossLevel}</small>}
+                  </span>
+                ) : (
+                  <small>계산하지 않는 줄이에요.</small>
+                )}
+              </li>
+            ))}
+            {view.points && (
+              <li>
+                <span>코어 포인트</span>
+                <span>
+                  <b>{view.points.percent}</b>
+                  {view.points.bossLevel && <small> · 환산 Lv {view.points.bossLevel}</small>}
+                </span>
+              </li>
+            )}
+          </ul>
+          <p className={styles.arkRealNote}>
+            {view.bossLevel ? "줄마다 그 옵션 하나만의 효율과 보스 피해 환산 Lv이에요." : "줄마다 그 옵션 하나만의 효율이에요."}
+            {view.lines.some((l) => l.outside) && " ‘—’는 이 캐릭터의 효율에 들어가지 않는 옵션이에요."}
+          </p>
+        </div>
       )}
     </>
   );
@@ -813,10 +930,23 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
  * "n명 · x%". Shares add up to 100.0 exactly (roster-list.shares). The bar is
  * drawn once at its width, no animation.
  */
-function ShareBars({ title, rows }: { title: string; rows: { label: string; count: number; percent: number }[] }) {
-  return (
-    <section className={styles.shareBars} aria-label={title}>
-      <h3>{title}</h3>
+/**
+ * Share bars. `empty`: the line shown instead when there are no rows. `reserve`: the height of that many rows is kept
+ * whatever is shown (a hidden sizer in the same grid cell), so the rows or the line arriving later move nothing below.
+ */
+function ShareBars({
+  title,
+  rows,
+  empty,
+  reserve,
+}: {
+  title: string;
+  rows: { label: string; count: number; percent: number }[];
+  empty?: string;
+  reserve?: number;
+}) {
+  const shown =
+    rows.length || empty == null ? (
       <ul>
         {rows.map((row) => (
           <li key={row.label}>
@@ -830,6 +960,28 @@ function ShareBars({ title, rows }: { title: string; rows: { label: string; coun
           </li>
         ))}
       </ul>
+    ) : (
+      <p className={styles.muted}>{empty}</p>
+    );
+  return (
+    <section className={styles.shareBars} aria-label={title}>
+      <h3>{title}</h3>
+      {reserve ? (
+        <div className={styles.shareSlot}>
+          {shown}
+          <ul className={styles.shareSizer} aria-hidden="true">
+            {Array.from({ length: reserve }, (_, i) => (
+              <li key={i}>
+                <span>확인 전</span>
+                <span className={styles.shareTrack} />
+                <span className={styles.shareValue}>000명 · 100.0%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        shown
+      )}
     </section>
   );
 }
@@ -931,11 +1083,13 @@ function ArkGridPanel({ data }: { data: Character }) {
   const real = arkGridRealView(
     useContext(CharacterEfficiencyEnabled) ? data.arkGridEfficiency?.real : null,
     !!grid && grid.slots.length > 0,
+    // The Lv is the dealer scale: only a known dealer gets it (a supporter, or an unknown role, does not).
+    role !== "DEALER",
   );
   if (!grid)
     return (
       <Panel title="아크 그리드">
-        <ArkRealHead view={real} />
+        <ArkRealHead view={real} supporter={role === "SUPPORT"} />
         <Empty state={data.coverage.arkGrid.state} />
       </Panel>
     );
@@ -957,7 +1111,7 @@ function ArkGridPanel({ data }: { data: Character }) {
         </span>
       }
     >
-      <ArkRealHead view={real} />
+      <ArkRealHead view={real} supporter={role === "SUPPORT"} />
       {grid.effects.length > 0 && (
         <ul className={styles.effectGrid}>
           {grid.effects.map((effect, i) => {
@@ -1074,7 +1228,7 @@ function ArkGridPanel({ data }: { data: Character }) {
                                       ? { text: `의지력 ${gem.requiredWillpower}`, counts: null }
                                       : null,
                                     ...gem.options.map((o) => ({
-                                      text: `${o.name}${o.level != null ? ` Lv.${o.level}` : ""}`,
+                                      text: `${o.name}${gemOptionLevel(o.level)}`,
                                       counts: gridOptionCounts(o.name ?? "", role),
                                     })),
                                   ]
@@ -1231,7 +1385,7 @@ function ArkPassiveSummary({
       title="아크 패시브"
       meta={
         detailed ? undefined : (
-          <Link href="?tab=arkpassive" replace>
+          <Link href="?tab=arkpassive" replace className="hit-44">
             자세히
           </Link>
         )
@@ -1367,13 +1521,14 @@ function EngravingsPanel({ data }: { data: Character }) {
           {effects.map((effect, i) => (
             <li key={i} {...stagger(i)}>
               <div className={styles.engravingName}>
-                {/* No official icon per engraving exists, and the market book
-                    icon was the same on every row (PM 총괄 11-01): a small mark
-                    in the grade's colour instead; the grade itself is read out
-                    on the right. */}
-                <i className={styles.engravingGrade} data-grade={gradeKey(effect.grade)} aria-hidden="true" />
+                {/* The engraving's own icon (user 11-08, the user's game files;
+                    a fixed box even without one) in a ring of its grade's
+                    colour, in place of the separate mark (user 11-08). The
+                    grade itself is read out on the right ('유물 ×4'), so the
+                    colour is never the only cue. */}
+                <EngravingIcon name={effect.name} size={28} grade={gradeKey(effect.grade)} className={styles.engravingIcon} />
                 {effect.description ? (
-                  <DetailTooltip name={effect.name ?? "각인"} card={<EngravingCard description={effect.description} />}>
+                  <DetailTooltip name={effect.name ?? "각인"} card={<EngravingCard description={effect.description} />} hit="44">
                     <strong>{text(effect.name)}</strong>
                   </DetailTooltip>
                 ) : (
@@ -1383,7 +1538,9 @@ function EngravingsPanel({ data }: { data: Character }) {
               {/* The official armory's markers (user 11-01): red for the relic
                   book count, blue for the stone level; the words stay for
                   screen readers. Another grade keeps its name as text. */}
-              <span className={styles.engravingCount}>
+              {/* Drawn once whole (A7 character sweep 2): right-aligned, so each part that came later ('유물',
+                  '×4') pushed the ones drawn to the left. */}
+              <span className={styles.engravingCount} data-fp-whole="">
                 <span>
                   {effect.grade === "유물" && marks ? (
                     <>
@@ -1408,6 +1565,7 @@ function EngravingsPanel({ data }: { data: Character }) {
                     Lv.{effect.abilityStoneLevel}
                   </span>
                 )}
+                <FpEnd />
               </span>
             </li>
           ))}
@@ -1510,7 +1668,8 @@ function SkillCard({
     <li className={styles.skill}>
       <div className={styles.skillHead}>
         <DetailTooltip name={skill.name ?? "스킬"} card={<SkillDetailCard skill={skill} lines={lines} />}>
-          <GameIcon src={skill.icon} size={36} />
+          {/* The icon is the trigger's only content: a skill without one keeps the empty tile (no 0×0 stop). */}
+          <GameIcon src={skill.icon} size={36} keep />
         </DetailTooltip>
         <div className={styles.itemText}>
           <strong>{text(skill.name)}</strong>
@@ -1674,7 +1833,7 @@ function SkillOverview({
           {!full && (
             <>
               {" · "}
-              <Link href="?tab=skills" replace>
+              <Link href="?tab=skills" replace className="hit-44">
                 자세히
               </Link>
             </>
@@ -1795,7 +1954,13 @@ export function SkillsTab({ data }: { data: Character }) {
   const extra = useItemTooltips(data.characterName);
   const armory = useArmoryPage(data.characterName);
   const counters = summary.active.filter((skill) => skill.counter === true);
-  const staggers = summary.active.filter((skill) => staggerOf(skillLines(extra, skill.name)?.infoLines)).length;
+  // Read from the item tooltips, which arrive after the page wakes: until then (or if they fail) the count is not
+  // known, not 0 (v0.3.18 pre-QA walk: '무력화 0개' was shown, then the real count).
+  // An older tooltip cache has the skills with their info lines empty (contract: '이전 캐시면 빈 목록'): counting those as
+  // no 무력화 read low, so the count is not known then either (#2111 P3).
+  const infos = extra ? summary.active.map((skill) => skillLines(extra, skill.name)?.infoLines) : null;
+  const staggers =
+    infos && !infos.some((lines) => lines != null && lines.length === 0) ? infos.filter((lines) => staggerOf(lines)).length : null;
   // Every equipped gem, the same numbers as the 전투 tab's 보석 line (the
   // backend's analysis, else counted here) — gems on skills outside the list
   // included.
@@ -1874,9 +2039,11 @@ export function SkillsTab({ data }: { data: Character }) {
                   />
                 )}
               </svg>
-              <p>
+              {/* Drawn once whole: centred by the ring, so each line that came later moved the ones drawn. */}
+              <p data-fp-whole="">
                 <b>{number(points.used)}</b> / {number(points.total)}
                 <small>남은 포인트 {number(left)}</small>
+                <FpEnd />
               </p>
             </div>
           ) : (
@@ -1885,17 +2052,28 @@ export function SkillsTab({ data }: { data: Character }) {
         </Panel>
         <Panel title="요약">
           <dl className={styles.skillCounts}>
+            {/* The three counts in one left-aligned column of held slots: '—' becoming '12개' moves neither the box nor
+                its text, and the three line up. */}
             <div>
               <dt>카운터</dt>
-              <dd>{counters.length}개</dd>
+              <dd className={styles.countSlot}>{`${counters.length}개`}</dd>
             </div>
             <div>
               <dt>무력화</dt>
-              <dd>{staggers}개</dd>
+              <dd className={styles.countSlot}>
+                {staggers == null ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">알 수 없음</span>
+                  </>
+                ) : (
+                  `${staggers}개`
+                )}
+              </dd>
             </div>
             <div>
               <dt>부위 파괴</dt>
-              <dd>{summary.partBreakCount}개</dd>
+              <dd className={styles.countSlot}>{`${summary.partBreakCount}개`}</dd>
             </div>
             <div>
               <dt>보석</dt>
@@ -2062,7 +2240,7 @@ export function ArkPassiveTab({ data }: { data: Character }) {
                     <ul className={styles.passiveSummaryList}>
                       {item.nodes.map((node, i) => (
                         <li key={i}>
-                          <DetailTooltip name={node.parsed.node ?? item.tree} card={card(item.tree, node)}>
+                          <DetailTooltip name={node.parsed.node ?? item.tree} card={card(item.tree, node)} hit="44">
                             <GameIcon src={node.effect.icon} size={24} />
                           </DetailTooltip>
                           <span>{node.parsed.node}</span>
@@ -2134,18 +2312,25 @@ function SiblingList({
   const stats = rosterStats(siblings);
   const bands = levelBands(siblings);
   const mix = classMix(siblings);
+  const roles = roleMix(siblings);
   const shown = (name: string) => (masked ? maskName(name) : name);
   return (
     <>
       <div className={styles.rosterTools}>
         {/* Up to 400px the pills fill the row with one-word names (four sorts
             in the system font are wider than a 360 screen); the full name
-            stays the accessible name. */}
+            stays the accessible name. Wider, the full names decide in CSS when
+            the row stacks against the toolbar's width, as the old measurement
+            did (labels); up to 400px it stays one row of short names. */}
         <SegmentedControl
           aria-label="원정대 정렬"
           value={sort}
           onValueChange={(value) => setSort(value as RosterSort)}
-          className="max-[400px]:w-full"
+          labels={ROSTER_SORTS.map((item) => item.label)}
+          // The toolbar (a full-width flex row) is the container, so the switches
+          // keep sharing the row with the sort (a frame would take the whole line).
+          frame={false}
+          className="max-[400px]:w-full! max-[400px]:grid-flow-col! max-[400px]:auto-cols-fr! max-[400px]:rounded-full! max-[400px]:gap-1!"
         >
           {ROSTER_SORTS.map((item) => (
             <SegmentedItem key={item.id} value={item.id} aria-label={item.label} className="max-[400px]:px-2">
@@ -2171,6 +2356,7 @@ function SiblingList({
           title={server}
           meta={`${sorted.filter((s) => s.serverName === server).length}명`}
           wide
+          dense
         >
           <ul
             // Drawn anew when records arrive (or a read ends): rows rewritten
@@ -2203,9 +2389,12 @@ function SiblingList({
                   </>
                 );
                 return (
+                  // Drawn once whole (A7 character sweep 2): the level sits at the row's end, so the arrow that
+                  // came after it pushed it left (16 px at 768).
                   <li
                     key={`${sibling.characterName}-${i}`}
                     data-current={isCurrent || undefined}
+                    data-fp-whole=""
                   >
                     {linkable ? (
                       <Link
@@ -2218,6 +2407,7 @@ function SiblingList({
                     ) : (
                       <div>{body}</div>
                     )}
+                    <FpEnd />
                   </li>
                 );
               })}
@@ -2246,7 +2436,7 @@ function SiblingList({
           <dl className={styles.rosterStats} aria-label="원정대 아이템 레벨">
             <div>
               <dt>캐릭터</dt>
-              <dd>{number(stats.count)}개</dd>
+              <dd>{`${number(stats.count)}개`}</dd>
             </div>
             <div>
               <dt>평균</dt>
@@ -2269,6 +2459,9 @@ function SiblingList({
             <div className={styles.rosterMix}>
               <ShareBars title="아이템 레벨 구간" rows={bands} />
               <ShareBars title={`직업 ${mix.length}개`} rows={mix} />
+              {/* 역할 (api #1201): 딜러 · 서포터 · 확인 전; nobody observed yet says so instead of a 100% 확인 전 bar. */}
+              {/* Always three rows tall (web #2093 P3): a refetch that turns the line into bars, or 1 bar into 3, moves nothing below. */}
+              <ShareBars title="역할" rows={roles} empty={ROLE_EMPTY} reserve={3} />
             </div>
           </Panel>
         </>
@@ -2817,7 +3010,7 @@ function TitleRecordPanel({ name }: { name: string }) {
           <dl className={styles.titleSummary}>
             <div>
               <dt>칭호 수</dt>
-              <dd>{summary.count}개</dd>
+              <dd>{`${summary.count}개`}</dd>
             </div>
             <div>
               <dt>가장 희귀</dt>

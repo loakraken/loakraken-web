@@ -17,6 +17,18 @@ const api = {
   LOAKRAKEN_API_ORIGIN: `http://127.0.0.1:${MOCK_PORT}`,
   CHARACTER_INDEXING: "on",
   PRICE_ALERTS: "on",
+  // T4 팔찌 효과 시뮬레이터 (web #2081), off unless exactly "on" everywhere. A run can set it off
+  // (BRACELET_SIM=off) to see the 404 (bracelet-sim.spec @flag).
+  BRACELET_SIM: process.env.BRACELET_SIM ?? "on",
+  // 상급 재련 on the 재련 계산기 (web #1951), off by default everywhere.
+  REFINING_ADVANCED: "on",
+  // 특수 재련 돌파석 가치 on the 재련 계산기 (M42), off by default everywhere.
+  SPECIAL_STONE: "on",
+  // 젬 가공 순위 in the simulator (web #1969), off by default everywhere.
+  GEM_RANKING: "on",
+  // 스킬별 치명타 적중률 in 치적·뭉가·음돌 (web #2077), off unless exactly "on" everywhere. A run can set it off
+  // (CRIT_SPEED_SKILLS=off) to see the hidden state (crit-skills-flag.spec).
+  CRIT_SPEED_SKILLS: process.env.CRIT_SPEED_SKILLS ?? "on",
   DEV_NOTES_DIR: fileURLToPath(new URL("./support/dev-notes", import.meta.url)),
 };
 // E2E_BASE_URL points the suite at an already running preview (e.g. a PR
@@ -90,6 +102,19 @@ export default defineConfig({
       fullyParallel: false,
       use: { ...devices["Desktop Chrome"], ...browser, viewport: { width: 1440, height: 900 } },
     },
+    // Real WebKit (Safari engine) at phone size, for the checks in e2e/webkit/ (#1609): the paths only Safari
+    // takes (no scroll-initial-target, no overflow-anchor). Opt-in with E2E_WEBKIT=1 (CI job 'e2e webkit'), so a
+    // local run without the WebKit browser and the Chromium shards are unchanged.
+    ...(process.env.E2E_WEBKIT === "1"
+      ? [
+          {
+            name: "webkit-phone",
+            // Its own folder: the Chromium projects (smoke/ + regression/) never load these (codex #1649).
+            testMatch: ["webkit/**/*.spec.mjs"],
+            use: { ...devices["iPhone 13"], viewport: { width: 390, height: 844 } },
+          },
+        ]
+      : []),
     // Performance budget (작업 규칙 "성능 우선"): opt-in with E2E_PERF=1, mobile size.
     ...(process.env.E2E_PERF === "1"
       ? [

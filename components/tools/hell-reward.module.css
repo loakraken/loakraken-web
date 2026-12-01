@@ -1,0 +1,497 @@
+/* 지옥 · 나락 보상 (빈틈 #3). Amounts keep their right edge put when a price lands or
+   a value is typed: the cells are rtl-anchored (their start edge is the right edge),
+   so a shorter number does not move its text (the shift lesson of #1466). */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  grid-template-areas:
+    "controls controls"
+    "roster roster"
+    "main side";
+  gap: 16px 24px;
+}
+.controls {
+  grid-area: controls;
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 20rem) auto;
+  align-items: end;
+  gap: 8px 16px;
+}
+.main {
+  grid-area: main;
+  min-width: 0;
+}
+.side {
+  grid-area: side;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+/* Old prices while a new basis loads: dimmed only (opacity moves nothing). */
+.main[data-stale] .sums,
+.main[data-stale] .boxes {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .main[data-stale] .sums,
+  .main[data-stale] .boxes {
+    transition: none;
+  }
+}
+/* Whole-px line heights here too (codex #1823 P3: they kept the inherited 1.43, 21.45 and 17.16px). */
+.sectionTitle {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+}
+/* (M52) The result's title with the '작은 창' button. The row takes the title's bottom margin, so where the button is
+   hidden (no Document PiP) the page is exactly as before; where it shows (<html data-pip>, set before the first
+   paint) the row is the button's 32px from the first paint, so nothing moves. */
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.titleRow .sectionTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.pipButton {
+  display: none;
+  flex: none;
+}
+/* Where it shows, its room is fixed before any of it arrives: a cut first HTML (the row without the button yet, or
+   the button without its label) draws the title at its final width and the row at its final height (A7 rest sweep). */
+:global(:root[data-pip]) .titleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  min-height: 32px;
+}
+:global(:root[data-pip]) .pipButton {
+  display: inline-flex;
+  width: 96px;
+  padding: 0;
+  overflow: hidden;
+}
+.pipButton[aria-pressed="true"] {
+  background: var(--control);
+}
+.stage {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.stage select {
+  min-height: 36px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+}
+.sums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.sums div {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--muted);
+}
+.sums dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+.sums dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.zero {
+  margin: 0 0 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The order note and re-sort button: one row, the note held at two lines (it can change). */
+.order {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.order > span {
+  min-height: calc(2 * 1.5em);
+  display: flex;
+  align-items: center;
+}
+/* Ranked boxes: each a head (name, value) over its items. */
+.boxes {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.boxes[data-waiting] {
+  visibility: hidden;
+}
+.boxes > li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.boxes > li:first-child {
+  border-color: var(--foreground);
+}
+.boxHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11ch;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+/* The best box's name: two lines held, so another box taking the lead never moves the row. */
+.boxName {
+  min-height: 42px;
+  line-height: 21px;
+}
+/* Whole-px line heights from the headline down to the items (CI 44772043865: with line-height: normal the
+   blocks above the base list were 77.16 · 41.44 · 56.59px tall, and a late price moved its first item 1px). */
+.switch {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.switch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--foreground);
+}
+.switch input:disabled + span {
+  color: var(--muted-foreground);
+}
+.switch input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .switch {
+    min-height: 44px;
+  }
+}
+.lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Fixed slots (CLS, e2e #2026): Chrome can paint a line while its HTML is half in (the name alone). Centred in
+   the row, the name then moved when the note and the 44px unit slot arrived (tablet: 4px). So the row's parts
+   align to the top, the slot's height is known from the first paint (--slot), and the name and the amount sit
+   at fixed offsets that centre them in the finished row (--row), whatever has arrived. */
+.lines li {
+  --slot: 32px;
+  --row: max(36px, var(--slot));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20ch 11ch;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 19px;
+}
+.lines li:first-child {
+  border-top: 0;
+}
+.lines li[data-not-chosen] .item strong,
+.lines li[data-not-chosen] .amount {
+  color: var(--muted-foreground);
+}
+/* Name (19px) and note (17px): 36px even before the note arrives. */
+.item {
+  display: grid;
+  min-width: 0;
+  min-height: 36px;
+  margin-top: calc((var(--row) - 36px) / 2);
+}
+.item b {
+  font-variant-numeric: tabular-nums;
+}
+.item small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 17px;
+}
+/* The unit slot: the same width and height whatever it holds (a price, a wait note, an
+   input), so a price landing or missing never moves the row. */
+.unit {
+  display: flex;
+  min-height: var(--slot);
+  align-items: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.unit label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.unit input {
+  /* Brought into view below the sticky site bar (61px) when Enter moves its box. */
+  scroll-margin: 72px 0 16px;
+  width: 8ch;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.unit input:focus-visible,
+.stage select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* Right end anchored (see the top of this file). */
+.amount,
+.table td {
+  direction: rtl;
+  unicode-bidi: plaintext;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.amount {
+  grid-column: -2 / -1;
+  grid-row: 1;
+  margin-top: calc((var(--row) - 19px) / 2);
+  font-weight: 700;
+}.table {
+  width: 100%;
+  /* Fixed columns: a wider total does not resize the header (CLS when prices land). */
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table th,
+.table td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+.table thead th {
+  border-top: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+.table thead th:last-child {
+  text-align: right;
+}
+.table tbody th {
+  font-weight: 500;
+  text-align: left;
+}
+.table tr[aria-current] {
+  background: var(--muted);
+}
+.table tr[aria-current] th,
+.table tr[aria-current] td {
+  font-weight: 700;
+}
+.note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+/* 드랍 테이블 (row 11): under both columns, across the whole width. */
+.drops {
+  display: grid;
+  /* One track no wider than the page: an auto track took the table's full width (649px at 320) and the page scrolled
+     sideways; the table scrolls inside its own box instead. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / -1;
+  gap: 8px;
+  min-width: 0;
+}
+.drops .sectionTitle {
+  margin: 0;
+}
+.dropScroll {
+  /* The containing block of the cells' hidden '없음' (position: absolute): without it they took the page's, so they
+     escaped the scroll and the page scrolled sideways (418px at 320). */
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dropScroll:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.dropTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dropTable th,
+.dropTable td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+}
+.dropTable thead th {
+  border-top: 0;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  text-align: right;
+}
+.dropTable td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* The reward column stays while the stages scroll under it. */
+.dropTable th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--background);
+  text-align: left;
+}
+.dropTable tbody th:first-child {
+  font-weight: 500;
+}
+.dropName {
+  display: block;
+}
+.dropTag,
+.dropChoice {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.dropChoice {
+  display: block;
+  font-size: 11px;
+  line-height: 16px;
+}
+/* The chosen stage: a background only, so changing the stage changes no glyph widths in the table. */
+.dropTable [data-current] {
+  background: var(--muted);
+}
+.dropTable th.dropGroup {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Beside the name (wider than 600px) the slot is 20ch: '시세 없음 · 1개 값' next to its field takes two 19px
+   lines there, while the wait note and a unit price take one. The room for two from the first paint, so a price
+   (or none) landing never grows a line and the hidden box list keeps its height (CLS, e2e #2026). At 600px and
+   below the slot has its own full-width row and stays one line. A touch screen's slot is 44px either way. */
+@media (min-width: 601px) {
+  .lines li {
+    --slot: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .lines li {
+    --slot: 44px;
+  }
+  .unit input,
+  .stage select {
+    min-height: 44px;
+  }
+}
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "controls"
+      "roster"
+      "main"
+      "side";
+  }
+}
+@media (max-width: 600px) {
+  .controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lines li {
+    /* The slot has its own row below: the name's row is the name and note alone. */
+    --row: 36px;
+    grid-template-columns: minmax(0, 1fr) 11ch;
+  }
+  .unit {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+/* The price time under 시세 기준: one line always kept; old prices in the warning tone. */
+.priceAge {
+  min-height: 1lh;
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.priceAge[data-old] {
+  color: var(--accent-warm);
+  font-weight: 600;
+}
+/* Headline held until stored values and prices apply: the box keeps its size, nothing moves. */
+.sums[data-waiting] dd {
+  visibility: hidden;
+}
+/* Old prices beside the headline value: one short line, fixed height, in the warning tone. */
+.sums .ageMark {
+  display: block;
+  min-height: 1.5em;
+  margin: 2px 0 0;
+  color: var(--accent-warm);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}

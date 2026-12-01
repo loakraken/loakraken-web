@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * 캐릭터 검색
-         * @description 프로필, 장비·보석·각인·카드·아크패시브·아크그리드와 원정대를 제공합니다. 기본 캐시는 5분이며 fetchedAt은 실제 외부 수집 완료 시각입니다. null 섹션은 공식 API에서 데이터가 제공되지 않은 경우입니다.
+         * @description 프로필, 장비·보석·각인·카드·아크패시브·아크그리드와 원정대를 제공합니다. 기본 캐시는 5분이며 fetchedAt은 실제 외부 수집 완료 시각입니다. null 섹션은 공식 API에서 데이터가 제공되지 않은 경우입니다. 사용자 공식 API 키 기능이 켜져 있고 web이 키를 함께 보내면, 이 조회의 공식 호출은 그 키로 하고(서버 예산을 쓰지 않음) 받은 응답은 공용 캐시·기록에 남기지 않습니다. 그 키가 거절되거나 한도에 걸려도 서버 키로 다시 부르지 않습니다.
          */
         get: operations["search_1"];
         put?: never;
@@ -64,7 +64,7 @@ export interface components {
             townName: string | null;
             townLevel: number | null;
             guildMemberGrade: string | null;
-            /** @description 장착 아바타. 덧입기는 isInner=true. 염색 정보는 공식 응답에서 확인되지 않아 제공하지 않습니다. */
+            /** @description 장착 아바타. isInner=true는 기본(안쪽) 아바타. 덧입기가 있는 칸에서 false는 덧입기 아바타이고, 얼굴·악기·이동 효과처럼 한 겹뿐인 칸은 늘 false(공식 IsInner 그대로). 염색 정보는 공식 응답에서 확인되지 않아 제공하지 않습니다. */
             avatars: components["schemas"]["AvatarResponse"][];
             /** @description 수집품 종류별 진행도와 항목 */
             collectibles: components["schemas"]["CollectibleResponse"][];
@@ -82,6 +82,8 @@ export interface components {
              */
             fetchedAt: string;
             refreshAvailableAt: string | null;
+            /** @description 전투력 시뮬레이터 아바타 등급 편집의 지금 상태: 무기·머리·상의·하의 네 줄. grade는 적용 중인 아바타 툴팁의 주스탯 %에서 읽은 값(LEGENDARY 2%·HERO 1%·RARE 0.5%·NONE 아바타 없음이나 덧입기만·UNKNOWN 읽지 못함, 열린 문자열이라 값이 늘 수 있음)이고 아바타 이름·등급 글자는 보지 않습니다. 한벌 아바타는 상의·하의 모두 그 등급에 onePiece=true. 아바타 등급 편집이 꺼져 있으면 빈 목록. 배포 순서 때문에 계약에서는 선택 필드 */
+            avatarGrades?: components["schemas"]["AvatarGradeResponse"][];
         };
         StatResponse: {
             type: string | null;
@@ -113,12 +115,16 @@ export interface components {
             effects: string[];
             /** @description 이 아바타가 주는 성향 점수(공식 툴팁 순서). 성향 줄이 없는 아바타(이동 효과 등)는 빈 목록. 캐릭터 성향 합계는 tendencies */
             tendencies: components["schemas"]["AvatarTendencyResponse"][];
+            overlay?: boolean | null;
         };
         AvatarTendencyResponse: {
             /** @example 지성 */
-            type: string | null;
-            /** @example 5 */
-            point: number | null;
+            type: string;
+            /**
+             * Format: int32
+             * @example 5
+             */
+            point: number;
         };
         CollectibleResponse: {
             type: string | null;
@@ -176,6 +182,7 @@ export interface components {
             refineExp: components["schemas"]["RefineExpResponse"] | null;
             advancedRefineLevel: number | null;
             paradisePower: number | null;
+            accessoryStats?: components["schemas"]["AccessoryStatsResponse"] | null;
         };
         PointBonusResponse: {
             name: string;
@@ -212,6 +219,34 @@ export interface components {
              * @description 최대 경험치
              */
             max: number;
+        };
+        /** @description 장신구 기본 스탯 범위. 범위 = 공식 아이템 사전 표의 그 부위 3단계(연마 뒤) 힘민지 최솟값~최댓값(연마 단계와 상관없이 같음) */
+        AccessoryStatsResponse: {
+            /**
+             * Format: int32
+             * @description 연마 단계(연마 효과 줄 수 0~3)
+             * @example 3
+             */
+            polishStage: number;
+            /**
+             * Format: int32
+             * @description 기본 효과 힘·민첩·지능 값
+             * @example 16009
+             */
+            mainStat: number;
+            /**
+             * Format: int32
+             * @description 그 부위 3단계 힘민지 최솟값
+             * @example 15178
+             */
+            mainStatMin: number;
+            /**
+             * Format: int32
+             * @description 그 부위 3단계 힘민지 최댓값
+             * @example 17857
+             */
+            mainStatMax: number;
+            mainStatRangePct: number | null;
         };
         EngravingsResponse: {
             slots: components["schemas"]["EngravingResponse"][];
@@ -295,6 +330,8 @@ export interface components {
             name: string | null;
             value: number | null;
             description: string | null;
+            karmaLevel?: number | null;
+            karmaRank?: number | null;
         };
         PassiveEffectResponse: {
             name: string | null;
@@ -429,6 +466,7 @@ export interface components {
             className: string;
             characterLevel: number | null;
             itemLevel: number;
+            position: ("DEALER" | "SUPPORT") | null;
         };
         /** @description 정규화 전 원천 제공 상태. 빈 목록은 미착용을 뜻하지 않습니다. 누락 필드와 명시적 null은 NOT_PROVIDED입니다. */
         CharacterObservationCoverageResponse: {
@@ -505,7 +543,7 @@ export interface components {
             refineCount: number;
             minRefineLevel: number | null;
             maxRefineLevel: number | null;
-            refineDistribution: components["schemas"]["LevelCountResponse"][];
+            refineDistribution: components["schemas"]["CharacterLevelCountResponse"][];
             /**
              * Format: int32
              * @description 품질이 확인된 장비 수. 품질이 적용되지 않는 장비는 제외
@@ -519,7 +557,7 @@ export interface components {
             /** @description 품질 그룹별 집계. WEAPON_ARMOR(무기·투구·상의·하의·장갑·어깨), ACCESSORY(목걸이·귀걸이·반지) 순서로 항상 두 항목입니다. */
             qualityGroups: components["schemas"]["QualityGroupResponse"][];
         };
-        LevelCountResponse: {
+        CharacterLevelCountResponse: {
             /** Format: int32 */
             level: number;
             /** Format: int32 */
@@ -546,7 +584,7 @@ export interface components {
             minLevel: number | null;
             maxLevel: number | null;
             averageLevel: number | null;
-            levelDistribution: components["schemas"]["LevelCountResponse"][];
+            levelDistribution: components["schemas"]["CharacterLevelCountResponse"][];
             /**
              * Format: int32
              * @description 보석 스킬 효과가 "피해 N% 증가"인 개수
@@ -784,6 +822,7 @@ export interface components {
             nextCode: string | null;
             nextMin: number | null;
             remaining: number | null;
+            remainingRounded?: number | null;
             /**
              * Format: int32
              * @description 이 티어 안 진행률(정수, 내림). 최상위면 100
@@ -804,6 +843,23 @@ export interface components {
              */
             status: string;
             reasonCode: string | null;
+        };
+        /** @description 아바타 부위 한 칸의 지금 등급(시뮬레이터 아바타 등급 편집용, % 값은 주지 않음) */
+        AvatarGradeResponse: {
+            /**
+             * @description WEAPON·HEAD·TOP·BOTTOM
+             * @example TOP
+             */
+            part: string;
+            /**
+             * @description LEGENDARY·HERO·RARE·NONE·UNKNOWN(열린 문자열)
+             * @example LEGENDARY
+             */
+            grade: string;
+            /** @description 이 부위에 덧입기 아바타(효과 없음)만 있어 0%면 true(grade NONE) */
+            overlay: boolean;
+            /** @description 한벌 아바타가 상의·하의를 함께 채우면 true(두 줄 모두) */
+            onePiece: boolean;
         };
         /** @description 공통 오류 응답. HTTP 상태와 업무 코드를 함께 확인합니다. */
         ErrorResponse: {
@@ -848,8 +904,17 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseCharacterResponse"];
                 };
             };
-            /** @description 캐릭터명 누락 또는 형식 오류 */
+            /** @description 캐릭터명 누락 또는 형식 오류, USER_KEY_MALFORMED(사용자 키 형식 오류) */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description USER_KEY_INVALID: 공식 API가 사용자 키를 받지 않음 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -875,7 +940,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description LOST_ARK_RATE_LIMITED / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            /** @description LOST_ARK_RATE_LIMITED 또는 USER_KEY_RATE_LIMITED(사용자 키 한도, Retry-After) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
             429: {
                 headers: {
                     [name: string]: unknown;

@@ -62,17 +62,17 @@ export const priceBases: {
   {
     value: "CURRENT_MIN_PRICE",
     label: "현재 최저가",
-    hint: "지금 판매 중인 묶음의 최저 가격입니다. 그 가격에 남은 수량은 알 수 없어요.",
+    hint: "지금 판매 중인 묶음의 최저 가격이에요. 그 가격에 남은 수량은 알 수 없어요.",
   },
   {
     value: "RECENT_PRICE",
     label: "최근 거래가",
-    hint: "가장 최근에 체결된 묶음 가격입니다. 지금 살 수 있는 가격은 현재 최저가예요.",
+    hint: "가장 최근에 체결된 묶음 가격이에요. 지금 살 수 있는 가격은 현재 최저가예요.",
   },
   {
     value: "YDAY_AVG_PRICE",
     label: "전일 평균가",
-    hint: "전날 거래된 묶음의 평균 가격입니다. 소수 골드가 나올 수 있어요.",
+    hint: "전날 거래된 묶음의 평균 가격이에요. 소수 골드가 나올 수 있어요.",
   },
 ];
 
@@ -238,7 +238,7 @@ export const statusCopy: Record<QuoteStatus, { label: string; text: string }> =
     },
     PRICE_UNAVAILABLE: {
       label: "가격 없음",
-      text: "선택한 가격 기준의 값이 제공되지 않았어요. 다른 기준으로 대체하지 않습니다.",
+      text: "선택한 가격 기준의 값이 제공되지 않았어요. 다른 기준으로 대체하지 않아요.",
     },
     ZERO_PRICE: {
       label: "0골드 가격",

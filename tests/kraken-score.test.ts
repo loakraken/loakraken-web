@@ -41,6 +41,18 @@ test("크라켄 점수: score, tier, way into the tier, whole points to the next
   assert.equal(left(293.04), "마스터 티어까지 293점");
   assert.equal(left(1041.5), "마스터 티어까지 1,042점");
   assert.equal(left(0.4), "마스터 티어까지 0점");
+  // The api's remainingRounded is shown as sent (api develop 11-13). Real remaining values are
+  // already two decimals (.5 up), so an older api without the field shows the same number.
+  const both = (remaining: number, remainingRounded: number | null) => {
+    const view = krakenScoreView({ ...ok, tier: { ...ok.tier!, remaining, remainingRounded } });
+    return view.state === "ready" ? view.next : null;
+  };
+  for (const [remaining, rounded, text] of [[242.5, 243, "243"], [1041.38, 1041, "1,041"], [293.04, 293, "293"]] as const) {
+    assert.equal(both(remaining, rounded), `마스터 티어까지 ${text}점`);
+    assert.equal(both(remaining, null), `마스터 티어까지 ${text}점`, "an older api: same number");
+  }
+  // Only to show the field is read (real values never disagree): the sent number wins.
+  assert.equal(both(100.2, 101), "마스터 티어까지 101점");
 });
 
 test("크라켄 점수: the top tier is a full bar with no next line", () => {
@@ -67,6 +79,11 @@ test("크라켄 점수: not public or not sent is hidden; not computed or odd is
   assert.equal(why(unsupported("INPUT_PENDING")), "갱신하면 계산돼요");
   assert.equal(why(unsupported("ROLE_UNKNOWN")), "아크 패시브 정보가 없어요");
   assert.equal(why(unsupported("SCORE_UNAVAILABLE")), "무기·아크 패시브 정보가 부족해요");
+  // api #1183: a part of the character the api could not read (it gave SCORE_UNAVAILABLE before). No 'refresh'
+  // (refreshing does not fix it; PM 총괄 11-30).
+  assert.equal(why(unsupported("CHARACTER_DATA_UNREADABLE")), "캐릭터 정보를 읽지 못했어요");
+  const unread = krakenScoreView(unsupported("CHARACTER_DATA_UNREADABLE"));
+  assert.equal(unread.state === "pending" && unread.reason.long, "캐릭터 정보를 읽지 못해 점수를 계산하지 않았어요.");
   assert.equal(why(unsupported("CALC_FAILED")), "계산하지 못했어요");
   assert.equal(why(unsupported("A_CODE_FROM_LATER")), "지금은 보여 드릴 수 없어요");
   const failed = krakenScoreView(unsupported("CALC_FAILED"));
@@ -92,4 +109,24 @@ test("크라켄 점수 in the character response: sent, not public, or missing (
   // A tier added later does not reject the whole character.
   const later = envelope({ ...fixture(), krakenScore: { ...ok, tier: { ...ok.tier!, code: "LATER" } } });
   assert.equal(isCharacterEnvelope(later), true);
+});
+
+// 2부 guard (api #1127): '업데이트로 계산 안 함' where the score goes and PM 총괄's sentence behind ⓘ (11-29). Never
+// a line that asks for a refresh, never 0; other codes keep today's '준비 중' and their reasons.
+test("크라켄 점수 2부 막기: held, 갱신하라는 말 없음, 다른 코드는 그대로", () => {
+  const held = krakenScoreView(unsupported("GAME_UPDATE_UNSUPPORTED"));
+  assert.deepEqual(held, {
+    state: "held",
+    value: "업데이트로 계산 안 함",
+    long: "게임 업데이트로 계산 방식이 바뀌어 지금은 계산하지 않아요. 새 방식이 확인되면 다시 보여 드려요.",
+  });
+  assert.doesNotMatch(JSON.stringify(held), /갱신|0점|준비 중/);
+  for (const code of ["GAME_UPDATE_UNSUPPORTED_V2", "A_CODE_FROM_LATER"]) {
+    const view = krakenScoreView(unsupported(code));
+    assert.equal(view.state, "pending", code);
+    assert.equal(view.state === "pending" && view.reason.short, "지금은 보여 드릴 수 없어요", code);
+  }
+  assert.equal(krakenScoreView(unsupported("INPUT_PENDING")).state, "pending");
+  // Only UNSUPPORTED carries the code; DISABLED stays hidden.
+  assert.deepEqual(krakenScoreView({ ...disabled, reasonCode: "GAME_UPDATE_UNSUPPORTED" }), { state: "hidden" });
 });

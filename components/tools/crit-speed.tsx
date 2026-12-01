@@ -39,6 +39,8 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import quote from "./material-quote.module.css";
 import { SiteHeader } from "@/components/site/site-header";
 import styles from "./crit-speed.module.css";
+import { FpEnd } from "@/components/ui/fp-end";
+import { SkillCrits, UnplacedSkillDamage, hasSkillDamage } from "./crit-skills";
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -263,7 +265,7 @@ function SettingsPanel({
         />
       </div>
       <p className={styles.groupLabel} id="buff-label">
-        버프
+        버프 가정
       </p>
       <div className={styles.chips} role="group" aria-labelledby="buff-label">
         {SPEED_BUFFS.map((buff) => {
@@ -466,10 +468,12 @@ function Results({
   data,
   stale,
   classState,
+  showSkills,
 }: {
   data: CritSpeed;
   stale: boolean;
   classState: boolean;
+  showSkills: boolean;
 }) {
   const { crit, speed } = data;
   const states = classStateSources(data.sources);
@@ -664,6 +668,31 @@ function Results({
         )}
       </section>
 
+      {/* 스킬별 치명타 적중률: behind its own switch until 계산 검증 passes the rows (CRIT_SPEED_SKILLS); not on a
+          backend that does not send them, and not when the crit stat could not be read (each row is built on it; the
+          reason stands in the crit section above, codex P2 on #2077). */}
+      {showSkills && Array.isArray(data.skills) && (
+        <section className={styles.block} aria-labelledby="skill-crit-heading">
+          <p className={styles.kicker} id="skill-crit-heading">
+            {/* With the skills' crit damage (api #1216) the heading says both. */}
+            {data.skills.some(hasSkillDamage) ? "스킬별 치명타 적중률과 치명타 피해" : "스킬별 치명타 적중률"}
+          </p>
+          {critReason ? (
+            <p className={styles.skillNote}>치명 스탯을 읽지 못해 스킬별 치명타 적중률도 보여 드리지 않아요.</p>
+          ) : (
+            <>
+              <SkillCrits skills={data.skills} />
+              {data.skills.some(hasSkillDamage) && (
+                <UnplacedSkillDamage
+                  rows={(damage as { skillUnconfirmed?: unknown } | undefined)?.skillUnconfirmed}
+                  excludedNote={(damage as { skillExcludedNote?: unknown } | undefined)?.skillExcludedNote}
+                />
+              )}
+            </>
+          )}
+        </section>
+      )}
+
       <section className={styles.block} aria-labelledby="source-heading">
         <p className={styles.kicker} id="source-heading">
           출처
@@ -739,7 +768,7 @@ const settingsCodec: UrlCodec<Settings> = {
   format: (value) => JSON.stringify(value),
 };
 
-function CritSpeedContent({ initialName }: { initialName: string }) {
+function CritSpeedContent({ initialName, showSkills }: { initialName: string; showSkills: boolean }) {
   const [input, setInput] = useState(initialName);
   const [touched, setTouched] = useState(false);
   const [name, setName] = useState(
@@ -807,12 +836,12 @@ function CritSpeedContent({ initialName }: { initialName: string }) {
       <SiteHeader />
       <main id="crit-main">
         <section className={quote.hero} aria-labelledby="crit-page-heading">
-          <span className={quote.heroIcon} aria-hidden="true">
-            <Speedometer size={18} />
-          </span>
           <p className={quote.heroKicker}>전투 계산</p>
           <h1 id="crit-page-heading">치적·뭉가·음돌</h1>
           <p className={quote.heroCopy}>내 캐릭터 기준으로, 가정은 따로.</p>
+          <span className={quote.heroIcon} aria-hidden="true">
+            <Speedometer size={18} />
+          </span>
           <Link href="/" className={quote.back}>
             <ArrowLeft size={14} aria-hidden="true" /> 캐릭터 검색으로
           </Link>
@@ -836,17 +865,23 @@ function CritSpeedContent({ initialName }: { initialName: string }) {
               <button
                 type="submit"
                 className={quote.secondaryPill}
+                // Drawn once whole (data-fp-whole, A7 rest sweep): the button ends the row, so its label arriving grew it leftwards.
+                data-fp-whole=""
                 aria-disabled={busy || waiting || undefined}
                 aria-busy={busy || undefined}
               >
                 {retryLabel(limit.seconds, "계산하기")}
+                <FpEnd />
               </button>
               {touched && error && (
                 <p className={quote.inputError}>{error}</p>
               )}
             </form>
 
-            <div className={styles.columns}>
+            {/* Drawn once whole (data-fp-whole, A6 flake 11-19): the HTML has the settings before the output,
+                and at ≤900px the output (a screen tall) is drawn above them. A first paint with the settings in
+                and the output not yet showed them on screen, then the output pushed them down (360: 0.503). */}
+            <div className={styles.columns} data-fp-whole="">
               <SettingsPanel
                 key={resetKey}
                 onReset={() => {
@@ -904,6 +939,7 @@ function CritSpeedContent({ initialName }: { initialName: string }) {
                         data={data}
                         stale={query.isPlaceholderData}
                         classState={settings.classState}
+                        showSkills={showSkills}
                       />
                     </>
                   ) : name ? (
@@ -918,6 +954,7 @@ function CritSpeedContent({ initialName }: { initialName: string }) {
                   )}
                 </div>
               </div>
+              <FpEnd />
             </div>
           </div>
         </div>
@@ -929,8 +966,8 @@ function CritSpeedContent({ initialName }: { initialName: string }) {
   );
 }
 
-export function CritSpeedTool({ initialName }: { initialName: string }) {
+export function CritSpeedTool({ initialName, showSkills = false }: { initialName: string; showSkills?: boolean }) {
   return (
-    <CritSpeedContent initialName={initialName} />
+    <CritSpeedContent initialName={initialName} showSkills={showSkills} />
   );
 }

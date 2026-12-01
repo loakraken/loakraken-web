@@ -42,8 +42,11 @@ test.describe("재련 기대 비용 @smoke", () => {
     await page.getByRole("button", { name: "장비 불러오기" }).click();
     await expect(page.getByText(/재련 · 루페온 · 아이템 레벨 1,738\.33/)).toBeVisible();
     await expect(page.getByRole("group", { name: "무기" }).getByRole("combobox", { name: "현재" })).toHaveText("+21");
-    // 업화·전율이 아닌 어깨는 계산에서 빠진다.
-    await expect(page.getByText(/어깨 부위는 업화·전율 장비가 아니거나/)).toBeVisible();
+    // 업화·전율이 아닌 어깨는 계산에서 빠진다: 그 줄이 '제외'(이유는 위 안내 한 줄, A7: 불러온 뒤 늘어나는 줄 없음).
+    // The row's head (outside its fieldset, which is named by the same label) says 제외.
+    const shoulder = page.locator("li", { has: page.getByRole("group", { name: "어깨" }) });
+    await expect(shoulder.getByText("제외", { exact: true })).toBeVisible();
+    await expect(page.getByText(/업화·전율 장비가 아니거나 단계를 읽지 못한 부위는 '제외'로 둬요/)).toBeVisible();
   });
 });
 
@@ -243,6 +246,18 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
     await page.goto("/tools/crit-speed");
   });
 
+  // PM 총괄 11-08: the speed assumptions, each a switch;
+  // 갈망 and 만찬 on by default, 공속 음식 off.
+  test("버프 가정: 갈망 · 만찬은 켠 채로, 공속 음식은 꺼진 채로, 320에서도 잘리지 않는다", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const buffs = page.getByRole("group", { name: "버프 가정" }).getByRole("button");
+    await expect(buffs).toHaveText(["갈망 +9%", "만찬 +5%", "공속 음식 +3%"]);
+    await expect(buffs.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(buffs.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(buffs.nth(2)).toHaveAttribute("aria-pressed", "false");
+    await expectNoHorizontalOverflow(page);
+  });
+
   test("캐릭터를 계산하면 치명타·속도 출처를 보여 준다", async ({ page }) => {
     await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("상세");
     await page.getByRole("button", { name: "계산하기" }).click();
@@ -258,7 +273,7 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
   test("읽지 못한 스탯은 이유를 보이고 그 축의 숫자는 숨긴다", async ({ page }) => {
     await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("치명못읽음");
     await page.getByRole("button", { name: "계산하기" }).click();
-    const crit = page.getByRole("region", { name: "치명타 적중률" });
+    const crit = page.getByRole("region", { name: "치명타 적중률", exact: true });
     await expect(crit).toContainText("치명 스탯을 읽지 못해 치명타 적중률을 계산하지 않았어요.");
     await expect(crit.getByText(/= 합계/)).toHaveCount(0);
     await expect(crit.getByText("뭉툭한 가시")).toHaveCount(0);
@@ -269,7 +284,7 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
     const speed = page.getByRole("region", { name: "공격·이동 속도" });
     await expect(speed).toContainText("신속 스탯을 읽지 못해 공격·이동 속도를 계산하지 않았어요.");
     await expect(speed.getByText("음속 돌파")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "치명타 적중률" }).getByText(/= 합계/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "치명타 적중률", exact: true }).getByText(/= 합계/)).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 
@@ -277,6 +292,16 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
     await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("미존재");
     await page.getByRole("button", { name: "계산하기" }).click();
     await expect(page.getByText("캐릭터를 찾지 못했어요")).toBeVisible();
+  });
+
+  // 2부 guard (api #1127): a held character's 422 says why, not the generic '계산하지 못했어요' (the 422 was a 502).
+  test("게임 업데이트로 막힌 캐릭터는 이유를 말하고 숫자를 보이지 않는다", async ({ page }) => {
+    await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("업데이트막힘");
+    await page.getByRole("button", { name: "계산하기" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: "아직 계산하지 않아요" });
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 치명 · 신속을 계산하지 않아요.");
+    await expect(page.getByText("계산하지 못했어요")).toHaveCount(0);
   });
 });
 

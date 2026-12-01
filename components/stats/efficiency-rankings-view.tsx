@@ -1,5 +1,6 @@
 "use client";
 
+import { FpEnd } from "@/components/ui/fp-end";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,6 +8,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
 import { Select } from "@/components/ui/select";
+import { CLASS_NAMES } from "@/lib/stats/class-groups";
 import { countdownText, retryLabel } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -34,11 +36,6 @@ import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
 import { BotNote } from "@/components/bot/bot-note";
 
 const SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
-const CLASSES = [
-  "버서커", "디스트로이어", "워로드", "홀리나이트", "슬레이어", "발키리", "배틀마스터", "인파이터", "기공사",
-  "창술사", "스트라이커", "브레이커", "데빌헌터", "블래스터", "호크아이", "스카우터", "건슬링어", "바드",
-  "서머너", "아르카나", "소서리스", "블레이드", "데모닉", "리퍼", "소울이터", "도화가", "기상술사", "환수사",
-];
 
 // Numbers sized for real data's longest (A37, QA 10-17), text with a title.
 const COLUMNS = rankingColumns([3.5, 14, 7, 6, 7, 7.5, 8.5, 9.5]);
@@ -125,7 +122,7 @@ export function EfficiencyRankingsView({
         </section>
         {types.length > 1 && <RankingTypeTabs value={kind} types={types} />}
 
-        <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="랭킹 조건">
+        <form data-fp-whole="" className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="랭킹 조건">
           <label htmlFor={ids.server}>
             서버
             <Select
@@ -141,7 +138,7 @@ export function EfficiencyRankingsView({
               id={ids.cls}
               value={query.className ?? ""}
               onValueChange={(v) => filter({ className: v || undefined })}
-              items={[{ value: "", label: "전체" }, ...CLASSES.map((c) => ({ value: c, label: c }))]}
+              items={[{ value: "", label: "전체" }, ...CLASS_NAMES.map((c) => ({ value: c, label: c }))]}
             />
           </label>
           <label htmlFor={ids.days}>
@@ -170,6 +167,8 @@ export function EfficiencyRankingsView({
             />
           </label>
           <LevelPresets level={query.itemLevelMin} onPick={pickLevel} />
+          {/* Last: the bar is drawn once all of it is here (data-fp-whole). */}
+          <FpEnd />
         </form>
 
         <RankPodium
@@ -215,6 +214,9 @@ export function EfficiencyRankingsView({
               <p className={styles.muted}>조건에 맞는 캐릭터가 없어요. 조건을 조금 넓혀 볼까요?</p>
             </BotNote>
           ) : (
+            // Drawn once whole (data-fp-whole): a row drawn before its later cells
+            // moved its rank mark when they came (1280, rows on the first screen).
+            <div data-fp-whole="">
             <DataTable
               label={`${meta.value} 랭킹 ${query.page}쪽`}
               className={styles.table}
@@ -244,7 +246,7 @@ export function EfficiencyRankingsView({
                   <tr key={`${row.serverName}-${row.characterName}`}>
                     <td><RankNumber rank={row.rank} /></td>
                     <th scope="row" title={row.characterName}>
-                      <Link href={`/character/${encodeURIComponent(row.characterName)}`} className={styles.charLink}>
+                      <Link href={`/character/${encodeURIComponent(row.characterName)}`} className={`${styles.charLink} hit-44`}>
                         {row.characterName}
                       </Link>
                     </th>
@@ -263,6 +265,8 @@ export function EfficiencyRankingsView({
                 ))}
               </tbody>
             </DataTable>
+            <FpEnd />
+            </div>
           )}
 
         </div>

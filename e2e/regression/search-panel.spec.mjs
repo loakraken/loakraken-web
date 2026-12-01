@@ -111,7 +111,8 @@ test("@A7 빈 칸: 순서는 최근 본 → 인기 → 기능, 인기가 늦게 
   expect(moved.all, `인기가 온 뒤 흔들림(누른 직후 포함): ${moved.moved}`).toBe(0);
   const order = await list.getByRole("group").evaluateAll((groups) => groups.map((g) => g.getAttribute("aria-labelledby") && document.getElementById(g.getAttribute("aria-labelledby"))?.textContent));
   // The tab list (최근 본 캐릭터 / 즐겨찾기, #1119) is named by its tabs, not a group title.
-  expect(order).toEqual([null, "실시간 인기 캐릭터", "기능"]);
+  // 도구 바로가기 (M53) after 기능, last, so a late flag row moves nothing above it.
+  expect(order).toEqual([null, "실시간 인기 캐릭터", "기능", "도구 바로가기"]);
   await expect(page.getByRole("tab", { name: "최근 본 캐릭터" })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -165,27 +166,49 @@ test("한글 조합 중(상 → 상ㅅ → 상세)에도 '정보 보기' 줄은 
 for (const width of [1440, 360, 320]) {
   test(`@A33 ${width}: 결과 패널은 검색 막대와 같은 폭·같은 왼쪽 끝(최대 400px), 화면 밖 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
+    // Every frame from the page's start: the widest the panel was drawn, through its open animation too
+    // (a spring on its scale once drew it 406px for 400, CI #1467). Normal motion, as users see it.
+    await page.addInitScript(() => {
+      window.__panelMax = 0;
+      const tick = () => {
+        const panel = document.querySelector(".rsp");
+        if (panel) window.__panelMax = Math.max(window.__panelMax, panel.getBoundingClientRect().width);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
     const box = await openSearch(page);
     await page.keyboard.type("상");
     await expect(page.getByRole("listbox", { name: "검색 결과" })).toBeVisible();
     // No send button any more (#1113): the panel hangs under the whole bar.
     await expect(page.locator("[data-slot=command-search] button[aria-label='검색']")).toHaveCount(0);
+    // The final width is the laid-out one (computed width, which no transform touches). A drawn box read
+    // while the open animation still ran was a hair short of it: CI #1551 read 399.40 at scaleX 0.9985 for a
+    // 400 panel, then called the finished 400 'wider than its place'.
     const measure = () =>
       box.evaluate((el) => {
-        const pill = el.closest(".cmd").getBoundingClientRect();
-        const panel = document.querySelector(".rsp").getBoundingClientRect();
-        return { pill: { x: pill.x, width: pill.width }, panel: { x: panel.x, width: panel.width } };
+        const pillEl = el.closest(".cmd");
+        const panelEl = document.querySelector(".rsp");
+        const laid = (node) => parseFloat(getComputedStyle(node).width);
+        const pill = pillEl.getBoundingClientRect();
+        const panel = panelEl.getBoundingClientRect();
+        return { slot: laid(pillEl), own: laid(panelEl), drawn: panel.width, x: panel.x, pillX: pill.x };
       });
+    // Settled: drawn at its laid-out width (scale 1, the dialog's and the panel's) and under the bar's left end.
     await expect
       .poll(async () => {
-        const { pill, panel } = await measure();
-        return Math.max(Math.abs(panel.width - pill.width), Math.abs(panel.x - pill.x));
+        const m = await measure();
+        return Math.max(Math.abs(m.drawn - m.own), Math.abs(m.x - m.pillX));
       }, { timeout: 3000 })
-      .toBeLessThanOrEqual(1);
-    const { panel } = await measure();
-    expect(panel.width, "패널 폭(최대 400)").toBeLessThanOrEqual(400.5);
-    if (width >= 440) expect(panel.width, "넓은 화면은 400").toBeGreaterThan(399);
+      .toBeLessThanOrEqual(0.05);
+    const panel = await measure();
+    expect(Math.abs(panel.own - panel.slot), `패널 폭 ${panel.own} = 막대 폭 ${panel.slot}`).toBeLessThanOrEqual(0.5);
+    expect(panel.own, "패널 폭(최대 400)").toBeLessThanOrEqual(400.5);
+    // Read after it settled, so every frame of the open animation is in: never wider than where it lands.
+    const widest = await page.evaluate(() => window.__panelMax);
+    expect(widest, `열리는 동안 가장 넓었던 패널 폭 ${widest} (자리 ${panel.own})`).toBeLessThanOrEqual(panel.own + 0.5);
+    if (width >= 440) expect(panel.own, "넓은 화면은 400").toBeGreaterThan(399);
     expect(panel.x).toBeGreaterThanOrEqual(0);
-    expect(panel.x + panel.width).toBeLessThanOrEqual(width);
+    expect(panel.x + panel.own).toBeLessThanOrEqual(width);
   });
 }

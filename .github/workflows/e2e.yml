@@ -2,12 +2,24 @@ name: E2E
 
 # QA 스모크·회귀 E2E(e2e/ Playwright). 합성 목 백엔드만 쓰며 공식 API·OpenAI 호출과 비밀값이 없다.
 # 비필수(정보용) 검사로 시작한다(PM-프론트 결정 2026-10-09). 10-23쯤 실행 통계를 보고 필수 전환을 판단한다.
-# 앱 코드·e2e 경로가 바뀔 때만 돈다. 초안 PR은 건너뛰고(준비 완료로 바꾸면 돎), 같은 PR의 이전 실행은 취소한다.
+# 글(content/ · docs/ · e2e/ 밖의 .md)만 바뀌면 건너뛰고, 그 밖의 변경은 모두 돈다(11-19 보안 점검: 고른 경로만 돌리던
+# 목록은 proxy.ts처럼 빠진 파일을 놓쳤다). 같은 PR의 이전 실행은 취소한다.
+# PR은 경로와 상관없이 늘 시작하고, 첫 job 'changes'가 글만 바뀐 PR이면 나머지 job을 건너뛴다. 'e2e webkit'이 필수
+# 검사라(11-15) 실행 자체가 안 뜨면 글만 바꾼 PR이 병합되지 못하는데, 조건(if:)으로 건너뛴 job은 통과로 친다.
+# 그래서 뒤 job은 판정(run)이 분명히 'false'일 때만 건너뛴다. 비었거나 다른 값이면 모두 돈다(11-20 보안 점검: 'true'일
+# 때만 돌게 두면 출력이 빈 판정에서 필수 검사가 건너뜀=통과로 끝났다). 판정 로그에는 파일 수만 남기고 이름은 찍지
+# 않는다(PR이 지은 파일 이름이 러너의 로그 명령으로 읽힐 수 있다).
+# 초안 PR은 글만 바꿨어도 e2e를 돌리지 않고, 필수 'e2e webkit'은 건너뛰지 않고 바로 실패한다(준비 완료로 바꾸면
+# 판정대로 건너뛰거나 돈다). 건너뜀(통과)으로 두면 준비 완료로 바꾼 같은 커밋의 새 실행이 webkit에 닿기 전까지 그
+# 통과가 최신 결과라 병합이 열렸다(11-19 보안 점검).
+# develop push는 on.push.paths로 같은 규칙을 쓴다(대기 중인 코드 push 실행이 뒤이은 글만 바뀐 push 실행으로 바뀌어
+# 빠지는 일이 없게).
 # develop push(병합 뒤)에도 돌아 병합마다 통계 표본(e2e-stats)을 남긴다(10-10, 저장소 공개로 Actions 시간 제한 없음).
 #
 # 나눠 돌리기(사용자 요청 2026-10-31, 한 번에 약 33분 → 목표 약 10분, 테스트는 하나도 빼지 않는다):
 # 1) build: 운영 빌드(next build → standalone)를 한 번만 만들어 산출물로 넘긴다(4번 빌드하지 않음).
-# 2) shard 1~6: 화면 크기 세 프로젝트(desktop-1440·tablet-768·mobile-390)를 6개 러너가 나눠 돈다(--shard).
+# 2) shard 1~6: 화면 크기 세 프로젝트(desktop-1440·tablet-768·mobile-390)를 6개 러너가 나눠 돈다(파일을 잰 시간으로
+#    나눔, e2e/shard-plan.mjs).
 # 3) serial: 혼자 돌아야 하는 isolated(목 실패 장치)·solo(CPU 측정)와 성능 점검을 자기 러너에서 차례로 돈다.
 #    러너마다 목 백엔드가 따로 떠서 다른 shard와 실패 예약을 나누지 않는다.
 # 4) e2e: 위 결과를 하나로 합쳐 요약·통계를 남기고, 하나라도 실패하면 실패한다. 검사 이름 'e2e'는 그대로라
@@ -16,36 +28,17 @@ on:
   pull_request:
     branches: [develop, master]
     types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - app/**
-      - components/**
-      - lib/**
-      - public/**
-      - contracts/**
-      - e2e/**
-      - tests/mock-backend.mjs
-      - package.json
-      - package-lock.json
-      - next.config.ts
-      - tsconfig.json
-      - postcss.config.mjs
-      - .github/workflows/e2e.yml
+    # paths는 두지 않는다(머리말). 같은 목록을 changes job이 본다.
   push:
     branches: [develop]
+    # 글만 빼고 모두(뒤 패턴이 앞을 덮는다). e2e/의 .md는 시험 자료라 다시 넣는다.
+    # 이 목록을 바꾸면 changes job의 판정(awk)도 같이 바꾼다.
     paths:
-      - app/**
-      - components/**
-      - lib/**
-      - public/**
-      - contracts/**
-      - e2e/**
-      - tests/mock-backend.mjs
-      - package.json
-      - package-lock.json
-      - next.config.ts
-      - tsconfig.json
-      - postcss.config.mjs
-      - .github/workflows/e2e.yml
+      - "**"
+      - "!content/**"
+      - "!docs/**"
+      - "!**.md"
+      - "e2e/**"
   workflow_dispatch:
 
 permissions:
@@ -64,9 +57,52 @@ env:
   E2E_SERVER: standalone
 
 jobs:
-  build:
-    # 초안 PR은 건너뛴다. develop push와 수동 실행은 항상.
+  # PR이 글 말고 다른 것을 바꿨는지 본다(on.push.paths와 같은 규칙). 새 외부 action 없이 git으로만 본다.
+  # PR은 병합 커밋(refs/pull/N/merge)과 그 첫 부모(받는 브랜치 끝)를 비교해, 받는 브랜치에 들어갈 변경 전체를 본다.
+  # push와 수동 실행은 늘 돈다(push는 on.push.paths가 이미 걸렀다). 비교가 안 되면 돌리는 쪽으로 간다.
+  changes:
+    # 초안 PR은 건너뛴다(뒤 job도 모두 건너뜀). develop push와 수동 실행은 항상.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: e2e changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.match.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          # 병합 커밋과 첫 부모만 있으면 된다. 받은 뒤 git 원격을 쓰지 않아 토큰을 남기지 않는다.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Find changes other than text
+        id: match
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -uo pipefail
+          run_all() { echo "$1: 모두 돈다"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ "$EVENT" = pull_request ] || run_all "$EVENT"
+          # --no-renames: 옮긴 파일은 옛 경로와 새 경로가 둘 다 나온다(app/ 밖으로 옮겨도 잡힘).
+          files=$(git -c core.quotepath=off diff --no-renames --name-only HEAD^1 HEAD) || run_all "변경 파일 비교 실패"
+          [ -n "$files" ] || run_all "바뀐 파일 없음"
+          # 글: content/ · docs/, 그리고 e2e/ 밖의 .md(e2e/의 .md는 시험 자료). on.push.paths와 같은 규칙.
+          # awk가 실패하면 -e(러너 기본 bash -e)로 판정 job이 실패해 필수 검사가 빨갛게 막힌다. 실패도 모두 돌리는 쪽으로 간다.
+          matched=$(printf '%s\n' "$files" | awk 'NF && !/^(content|docs)\// && !(/\.md$/ && !/^e2e\//)') || run_all "판정 실패"
+          # 수만 찍는다. 이름은 PR이 짓는 값이라 로그에 그대로 내지 않는다(머리말).
+          echo "바뀐 파일 $(printf '%s\n' "$files" | grep -c .)개, 그중 글이 아닌 것 $(printf '%s\n' "$matched" | grep -c .)개"
+          if [ -n "$matched" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "글만 바뀜: build·shard·serial·webkit·e2e를 건너뛴다(조건으로 건너뛴 job은 통과로 친다)"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: changes
+    # changes가 통과하고 판정이 분명히 'false'(글만 바뀜)가 아닐 때. 빈 판정은 돈다(머리말). 초안 PR은 changes를
+    # 건너뛰어 여기도 건너뛴다(기본 조건 success()).
+    if: needs.changes.outputs.run != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -158,9 +194,26 @@ jobs:
           name: e2e-build
       - name: Unpack build
         run: tar -xzf e2e-build.tgz && rm e2e-build.tgz
+      # --shard은 테스트 수로 똑같이 잘라, 오래 걸리는 첫 화면 훑기·a7-controls가 몰린 shard 셋이 16분, 나머지가
+      # 6~8분이었다(develop 43598870311). 파일을 잰 시간(shard-times.json)으로 나눠 shard마다 비슷하게 돈다
+      # (shard-plan.mjs). 파일 목록은 모든 shard가 같은 계산으로 얻는다. 먼저 smoke/·regression/의 spec 파일이 모두
+      # shard 하나 또는 serial(isolated·solo) 하나에서만 도는지 확인하고(--verify), 실행 뒤에는 'e2e' job의 테스트 수
+      # 검사가 한 번 더 잡는다.
+      - name: Plan shard files by measured time
+        working-directory: e2e
+        run: |
+          npx playwright test --project=desktop-1440 --project=tablet-768 --project=mobile-390 --list --reporter=json > shard-list.json
+          npx playwright test --project=isolated --project=solo --no-deps --list --reporter=json > serial-list.json
+          node shard-plan.mjs --verify shard-list.json serial-list.json ${{ strategy.job-total }}
+          node shard-plan.mjs shard-list.json ${{ matrix.shard }} ${{ strategy.job-total }} > shard-files.txt
+          # 이 shard가 도는 파일(느린 shard를 볼 때 무엇이 들었는지 바로 보이게).
+          cat shard-files.txt
       - name: Run E2E shard
         working-directory: e2e
-        run: npx playwright test --project=desktop-1440 --project=tablet-768 --project=mobile-390 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=list,blob
+        env:
+          # --shard 없이는 shard마다 blob 이름이 report.zip이라, 합칠 때 서로 덮어쓴다.
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
+        run: npx playwright test --project=desktop-1440 --project=tablet-768 --project=mobile-390 $(cat shard-files.txt) --reporter=list,blob
       - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -230,6 +283,12 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: e2e
         run: npx playwright test -c playwright.byok.config.mjs
+      # 방어구 전투력 스위치(ARMOR_CP_SIM)를 끈 서버를 따로(3204) 띄워 운영 기본값 화면을 본다. 기본 설정은 켠 채로 돈다
+      # (운영이 아닌 곳의 기본값). 같은 빌드를 쓰고, 실패하면 이 job과 'e2e'가 실패한다(PM-프론트 #1843 P2).
+      - name: Run ARMOR_CP_SIM off
+        if: ${{ !cancelled() }}
+        working-directory: e2e
+        run: npx playwright test -c playwright.armor-off.config.mjs
       - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -305,10 +364,88 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
+  # WebKit(Safari 엔진) 휴대폰 크기, @webkit 태그 검사만(#1609). Safari만 다르게 가는 길(scroll-initial-target ·
+  # overflow-anchor 없음)을 실제 브라우저로 본다. 위 build의 standalone 빌드를 다시 쓴다(E2E_SKIP_BUILD).
+  # 묶음 'e2e'의 needs에는 넣지 않는다. 5번 연속 초록 뒤 develop 룰셋의 필수 검사가 됐다(11-15). WebKit 캐시 키는
+  # chromium과 따로 둔다.
+  webkit:
+    needs: [changes, build]
+    name: e2e webkit
+    # 필수 검사다. 건너뛰는 때는 changes가 '글만 바뀜'이라 한 때뿐이다. 초안 PR, changes나 build의 실패, 실행 취소에는
+    # 건너뛰지 않고 돌아 아래 첫 단계에서 실패한다(건너뛴 필수 검사는 통과로 쳐서, 그런 때를 건너뜀으로 숨기면 안 된다).
+    # 그래서 !cancelled()가 아니라 always()다: 취소된 실행에서도 이 job은 뜬다.
+    # 판정이 비었거나 'false'가 아닌 다른 값이면 돈다(머리말).
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      E2E_SKIP_BUILD: "1"
+      E2E_WEBKIT: "1"
+    steps:
+      - name: Not run on a draft
+        # 초안: 통과로 남기지 않는다. 준비 완료로 바꾸면(ready_for_review) 새 실행이 끝날 때까지 이 실패가 최신 결과다.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft
+        run: |
+          echo "::error title=e2e webkit::초안 PR이라 e2e를 돌리지 않았습니다. '준비 완료'로 바꾸면 전체 e2e가 돕니다."
+          exit 1
+      - name: Require changes and build
+        # always(): 취소된 실행에서도 이 단계는 돈다(기본 조건 success()는 취소 때 거짓이라 단계가 모두 건너뛰어지고
+        # job이 통과로 끝날 수 있다).
+        if: always() && !(github.event_name == 'pull_request' && github.event.pull_request.draft) && (cancelled() || needs.changes.result != 'success' || needs.build.result != 'success')
+        run: |
+          echo "::error title=e2e webkit::changes=${{ needs.changes.result }} build=${{ needs.build.result }} — 앞 job이 실패했거나 실행이 취소돼 WebKit 검사를 돌리지 않았습니다."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install e2e dependencies
+        working-directory: e2e
+        run: npm ci --no-audit --no-fund
+      - name: Read Playwright version
+        id: pw
+        working-directory: e2e
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-webkit
+      - name: Install WebKit with system dependencies
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: e2e
+        run: npx playwright install --with-deps webkit
+      - name: Install WebKit system dependencies only
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        working-directory: e2e
+        run: npx playwright install-deps webkit
+      - name: Download build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-build
+      - name: Unpack build
+        run: tar -xzf e2e-build.tgz && rm e2e-build.tgz
+      - name: Run WebKit checks
+        working-directory: e2e
+        run: npx playwright test --project=webkit-phone --reporter=list
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces-webkit
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   e2e:
     # 검사 이름 'e2e'를 지키는 묶음 job: 모든 shard·serial 결과를 합쳐 요약하고, 하나라도 실패하면 실패한다.
-    needs: [build, shard, serial]
-    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: [changes, build, shard, serial]
+    # changes가 분명히 '글만 바뀜'(false)이라 할 때만 건너뛴다. 빈 판정은 돈다. changes가 실패하면 돌아서 아래 마지막
+    # 단계에서 실패한다.
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -406,5 +543,5 @@ jobs:
       - name: Fail when any part failed
         if: always()
         run: |
-          echo "build=${{ needs.build.result }} shard=${{ needs.shard.result }} serial=${{ needs.serial.result }}"
-          [ "${{ needs.build.result }}" = success ] && [ "${{ needs.shard.result }}" = success ] && [ "${{ needs.serial.result }}" = success ]
+          echo "changes=${{ needs.changes.result }} build=${{ needs.build.result }} shard=${{ needs.shard.result }} serial=${{ needs.serial.result }}"
+          [ "${{ needs.changes.result }}" = success ] && [ "${{ needs.build.result }}" = success ] && [ "${{ needs.shard.result }}" = success ] && [ "${{ needs.serial.result }}" = success ]

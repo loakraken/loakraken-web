@@ -6,6 +6,6 @@ export async function GET(request: Request) {
     return toResponse({ ok: false, error: { code: "SPEC_UP_DISABLED", status: 404 } });
   const params = new URL(request.url).searchParams;
   return toResponse(
-    await getSpecUpGoal(params.get("characterName") ?? "", params.get("targetCombatPower"), request.signal),
+    await getSpecUpGoal(params.get("characterName") ?? "", params.get("targetCombatPower"), request.signal, params.get("freeCurrencies")),
   );
 }

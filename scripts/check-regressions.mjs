@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Guards against regressions the user has already pointed out once
-// (vault: 30 PM/사용자 지적 회귀 점검표, rows A1 A2 A9 A11 A13 A34 B2 B3).
+// (the internal user-reported regression checklist, rows A1 A2 A9 A11 A13 A34 B2 B3).
 // Fast and dependency-free: it reads the source, strips comments (a comment
 // may name a rule; the screen may not) and fails CI with the
 // file, line and the checklist row that was broken.
@@ -20,7 +20,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockedPattern, kindOf, loadBlockedTerms, mask } from "./blocked-terms.mjs";
+import { blockedPattern, internalRecordHits, kindOf, loadBlockedTerms, mask, shownPath } from "./blocked-terms.mjs";
+import { DAY_PERIOD_HOME, twelveHourClocks } from "./day-period-guard.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCAN = ["app", "components", "lib"];
@@ -199,6 +200,14 @@ for (const top of SCAN) {
       }
       continue;
     }
+    // #418 (web #2017 CI): an hour on the engine's own 12-hour cycle lets its locale data write the day period.
+    if (!DAY_PERIOD_HOME.test(path)) {
+      for (const hit of twelveHourClocks(src)) {
+        errors.push(
+          `${path}:${lineOf(src, hit.offset)}  [H1] 시각의 오전 · 오후를 엔진에 맡김(${hit.why}) — hourCycle "h23"(hour12: false) 또는 lib/time/kst-clock의 kstClockText\n    ${hit.text}`,
+        );
+      }
+    }
     const lines = src.split("\n");
     for (const rule of RULES) {
       if (!rule.files.test(path)) continue;
@@ -219,13 +228,16 @@ for (const top of SCAN) {
 }
 
 // Blocked names: every tracked text file, raw (comments included), and every path.
-// Game data keeps where each value came from (user rule 10-12): in data JSON
-// the source fields (source, sources, sourceUrl…, checkedAt) are not checked,
-// and when such a key opens an object or array ("sources": { id: { title,
-// url, date } }), nothing inside it is either — up to its closing bracket.
-// Every other field (what reaches the screen) is still checked.
+// Game data keeps where each value came from (user rule 10-12), but under a
+// neutral id: a community page's name and address live in the internal record,
+// not in this public repository (#1470). So the source fields of data JSON
+// (source, sources, sourceUrl…, checkedAt, and everything inside an object or
+// array such a key opens) are checked like every other line. A file listed in
+// BLOCKED_TEMP only warns there, until its owning PR lands.
 const DATA_JSON = /^lib[\\/](.+[\\/])?data[\\/].+\.json$/;
 const SOURCE_KEY = /^\s*"(source[A-Za-z]*|checkedAt)"\s*:/;
+const BLOCKED_TEMP = [
+];
 /** Net bracket depth of a JSON line, ignoring brackets inside strings. */
 function depthOf(line) {
   let depth = 0;
@@ -258,12 +270,7 @@ if (!blockedRe) {
     // still print its pieces elsewhere on the line (public CI log). Such a
     // path or line is reported by position only.
     const pathKinds = kindsIn(path);
-    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    const shown = !pathKinds.has("character")
-      ? mask(path, blockedRe)
-      : dir && !kindsIn(dir).has("character")
-        ? `${mask(dir, blockedRe)}/(파일 이름 가림)`
-        : "(파일 이름 가림)";
+    const shown = shownPath(path, blocked.terms, blockedRe);
     if (pathKinds.size) errors.push(`${shown}  [공개 저장소] 파일 이름에 ${label([...pathKinds][0])}`);
     if (BINARY.test(path)) continue;
     let raw;
@@ -274,16 +281,17 @@ if (!blockedRe) {
     }
     if (raw.includes("\0")) continue;
     const data = DATA_JSON.test(path);
+    const temp = BLOCKED_TEMP.find((t) => t.path === path);
     let sourceDepth = 0; // > 0 while inside a source object or array
     raw.split("\n").forEach((line, i) => {
+      let inSource = false;
       if (data) {
         if (sourceDepth > 0) {
           sourceDepth += depthOf(line);
-          return;
-        }
-        if (SOURCE_KEY.test(line)) {
+          inSource = true;
+        } else if (SOURCE_KEY.test(line)) {
           sourceDepth = Math.max(0, depthOf(line));
-          return;
+          inSource = true;
         }
       }
       blockedRe.lastIndex = 0;
@@ -293,16 +301,70 @@ if (!blockedRe) {
         errors.push(`${shown}:${i + 1}  [공개 저장소] 실제 캐릭터명 — 익명 ID로 (줄 내용 가림)`);
         return;
       }
+      if (inSource && temp) {
+        warnings.push(`${shown}:${i + 1}  [공개 저장소] 출처의 다른 사이트 이름 (임시 예외: ${temp.why})`);
+        return;
+      }
       errors.push(`${shown}:${i + 1}  [공개 저장소] 다른 사이트 이름 — 이름 없이 쓰거나 익명 ID로\n    ${mask(line.trim(), blockedRe).slice(0, 140)}`);
     });
   }
   blockedNote = `금지 이름 ${blocked.terms.length}개 검사 (${blocked.source}, 파일 ${tracked.length}개)`;
 }
 
+// The team's internal records are not in this public repository: a comment or text that points at them (the record
+// store's name or a folder of it) names it as "the internal record" and keeps the fact. Checked on every tracked
+// text file without the name list; the match is not printed (position only).
+{
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
+  for (const path of tracked) {
+    if (BINARY.test(path)) continue;
+    let raw;
+    try {
+      raw = readFileSync(join(ROOT, path), "utf8");
+    } catch {
+      continue; // deleted in the working tree
+    }
+    if (raw.includes("\0")) continue;
+    // The path as the name scan prints it (a blocked name in a file name is masked, never printed raw).
+    const shown = shownPath(path, blocked.terms, blockedRe);
+    raw.split("\n").forEach((line, i) => {
+      if (internalRecordHits(line).length)
+        errors.push(`${shown}:${i + 1}  [공개 저장소] 내부 기록 위치 — 위치 없이 '내부 기록'으로 쓰고 사실만 남기기`);
+    });
+  }
+}
+
+// #1470: an address in a data file is the official site's, or null (a community
+// page: its address is in the internal record and its _note says so). Checked
+// without the name list, so it holds where the list is missing. The line is not
+// printed (the address would name the site in the public CI log).
+const OFFICIAL_URL = /^https:\/\/lostark\.game\.onstove\.com(\/|$)/;
+const DATA_URL = /"(url|sourceUrl|href)"\s*:\s*"([^"]*)"/g;
+const dataFiles = execFileSync("git", ["ls-files", "-z", "lib"], { cwd: ROOT, encoding: "utf8" })
+  .split("\0")
+  .filter((path) => DATA_JSON.test(path));
+for (const path of dataFiles) {
+  let raw;
+  try {
+    raw = readFileSync(join(ROOT, path), "utf8");
+  } catch {
+    continue; // deleted in the working tree
+  }
+  const temp = BLOCKED_TEMP.find((t) => t.path === path);
+  raw.split("\n").forEach((line, i) => {
+    for (const m of line.matchAll(DATA_URL)) {
+      if (OFFICIAL_URL.test(m[2])) continue;
+      const at = `${path}:${i + 1}  [공개 저장소] 데이터의 주소는 공식 사이트이거나 null(커뮤니티 글 주소는 내부 기록, _note)`;
+      if (temp) warnings.push(`${at} (임시 예외: ${temp.why})`);
+      else errors.push(at);
+    }
+  });
+}
+
 for (const w of warnings) console.warn(`warning  ${w}`);
 console.log(blockedNote);
 if (errors.length) {
-  console.error(`\n회귀 점검표 위반 ${errors.length}건 (30 PM/사용자 지적 회귀 점검표):\n`);
+  console.error(`\n회귀 점검표 위반 ${errors.length}건 (사용자 지적 회귀 점검표):\n`);
   for (const e of errors) console.error(`  ${e}`);
   process.exit(1);
 }

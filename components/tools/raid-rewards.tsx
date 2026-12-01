@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowLeft, Coin } from "@/components/ui/icons";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
+import { FpEnd } from "@/components/ui/fp-end";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import {
   CATEGORY_LABEL,
@@ -19,10 +20,12 @@ import {
   type Mode,
   type Raid,
 } from "@/lib/tools/raid-rewards";
+import { RAID_DIFFICULTIES_CODEC, RAID_FILTER_CODEC, RAID_FILTERS } from "@/lib/tools/raid-url";
+import { useUrlState } from "@/lib/tools/url-state";
 import quote from "./material-quote.module.css";
 import styles from "./raid-rewards.module.css";
 
-const FILTERS: (Category | "ALL")[] = ["ALL", "KAZEROS", "SHADOW", "EPIC", "ABYSS", "LEGION", "EXTREME"];
+const FILTERS = RAID_FILTERS;
 const NO_DATA = "데이터 없음";
 
 const gold = (value: number | null) => (value === null ? NO_DATA : formatGold(value));
@@ -39,11 +42,14 @@ function ModeTable({ raid, mode }: { raid: Raid; mode: Mode }) {
   const rows = Math.max(...raid.modes.map((m) => m.gates.length));
   return (
     <div className={styles.modeBody}>
-      <p className={styles.modeMeta}>
-        <span>아이템 레벨 {mode.minItemLevel} 이상</span>
+      {/* Drawn once whole (data-fp-whole, A7 rest sweep): the status pill sits at the right end, so its word
+          arriving grew it leftwards. */}
+      <p className={styles.modeMeta} data-fp-whole="">
+        <span>{`아이템 레벨 ${mode.minItemLevel} 이상`}</span>
         <span className={styles.status} data-status={mode.status}>
           {STATUS_LABEL[mode.status]}
         </span>
+        <FpEnd />
       </p>
       <div className={styles.tableScroll}>
         <table className={styles.table}>
@@ -198,9 +204,10 @@ export function RaidRewardsTable() {
     const timer = setTimeout(() => setSettled(true), 800);
     return () => clearTimeout(timer);
   }, []);
-  const [filter, setFilter] = useState<Category | "ALL">("ALL");
+  // Kept in the address (M51, PM 총괄 11-21): reload and a shared link come back to the same filter and card picks.
+  const [filter, setFilter] = useUrlState<Category | "ALL">("filter", "ALL", RAID_FILTER_CODEC);
   // Held here so a card a filter draws again keeps its difficulty.
-  const [difficulties, setDifficulties] = useState<Partial<Record<string, Difficulty>>>({});
+  const [difficulties, setDifficulties] = useUrlState<Partial<Record<string, Difficulty>>>("difficulty", {}, RAID_DIFFICULTIES_CODEC);
   const raids = RAID_DATA.raids.filter((r) => filter === "ALL" || r.category === filter);
   const rules = RAID_DATA.rules;
   return (
@@ -211,12 +218,12 @@ export function RaidRewardsTable() {
       <SiteHeader />
       <main id="raid-main">
         <section className={quote.hero} aria-labelledby="raid-heading">
-          <span className={quote.heroIcon} aria-hidden="true">
-            <Coin size={18} />
-          </span>
           <p className={quote.heroKicker}>레이드 · 보상</p>
           <h1 id="raid-heading">레이드 보상표</h1>
           <p className={quote.heroCopy}>관문별 골드와 더보기 비용, 공식 공지 기준.</p>
+          <span className={quote.heroIcon} aria-hidden="true">
+            <Coin size={18} />
+          </span>
           <Link href="/" className={quote.back}>
             <ArrowLeft size={14} aria-hidden="true" /> 홈으로
           </Link>
@@ -230,15 +237,17 @@ export function RaidRewardsTable() {
                 골드 받는 규칙
               </h2>
               <ul>
-                <li>원정대에서 한 주에 {rules.goldCharactersPerRoster}캐릭터까지 골드를 받아요.</li>
+                {/* Each line one text node: split, a number drawn first sat on another line until its words came (A7). */}
+                <li>{`원정대에서 한 주에 ${rules.goldCharactersPerRoster}캐릭터까지 골드를 받아요.`}</li>
                 <li>
-                  엔드 콘텐츠 골드는 캐릭터마다 한 주에 {rules.endContentGoldClearsPerCharacter}번까지예요.
+                  {`엔드 콘텐츠 골드는 캐릭터마다 한 주에 ${rules.endContentGoldClearsPerCharacter}번까지예요.`}
                 </li>
-                <li>매주 {rules.weeklyReset}에 초기화돼요.</li>
+                <li>{`매주 ${rules.weeklyReset}에 초기화돼요.`}</li>
               </ul>
             </section>
 
-            <div className={styles.filters} role="group" aria-label="레이드 분류">
+            {/* Drawn once whole (data-fp-whole, A7 rest sweep): the chips wrapped onto new lines as later ones came in. */}
+            <div className={styles.filters} role="group" aria-label="레이드 분류" data-fp-whole="">
               {FILTERS.map((f) => (
                 <button
                   key={f}
@@ -250,6 +259,7 @@ export function RaidRewardsTable() {
                   {f === "ALL" ? "전체" : CATEGORY_LABEL[f]}
                 </button>
               ))}
+              <FpEnd />
             </div>
 
             {/* A filter draws a new grid (keyed by it) instead of sliding the

@@ -8,7 +8,7 @@ export type NavLink = {
   /** Shown only when this runtime flag is on (lib/tools/flags.ts, /api/flags). */
   flag?: NavFlag;
 };
-export type NavFlag = "critSpeed" | "combatPower" | "accessorySearch" | "priceAlerts";
+export type NavFlag = "critSpeed" | "combatPower" | "accessorySearch" | "priceAlerts" | "hellReward" | "braceletSim";
 export type NavFlags = Partial<Record<NavFlag, boolean>>;
 export type NavSection = {
   id: string;
@@ -92,7 +92,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "성장 도구",
     // "/tools$": the tool list itself (exact; a bare prefix would also take the
     // tools filed under other menus, such as /tools/accessory-search).
-    match: ["/tools$", "/tools/combat-power", "/tools/refining", "/tools/crit-speed", "/tools/auction", "/tools/loa-shop", "/tools/abidos-craft", "/tools/life-energy", "/tools/raid-rewards", "/tools/more-reward", "/tools/contribution", "/tools/raid-cheatsheet"],
+    match: ["/tools$", "/tools/combat-power", "/tools/refining", "/tools/crit-speed", "/tools/bracelet", "/tools/auction", "/tools/loa-shop", "/tools/abidos-craft", "/tools/life-energy", "/tools/shop-exchange", "/tools/raid-rewards", "/tools/more-reward", "/tools/hell-reward", "/tools/contribution", "/tools/raid-cheatsheet"],
     all: { label: "도구 전체 보기", description: "모든 성장 도구를 한눈에", href: "/tools" },
     // The three hubs by the job the user comes with (user 10-25: grow the
     // character, prepare the week's raids, earn or save gold); each tool is a
@@ -104,7 +104,7 @@ export const NAV_SECTIONS: NavSection[] = [
         links: [
           { label: "캐릭터 성장", description: "재련 기대 비용과 성장 계산", href: "/tools/refining" },
           { label: "레이드", description: "보상표·더보기 손익·경매 입찰가·기여도·컨닝페이퍼", href: "/tools/raid-rewards" },
-          { label: "골드 효율", description: "로아샵·아비도스 제작·생명의 기운", href: "/tools/loa-shop" },
+          { label: "골드 효율", description: "로아샵·아비도스 제작·생명의 기운·상점 교환", href: "/tools/loa-shop" },
         ],
       },
       {
@@ -117,14 +117,17 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "전투력 시뮬레이터", description: "무엇을 바꾸면 전투력이 얼마나 오르는지", href: "/tools/combat-power", flag: "combatPower" },
       { label: "재련 기대 비용", description: "목표 단계까지 확률과 골드", href: "/tools/refining" },
       { label: "치적·뭉가·음돌", description: "치명·신속 목표까지 필요한 스탯", href: "/tools/crit-speed", flag: "critSpeed" },
+      { label: "팔찌 효과 시뮬레이터", description: "T4 팔찌 부여·변환을 공식 확률로", href: "/tools/bracelet", flag: "braceletSim" },
       { label: "레이드 보상표", description: "관문별 골드·더보기 비용", href: "/tools/raid-rewards" },
       { label: "더보기 손익", description: "관문마다 더보기가 남는지 지금 시세로", href: "/tools/more-reward" },
+      { label: "지옥 · 나락 보상", description: "열쇠 단계별 고정 보상을 지금 시세로", href: "/tools/hell-reward", flag: "hellReward" },
       { label: "경매 입찰가", description: "파티 인원별 손익 분기와 선점가", href: "/tools/auction" },
       { label: "기여도 계산기", description: "내 피해량이 관문 기준에서 어디쯤인지", href: "/tools/contribution" },
       { label: "레이드 컨닝페이퍼", description: "관문마다 주요 패턴과 대응", href: "/tools/raid-cheatsheet" },
       { label: "로아샵 효율", description: "상점 패키지 구성품을 지금 시세로", href: "/tools/loa-shop" },
       { label: "아비도스 제작 손익", description: "융화 재료 1회 제작 비용과 손익", href: "/tools/abidos-craft" },
       { label: "생명의 기운 효율", description: "생활 스킬마다 생명의 기운으로 버는 골드", href: "/tools/life-energy" },
+      { label: "상점 교환 효율", description: "상시 상점에서 재화 1개로 얻는 골드 가치", href: "/tools/shop-exchange" },
     ],
   },
   {
@@ -193,10 +196,13 @@ export const HUBS: Record<HubId, { label: string; tabs: HubTab[] }> = {
   market: {
     label: "시세",
     tabs: [
-      { label: "거래소", href: "/market" },
-      { label: "보석", href: "/market/gems" },
-      // 장신구 시세 and 악세 검색 in one tab (user 11-02), the search a view inside it.
-      { label: "장신구", href: "/market/accessories", also: ["/market/accessories/search"] },
+      // Exchange categories, 보석 and 장신구 share one category row under it (user 11-12), so one
+      // tab covers all three pages (and the accessory search, a view of 장신구).
+      {
+        label: "품목 시세",
+        href: "/market",
+        also: ["/market/gems", "/market/accessories", "/market/accessories/search"],
+      },
       { label: "재료 견적", href: "/market/quote" },
       { label: "시세 알림", href: "/market/alerts", flag: "priceAlerts" },
     ],
@@ -209,6 +215,8 @@ export const HUBS: Record<HubId, { label: string; tabs: HubTab[] }> = {
       { label: "경매 입찰가", href: "/tools/auction" },
       { label: "기여도", href: "/tools/contribution" },
       { label: "컨닝페이퍼", href: "/tools/raid-cheatsheet" },
+      // Flagged: last, so the tabs on screen never move when it joins.
+      { label: "지옥 · 나락", href: "/tools/hell-reward", flag: "hellReward" },
     ],
   },
   gold: {
@@ -217,6 +225,7 @@ export const HUBS: Record<HubId, { label: string; tabs: HubTab[] }> = {
       { label: "로아샵", href: "/tools/loa-shop" },
       { label: "아비도스 제작", href: "/tools/abidos-craft" },
       { label: "생명의 기운", href: "/tools/life-energy" },
+      { label: "상점 교환", href: "/tools/shop-exchange" },
     ],
   },
   growth: {
@@ -225,6 +234,8 @@ export const HUBS: Record<HubId, { label: string; tabs: HubTab[] }> = {
       { label: "재련", href: "/tools/refining" },
       { label: "전투력 시뮬레이터", href: "/tools/combat-power", flag: "combatPower" },
       { label: "치적·뭉가·음돌", href: "/tools/crit-speed", flag: "critSpeed" },
+      // Flagged: last, so the tabs on screen never move when it joins.
+      { label: "팔찌 효과", href: "/tools/bracelet", flag: "braceletSim" },
     ],
   },
 };

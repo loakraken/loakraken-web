@@ -11,32 +11,46 @@ import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { RATE_LIMITED, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
+import { positionOf } from "@/lib/character/detail";
 import type { Character } from "@/lib/character/model";
-import { SpecUpQueryError, fetchSpecUpPath } from "@/lib/spec-up/client";
+import { SpecUpQueryError, fetchSpecUpPath, seatRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import { simulatorPath, stepKindLabel } from "@/lib/spec-up/goal";
 import {
   PATH_FIRST_ROWS,
+  PATH_KRAKEN_SORT,
   PATH_SORTS,
   extraCosts,
+  isPathSort,
+  pathCostNote,
+  pathCpStopNote,
+  pathFigures,
+  PATH_SCOPE_LEAD,
+  pathScopeNote,
+  pathTotal,
   stepCandidate,
+  stepFigures,
   type PathSort,
   type SpecUpPath as Path,
 } from "@/lib/spec-up/path";
-import { koreanGold, notCachedText, tryPathParam } from "@/lib/spec-up/model";
+import { gearTypeOf, koreanGold, notCachedText, tryPathParam } from "@/lib/spec-up/model";
 import detail from "./detail.module.css";
 import styles from "./spec-up-path.module.css";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
-import { SimulatorEnabled } from "./tabs";
+import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { freeParam, knownFree, type FreeCurrency } from "@/lib/spec-up/free-currencies";
 
 const BUSY = "SPEC_UP_BUSY";
 
 const two = (value: number) =>
   value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** One step's extra gold: 0 or less (a gem whose next level sells for less) adds nothing. */
+/**
+ * One step's extra gold: 0 or less (a gem whose next level sells for less) adds nothing.
+ * Unknown reads '비용 모름', the word the total line counts (api #993, PM 총괄 11-19).
+ */
 const stepGold = (amount: number | null) =>
-  amount === null ? "비용 미확인" : amount <= 0 ? "추가 비용 없음" : `+${koreanGold(amount)}G`;
+  amount === null ? "비용 모름" : amount <= 0 ? "추가 비용 없음" : `+${koreanGold(amount)}G`;
 
 function failureText(code: string, limit?: "client") {
   switch (code) {
@@ -54,7 +68,8 @@ function failureText(code: string, limit?: "client") {
 }
 
 /** The table head, the same for the answer and its skeleton (same column widths). */
-function Head() {
+/** Column names; a KRAKEN answer is told in its score (api #967), as the list's KRAKEN view. */
+function Head({ name = "전투력", perGold = "1만G당 전투력" }: { name?: string; perGold?: string }) {
   return (
     <thead>
       <tr>
@@ -62,9 +77,9 @@ function Head() {
         <th scope="col">종류</th>
         <th scope="col">대상</th>
         <th scope="col">전 → 후</th>
-        <th scope="col">전투력 증가</th>
+        <th scope="col">{name === "전투력" ? "전투력 증가" : name}</th>
         <th scope="col">추가 비용</th>
-        <th scope="col">1만 골드당 전투력</th>
+        <th scope="col">{perGold}</th>
       </tr>
     </thead>
   );
@@ -105,7 +120,7 @@ function Skeleton() {
                   <i />
                 </small>
               </td>
-              <td data-cell="eff" data-label="1만 골드당" data-figure="">
+              <td data-cell="eff" data-label="1만G당" data-figure="">
                 <i />
               </td>
             </tr>
@@ -116,16 +131,32 @@ function Skeleton() {
   );
 }
 
-export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort }) {
+/** A path answer with the 재화 가치 it was asked with (its steps' details ask with the same, #2033). */
+async function fetchPathWithFree(
+  name: string,
+  sort: PathSort,
+  signal: AbortSignal,
+  free: readonly string[],
+): Promise<Awaited<ReturnType<typeof fetchSpecUpPath>> & { free: FreeCurrency[] }> {
+  const envelope = await fetchSpecUpPath(name, sort, signal, free);
+  return { ...envelope, free: knownFree(free) };
+}
+
+export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sort: PathSort; free?: readonly string[] }) {
   const name = data.characterName;
   const path = useQuery({
-    queryKey: ["spec-up-path", name, data.fetchedAt, sort],
-    queryFn: ({ signal }) => fetchSpecUpPath(name, sort, signal),
+    // 재화 가치 (api #1162): the list's choice; another choice is another answer.
+    queryKey: ["spec-up-path", name, data.fetchedAt, sort, freeParam(free)],
+    // The answer keeps the choice it was counted with, so its steps' details ask with that same choice, also while
+    // a new choice's answer loads and this one stays on screen (keepPreviousData below).
+    queryFn: ({ signal }) => fetchPathWithFree(name, sort, signal, free),
     // Same snapshot, prices and rule: the backend caches the answer for 10 minutes.
     staleTime: 600_000,
     // Another rule keeps the shown order until the new one arrives (A7).
     placeholderData: keepPreviousData,
-    retry: false,
+    // Another rule while the last one is still computing: this client's seat is taken (api #989), asked again.
+    retry: seatRetry,
+    retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
     // PM 총괄 11-02: asked only while this chip is shown, one at a time (the query
     // dedupes), and not again within the backend's cache window.
@@ -144,11 +175,9 @@ export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort
       <p className={styles.lead}>
         가장 좋은 한 단계를 올리고, 올린 상태에서 다시 재어 다음 단계를 고른 순서예요.
       </p>
-      {/* Same scope as the patch note (PM 총괄 11-01): kinds the path cannot take yet. */}
-      <p className={styles.lead}>
-        보석·재련·상급 재련·품질·각인·완갑·어빌리티 스톤 단계를 다뤄요. 장신구 연마는 비용을 늘 잡을 수 있게 되면 더하고, 깨달음
-        카르마는 전투력 계산식이 없어 넣지 않아요.
-      </p>
+      {/* The kinds every path takes (PM 총괄 11-01). 장신구 연마 and 깨달음 카르마 depend on api switches, so the answer's own
+          note says whether this one takes them (pathScopeNote, PM 총괄 11-21). */}
+      <p className={styles.lead}>{PATH_SCOPE_LEAD}</p>
       {failure && !path.isFetching ? (
         <div className={detail.specUpFailure} role="alert">
           <p>{failureText(failure.code, "limit" in failure ? failure.limit : undefined)}</p>
@@ -161,7 +190,7 @@ export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort
           </button>
         </div>
       ) : answer ? (
-        <PathAnswer data={data} path={answer} stale={path.isPlaceholderData || expired} />
+        <PathAnswer data={data} path={answer} free={path.data?.free ?? NO_FREE} stale={path.isPlaceholderData || expired} />
       ) : (
         <>
           <p className={styles.summary} role="status">
@@ -174,13 +203,31 @@ export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort
   );
 }
 
-function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale: boolean }) {
+const NO_FREE: readonly FreeCurrency[] = [];
+
+function PathAnswer({
+  data,
+  path,
+  free,
+  stale,
+}: {
+  data: Character;
+  path: Path;
+  /** The 재화 가치 this answer was counted with (api #1162): its steps' details ask with it, so their cost matches. */
+  free: readonly FreeCurrency[];
+  stale: boolean;
+}) {
   const name = data.characterName;
   const [all, setAll] = useState(false);
   const steps = path.steps;
-  const start = path.combatPower;
-  const final = path.finalCombatPower;
-  const sim = simulatorPath(steps);
+  const supporter = positionOf(data) === "SUPPORT";
+  // A KRAKEN answer is told in its score; on a supporter's the combat power is null (api #967).
+  const figures = pathFigures(path, supporter);
+  const { start, final } = figures;
+  const total = pathTotal(path);
+  const cpStop = pathCpStopNote(path);
+  const scope = pathScopeNote(path);
+  const sim = simulatorPath(steps, gearTypeOf(data), useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
   const simulator = useContext(SimulatorEnabled);
   // One list row per step, numbered by its order (user 11-08): a target's later
   // steps keep their own place instead of folding under the first one.
@@ -189,6 +236,8 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
     return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step) }));
   }, [steps]);
   const shown = all ? rows : rows.slice(0, PATH_FIRST_ROWS);
+  // The answer a row's step detail is asked from: its rule and its character and price times (api #1208).
+  const stepSource = isPathSort(path.sort) ? { sort: path.sort, fetchedAt: path.fetchedAt ?? null, pricesAt: path.pricesAt ?? null } : null;
 
   // Supporters, unjudged roles, no official combat power: no steps and the guide's reason.
   // No step but unpriced ones (QA 11-01 P3): the backend's "all picked" sentence read as
@@ -201,17 +250,25 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
             ? `올릴 수 있는 항목 ${path.unpriced.length}개 모두 시세를 몰라 순서를 만들 수 없어요. 시세가 모이면 다시 계산해 주세요.`
             : (path.stopReason ?? "올릴 수 있는 단계를 찾지 못했어요.")}
         </p>
-        <Unpriced items={path.unpriced} />
+        <Unpriced items={path.unpriced} scored={figures.scored} />
       </>
     );
 
   return (
     <div data-stale={stale || undefined} className={styles.answer}>
       <p className={styles.summary}>
-        <b>{steps.length}단계</b>를 차례로 올리면 전투력 {two(start)} → <b>{two(final)}</b>(+{two(final - start)})
+        <b>{steps.length}단계</b>를 차례로 올리면 {figures.name} {two(start)} → <b>{two(final)}</b>(+{two(final - start)})
         {" · "}
-        합계 <b>{path.totalCost != null ? `${koreanGold(path.totalCost)}G` : "미정"}</b>
-        {path.totalCost == null && "(비용을 모르는 단계가 있어요)"}
+        합계 <b>{total.gold != null ? `${koreanGold(total.gold)}G` : "미정"}</b>
+        {/* api #993: the known gold plus the steps with no cost, or only their count when no step has a cost
+            (PM 총괄 11-19); an older api's null total keeps the old words. */}
+        {total.unknownSteps > 0 ? (
+          <span className={styles.unknownSteps}>
+            {total.gold != null ? ` + 비용 모름 ${total.unknownSteps}단계` : ` (비용 모름 ${total.unknownSteps}단계)`}
+          </span>
+        ) : (
+          total.gold == null && "(비용을 모르는 단계가 있어요)"
+        )}
       </p>
       <p className={styles.note}>
         {/* Codes the screen words itself; any other (NO_CANDIDATE, a new one) reads the backend's sentence. */}
@@ -221,42 +278,54 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
             ? "계산 시간이 다 되어 여기까지 골랐어요."
             : path.stopReason}
       </p>
+      {/* The order's rule in words (PM 총괄 · PM-프론트 #1734 P2): per 100,000 gold, not the raw gain. */}
+      {figures.scored && <p className={styles.note}>{PATH_KRAKEN_SORT.describe}</p>}
       <div className={detail.tableWrap}>
         <table className={`${detail.table} ${detail.specUpTable}`}>
           <caption className={detail.sr}>
-            추천 순서, {PATH_SORTS.find((s) => s.id === path.sort)?.label ?? ""} 기준
+            추천 순서, {figures.scored ? figures.name : (PATH_SORTS.find((s) => s.id === path.sort)?.label ?? "")} 기준
           </caption>
-          <Head />
+          <Head name={figures.name} perGold={figures.perGold} />
           <tbody>
-            {shown.map(({ step, extra, candidate: c }) => (
-              <tr key={c.id}>
-                <td data-cell="rank">{step.order}</td>
-                <td data-cell="kind">{stepKindLabel(c.kind)}</td>
-                <th scope="row" data-cell="target">
-                  {/* The target opens the row's detail, as in the list (시세·재료·전후 능력치). */}
-                  <SpecUpRowDetail characterName={name} fetchedAt={data.fetchedAt} candidate={c} />
-                </th>
-                <td data-cell="change">
-                  {c.from} → {c.to}
-                </td>
-                <td data-cell="gain" data-label="전투력" className={detail.specUpGain} data-figure="">
-                  +{two(step.deltaCombatPower)}
-                  <small className={detail.specUpCostTime}>→ {two(step.combatPowerAfter)}</small>
-                </td>
-                <td data-cell="cost" data-label="추가 비용" data-figure="">
-                  {stepGold(extra)}
-                  {step.cumulativeCost != null && <small className={detail.specUpCostTime}>누적 {koreanGold(step.cumulativeCost)}G</small>}
-                </td>
-                <td data-cell="eff" data-label="1만 골드당" data-figure="">
-                  {step.combatPowerPer10kGold == null ? "—" : two(step.combatPowerPer10kGold)}
-                </td>
-              </tr>
-            ))}
+            {shown.map(({ step, extra, candidate: c }) => {
+              const f = stepFigures(step, figures.scored);
+              return (
+                <tr key={c.id}>
+                  <td data-cell="rank">{step.order}</td>
+                  <td data-cell="kind">{stepKindLabel(c.kind)}</td>
+                  <th scope="row" data-cell="target">
+                    {/* The target opens this step's own detail (시세·재료·전후 능력치), counted after the earlier
+                        steps with this answer's own rule and 재화 가치 (api #1208). */}
+                    <SpecUpRowDetail
+                      characterName={name}
+                      fetchedAt={data.fetchedAt}
+                      candidate={c}
+                      free={free}
+                      step={stepSource ? { ...stepSource, order: step.order } : undefined}
+                      // api #1222: null except on a KRAKEN step that fills or raises an empty gem slot (absent before it).
+                      krakenScoreNote={step.krakenScoreNote ?? null}
+                    />
+                  </th>
+                  <td data-cell="change">
+                    {c.from} → {c.to}
+                  </td>
+                  <td data-cell="gain" data-label={figures.name} className={detail.specUpGain} data-figure="">
+                    {f.gain == null ? "—" : `+${two(f.gain)}`}
+                    {f.after != null && <small className={detail.specUpCostTime}>→ {two(f.after)}</small>}
+                  </td>
+                  <td data-cell="cost" data-label="추가 비용" data-figure="">
+                    {stepGold(extra)}
+                    {step.cumulativeCost != null && <small className={detail.specUpCostTime}>누적 {koreanGold(step.cumulativeCost)}G</small>}
+                  </td>
+                  <td data-cell="eff" data-label={figures.scored ? "10만G당" : "1만G당"} data-figure="">
+                    {f.perGold == null ? "—" : two(f.perGold)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      {/* PM 총괄 11-02: the card opens the candidate as it is now, not after the earlier steps. */}
-      <p className={styles.note}>줄을 눌러 보는 자세한 수치는 앞 단계를 올리기 전, 지금 장비 기준이에요.</p>
       {rows.length > PATH_FIRST_ROWS && (
         <button type="button" className={styles.more} aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? `앞 ${PATH_FIRST_ROWS}줄만 보기` : `${rows.length}줄 모두 보기`}
@@ -264,31 +333,38 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
       )}
       {/* Only where the simulator tab exists (COMBAT_POWER_SIM): with it off the
           link opened a hidden tab and fell back to 전투 (v0.3.4, #1216). */}
-      {simulator && (
+      {/* The simulator is combat power: not for a supporter (as the list). */}
+      {simulator && !supporter && (
         <p className={styles.note}>
           {sim.changes.length > 0 ? (
             <Link
               href={`/character/${encodeURIComponent(name)}?${new URLSearchParams({ tab: "simulator", try: tryPathParam(sim.changes) })}`}
               scroll={false}
+              className="hit-44"
             >
               이 순서를 시뮬레이터에서 열기
             </Link>
           ) : (
             <span>이 순서의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
           )}
-          {sim.changes.length > 0 && sim.skipped > 0 && ` · ${sim.skipped}단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`}
+          {sim.changes.length > 0 && sim.skipped > 0 && ` · ${sim.skipped}개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`}
         </p>
       )}
       <p className={styles.note}>
-        전투력은 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. 비용은 그 단계에서 더 드는 골드이고, 보석은 같은 칸의 앞
-        단계 비용을 빼고 셌어요.
+        {/* How the costs were counted depends on the order (api #993, PM 총괄 11-20 P1): see pathCostNote. */}
+        {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path)}`}
       </p>
-      <Unpriced items={path.unpriced} />
+      {/* Whether this answer takes 장신구 연마 · 깨달음 카르마 steps (api switches, both off on production). */}
+      {scope && <p className={styles.note}>{scope}</p>}
+      {/* Where combat power stops (api #1029): armor refine and arm guard steps in a dealer's 점수 효율 path. */}
+      {cpStop && <p className={styles.note}>{cpStop}</p>}
+      <Unpriced items={path.unpriced} scored={figures.scored} />
     </div>
   );
 }
 
-function Unpriced({ items }: { items: Path["unpriced"] }) {
+/** An excluded item has only its combat power (api #967): a KRAKEN answer, told in its score, leaves it out. */
+function Unpriced({ items, scored }: { items: Path["unpriced"]; scored: boolean }) {
   if (items.length === 0) return null;
   return (
     <details className={styles.unpriced}>
@@ -299,7 +375,7 @@ function Unpriced({ items }: { items: Path["unpriced"] }) {
             <span>
               {item.target} ({item.from} → {item.to})
             </span>
-            <span className={styles.delta}>지금 기준 +{two(item.deltaCombatPower)}</span>
+            {!scored && <span className={styles.delta}>지금 기준 +{two(item.deltaCombatPower)}</span>}
           </li>
         ))}
       </ul>

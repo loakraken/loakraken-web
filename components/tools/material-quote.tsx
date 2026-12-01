@@ -55,6 +55,7 @@ import { SiteHeader } from "@/components/site/site-header";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import styles from "./material-quote.module.css";
 import restoreStyles from "./material-quote-restore.module.css";
+import { OverflowRow } from "@/components/ui/overflow-row";
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -335,19 +336,22 @@ function ItemSearch({
               ))}
             </PillTabs>
             {activeGroup && (activeGroup.subs?.length ?? 0) > 0 && (
-              <div ref={chipRow} className={styles.chips} role="group" aria-label={`${activeGroup.codeName} 분류`}>
-                {[{ code: activeGroup.code, codeName: "전체" }, ...(activeGroup.subs ?? [])].map((sub) => (
-                  <button
-                    key={sub.code}
-                    type="button"
-                    className={`${styles.chip} hit-44`}
-                    aria-pressed={selectedCategory === sub.code}
-                    onClick={() => choose(sub.code)}
-                  >
-                    {sub.codeName}
-                  </button>
-                ))}
-              </div>
+              // Scrolls sideways when the kinds outgrow the line (OverflowRow: ‹ › on a mouse, drag).
+              <OverflowRow>
+                <div ref={chipRow} className={styles.chips} role="group" aria-label={`${activeGroup.codeName} 분류`}>
+                  {[{ code: activeGroup.code, codeName: "전체" }, ...(activeGroup.subs ?? [])].map((sub) => (
+                    <button
+                      key={sub.code}
+                      type="button"
+                      className={`${styles.chip} hit-44`}
+                      aria-pressed={selectedCategory === sub.code}
+                      onClick={() => choose(sub.code)}
+                    >
+                      {sub.codeName}
+                    </button>
+                  ))}
+                </div>
+              </OverflowRow>
             )}
           </>
         ) : (
@@ -402,7 +406,10 @@ function ItemSearch({
           </label>
           <button
             type="submit"
-            className={styles.secondaryPill}
+            className={`${styles.secondaryPill} ${styles.searchSubmit}`}
+            // The wider label rides on the start tag too (drawn hidden by CSS): a
+            // first HTML cut before the label still paints the final width (A7).
+            data-label="검색 중…"
             aria-disabled={items.isFetching || wait > 0 || undefined}
             aria-busy={items.isFetching || undefined}
           >
@@ -861,12 +868,12 @@ function MaterialQuoteContent({ initialCategory }: { initialCategory: number | n
       <SiteHeader />
       <main id="quote-main">
         <section className={styles.hero} aria-labelledby="quote-heading">
-          <span className={styles.heroIcon} aria-hidden="true">
-            <Calculator size={18} />
-          </span>
           <p className={styles.heroKicker}>거래소 도구</p>
           <h1 id="quote-heading">재료 구매 견적</h1>
           <p className={styles.heroCopy}>필요한 만큼만, 지금 시세로.</p>
+          <span className={styles.heroIcon} aria-hidden="true">
+            <Calculator size={18} />
+          </span>
           <Link href="/" className={styles.back}>
             <ArrowLeft size={14} aria-hidden="true" /> 캐릭터 검색으로
           </Link>

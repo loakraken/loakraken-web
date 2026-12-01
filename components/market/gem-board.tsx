@@ -1,5 +1,6 @@
 "use client";
 
+import { FpEnd } from "@/components/ui/fp-end";
 import { HubTabs } from "@/components/site/hub-tabs";
 
 import { Fragment, useEffect, useId, useState } from "react";
@@ -14,7 +15,8 @@ import { Select } from "@/components/ui/select";
 import { countdownText, failureOf, retryLabel } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
-import { fetchGemBoard, fetchGemListings, fetchGemSkills } from "@/lib/market/client";
+import { fetchGemBoard, fetchGemHistory, fetchGemListings, fetchGemSkills } from "@/lib/market/client";
+import { CellTrend } from "./cell-trend";
 import {
   GEM_KINDS,
   GEM_LEVELS,
@@ -38,6 +40,7 @@ import { ChangeMark, UpdateAnnouncer, useChangedCells, type Pulse } from "@/comp
 import quote from "@/components/tools/material-quote.module.css";
 import stats from "@/components/stats/stats.module.css";
 import styles from "./gem-board.module.css";
+import { MarketCategoryRow } from "./category-row";
 
 /** Gold amounts as the exchange board writes them (…G); counts stay plain numbers. */
 const gold = (n: number | null | undefined) => (n == null ? "-" : goldText(n));
@@ -50,8 +53,8 @@ function Change({ rate }: { rate: number | null | undefined }) {
   const direction = rate > 0 ? "up" : rate < 0 ? "down" : undefined;
   return (
     <small className={styles.change} data-direction={direction}>
-      {rate > 0 ? "▲" : rate < 0 ? "▼" : ""}
-      {Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%
+      {/* One text node: arrow, number and % as three drew the arrow alone first (A7). */}
+      {`${rate > 0 ? "▲" : rate < 0 ? "▼" : ""}${Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`}
     </small>
   );
 }
@@ -91,7 +94,9 @@ function Cell({
           aria-pressed={picked}
           onClick={onPick}
           aria-label={`${cell.itemName} 매물 보기, ${staleAt}에 본 값`}
-          data-stale=""
+          // Its own name, not data-stale: the page's stats.main dims [data-stale] (old conditions while new ones load),
+          // which on top of the muted text left it at 2.21:1 (a11y sweep 12-01).
+          data-last-seen=""
         >
           <b>{gold(cell.minBuyPrice)}</b>
           <small className={styles.staleAt} title={`${staleAt}에 본 값이에요. 지금 값은 아직 읽지 못했어요.`}>
@@ -284,14 +289,19 @@ export function GemBoardView({
       <SiteHeader />
       <main id="gems-main" className={stats.main}>
         <section className={quote.hero} aria-labelledby="gems-heading">
-          <span className={quote.heroIcon} aria-hidden="true">
-            <Diamonds size={18} />
-          </span>
           <p className={quote.heroKicker}>경매장</p>
           <h1 id="gems-heading">보석 시세</h1>
           <p className={quote.heroCopy}>4티어 겁화·작열 보석의 레벨별 즉시 구매 최저가예요. 칸을 누르면 싼 매물부터 보여 드려요.</p>
+          <span className={quote.heroIcon} aria-hidden="true">
+            <Diamonds size={18} />
+          </span>
           <HubTabs hub="market" />
         </section>
+
+        {/* The market's one category row (user 11-12): 보석 sits with the exchange categories. */}
+        <div className={styles.categoryRow}>
+          <MarketCategoryRow value="GEM" />
+        </div>
 
         <p className={stats.notice}>
           {/* The time in a slot of fixed width: the minute refresh (01:09 → 01:10)
@@ -307,6 +317,9 @@ export function GemBoardView({
             </button>
           </div>
         ) : (
+          // Drawn once whole (data-fp-whole): the columns and rows size from every cell, so a cell
+          // that came later moved the ones already drawn (A7, gem-board:93 @320, :22 @360).
+          <div data-fp-whole="">
           <DataTable label="보석 시세" className={`${stats.table} ${styles.board}`} aria-busy={!data || undefined}>
             <caption className={stats.srOnly}>4티어 보석 레벨별 즉시 구매 최저가</caption>
             <thead>
@@ -343,7 +356,16 @@ export function GemBoardView({
               ))}
             </tbody>
           </DataTable>
+          <FpEnd />
+          </div>
         )}
+
+        {/* The picked cell's lowest price by day (api #920), above its listings. */}
+        <CellTrend
+          name={pick ? `${pick.level}레벨 ${pick.kind}` : null}
+          queryKey={["gem-history", pick?.kind, pick?.level]}
+          load={pick ? (range, signal) => fetchGemHistory(pick, range, signal) : null}
+        />
 
         <section className={styles.listings} aria-labelledby="gem-listings-heading" {...pendingProps(listings)}>
           <h2 id="gem-listings-heading">

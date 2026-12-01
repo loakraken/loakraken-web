@@ -97,11 +97,38 @@
   font-size: 12px;
   font-weight: 600;
 }
+/* The chart's period buttons: their width is set by label length (market-board), the same in every
+   font; the label is centred and never wraps. */
+.fixedRanges button {
+  padding: 0;
+  white-space: nowrap;
+}
+/* The row is sized from its labels too (rangeRowWidth): its em is the buttons' 12px, and on a phone or a touch
+   screen each button is at least 44px wide (the hit-44 rule below), so the row reserves that as well. */
+.fixedRanges {
+  --range-min: 0px;
+  font-size: 12px;
+  /* …and one button tall (28px, .ranges button) plus its 3px padding, so the row with no button yet is not a
+     6px line that the title centres against (it grew 6 → 34px and moved 14px up). */
+  min-block-size: calc(28px + 2 * 3px);
+}
+@media (max-width: 699px), (pointer: coarse) {
+  .fixedRanges {
+    --range-min: 44px;
+  }
+}
 .sorts button[aria-pressed="true"],
 .tiers button[aria-pressed="true"],
 .ranges button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--background);
+}
+/* A kept pick this range has no record of (market-board): shown as the choice, with nothing to press. */
+.ranges button[aria-disabled="true"] {
+  cursor: default;
+}
+.ranges button[aria-disabled="true"]:active {
+  transform: none;
 }
 .rows {
   display: grid;
@@ -115,7 +142,14 @@
 }
 .rows button {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* The price column and the row height are reserved from the row's start tag
+     (A7, the first HTML arriving in parts; home sweep / bot-notes CI 1280): a
+     row drawn before its price had the name across the whole width, one line
+     high, and the name then wrapped and the centred icon moved when the price
+     came. The column keeps the price's 8rem floor (see .rowPrice) and the row
+     its two price lines (15px at the body line height) + padding. */
+  grid-template-columns: auto minmax(0, 1fr) minmax(8rem, auto);
+  min-height: calc(20px + 30px * var(--leading-body));
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -140,6 +174,11 @@
 .rowName {
   display: grid;
   min-width: 0;
+  /* Its two lines (14px name, 12px trades) from the start tag: centred in the
+     row, a name drawn before its second line moved when it came (A7). */
+  min-height: calc(26px * var(--leading-body));
+  /* Its lines from the top: centred, the first line sat lower until the second came. */
+  align-content: start;
 }
 .rowName strong {
   display: flex;
@@ -154,6 +193,8 @@
 .rowName strong i {
   /* A31: one line, never split (badge/chip/unit). */
   flex: none;
+  /* Its text from the start tag (data-fp-label, A7): the copy and the text share a cell. */
+  display: inline-grid;
   white-space: nowrap;
   padding: 1px 5px;
   border-radius: 5px;
@@ -162,6 +203,9 @@
   font-size: 11px;
   font-style: normal;
   font-weight: 600;
+}
+.rowName strong i > span {
+  grid-area: 1 / 1;
 }
 .rowName small {
   color: var(--slate);
@@ -185,6 +229,10 @@
      refresh that adds a digit does not widen the column and slide the name
      beside it (A7, PM-프론트 #617). */
   min-width: 8rem;
+  /* The price and the day change lines from the start tag (A7, as .rowName). */
+  min-height: calc(30px * var(--leading-body));
+  /* Its lines from the top: centred, the first line sat lower until the second came. */
+  align-content: start;
 }
 .rowPrice b {
   font-size: 15px;
@@ -596,6 +644,18 @@
 .detail > .ranges {
   margin-top: 8px;
 }
+/* Five ranges (api #920) do not fit beside the title on a phone: they take
+   their own row under it, so the period change's width ('30일 ▲3.2%',
+   '3개월 …') never re-wraps them when a range is picked (A7). */
+@media (max-width: 699px) {
+  .trendHead {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .trendHead > .ranges {
+    flex: 1 0 100%;
+  }
+}
 .chart {
   margin-top: 10px;
   padding: 10px 10px 6px;
@@ -638,6 +698,44 @@
 /* By minute (K35): each reading of a sparse item, small and solid on the line. */
 .reading {
   fill: currentColor;
+}
+/* A day alone between two gaps (by date): 8px across in the line's colour, ringed 2px by the
+   chart's own surface (r 5 − half the 2px ring = 4). */
+.lone {
+  fill: currentColor;
+  stroke: var(--background);
+  stroke-width: 2;
+}
+/* Across a day with no record (by date): a faint dashed bridge in the axis ink, never the line's colour
+   or weight, so it reads as a join and not as prices (user 11-16). Under the line; drawn at once. */
+.bridge {
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-opacity: 0.8;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+/* How many days the range has on record, under the chart's title beside the period buttons (seen
+   before the chart, user 11-16); held from the first paint so nothing moves when it lands. */
+.recordCount {
+  color: var(--slate);
+  font-size: 12px;
+}
+/* A title with the count line under it: one fixed row per line from the title's start tag (21, then 16), so a
+   first HTML cut after the heading neither grows the head nor stretches a row when the next line comes (A7
+   first-paint sweep). Fixed rows, not a min-height: a taller grid spread its spare height over the rows already
+   there, and the period line sat 8–9px low in a 25px row until the count line came (#1791 e2e). */
+.countedTitle {
+  grid-template-rows: 21px 16px;
+  align-content: start;
+}
+.countedTitle h3 {
+  line-height: 21px;
+}
+/* …and with the period change line between them (the market item head): 21, 16, 16. */
+.countedTitle.changedTitle {
+  grid-template-rows: 21px 16px 16px;
 }
 /* Bencho .bal-curve: 2.1 round stroke, no fill under it. */
 .line {
@@ -721,6 +819,27 @@
 }
 .daily small {
   font-size: 11px;
+}
+/* A phone's day table fits the widest values we allow (price 9,999,999.99G, volume 99,999,999; PM cap) on one line
+   with room to spare (codex #1645/#1654: the volume column ran 2px past the panel at 320 in CI's fonts). The outer
+   cells meet the panel's own padding, so they drop theirs and the gaps narrow; at 360 and below the price and volume
+   step one size down. The date (13px) still sets each row's height, so rows (and the 7일 skeleton) keep theirs. */
+@media (max-width: 420px) {
+  .daily th,
+  .daily td {
+    padding-inline: 3px;
+  }
+  .daily tr > :first-child {
+    padding-inline-start: 0;
+  }
+  .daily tr > :last-child {
+    padding-inline-end: 0;
+  }
+}
+@media (max-width: 360px) {
+  .daily td {
+    font-size: 12px;
+  }
 }
 
 @media (max-width: 860px) {
@@ -833,10 +952,41 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.dailyPending {
-  height: 502px;
-  margin-top: 12px;
+/* A day's cells stay on one line (#1634): a wrapped price or today's label made a row taller than the
+   skeleton's rows at 320/360. */
+.daily th,
+.daily td {
+  white-space: nowrap;
+}
+/* 7일 (#1634): the table and an unseen 7-row copy of it share one cell, so a sparse week keeps the
+   7-row place. Both sit at the top of the cell (a stretched table would space its rows out). */
+.dailyHold {
+  display: grid;
+}
+.dailyHold > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.dailySizer {
+  visibility: hidden;
+}
+/* A week with no day (codex #1635, PM): the message fills the 7-row place, like the chart's own empty box. */
+.dailyHold > .dailyEmpty {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 12px 0 0;
+  padding: 0 12px;
   border-radius: 12px;
+  background: var(--background);
+  color: var(--slate);
+  font-size: 13px;
+  text-align: center;
+}
+/* The 7-day table's place while it loads (#1630): the real table's rows, tinted like the block below. */
+.dailySkeleton tbody td,
+.dailySkeleton tbody th {
   background: color-mix(in oklab, var(--secondary) 50%, transparent);
 }
 .detailPending {
@@ -848,4 +998,26 @@
   .detailPending {
     min-height: 1128px;
   }
+}
+/* 최저가 추이 on the gem and accessory boards (api #920): the same head and
+   chart as the item trend, its own block above the listings. */
+.cellTrend {
+  margin: 20px 0 8px;
+  min-width: 0;
+}
+.cellTrend .trendHead {
+  margin-top: 0;
+}
+/* Beside the title (700px+), the row is the period buttons' height (28 + 3 + 3) from its start tag, so
+   the title, centred in it, stays put when the buttons arrive (A7, market boards sweep). On a phone the
+   buttons take their own row under the title. */
+@media (min-width: 700px) {
+  .cellTrend .trendHead {
+    min-height: 34px;
+  }
+}
+.cellCaption {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
 }

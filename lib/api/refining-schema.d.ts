@@ -15,9 +15,49 @@ export interface paths {
         put?: never;
         /**
          * 티어 4 재련 기대 비용
-         * @description 운명의 업화·운명의 전율 무기/방어구의 현재 단계부터 목표 단계(11~25)까지 기대·중앙값·90%·최대 시도 수와 재료·골드를 계산합니다. 외부 API·DB를 사용하지 않습니다. 단계별 수치는 공개 데이터(아이스펭, MIT)를 다른 서비스와 전수 대조한 값이며 공식 표가 아닙니다.
+         * @description 운명의 업화·운명의 전율 무기/방어구의 현재 단계부터 목표 단계(11~25)까지 기대·중앙값·90%·최대 시도 수와 재료·골드를 계산합니다. 외부 API·DB를 사용하지 않습니다. 단계별 수치는 MIT 라이선스 공개 데이터(고지는 저장소 NOTICE)를 전수 교차 검증한 값이며 공식 표가 아닙니다.
          */
         post: operations["plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/refining/advanced-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 티어 4 상급 재련 기대 비용
+         * @description 운명의 업화 무기·방어구의 현재 상급 재련 단계부터 목표 단계(1~40)까지 10단계 구간마다 기대 턴(유료·무료·선조·강화 선조), 턴 종류별 숨결·책 선택(기대 비용이 가장 작은 조합), 기대 재료·재련 골드·실링·기대 비용을 계산합니다. 재료 값은 서버 시세 캐시(1개 즉시 구매 최저가)만 읽습니다(공식 호출 없음). 스펙업 상급 재련 단계 비용과 같은 모델·같은 값입니다. 스위치 refining.advanced.enabled가 꺼져 있으면 400입니다.
+         */
+        post: operations["advancedPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/refining/special-stone-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 특수 재련 돌파석 1개 가치
+         * @description 대상(등급·장비·현재 단계)마다 그 단계 일반 재련 기대 비용(회차별 최적, 보장 시도에는 숨결 없음) ÷ 특수 재련 평균 필요량(1회 소모량 ÷ 공식 기본 확률)으로 돌파석 1개 가치를 줍니다. 재료 값은 서버 시세 캐시(priceBasis)와 사용자 가격(prices, 그 이름만 덮음)을 씁니다(공식 호출 없음). 운명의 업화·팔 보호구·10단계는 1회 소모량 출처가 없어 그 줄이 UNSUPPORTED(SPECIAL_REFINE_UNSOURCED)이고, 시세도 사용자 가격도 없는 재료가 있으면 그 줄은 PRICE_MISSING입니다. status는 닫힌 값(OK·UNSUPPORTED·PRICE_MISSING)입니다. 스위치 refining.special-stone.enabled가 꺼져 있으면 404입니다.
+         */
+        post: operations["specialStoneValues"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30,46 +70,46 @@ export interface components {
     schemas: {
         RefiningPlanRequest: {
             /**
-             * @description UPHWA: 운명의 업화, JEONYUL: 운명의 전율. WEAPON·ARMOR는 필수, ARM_GUARD(완갑)는 단계표가 하나라 보내지 않아도 되고 무시합니다
+             * @description UPHWA: 운명의 업화, JEONYUL: 운명의 전율. WEAPON·ARMOR는 필수, ARM_GUARD(완갑)는 단계표가 하나라 보지 않는다(생략 가능)
              * @example UPHWA
              * @enum {string}
              */
             grade?: "UPHWA" | "JEONYUL";
             /**
-             * @description ARM_GUARD: 팔 보호구(완갑), 0~25단계. 책·성장 지원 없음
+             * @description WEAPON: 무기, ARMOR: 방어구, ARM_GUARD: 팔 보호구(완갑)
              * @example ARMOR
              * @enum {string}
              */
             equipmentType: "WEAPON" | "ARMOR" | "ARM_GUARD";
             /**
              * Format: int32
-             * @description 현재 재련 단계(WEAPON·ARMOR 10~24, ARM_GUARD 0~24)
+             * @description 현재 재련 단계. WEAPON·ARMOR 10~24, ARM_GUARD 0~24
              * @example 18
              */
             fromStage: number;
             /**
              * Format: int32
-             * @description 목표 재련 단계(WEAPON·ARMOR 11~25, ARM_GUARD 1~25)
+             * @description 목표 재련 단계. WEAPON·ARMOR 11~25, ARM_GUARD 1~25
              * @example 20
              */
             toStage: number;
             /**
-             * @description 매 시도 숨결을 최대 개수로 사용
+             * @description 매 시도 숨결을 최대 개수로 사용. breath를 보내면 breath가 정한다(서로 어긋나면 400)
              * @default false
              */
             useBreath: boolean;
             /**
-             * @description 책(재봉술·야금술)을 사용할 수 있는 단계에서 사용. 업화 11~20단계만 지원
-             * @default false
+             * @description 책(재봉술·야금술)을 사용할 수 있는 단계에서 사용. 업화 11~20단계·전율 12~19단계(책 증가 = 그 단계 기본 성공률). 생략하면 true(책 포함, 2026-10-11 결정)
+             * @default true
              */
             useBook: boolean;
             /**
-             * @description 업화 목표 18단계 이하 재련 골드 20% 감소(공식 성장 지원)
-             * @default false
+             * @description 업화 목표 18단계 이하 재련 골드 20% 감소(공식 성장 지원). 상시 효과라 생략하면 켬
+             * @default true
              */
             growthSupport: boolean;
             /**
-             * @description 첫 단계의 현재 장인의 기운(%)
+             * @description 첫 단계의 현재 장인의 기운(%). 게임 화면처럼 소수 셋째 자리까지 받되 0.01%p 단위여야 함(46.500 = 46.50)
              * @default 0
              * @example 46.5
              */
@@ -80,6 +120,27 @@ export interface components {
              * @default 0
              */
             currentFailedAttempts: number;
+            /**
+             * @description 장비 성장(경험치) 비용(단계당 1회 운명의 파편)을 더함. 웹이 토글·표시를 넣고 true를 보낼 때까지 공개 합계가 바뀌지 않게 생략하면 끔
+             * @default false
+             */
+            growthCost: boolean;
+            /**
+             * @description 원정대 영지 연구 '티어 4 Lv.1590 장비 11~14단계 재련 필요 경험치 20% 감소' 적용(업화 목표 11~14단계 성장 파편 × 0.8). growthCost=true일 때만 의미가 있다. 생략하면 켬
+             * @default true
+             */
+            expResearch: boolean;
+            /**
+             * @description 숨결 사용 방식. NONE: 쓰지 않음, MAX: 매 시도 최대 개수, OPTIMAL: 시도마다 숨결 개수(와 useBook이면 책)를 골라 지금 시세 기준 기대 비용이 가장 작은 방법(재료 시세가 필요 — 없으면 409 REFINING_PRICE_PENDING. 서버 스위치가 꺼져 있으면 400 INVALID_REQUEST). 생략하면 useBreath(true면 MAX, 아니면 NONE)
+             * @example OPTIMAL
+             * @enum {string}
+             */
+            breath?: "NONE" | "MAX" | "OPTIMAL";
+            /**
+             * @description 첫 단계의 현재 성공 확률(%, 게임 재련 화면 값을 숨결·책을 올리기 전에 읽은 것, 화면처럼 소수 셋째 자리까지 받음: 3.300 = 3.30). currentFailedAttempts가 없을 때 이 값으로 실패 횟수를 정한다(기본 확률 × (1 + 0.1 × 실패 0~10)과 같아야 함, 아니면 400 REFINING_SUCCESS_RATE_MISMATCH). 장인의 기운은 그 실패 횟수로 쌓일 수 있는 값이어야 함(아니면 400 REFINING_ARTISAN_ENERGY_MISMATCH). 둘 다 없으면 실패 0
+             * @example 3.3
+             */
+            currentSuccessRate?: number;
         };
         /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
         ApiResponseRefiningPlanResponse: {
@@ -98,13 +159,10 @@ export interface components {
         };
         /** @description 재련 기대 비용. 기대값은 확률 분포의 평균이며, 최악은 장인의 기운으로 확정될 때까지 모두 실패한 경우입니다. 시세 환산·실링은 포함하지 않습니다. */
         RefiningPlanResponse: {
+            /** @description 단계표 규칙 버전(ARM_GUARD는 팔 보호구 단계표 버전) */
             ruleVersion: string;
             source: components["schemas"]["SourceResponse"];
-            /**
-             * @description ARM_GUARD면 null
-             * @enum {string|null}
-             */
-            grade: "UPHWA" | "JEONYUL" | null;
+            grade: ("UPHWA" | "JEONYUL") | null;
             /** @enum {string} */
             equipmentType: "WEAPON" | "ARMOR" | "ARM_GUARD";
             /** Format: int32 */
@@ -114,6 +172,12 @@ export interface components {
             useBreath: boolean;
             useBook: boolean;
             growthSupport: boolean;
+            /** @description 장비 성장(경험치) 비용을 더했는지 */
+            growthCost: boolean;
+            /** @description 영지 연구(업화 목표 11~14단계 성장 경험치 20% 감소)를 적용했는지 */
+            expResearch: boolean;
+            /** @description 성장 비용 출처 */
+            growthSource: components["schemas"]["GrowthSourceResponse"];
             stages: components["schemas"]["StageResponse"][];
             /** @description 단계별 기대 소모량(소수 둘째 자리 반올림)의 합 */
             expectedMaterials: components["schemas"]["QuantityResponse"][];
@@ -122,8 +186,18 @@ export interface components {
             expectedGold: number;
             /** Format: int64 */
             worstCaseGold: number;
+            /** @description 골드로 바꾸지 않고 재료 합계에도 넣지 않은 성장 비용의 합(실링, 전율 방어구 21단계 한계 해방의 고통의 가시). 단계마다 한 번 들어 기대·최악이 같다. growthCost=false거나 없으면 빈 목록 */
+            nonGold: components["schemas"]["QuantityResponse"][];
             /** @description 계산 가정과 제외 항목 */
             assumptions: string[];
+            /**
+             * @description 이번 계산의 숨결 방식(NONE·MAX·OPTIMAL)
+             * @example OPTIMAL
+             */
+            breath: string;
+            pricesObservedAt: string | null;
+            expectedCostGold: number | null;
+            failedAttemptsFrom?: string | null;
         };
         SourceResponse: {
             /** @description 단계별 수치 출처 */
@@ -133,6 +207,16 @@ export interface components {
             /** @description 교차 검증한 다른 출처 */
             crossCheckedWith: string;
             verifiedOn: string;
+        };
+        GrowthSourceResponse: {
+            ruleVersion: string;
+            /** @description 성장 비용 출처 */
+            name: string;
+            /** @description 교차 확인 */
+            crossCheckedWith: string;
+            verifiedOn: string;
+            /** @description 영지 연구 공식 문구(재련 가이드) */
+            researchText: string;
         };
         StageResponse: {
             /**
@@ -167,10 +251,50 @@ export interface components {
             expectedGold: number;
             /** Format: int64 */
             worstCaseGold: number;
+            growth: components["schemas"]["GrowthResponse"] | null;
+            breathPath: components["schemas"]["BreathRunResponse"][] | null;
+            expectedBreaths: number | null;
+            expectedBooks: number | null;
+            expectedCostGold: number | null;
+            startFailedAttempts?: number | null;
         };
         QuantityResponse: {
             name: string;
             amount: number;
+        };
+        GrowthResponse: {
+            /** @description 성장 운명의 파편(영지 연구 적용 뒤). 재료 합계의 운명의 파편에 들어 있다 */
+            shard: number;
+            /**
+             * Format: int64
+             * @description 성장 실링(수량 표시용, 합계에 넣지 않음)
+             */
+            silver: number;
+            /** @description false면 값이 확정되지 않아 계산에서 뺀 단계(shard 0). 2026-10-10 기준 해당 단계 없음 */
+            confirmed: boolean;
+            /** @description 영지 연구(× 0.8)를 적용했는지 */
+            research: boolean;
+            /** @description 파편·실링 말고 이 단계에 드는 재료(전율 방어구 21단계 한계 해방의 고통의 가시 15 — 거래 불가, 골드로 바꾸지 않고 재료 합계에도 넣지 않음). 없으면 빈 목록 */
+            extraMaterials: components["schemas"]["QuantityResponse"][];
+        };
+        BreathRunResponse: {
+            /**
+             * Format: int32
+             * @description 묶음 첫 회차(1부터)
+             */
+            fromAttempt: number;
+            /**
+             * Format: int32
+             * @description 묶음 마지막 회차(포함)
+             */
+            toAttempt: number;
+            /**
+             * Format: int32
+             * @description 회차마다 쓰는 숨결 개수(0 = 없음)
+             */
+            breaths: number;
+            /** @description 책 사용 */
+            book: boolean;
         };
         /** @description 공통 오류 응답. HTTP 상태와 업무 코드를 함께 확인합니다. */
         ErrorResponse: {
@@ -179,6 +303,291 @@ export interface components {
             /** @example 요청 값이 올바르지 않습니다. */
             message: string;
             data: null;
+        };
+        AdvancedRefiningPlanRequest: {
+            /**
+             * @description UPHWA: 운명의 업화. JEONYUL(운명의 전율)은 상급 재련 표를 확인하기 전이라 400 REFINING_ADVANCED_UNCONFIRMED
+             * @example UPHWA
+             * @enum {string}
+             */
+            grade: "UPHWA" | "JEONYUL";
+            /**
+             * @description WEAPON: 무기, ARMOR: 방어구. ARM_GUARD(완갑)는 상급 재련이 없어 400
+             * @example ARMOR
+             * @enum {string}
+             */
+            equipmentType: "WEAPON" | "ARMOR" | "ARM_GUARD";
+            /**
+             * Format: int32
+             * @description 현재 상급 재련 단계(0~39)
+             * @example 0
+             */
+            fromStage: number;
+            /**
+             * Format: int32
+             * @description 목표 상급 재련 단계(1~40, 현재보다 큼)
+             * @example 10
+             */
+            toStage: number;
+        };
+        /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
+        ApiResponseAdvancedRefiningPlanResponse: {
+            /**
+             * @description 업무 결과 코드
+             * @example CHARACTER_SEARCH_SUCCESS
+             */
+            code: string;
+            /**
+             * @description 공개용 안내 메시지
+             * @example 캐릭터 조회에 성공했습니다.
+             */
+            message: string;
+            /** @description 성공 응답 데이터. 오류일 때 null */
+            data: components["schemas"]["AdvancedRefiningPlanResponse"];
+        };
+        /** @description 상급 재련 기대 비용. 10단계 구간마다 기대 턴·숨결·책 선택·재료·골드이고, 기대값은 확률 분포의 평균이다(중앙값·90% 없음). */
+        AdvancedRefiningPlanResponse: {
+            /** @description 상급 재련 규칙 버전 */
+            ruleVersion: string;
+            source: components["schemas"]["AdvancedRefiningSourceResponse"];
+            /** @enum {string} */
+            grade: "UPHWA" | "JEONYUL";
+            /** @enum {string} */
+            equipmentType: "WEAPON" | "ARMOR" | "ARM_GUARD";
+            /** Format: int32 */
+            fromStage: number;
+            /** Format: int32 */
+            toStage: number;
+            /** @description 지나는 10단계 구간마다 한 줄(차례대로) */
+            bands: components["schemas"]["AdvancedRefiningBandResponse"][];
+            /** @description 지나는 담금질 단계(10·20·30에서 다음으로 갈 때). 담금질 재료는 귀속이라 금액에 넣지 않는다. 없으면 빈 목록 */
+            temperingStages: number[];
+            /** @description 구간 기대 재료의 합(소수 둘째 자리 반올림) */
+            expectedMaterials: components["schemas"]["QuantityResponse"][];
+            /** @description 구간 재련 골드의 합(재료 값 제외, 소수 둘째 자리 반올림) */
+            expectedRefineGold: number;
+            expectedSilver: number | null;
+            /**
+             * Format: int64
+             * @description 계획 전체 기대 비용(골드) = 올리기 전 구간 값(재료 × priceBasis 값 + 재련 골드)의 합을 한 번 올림. 스펙업 상급 재련 단계 비용(ADVANCED_REFINE_EXPECTED)과 같은 계산
+             */
+            expectedCostGold: number;
+            /**
+             * Format: date-time
+             * @description 계산에 쓴 재료 시세 관측 시각
+             */
+            pricesObservedAt: string;
+            /**
+             * @description 재료 값 기준. CURRENT_MIN_PRICE = 1개 즉시 구매 최저가
+             * @example CURRENT_MIN_PRICE
+             */
+            priceBasis: string;
+            /** @description 숨결·책 가운데 시세가 없는 재료가 있어 그 재료를 쓰는 선택을 빼고 골랐는지(시세가 다 있으면 비용이 더 작을 수 있음) */
+            policyLimited: boolean;
+            /** @description 출처가 한 곳뿐인 값을 썼는지(규칙 파일 표시, 21단계부터 강화 선조 확률 포함) */
+            singleSource: boolean;
+            /** @description 계산 가정과 제외 항목 */
+            assumptions: string[];
+        };
+        AdvancedRefiningSourceResponse: {
+            /** @description 출처 이름 */
+            name: string;
+            /** @description 공식 가이드(주소·확인일) */
+            officialGuide: string;
+            /** @description 공식 공지(주소·확인일) */
+            officialNotice: string;
+            verifiedOn: string;
+        };
+        AdvancedRefiningBandResponse: {
+            /**
+             * Format: int32
+             * @description 구간 시작 단계(0·10·20·30)
+             */
+            bandStart: number;
+            /**
+             * Format: int32
+             * @description 이 구간에서 시작하는 단계
+             */
+            fromStage: number;
+            /**
+             * Format: int32
+             * @description 이 구간에서 끝나는 단계
+             */
+            toStage: number;
+            expectedTurns: components["schemas"]["AdvancedRefiningTurnsResponse"];
+            policy: components["schemas"]["AdvancedRefiningPolicyResponse"];
+            /** @description 성장 지원(1~20단계 할인)을 적용했는지 */
+            growthSupport: boolean;
+            /** @description 기대 재료 개수(기본 재료는 유료·선조·강화 선조 턴, 숨결·책은 고른 선택대로, 소수 둘째 자리 반올림) */
+            expectedMaterials: components["schemas"]["QuantityResponse"][];
+            /** @description 기대 재련 골드(재료 값 제외) */
+            expectedRefineGold: number;
+            expectedSilver: number | null;
+            /**
+             * Format: int64
+             * @description 이 구간 기대 비용(골드, 올림) = 재료 × priceBasis 값 + 재련 골드
+             */
+            expectedCostGold: number;
+            /** @description 이 구간에 출처가 한 곳뿐인 값이 있는지 */
+            singleSource: boolean;
+        };
+        /** @description 턴 종류별 기대 턴 수(소수 둘째 자리 반올림) */
+        AdvancedRefiningTurnsResponse: {
+            /** @description 유료 일반 턴 */
+            paid: number;
+            /** @description 무료 일반 턴(테메르) */
+            free: number;
+            /** @description 선조 턴 */
+            ancestor: number;
+            enhanced: number | null;
+            /** @description 합 */
+            total: number;
+        };
+        /** @description 턴 종류마다 고른 선택: NONE(없음)·BREATH(숨결)·BOOK(책)·BOTH(둘 다). 모르는 값은 코드 그대로 보인다 */
+        AdvancedRefiningPolicyResponse: {
+            normal: string;
+            ancestor: string;
+            enhanced: string | null;
+        };
+        SpecialStoneValuesRequest: {
+            /** @description 대상 1~28개(무기·방어구 × 14단계 = 28이 전체 순위). 같은 대상이 두 번이면 400 */
+            targets: components["schemas"]["SpecialStoneTargetRequest"][];
+            /**
+             * @description 재료 값 기준(재료 시세 API의 priceBasis와 같음). 생략하면 CURRENT_MIN_PRICE
+             * @enum {string}
+             */
+            priceBasis?: "CURRENT_MIN_PRICE" | "RECENT_PRICE" | "YDAY_AVG_PRICE";
+            /** @description 사용자 가격(그 이름의 시세만 덮음, 모든 대상에 같이). 요청한 단계가 쓰지 않는 이름이면 400 */
+            prices?: components["schemas"]["SpecialStonePriceRequest"][];
+        };
+        SpecialStoneTargetRequest: {
+            /**
+             * @description UPHWA는 받지만 그 줄은 UNSUPPORTED(SPECIAL_REFINE_UNSOURCED)
+             * @example JEONYUL
+             * @enum {string}
+             */
+            grade: "UPHWA" | "JEONYUL";
+            /**
+             * @description ARM_GUARD는 받지만 그 줄은 UNSUPPORTED
+             * @example WEAPON
+             * @enum {string}
+             */
+            equipmentType: "WEAPON" | "ARMOR" | "ARM_GUARD";
+            /**
+             * Format: int32
+             * @description 현재 재련 단계(10~24). 값은 fromStage → fromStage + 1 한 단계의 것(/refining/plans fromStage와 같은 뜻)
+             * @example 20
+             */
+            fromStage: number;
+        };
+        SpecialStonePriceRequest: {
+            /** @description 재료 이름(재료 시세 API와 같은 이름) */
+            name: string;
+            /**
+             * @description 1개 골드(소수 둘째 자리까지, 0~10억)
+             * @example 14
+             */
+            unitPriceGold: number;
+        };
+        /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
+        ApiResponseSpecialStoneValuesResponse: {
+            /**
+             * @description 업무 결과 코드
+             * @example CHARACTER_SEARCH_SUCCESS
+             */
+            code: string;
+            /**
+             * @description 공개용 안내 메시지
+             * @example 캐릭터 조회에 성공했습니다.
+             */
+            message: string;
+            /** @description 성공 응답 데이터. 오류일 때 null */
+            data: components["schemas"]["SpecialStoneValuesResponse"];
+        };
+        /** @description 특수 재련 돌파석 1개 가치. 가치 = 그 단계(fromStage → +1) 일반 재련 기대 비용(회차별 최적, 보장 시도에는 숨결 없음) ÷ 평균 필요량(1회 소모량 ÷ 공식 기본 확률). 특수 재련은 장인의 기운·실패 확률 증가가 없다(공식 가이드). */
+        SpecialStoneValuesResponse: {
+            /** @description 재료 값 기준(요청 값) */
+            priceBasis: string;
+            pricesObservedAt: string | null;
+            /** @description 일반 재련 단계표 규칙 버전 */
+            ruleVersion: string;
+            /** @description 특수 재련 1회 소모량 규칙 버전 */
+            specialRuleVersion: string;
+            perTrySource: components["schemas"]["SpecialStonePerTrySourceResponse"];
+            /** @description 대상마다 한 줄(요청 순서) */
+            rows: components["schemas"]["SpecialStoneRowResponse"][];
+        };
+        /** @description 1회 소모량 출처(출처 이름은 두지 않는다) */
+        SpecialStonePerTrySourceResponse: {
+            name: string;
+            url: string | null;
+            /** @description 본 날짜 */
+            capturedOn: string;
+            /** @description 출처가 한 곳뿐인지 */
+            singleSource: boolean;
+        };
+        SpecialStoneRowResponse: {
+            /** @enum {string} */
+            grade: "UPHWA" | "JEONYUL";
+            /** @enum {string} */
+            equipmentType: "WEAPON" | "ARMOR" | "ARM_GUARD";
+            /** Format: int32 */
+            fromStage: number;
+            /**
+             * Format: int32
+             * @description fromStage + 1
+             */
+            targetStage: number;
+            /**
+             * @description OK · UNSUPPORTED · PRICE_MISSING(닫힌 값, 새 값은 깨는 변경)
+             * @enum {string}
+             */
+            status: "OK" | "UNSUPPORTED" | "PRICE_MISSING";
+            reasonCode: string | null;
+            reason: string | null;
+            stone: string | null;
+            perTry: number | null;
+            baseRateBp: number | null;
+            averageNeeded: number | null;
+            expectedNormalAttempts: number | null;
+            expectedNormalCostGold: number | null;
+            valuePerStoneGold: number | null;
+            normalTry: components["schemas"]["SpecialStoneNormalTryResponse"] | null;
+            /** @description PRICE_MISSING: 사용자 가격도 시세도 없는 이름. 다른 상태면 빈 목록 */
+            missingPrices: string[];
+        };
+        SpecialStoneNormalTryResponse: {
+            materials: components["schemas"]["SpecialStoneMaterialResponse"][];
+            /**
+             * Format: int64
+             * @description 재련 골드
+             */
+            refineGold: number;
+            breath: components["schemas"]["SpecialStoneBreathResponse"] | null;
+            /**
+             * Format: int64
+             * @description 숨결 없이 1회 비용(골드, 반올림)
+             */
+            costWithoutBreathGold: number;
+            costWithMaxBreathGold: number | null;
+        };
+        SpecialStoneMaterialResponse: {
+            name: string;
+            /** @description 1회 개수 */
+            amount: number;
+            /** @description 1개 골드(사용자 가격 또는 시세) */
+            unitPriceGold: number;
+            /** @description 개수 × 1개 값 */
+            gold: number;
+        };
+        SpecialStoneBreathResponse: {
+            name: string;
+            /**
+             * Format: int32
+             * @description 최대 개수
+             */
+            max: number;
+            unitPriceGold: number;
         };
     };
     responses: never;
@@ -211,7 +620,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseRefiningPlanResponse"];
                 };
             };
-            /** @description INVALID_REQUEST: 단계 범위·장인의 기운·실패 횟수 오류 */
+            /** @description INVALID_REQUEST: 단계 범위·장인의 기운·실패 횟수 오류, useBreath와 breath가 어긋남, OPTIMAL 스위치가 꺼져 있는데 breath=OPTIMAL. REFINING_SUCCESS_RATE_MISMATCH: currentSuccessRate가 첫 단계 기본 확률 × (1 + 0.1 × 실패 0~10) 어느 값과도 같지 않음(숨결·책을 더한 값 등). REFINING_ARTISAN_ENERGY_MISMATCH: 성공 확률로 정한 실패 횟수와 currentArtisanEnergy가 맞지 않음(그 횟수만큼 실패해 쌓일 수 있는 기운 밖) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -229,6 +638,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description REFINING_PRICE_PENDING: breath=OPTIMAL인데 필요한 재료 시세가 아직 없음(Retry-After 초). 다른 방식으로 대신 계산하지 않는다 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description UNSUPPORTED_MEDIA_TYPE */
             415: {
                 headers: {
@@ -238,8 +656,155 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description REFINING_SOLVE_BUSY: breath=OPTIMAL인데 서버의 최적 풀이 자리가 모두 차 있음(기다리지 않음, Retry-After 초 뒤 다시) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description INTERNAL_SERVER_ERROR */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    advancedPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvancedRefiningPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description REFINING_ADVANCED_PLAN_SUCCESS */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAdvancedRefiningPlanResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST: 단계 범위(현재 0~39, 목표 1~40, 목표 > 현재), ARM_GUARD, 빠진 값, 스위치가 꺼져 있음. REFINING_ADVANCED_UNCONFIRMED: grade=JEONYUL(운명의 전율 상급 재련 표를 확인하기 전) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_ACCEPTABLE */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REFINING_PRICE_PENDING: 기본 재료 시세가 아직 없음(Retry-After 초). 일부만 계산하지 않는다 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_MEDIA_TYPE */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    specialStoneValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialStoneValuesRequest"];
+            };
+        };
+        responses: {
+            /** @description REFINING_SPECIAL_STONE_SUCCESS */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSpecialStoneValuesResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST: 대상 0개·29개 이상·같은 대상 두 번, 단계 범위(10~24), 사용자 가격 형식(0~10억, 소수 둘째 자리)·같은 이름 두 번·요청한 단계가 쓰지 않는 이름 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 스위치가 꺼져 있음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REFINING_PRICE_PENDING: 재련 재료 시세 캐시가 아직 없음(Retry-After 초) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REFINING_SOLVE_BUSY: 최적 풀이 자리가 모두 차 있음(기다리지 않음, Retry-After 초 뒤 다시) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

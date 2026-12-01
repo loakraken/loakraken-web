@@ -41,6 +41,7 @@ import {
   type ScheduleCategory,
 } from "@/lib/home/schedule";
 import { Countdown, useNow } from "@/components/home/clock";
+import { FpEnd } from "@/components/ui/fp-end";
 import styles from "@/components/home/home.module.css";
 import expand from "@/components/site/expand.module.css";
 import own from "./schedule.module.css";
@@ -99,12 +100,14 @@ export function useCategoryNav() {
 export function Rewards({ kinds }: { kinds: Island["rewardKinds"] }) {
   if (!kinds.length) return null;
   return (
-    <span className={styles.rewards}>
+    // Drawn once whole (data-fp-whole, A7 rest sweep): each kind's word arriving grew the chips at the row's end.
+    <span className={styles.rewards} data-fp-whole="">
       {kinds.map((kind) => (
         <i key={kind} data-kind={kind}>
           {rewardLabel(kind)}
         </i>
       ))}
+      <FpEnd />
     </span>
   );
 }
@@ -326,7 +329,11 @@ function Section({
       : items.length;
   return (
     <section className={styles.section} aria-label={title}>
-      <header>
+      {/* Drawn once whole (data-fp-whole, QA v0.3.14 RC P1-2): after a day's last round the head ends in the
+          '내일 일정 보기' button; a first HTML cut inside it drew the empty button (its 44px press area) at the end of
+          the status line, then its text wrapped it under the line and the status re-laid (CLS 0.006–0.0076 at
+          320/390, 23:00–24:00 KST). Holding the head until its end mark keeps the parts from placing each other. */}
+      <header data-fp-whole="">
         <h3>{title}</h3>
         {/* Drawn anew when it changes: a different count rewritten in place
             moves what follows it in the head (A7). */}
@@ -336,28 +343,47 @@ function Section({
             : `${items.length}개`}
         </span>
         {status && now !== null && (status.next || status.state === "done") && (
-          <span className={styles.next} data-state={status.state}>
-            {status.state === "done" && "오늘 일정 종료"}
-            {status.state === "done" && status.next && " · "}
-            {status.next && (
-              <>
-                {status.state !== "upcoming" && `${dayLabel(status.next, now)} `}
-                {kstTime(status.next)} · <Countdown to={status.next} fallback={now} />
-                {status.state !== "upcoming" && " 후"}
-              </>
+          // The status and the '내일 일정 보기' button stay together on one line (#1799 follow-up): its own line in a
+          // narrow head, the title's line in a wide one, the same in every state (home.module.css). The board shows
+          // the server's hour until the client clock starts; when the two sit on either side of the day's last round
+          // (a device clock off, or staying on the page through the round), the state changes after the page woke.
+          // On the old wrapping line that change re-wrapped the head (320: one line → three) and pushed the rows
+          // down. The done line is short enough for the button at 320 (no countdown to tomorrow: the time is enough).
+          <span className={styles.statusLine}>
+            {/* Drawn once whole (data-fp-whole, A7 rest sweep): the countdown arriving after the time re-laid the
+                line in a phone's own font. */}
+            <span className={styles.next} data-state={status.state} data-fp-whole="">
+              {status.state === "done" ? (
+                <>
+                  오늘 일정 종료
+                  {status.next && ` · ${dayLabel(status.next, now)} ${kstTime(status.next)}`}
+                </>
+              ) : (
+                status.next && (
+                  <>
+                    {status.state !== "upcoming" && `${dayLabel(status.next, now)} `}
+                    {kstTime(status.next)} · <Countdown to={status.next} fallback={now} />
+                    {status.state !== "upcoming" && " 후"}
+                  </>
+                )
+              )}
+              <FpEnd />
+            </span>
+            {status.state === "done" && onShowTomorrow && (
+              // A text button 17px high: its press area is 44 on phones and touch (A36, QA 10-14 23시).
+              <button type="button" className={`${styles.textButton} hit-44`} onClick={onShowTomorrow}>
+                내일 일정 보기
+              </button>
             )}
           </span>
         )}
-        {status?.state === "done" && onShowTomorrow && (
-          // A text button 17px high: its press area is 44 on phones and touch (A36, QA 10-14 23시).
-          <button type="button" className={`${styles.textButton} hit-44`} onClick={onShowTomorrow}>
-            내일 일정 보기
-          </button>
-        )}
+        <FpEnd />
       </header>
       <ul className={styles.rows}>
         {byTimeThenLevel(items).map((item) => (
-          <li key={`${"category" in item ? item.category : ""}${item.name}`}>
+          // Drawn once whole (data-fp-whole, A7 rest sweep): in a phone's own font the name and level wrapped to
+          // two lines when the reward kinds and times came in after them, and the row grew (#1618 follow-on).
+          <li key={`${"category" in item ? item.category : ""}${item.name}`} data-fp-whole="">
             <RowIcon src={item.icon} />
             <span className={styles.rowName}>
               <strong>{item.name}</strong>
@@ -376,6 +402,7 @@ function Section({
               gold={gold}
             />
             {withPlaces && item.places && <small className={own.placeLine}>지역 {item.places.length}곳</small>}
+            <FpEnd />
           </li>
         ))}
       </ul>
@@ -475,23 +502,33 @@ export function ScheduleBoard({
       className={styles.panel}
       aria-labelledby="schedule-heading"
     >
-      <div className={page ? `${styles.panelHead} ${own.pageHead}` : styles.panelHead}>
-        <h2 id="schedule-heading">
-          {page ? (data ? dateTitle(data.date) : "일정") : "주간 일정표"}
+      <div className={page ? `${styles.panelHead} ${own.pageHead}` : `${styles.panelHead} ${styles.scheduleHead}`}>
+        {/* The home card's heading, legend and toggle are sized from their start
+            tags (data-fp-label): a first HTML cut inside them draws the final
+            boxes, so the tools on the right never slide (A7, home sweep). */}
+        <h2 id="schedule-heading" data-fp-label={page ? undefined : "주간 일정표"}>
+          {page ? (data ? dateTitle(data.date) : "일정") : <span className={styles.fpText}>주간 일정표</span>}
           {page && live && <span className={own.todayMark}>오늘</span>}
         </h2>
-        <span className={styles.headTools}>
-          <span className={styles.legend}>
-            <i data-kind="GOLD" /> 골드 섬
-          </span>
+        {/* The tools sit at the right end, so the rightmost (the toggle) comes
+            first in the page and the legend joins on its left (row-reverse): a
+            later part never pushes one already drawn (A7, home sweep). */}
+        {/* Drawn once whole (data-fp-whole, A7 rest sweep): on /schedule the tools keep their own width, so the legend joining moved the
+            toggle (320, 360: 26 → 85px). */}
+        <span className={`${styles.headTools} ${styles.headToolsReverse}`} data-fp-whole="">
           <button
             type="button"
             className={styles.toggle}
             aria-pressed={hidePast}
             onClick={() => setHidePast(!hidePast)}
+            data-fp-label="지난 회차 숨김"
           >
-            지난 회차 숨김
+            <span className={styles.fpText}>지난 회차 숨김</span>
           </button>
+          <span className={styles.legend} data-fp-label="골드 섬">
+            <i data-kind="GOLD" /><span className={styles.legendText}>골드 섬</span>
+          </span>
+          <FpEnd />
         </span>
       </div>
       {page && (
@@ -533,7 +570,8 @@ export function ScheduleBoard({
         </div>
       )}
       {page && (
-        <nav className={own.chips} aria-label="일정 분류">
+        // Drawn once whole (data-fp-whole, A7 rest sweep): the chips wrap, so a later one changed the lines (320).
+        <nav className={own.chips} aria-label="일정 분류" data-fp-whole="">
           <a
             href={schedulePath(null)}
             aria-current={shownCategory === null ? "page" : undefined}
@@ -551,6 +589,7 @@ export function ScheduleBoard({
               {item.label}
             </a>
           ))}
+          <FpEnd />
         </nav>
       )}
       {query.isPending ? (

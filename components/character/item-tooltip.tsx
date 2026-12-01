@@ -12,7 +12,7 @@ import {
   ItemTooltipTrigger,
   type ItemGrade,
 } from "@/components/ui/item-tooltip";
-import { gradeKey, safeGameImage } from "@/lib/character/model";
+import { gemOptionLevel, gradeKey, safeGameImage } from "@/lib/character/model";
 import type { Character } from "@/lib/character/model";
 import {
   type SkillLines,
@@ -24,6 +24,7 @@ import {
   type GridGemLines,
   type GridLines,
 } from "@/lib/character/item-tooltips";
+import { rangeDetail } from "@/lib/character/accessory-range";
 import styles from "./item-tooltip.module.css";
 
 type Equipment = Character["loadout"]["equipment"][number];
@@ -116,6 +117,10 @@ function Effects({ detail: d, after }: { detail: Detail; after: Map<string, stri
               {group.lines.map((line, j) => (
                 <ItemLine key={j}>{line}</ItemLine>
               ))}
+              {/* An accessory's 힘·민첩·지능 within its slot and polish stage range (gap #6). */}
+              {group.title === "기본 효과" && rangeDetail(d.accessoryStats) && (
+                <ItemLine tone="muted">힘·민첩·지능 {rangeDetail(d.accessoryStats)}</ItemLine>
+              )}
             </ItemDetailSection>
           )}
           <ExtraSections lines={after.get(group.title)} />
@@ -279,14 +284,19 @@ export function DetailTooltip({
   /** The trigger's spoken name when it carries more than the card's name (its label hides its text). */
   label?: string;
   card: ReactNode;
-  /** A larger touch target round a small icon: "row" (8px all round) or "tight" (taller only). */
-  hit?: "row" | "tight";
+  /**
+   * A larger touch target round a small icon: "row" (8px all round) or "tight" (taller only), or "44" (the shared
+   * 44 × 44 area, for an icon whose rows leave it room).
+   */
+  hit?: "row" | "tight" | "44";
   children: ReactNode;
 }) {
   return (
     <Tooltip>
       <ItemTooltipTrigger
-        className={[styles.trigger, hit && styles[hit === "row" ? "hitRow" : "hitTight"]].filter(Boolean).join(" ")}
+        className={[styles.trigger, hit === "44" ? "hit-44" : hit && styles[hit === "row" ? "hitRow" : "hitTight"]]
+          .filter(Boolean)
+          .join(" ")}
         aria-label={`${label ?? name} 상세 보기`}
       >
         {children}
@@ -461,7 +471,7 @@ export function GridGemCard({ gem, lines }: { gem: GridGem; lines?: GridGemLines
         {gem.options.map((option, i) => (
           <div key={i}>
             <ItemLine>
-              [{option.name}]{option.level != null ? ` Lv.${option.level}` : ""}
+              [{option.name}]{gemOptionLevel(option.level)}
             </ItemLine>
             {option.effect && <ItemLine>{option.effect}</ItemLine>}
           </div>
@@ -620,10 +630,13 @@ type Avatar = Character["avatars"][number];
 
 /**
  * The avatar card (sheet v2.1 §2c): name, icon row (grade and type, 장착중),
- * the 덧입기 note (its effects do not apply), then the base effect. Bound/trade,
- * tendencies and sources come when the backend sends the tooltip lines.
+ * the 덧입기 note, then the base effect. Bound/trade, tendencies and sources
+ * come when the backend sends the tooltip lines.
+ * `overlay`: worn in a 덧입기 slot, as the avatar list placed it (isOverlay
+ * needs every avatar worn, not this one alone). `applies`: whether its effects
+ * count, by the same rule as the 아바타 효과 total (avatarEffectApplies).
  */
-export function AvatarCard({ avatar }: { avatar: Avatar }) {
+export function AvatarCard({ avatar, overlay, applies }: { avatar: Avatar; overlay: boolean; applies: boolean }) {
   return (
     <ItemDetail
       grade={itemGrade(avatar.grade)}
@@ -634,8 +647,13 @@ export function AvatarCard({ avatar }: { avatar: Avatar }) {
       lines={[[avatar.grade, avatar.type ?? "아바타"].filter(Boolean).join(" ")]}
       aside="장착중"
     >
-      {avatar.isInner && (
-        <ItemLine tone="muted">아래 능력들이 적용되지 않는 상태입니다.(덧입기 슬롯에 착용 중)</ItemLine>
+      {/* The official tooltip of a 덧입기 avatar says its abilities are not applied ("아래 능력들이 적용되지 않는
+          상태입니다.(덧입기 슬롯에 착용 중)"), and the 아바타 효과 total leaves them out (QA v0.3.13 RC P0-1, web #1708;
+          PM 총괄 11-15). The line says so only where the total does. */}
+      {overlay && (
+        <ItemLine tone="muted">
+          {applies ? "덧입기 칸에 착용 중" : "덧입기 칸에 착용 중이라 능력치가 적용되지 않아요."}
+        </ItemLine>
       )}
       {avatar.effects.length > 0 && (
         <ItemDetailSection label="기본 효과">

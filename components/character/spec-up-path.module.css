@@ -8,7 +8,8 @@
 }
 .more:focus-visible,
 .unpriced summary:focus-visible {
-  outline: 3px solid var(--action);
+  /* --action is a tool page token (material-quote .page); the character page has none, so the ring vanished. */
+  outline: 3px solid var(--ring);
   outline-offset: 1px;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -31,6 +32,10 @@
   margin-top: 8px;
   font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
+}
+/* '+ 비용 모름 N단계' after the total (api #993) wraps as one piece at 320. */
+.unknownSteps {
+  white-space: nowrap;
 }
 .delta {
   white-space: nowrap;
@@ -98,4 +103,10 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 12px;
+}
+/* Phones and touch (#2018): the fold row is 44px high, a whole tap target. */
+@media (max-width: 699px), (pointer: coarse) {
+  .unpriced summary {
+    min-height: 44px;
+  }
 }

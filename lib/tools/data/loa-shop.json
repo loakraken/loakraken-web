@@ -1,6 +1,6 @@
 {
-  "version": "2026-11-08",
-  "checkedAt": "2026-11-08",
+  "version": "2026-11-19",
+  "checkedAt": "2026-11-19",
   "sources": {
     "notice-13524": {
       "title": "8월 19일(수) 신규 상품 및 확률 안내",
@@ -35,11 +35,11 @@
     "shop-crystal-tab": {
       "title": "공식 상점 화면 (크리스탈 탭)",
       "url": "https://lostark.game.onstove.com/Shop",
-      "date": "2026-11-08"
+      "date": "2026-11-19"
     }
   },
   "crystal": { "royalPer100": 2750, "source": "shop-crystal-200" },
-  "unknown": ["10월 7일(수) 정기 점검 뒤 새로 나온 상품(공식 상점 공지 없음)"],
+  "unknown": [],
   "packages": [
     {
       "id": "monthly-growth-plus",
@@ -47,7 +47,9 @@
       "priceRoyal": 33000,
       "period": "2026년 8월 19일(수) 정기 점검 후 ~ 별도 안내 시",
       "endsAt": null,
+      "saleUnconfirmed": "2026-11-19",
       "limit": "본 상품은 원정대당 월 3회 구매 가능하며 매월 1일 00시 기준으로 구매 제한 횟수가 초기화됩니다.",
+      "maxPurchases": 3,
       "bonus": { "every": 3, "text": "본 상품 3회 구매 시, 동일한 구성품의 보너스 상품을 추가 지급합니다." },
       "source": "notice-13524",
       "items": [
@@ -65,6 +67,7 @@
       "period": "2026년 8월 5일(수) 정기 점검 이후 ~ 별도 안내 시",
       "endsAt": null,
       "limit": "본 상품은 원정대당 1회 구매 가능합니다.",
+      "maxPurchases": 1,
       "bonus": null,
       "source": "notice-13507",
       "items": [
@@ -78,6 +81,7 @@
       "period": "2026년 3월 11일(수) 정기 점검 후 ~ 별도 안내 시",
       "endsAt": null,
       "limit": "본 상품은 원정대당 1회 구매 가능합니다.",
+      "maxPurchases": 1,
       "bonus": null,
       "source": "notice-13387",
       "items": [
@@ -91,6 +95,7 @@
       "period": "2026년 9월 23일(수) 정기 점검 후 ~ 10월 21일(수) 정기 점검 전",
       "endsAt": "2026-10-21T06:00:00+09:00",
       "limit": "본 상품은 원정대당 5회 구매 가능합니다.",
+      "maxPurchases": 5,
       "bonus": null,
       "source": "notice-13549",
       "items": [
@@ -108,6 +113,7 @@
       "period": "2026년 9월 23일(수) 정기 점검 후 ~ 10월 21일(수) 정기 점검 전",
       "endsAt": "2026-10-21T06:00:00+09:00",
       "limit": "본 상품은 원정대당 주 3회 구매 가능하며 매주 월요일 00시 기준으로 구매 제한 횟수가 초기화됩니다.",
+      "maxPurchases": 3,
       "bonus": null,
       "source": "notice-13549",
       "items": [
@@ -122,6 +128,7 @@
       "period": "2026년 9월 23일(수) 정기 점검 후 ~ 10월 21일(수) 정기 점검 전",
       "endsAt": "2026-10-21T06:00:00+09:00",
       "limit": "본 상품은 원정대당 주 1회 구매 가능하며 매주 월요일 00시 기준으로 구매 제한 횟수가 초기화됩니다.",
+      "maxPurchases": 1,
       "bonus": null,
       "source": "notice-13549",
       "items": [
@@ -136,6 +143,7 @@
       "period": "2026년 9월 23일(수) 정기 점검 후 ~ 10월 21일(수) 정기 점검 전",
       "endsAt": "2026-10-21T06:00:00+09:00",
       "limit": "본 상품은 원정대당 3회 구매 가능합니다.",
+      "maxPurchases": 3,
       "bonus": null,
       "source": "notice-13549",
       "items": [{ "kind": "pheon", "name": "페온", "qty": 50, "detail": null }]

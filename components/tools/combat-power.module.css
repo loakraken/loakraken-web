@@ -131,6 +131,15 @@
   color: var(--foreground);
   font-weight: 600;
 }
+/* A term with its note (X2): reads as the line's text, the help cursor and the focus ring say it opens. */
+.bandTerm {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: help;
+}
 /* 이전·다음·초기화·저장 (PM-프론트 16:37 ②) */
 .toolbar {
   display: flex;
@@ -144,12 +153,24 @@
 .redoIcon {
   transform: scaleX(-1);
 }
-.toolbarNote {
-  /* One line held, so a notice arriving does not push the list down. */
-  min-height: 1lh;
-  margin: 0;
+/* The notice and hidden copies of the longest notices share one cell, so the slot holds the longest one's lines at
+   any width (two or three at 320) and a notice arriving does not push the list down. */
+.noteSlot {
+  display: grid;
   color: var(--muted-foreground);
   font-size: var(--text-caption);
+}
+.noteSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.toolbarNote {
+  min-height: 1lh;
+  margin: 0;
+}
+.noteSizer {
+  visibility: hidden;
+  pointer-events: none;
 }
 .gain {
   color: var(--gain);
@@ -263,6 +284,172 @@
   gap: 8px 12px;
   min-height: 44px;
 }
+/* 연마 한꺼번에 (X1): one row of pill buttons above the lines, wrapping at 320. */
+.rows li.presetRow {
+  min-height: 0;
+}
+/* 아크 그리드 젬 (api #1079): one folded line per gem, its editor under it when opened. */
+.rows li.gemRow {
+  display: block;
+}
+.gemSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.gemSummary[data-changed] .gemText {
+  color: var(--link);
+}
+.gemText {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.gemEditor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 4px 0 8px;
+}
+.gemOption {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+/* 바꿔 본 젬 순위: rank · gem and its swap · the increase; the reason on its own line. */
+.gemRanking {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* While a new answer is on its way, as the result band does. */
+.gemRanking[data-stale] {
+  opacity: 0.7;
+}
+.gemRankRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 44px;
+}
+.gemRank {
+  color: var(--muted-foreground);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.gemRankName {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gemRankValue {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gemRankRow .why {
+  grid-column: 2 / -1;
+}
+/* No swap yet (F-C2): a real row's three parts, unseen, set the height; the line sits over them in the same row. */
+.gemRankRow[data-empty] > [aria-hidden] {
+  grid-row: 1;
+  visibility: hidden;
+}
+/* Each in its own column: with only a row given, they would be pushed into new implicit columns beside the line
+   (which takes every column of the row), narrowing the name and making the held row taller than a real one. */
+.gemRankRow[data-empty] > [aria-hidden]:nth-child(1) {
+  grid-column: 1;
+}
+.gemRankRow[data-empty] > [aria-hidden]:nth-child(2) {
+  grid-column: 2;
+}
+.gemRankRow[data-empty] > [aria-hidden]:nth-child(3) {
+  grid-column: 3;
+}
+.gemRankEmpty {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+}
+/* Kept rendered when empty (no height then): hiding it would take the status region out of the tree. */
+.gemError {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+}
+/* Empty: out of the flow (no extra wrapped line or gap in the editor), still in the accessibility tree (#1937). */
+.gemError:empty {
+  position: absolute;
+}
+.gemReset {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: var(--text-caption);
+}
+/* Held, not shown, until the gem differs from the worn one (its pressable ::after hides with it). */
+.gemReset[data-idle] {
+  visibility: hidden;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Where hit-44 is on (phones, touch), the 32px buttons take 44px to tap: rows 12px apart (A36). */
+@media (max-width: 699px), (pointer: coarse) {
+  .presets {
+    row-gap: 12px;
+  }
+}
+.preset {
+  /* A31: one line, never split. */
+  flex: none;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-pill);
+  background: var(--background);
+  color: var(--ink);
+  font-size: var(--text-meta);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    color 160ms ease-out;
+}
+.preset[aria-pressed="true"] {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--primary-foreground);
+}
+.preset:active {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .preset {
+    transition: none;
+  }
+  .preset:active {
+    transform: none;
+  }
+}
 .rowName {
   flex: 1 1 160px;
   min-width: 0;
@@ -282,8 +469,9 @@
   border-radius: var(--radius-md);
   background: var(--background);
   color: var(--foreground);
+  /* Proportional digits, as they always drew: the tool page base's `font: inherit` used to reset a tabular-nums here
+     by loading later, and a reordered chunk let it through (the 일괄 label 4px wider after a pick, #2135). */
   font: inherit;
-  font-variant-numeric: tabular-nums;
 }
 .select[data-changed] [data-slot="select"] {
   border-color: var(--primary);
@@ -321,6 +509,15 @@
   .rail {
     display: contents;
   }
+  /* Here the side (buttons, 바꾼 것) and the result band come before the editors in the HTML but are drawn under
+     them: until the editors' own end mark is in, they are not drawn, so the cards arriving never push the side down,
+     and the band, pinned to the bottom only once the page is taller than the screen, never jumps there from the middle
+     (263px at 360; a sticky jump the shift API does not count). Its own mark, not the group's [data-fp-end]: :has()
+     cannot hold another :has(). */
+  .columns:not(:has([data-cp-editors-end])) .side,
+  .columns:not(:has([data-cp-editors-end])) .band {
+    visibility: hidden;
+  }
   .railHead {
     grid-area: head;
   }
@@ -345,6 +542,15 @@
   align-items: center;
   gap: 6px;
 }
+/* 아바타 등급 (api #1169): the grade names differ in length (전설 · 없음 · 다른 등급(지금) · 읽지 못함(지금)), so a pick
+   resized its select and moved the row (e2e, PM-프론트 #2037 P3). One width for the longest, with room for a wider
+   fallback face; the 모두 select likewise (그대로 · 전설 · 영웅 · 없음). */
+.avatarRows .select [data-slot="select"] {
+  width: calc(8.5em + 48px);
+}
+.avatarBulk [data-slot="select"] {
+  width: calc(3.5em + 48px);
+}
 .caption {
   color: var(--muted-foreground);
   font-size: var(--text-caption);
@@ -355,6 +561,13 @@
 .caption {
   flex-shrink: 0;
   white-space: nowrap;
+}
+/* A field's note ("최대 70", or the longer clamp note): wraps instead of
+   pushing the row past 320. */
+.note {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
 }
 .rowSub {
   display: block;

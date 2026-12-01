@@ -41,6 +41,11 @@
   font-size: 14px;
   font-weight: 500;
 }
+/* A select takes its label's font (12px/600), as it always drew: the tool page base used to win here only by
+   loading later, so a reordered chunk turned it 14px/500 (#2135). Said here, it no longer depends on that order. */
+.filters [data-slot="select"] {
+  font: inherit;
+}
 .filters input:not([type="checkbox"]) {
   width: 110px;
   font-variant-numeric: tabular-nums;
@@ -211,9 +216,21 @@
   align-items: center;
   gap: 10px 20px;
 }
+/* A first page that arrives in parts (A7, CI 11-08): a field drawn with only
+   its label sat at the end of the row, then dropped to the next line and
+   widened when its control came (역할 at 360: 202,292 94px → 32,333 250px), and
+   labels re-centred as taller controls joined the line. Every slot is fixed
+   from the first paint instead: the first row's line is the pills' 40px, each
+   label is as tall as its control, and the fields hold their full width
+   (the first row on phones: its own line each, as it already was drawn),
+   whatever has arrived. */
+.barRow:first-child {
+  min-height: 40px;
+}
 .field {
   display: inline-flex;
   align-items: center;
+  align-content: flex-start;
   gap: 8px;
   min-width: 0;
   color: var(--muted-foreground);
@@ -222,7 +239,41 @@
 }
 .field > label,
 .field > span:first-child {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  min-height: 34px;
+}
+.field[data-field="role"] > span:first-child,
+.field[data-field="days"] > span:first-child {
+  min-height: 40px;
+}
+@media (max-width: 520px) {
+  .barRow:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+/* The drawn widths (kraken 13/14px); a wider fallback font only grows them. */
+.field[data-field="level"] {
+  min-width: 150px;
+}
+.field[data-field="power"] {
+  min-width: 230px;
+}
+.statsBar .check {
+  min-width: 125px;
+}
+@media (min-width: 521px) {
+  .field[data-field="server"] {
+    min-width: 150px;
+  }
+  .field[data-field="role"] {
+    min-width: 286px;
+  }
+  .field[data-field="days"] {
+    min-width: 267px;
+  }
 }
 /* Narrow phones (user 11-08: 역할 ran 19px off the card at 320 with a wider
    Korean font): the pills shrink first, and if the row still cannot sit
@@ -245,8 +296,8 @@
   border-radius: 10px;
   background: var(--background);
   color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
+  /* Its label's font, as it always drew (the tool page base won by load order; see .filters above). */
+  font: inherit;
 }
 .range {
   display: inline-flex;
@@ -270,6 +321,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 20px;
   color: var(--foreground);
   font-size: 13px;
   font-weight: 500;
@@ -536,8 +588,20 @@
   .cards dd {
     font-size: 18px;
   }
+  /* Two to a row, each a fixed half: a label must not take its width from
+     the labels after it. When the page arrived in parts, the first label
+     stood alone, grew to the whole row, then halved when the next arrived
+     (v0.3.9 CI: its select's chevron 331 -> 161 at 390, before hydration). */
   .filters label {
-    flex: 1 1 40%;
+    flex: 0 0 calc(50% - 7px);
+    min-width: 0;
+  }
+  /* A toggle row (기준, 단위, …) is as tall as a label from the start (the
+     label's 12px line at 1.5 and its 4px gap above it): a label coming in
+     beside it later no longer grows the row and pushes it down, and it stays
+     bottom-aligned with the selects. */
+  .filters > .segment {
+    margin-top: calc(12px * 1.5 + 4px);
   }
   .filters [data-slot="select"],
   .filters input:not([type="checkbox"]) {
@@ -658,6 +722,30 @@
   color: var(--link);
   text-decoration: none;
 }
+/* Phones and touch (QA live 11-28): a row with a character link is 44px high, so the link's 44px tap area (hit-44)
+   stays in its own row, not over the row below or the head above. */
+@media (max-width: 699px), (pointer: coarse) {
+  .table tr:has(.charLink) > td {
+    height: 44px;
+  }
+  /* A class row (#2018): 46px high with no padding above or below, so the link sits on the row's middle and its 44px
+     area stays inside the row. With the cells' 9px padding the link sat 3px above the middle and the area reached the
+     head cell above it (measured at 320 touch: row 380-426, link centre 400, head 344-379). */
+  .table tr:has(.classCell a) > td,
+  .table tr:has(.classCell a) > th {
+    height: 46px;
+    padding-top: 0;
+    padding-bottom: 0;
+    vertical-align: middle;
+  }
+  /* The class cell itself is a 44px box with its icon and name in the middle: as an inline box it sat on the cell's
+     text line, whose strut put it 3px above the middle (span 390-410 in a 380-426 row). */
+  .table .classCell:has(a) {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .charLink:hover {
     text-decoration: underline;
@@ -725,6 +813,14 @@
     width: max(100%, 44px);
     height: max(100%, 44px);
     translate: -50% -50%;
+  }
+  /* A segment button can be painted before its label (a page arriving in
+     parts, develop CI 11-08): centred, its area's start moved 8px as the
+     label widened the button. Anchored to the button's left edge, the start
+     stays put; a button narrower than 44px reaches right, into the gap. */
+  .segment button::after {
+    left: 0;
+    translate: 0 -50%;
   }
   /* 36px pills (34 tall), 44px areas: the gaps keep neighbours apart, also
      when the row wraps. */
@@ -819,6 +915,15 @@
 .table[data-fixed] :is(th, td) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The character ranking (#1138): eleven columns, so 8px a side instead of 10 lets a 12-character name and
+   every value but 직업 각인 fit at 1280 without a scroll (rankings-view COLUMNS). */
+.table.tightCells :is(th, td) {
+  padding-inline: 8px;
+}
+/* 진화·깨달음·도약 as numbers (#1138): a left-aligned column of numbers, so each row's digits line up. */
+.table .arkNumbers {
+  font-variant-numeric: tabular-nums;
 }
 /* Numbers line up and never end in "…": their columns are sized for real
    data's longest values (A37, QA 10-17); text columns carry a title instead. */

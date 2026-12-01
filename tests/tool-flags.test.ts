@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isCritSpeedEnabled } from "../lib/tools/flags";
+import { isCritSkillsEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "../lib/tools/flags";
 
 test("crit-speed is hidden only on an explicit production SITE_URL unless overridden", () => {
   assert.equal(isCritSpeedEnabled({}), true, "local and e2e (no SITE_URL)");
@@ -14,6 +14,21 @@ test("crit-speed is hidden only on an explicit production SITE_URL unless overri
   assert.equal(isCritSpeedEnabled({ SITE_URL: "https://loakraken.gg", CRIT_SPEED_TOOL: " ON " }), true);
   assert.equal(isCritSpeedEnabled({ CRIT_SPEED_TOOL: "off" }), false);
   assert.equal(isCritSpeedEnabled({ SITE_URL: "https://loakraken.gg", CRIT_SPEED_TOOL: "yes" }), false, "unknown values keep the default");
+});
+
+// 스킬별 치명타 적중률: its own gate beside the tool's, failing closed (codex P2 on #2077): shown only with
+// CRIT_SPEED_SKILLS=on exactly, on every host, and never without the tool.
+test("crit-speed skill rows: hidden unless CRIT_SPEED_SKILLS=on, on every host; never without the tool", () => {
+  const prod = { SITE_URL: "https://loakraken.gg", CRIT_SPEED_TOOL: "on" };
+  assert.equal(isCritSkillsEnabled(prod), false, "the tool is open on production, the rows are not");
+  assert.equal(isCritSkillsEnabled({ ...prod, CRIT_SPEED_SKILLS: "on" }), true);
+  assert.equal(isCritSkillsEnabled({ ...prod, CRIT_SPEED_SKILLS: " ON " }), true, "case and spaces as the other switches");
+  // Unset or anything but "on": hidden everywhere, staging and local too.
+  for (const value of [undefined, "", "yes", "true", "1", "enabled", "off", "o n"])
+    for (const site of [undefined, "https://staging.loakraken.gg", "https://loakraken.gg"])
+      assert.equal(isCritSkillsEnabled({ SITE_URL: site, CRIT_SPEED_SKILLS: value }), false, `${site} ${String(value)}`);
+  assert.equal(isCritSkillsEnabled({ CRIT_SPEED_SKILLS: "on" }), true, "local / e2e with it set");
+  assert.equal(isCritSkillsEnabled({ CRIT_SPEED_TOOL: "off", CRIT_SPEED_SKILLS: "on" }), false, "never without the tool");
 });
 
 test("receipt: hidden only on production unless RECEIPT_TOOL says otherwise", async () => {
@@ -78,4 +93,36 @@ test("efficiency ranking tabs are hidden on production unless EFFICIENCY_RANKING
   assert.equal(isEfficiencyRankingEnabled({ SITE_URL: "https://loakraken.gg" }), false);
   assert.equal(isEfficiencyRankingEnabled({ SITE_URL: "https://loakraken.gg", EFFICIENCY_RANKING: "on" }), true);
   assert.equal(isEfficiencyRankingEnabled({ EFFICIENCY_RANKING: "off" }), false);
+});
+
+test("bracelet simulator: fail-closed, shown only when BRACELET_SIM is exactly on, on every host", async () => {
+  const { isBraceletSimEnabled } = await import("../lib/tools/flags");
+  const hosts = [undefined, "https://staging.loakraken.gg", "https://loakraken.gg", "https://www.loakraken.gg/"];
+  for (const SITE_URL of hosts) {
+    for (const BRACELET_SIM of [undefined, "", "off", "yes", "true", "1", "onn"])
+      assert.equal(isBraceletSimEnabled({ SITE_URL, BRACELET_SIM }), false, `${SITE_URL} ${String(BRACELET_SIM)}`);
+    assert.equal(isBraceletSimEnabled({ SITE_URL, BRACELET_SIM: "on" }), true, `${SITE_URL} on`);
+    assert.equal(isBraceletSimEnabled({ SITE_URL, BRACELET_SIM: " ON " }), true, "case and spaces as the other switches");
+  }
+});
+
+// 2부 (notice 13608, PM 총괄 12-01): live pages, so on unless the switch is exactly off, on every host.
+test("2부 page switches: REFINING_TOOL and ACCESSORY_BOARD are on unless exactly off, on every host", async () => {
+  const { isRefiningToolEnabled, isAccessoryBoardEnabled } = await import("../lib/tools/flags");
+  const hosts = [undefined, "https://staging.loakraken.gg", "https://loakraken.gg", "https://www.loakraken.gg/"];
+  for (const [name, isOn] of [["REFINING_TOOL", isRefiningToolEnabled], ["ACCESSORY_BOARD", isAccessoryBoardEnabled]] as const)
+    for (const SITE_URL of hosts) {
+      for (const value of [undefined, "", "on", "yes", "false", "0", "of"])
+        assert.equal(isOn({ SITE_URL, [name]: value }), true, `${name} ${SITE_URL} ${String(value)}`);
+      assert.equal(isOn({ SITE_URL, [name]: "off" }), false, `${name} ${SITE_URL} off`);
+      assert.equal(isOn({ SITE_URL, [name]: " OFF " }), false, "case and spaces as the other switches");
+    }
+});
+
+test("hell reward tool: hidden on production until opened, HELL_REWARD_TOOL overrides", () => {
+  assert.equal(isHellRewardEnabled({}), true);
+  assert.equal(isHellRewardEnabled({ SITE_URL: "https://loakraken.gg" }), false);
+  assert.equal(isHellRewardEnabled({ SITE_URL: "https://www.loakraken.gg" }), false);
+  assert.equal(isHellRewardEnabled({ SITE_URL: "https://loakraken.gg", HELL_REWARD_TOOL: "on" }), true);
+  assert.equal(isHellRewardEnabled({ HELL_REWARD_TOOL: "off" }), false);
 });

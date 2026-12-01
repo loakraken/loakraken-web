@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * 원정대 캐릭터 조회
-         * @description 공식 원정대 목록만 조회합니다. 캐릭터 검색과 별도로 캐시(기본 5분)하며 같은 이름의 동시 요청을 합칩니다. 공식 API가 빈 목록을 반환하면 존재하지 않는 캐릭터로 처리합니다.
+         * @description 공식 원정대 목록만 조회합니다. 캐릭터 검색과 별도로 캐시(기본 5분)하며 같은 이름의 동시 요청을 합칩니다. 공식 API가 빈 목록을 반환하면 존재하지 않는 캐릭터로 처리합니다. 사용자 공식 API 키 기능이 켜져 있고 web이 키를 함께 보내면, 이 조회의 공식 호출은 그 키로 하고(서버 예산을 쓰지 않음) 받은 응답은 공용 캐시·기록에 남기지 않습니다. 그 키가 거절되거나 한도에 걸려도 서버 키로 다시 부르지 않습니다.
          */
         get: operations["siblings"];
         put?: never;
@@ -59,8 +59,9 @@ export interface components {
             characterName: string;
             serverName: string;
             className: string;
-            characterLevel: (number | null) | null;
+            characterLevel: number | null;
             itemLevel: number;
+            position: ("DEALER" | "SUPPORT") | null;
         };
         /** @description 공통 오류 응답. HTTP 상태와 업무 코드를 함께 확인합니다. */
         ErrorResponse: {
@@ -103,8 +104,17 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseCharacterSiblingsResponse"];
                 };
             };
-            /** @description 캐릭터명 누락 또는 형식 오류 */
+            /** @description 캐릭터명 누락 또는 형식 오류, USER_KEY_MALFORMED(사용자 키 형식 오류) */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description USER_KEY_INVALID: 공식 API가 사용자 키를 받지 않음 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -130,7 +140,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description LOST_ARK_RATE_LIMITED */
+            /** @description LOST_ARK_RATE_LIMITED 또는 USER_KEY_RATE_LIMITED(사용자 키 한도, Retry-After) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
             429: {
                 headers: {
                     [name: string]: unknown;

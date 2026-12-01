@@ -27,8 +27,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: name,
     description: category
-      ? `로스트아크 ${categoryLabel(category)} 일정을 요일별로 확인하세요. 오늘 남은 회차와 다음 시작까지 남은 시간을 보여줍니다.`
-      : "로스트아크 모험 섬·카오스게이트·필드 보스·섬·항해·로웬 일정을 요일별로 확인하세요. 다가오는 일정, 이번 주 골드 섬, 주간 초기화까지 남은 시간을 보여줍니다.",
+      ? `로스트아크 ${categoryLabel(category)} 일정을 요일별로 확인하세요. 오늘 남은 회차와 다음 시작까지 남은 시간을 보여 줘요.`
+      : "로스트아크 모험 섬·카오스게이트·필드 보스·섬·항해·로웬 일정을 요일별로 확인하세요. 다가오는 일정, 이번 주 골드 섬, 주간 초기화까지 남은 시간을 보여 줘요.",
     alternates: { canonical: schedulePath(category) },
   };
 }

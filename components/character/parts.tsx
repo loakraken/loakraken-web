@@ -9,6 +9,7 @@ import {
   type CoverageState,
 } from "@/lib/character/model";
 import { parseSourceText, sourcePlainText } from "@/lib/character/source-text";
+import { kstClockText } from "@/lib/time/kst-clock";
 import styles from "./character.module.css";
 import expand from "@/components/site/expand.module.css";
 
@@ -25,13 +26,8 @@ export const text = (value: string | null | undefined) =>
 export const numeric = (value: string | null | undefined) =>
   value && /^-?\d+(\.\d+)?$/.test(value) ? number(Number(value)) : text(value);
 
-export const kstTime = (value: string | number, withDate = true) =>
-  new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    ...(withDate && { month: "long", day: "numeric" }),
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
+/** "11월 29일 오전 5:22" in Korea time, the same text on the server and in every browser (lib/time/kst-clock). */
+export const kstTime = (value: string | number, withDate = true) => kstClockText(value, withDate);
 
 export function SourceText({ value }: { value: string | null | undefined }) {
   const segments = parseSourceText(value);
@@ -54,7 +50,7 @@ export function SourceText({ value }: { value: string | null | undefined }) {
 export function Empty({ state }: { state: CoverageState | null | undefined }) {
   return (
     <p className={styles.empty}>
-      {state ? emptyObservation(state) : "이 요청에서는 조회하지 않았습니다."}
+      {state ? emptyObservation(state) : "이번 조회에서는 이 정보를 가져오지 않았어요."}
     </p>
   );
 }
@@ -94,7 +90,7 @@ export function Evidence({
       <pre>
         {evidence.found
           ? JSON.stringify(evidence.value, null, 2)
-          : "현재 응답에서 해당 근거를 찾지 못했습니다."}
+          : "이번 조회 결과에서 이 근거를 찾지 못했어요."}
       </pre>
       <button type="button" onClick={copy}>
         {copied ? <TickCircle size={14} /> : <Copy size={14} />}

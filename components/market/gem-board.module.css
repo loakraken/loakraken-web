@@ -78,7 +78,7 @@
 }
 /* The last value seen (api #690): never read as current. The price goes quiet
    and its time takes the day change's place, on one line like the change. */
-.cell button[data-stale] b {
+.cell button[data-last-seen] b {
   color: var(--muted-foreground);
 }
 .staleAt {
@@ -91,7 +91,7 @@
    padding, PM-프론트 10-25): a stale cell gives each its own line. Which cells
    are stale is known when the board is drawn, so nothing moves later. */
 @media (max-width: 400px) {
-  .cell button[data-stale] {
+  .cell button[data-last-seen] {
     grid-template-columns: 1fr;
     grid-template-areas: "price" "change" "count";
   }
@@ -201,4 +201,10 @@
   display: inline-block;
   min-width: 9.5ch;
   font-variant-numeric: tabular-nums;
+}
+
+/* The market's one category row under the hero (gems and accessories, user 11-12). */
+.categoryRow {
+  margin: 0 0 16px;
+  min-width: 0;
 }

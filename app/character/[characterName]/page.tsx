@@ -1,9 +1,13 @@
 import {
+  isArkGemSimEnabled,
+  isGemRankingEnabled,
+  isArmorCpSimEnabled,
   isArmoryPageEnabled,
   isCharacterEfficiencyEnabled,
   isCharacterIndexingEnabled,
   isCombatPowerEnabled,
   isCritSpeedEnabled,
+  isKarmaSimEnabled,
   isReceiptEnabled,
   isSettingCheckEnabled,
   isSpecUpEnabled,
@@ -109,6 +113,10 @@ export default async function CharacterPage({
         settingCheck={isSettingCheckEnabled()}
         armoryPage={isArmoryPageEnabled()}
         simulator={isCombatPowerEnabled()}
+        karmaSim={isKarmaSimEnabled()}
+        armorSim={isArmorCpSimEnabled()}
+        gemSim={isArkGemSimEnabled()}
+        gemRanking={isGemRankingEnabled()}
         specUp={isSpecUpEnabled()}
         specUpPath={isSpecUpPathEnabled()}
         titleStats={isTitleStatsEnabled()}

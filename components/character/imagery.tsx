@@ -8,12 +8,15 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ThinkingOrb } from "thinking-orbs";
 import { COLLECTIBLE_SPRITE, COLLECTIBLE_SPRITE_SIZE, collectibleSpriteIcon } from "@/lib/character/collectible-sprite";
 import { useLandingMotion } from "@/components/landing/motion";
+import { ORB_COLORS } from "@/components/landing/orb-colors";
+import { Orb } from "@/components/landing/orb";
 import { gradeKey, safeGameImage } from "@/lib/character/model";
 import { bannerBackdrop, cutoutPortrait, glowTint } from "@/lib/character/portrait-cutout";
+import { CharacterPortrait } from "./portrait";
 import styles from "./imagery.module.css";
+import { FpEnd } from "@/components/ui/fp-end";
 
 type Phase = "server" | "loading" | "loaded" | "failed";
 
@@ -42,18 +45,24 @@ export function GameIcon({
   grade,
   size = 44,
   inactive = false,
+  keep = false,
 }: {
   src: string | null | undefined;
   grade?: string | null;
   size?: number;
   inactive?: boolean;
+  /**
+   * Keep the empty tile when there is no image or grade: for an icon that is a button's only content (a detail
+   * trigger), so the button keeps its size instead of a 0×0 focus stop nobody can see (a11y sweep 12-01).
+   */
+  keep?: boolean;
 }) {
   const safe = safeGameImage(src);
   const [phase, bind] = useImagePhase(safe);
   const failed = phase === "failed";
   const grading = gradeKey(grade);
-  // Without an image or a grade the tile would be an empty placeholder; omit it.
-  if ((!safe || failed) && grading === "unknown") return null;
+  // Without an image or a grade the tile would be an empty placeholder; omit it (unless it is all a button has).
+  if ((!safe || failed) && grading === "unknown" && !keep) return null;
   return (
     <span
       className={styles.icon}
@@ -316,7 +325,12 @@ export function CharacterBanner({
       }
     >
       <div className={styles.bannerInner}>
-        <div className={styles.bannerIdentity}>{identity}</div>
+        {/* Drawn once whole (data-fp-whole, A7 character first-paint sweep): the identity column is centred in
+            the band, so each line that came later moved the ones already drawn up (171 → 100 px at 1280). */}
+        <div className={styles.bannerIdentity} data-fp-whole="">
+          {identity}
+          <FpEnd />
+        </div>
         <span
           className={styles.bannerGlow}
           data-ready={(tones.ambient && phase !== "failed") || undefined}
@@ -325,10 +339,10 @@ export function CharacterBanner({
         <div className={styles.bannerFigure}>
           {safe && phase !== "failed" && (
             <>
-              {/* Original render. Official CDN, not proxied. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              {/* Original render, soft-edged (shared with the podium). Official CDN, not proxied. */}
+              <CharacterPortrait
                 {...bind}
+                fade="banner"
                 className={styles.figureOriginal}
                 src={safe}
                 alt={`${name} 캐릭터 전신`}
@@ -336,7 +350,6 @@ export function CharacterBanner({
                 height={708}
                 decoding="async"
                 fetchPriority="high"
-                referrerPolicy="no-referrer"
               />
             </>
           )}
@@ -347,27 +360,33 @@ export function CharacterBanner({
               aria-label="캐릭터 이미지를 준비하는 중"
             >
               <span className={styles.orbLight}>
-                <ThinkingOrb
+                <Orb
+                  pinned
                   state="searching"
                   size={64}
                   theme="light"
-                  color="#0066cc"
+                  color={ORB_COLORS.light}
                   paused={!enabled}
                 />
               </span>
+              {/* The loading orb's tints (ORB_COLORS: the link blue per theme), one source for every orb. */}
               <span className={styles.orbDark}>
-                <ThinkingOrb
+                <Orb
+                  pinned
                   state="searching"
                   size={64}
                   theme="dark"
-                  color="#8ab8ff"
+                  color={ORB_COLORS.dark}
                   paused={!enabled}
                 />
               </span>
             </span>
           )}
         </div>
-        <div className={styles.bannerFacts}>{facts}</div>
+        <div className={styles.bannerFacts} data-fp-whole="">
+          {facts}
+          <FpEnd />
+        </div>
       </div>
     </section>
   );
