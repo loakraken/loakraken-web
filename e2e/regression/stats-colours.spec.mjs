@@ -12,7 +12,7 @@ const fill = (locator) =>
     return style.backgroundImage.includes("gradient") ? "hatch" : style.backgroundColor;
   });
 
-/** Contrast of a bar's colour with the panel and with its own track over it, the lower (non-text: >= 3, PM 총괄 11-08). */
+/** Contrast of a bar's colour with the panel and with its own track over it, the lower (non-text: >= 3, 11-08). */
 const barContrast = (locator) =>
   locator.evaluate((el) => {
     // Any CSS colour (rgb(), oklab() from color-mix …) to [r, g, b, a] through a 1×1 canvas.
@@ -46,6 +46,35 @@ const barContrast = (locator) =>
     return Math.min(ratio(bar, bg), ratio(bar, track));
   });
 
+/** The track's ring (its box-shadow colour over the panel) against the panel: the empty part must read as a track. */
+const trackEdge = (locator) =>
+  locator.evaluate((el) => {
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+    const rgb = (c) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const lum = ([r, g, b]) => {
+      const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    let bg = null;
+    for (let n = el.parentElement; n && !bg; n = n.parentElement) {
+      const v = rgb(getComputedStyle(n).backgroundColor);
+      if (v[3] === 1) bg = v;
+    }
+    bg ??= [255, 255, 255, 1];
+    const shadow = getComputedStyle(el).boxShadow.match(/(rgba?|oklab|oklch|color)\([^)]*\)/)?.[0];
+    if (!shadow) return 0;
+    const c = rgb(shadow);
+    const edge = [0, 1, 2].map((i) => c[i] * c[3] + bg[i] * (1 - c[3]));
+    const [hi, lo] = [lum(edge), lum(bg)].sort((m, n) => n - m);
+    return (hi + 0.05) / (lo + 0.05);
+  });
+
 // The dim theme is a stored choice (data-theme), the other two follow the OS.
 const setTheme = (page, scheme) =>
   scheme === "dim" && page.evaluate(() => document.documentElement.setAttribute("data-theme", "dim"));
@@ -65,6 +94,8 @@ for (const scheme of ["light", "dark", "dim"])
     expect(roles[1], "서포터 직업 딜러는 빗금").toBe("hatch");
     expect(new Set(roles).size, `역할 칠 ${roles.join(" / ")}`).toBe(3);
     for (const i of [0, 2]) expect(await barContrast(roleBars.nth(i)), `역할 막대 ${i} 대비`).toBeGreaterThanOrEqual(3);
+    // The track is seen too: its hairline ring against the panel (the groove's own tone is only ~1.05:1).
+    expect(await trackEdge(roleBars.first().locator("..")), `막대 자리 테두리 ${scheme}`).toBeGreaterThanOrEqual(1.3);
 
     // 직업군: 줄마다 다른 색, 바탕과 3:1 이상, 이름은 줄에 그대로.
     const groupRows = part(page, "직업군").getByRole("listitem");
@@ -101,27 +132,31 @@ for (const scheme of ["light", "dark", "dim"])
       expect(await barContrast(classBars.nth(i)), `직업 막대 ${i} 대비`).toBeGreaterThanOrEqual(3);
   });
 
-// A class the official groups do not hold yet goes to 기타: the legend names 기타 too (#1415 P3).
-test("통계 직업별: 기타 직업이 있으면 범례에 기타 @regression", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.route(
-    (url) => url.pathname === "/api/stats/population",
-    async (route) => {
-      const response = await route.fetch();
-      const body = await response.json();
-      const data = body.envelope?.data ?? body.data;
-      data.classes = [...data.classes, { name: "새로운직업", count: 3 }];
-      await route.fulfill({ response, json: body });
-    },
-  );
-  await gotoReady(page, "/stats?tab=population");
-  const panel = page.getByRole("tabpanel");
-  await panel.getByRole("group", { name: "전체 인구 보기" }).getByRole("button", { name: "직업별" }).click();
-  const legend = panel.getByRole("list", { name: "직업군 색" });
-  await expect(legend.getByRole("listitem").last()).toHaveText("기타");
-  const other = await legend
-    .getByRole("listitem")
-    .filter({ hasText: "기타" })
-    .evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
-  await expect(panel.getByRole("listitem").filter({ hasText: "새로운직업" }).locator("[aria-hidden=true] > i")).toHaveCSS("background-color", other);
-});
+// A class the official groups do not hold yet goes to 기타: the legend names 기타 too (#1415 P3), at 320 and 1280, light
+// and dark.
+for (const width of [320, 1280])
+  for (const scheme of ["light", "dark"])
+    test(`통계 직업별: 기타 직업이 있으면 범례에 기타 ${width} ${scheme} @regression`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.route(
+        (url) => url.pathname === "/api/stats/population",
+        async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          const data = body.envelope?.data ?? body.data;
+          data.classes = [...data.classes, { name: "새로운직업", count: 3 }];
+          await route.fulfill({ response, json: body });
+        },
+      );
+      await gotoReady(page, "/stats?tab=population");
+      const panel = page.getByRole("tabpanel");
+      await panel.getByRole("group", { name: "전체 인구 보기" }).getByRole("button", { name: "직업별" }).click();
+      const legend = panel.getByRole("list", { name: "직업군 색" });
+      await expect(legend.getByRole("listitem").last()).toHaveText("기타");
+      const other = await legend
+        .getByRole("listitem")
+        .filter({ hasText: "기타" })
+        .evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
+      await expect(panel.getByRole("listitem").filter({ hasText: "새로운직업" }).locator("[aria-hidden=true] > i")).toHaveCSS("background-color", other);
+    });
