@@ -297,6 +297,69 @@ export const armourGated = (search, change) =>
   change.kind === "ARM_GUARD" ||
   ((change.kind === "EQUIPMENT_REFINE" || change.kind === "EQUIPMENT_ADVANCED_REFINE") &&
     search.loadout.equipment[change.index]?.type !== "무기");
+/**
+ * 2부 day on the character screen (screen list item 4): the official raw may lose 품질, 연마, the ability stone, 카르마
+ * and the 진화 / 도약 trees. The api's answer for each shape (its parsers, origin/develop 12-01): never a 500, and the keys
+ * stay in its JSON. TWO_PART_ABSENT is the raw without those keys: quality null, polishEffects [], no stone item,
+ * abilityStoneLevel / karmaLevel null, the trees' points and nodes gone, the quality summary counted 0 with no average.
+ * TWO_PART_EMPTY is the raw keeping them empty or zero: quality 0 (the api keeps 0, so the average is 0), the stone item
+ * with no detail, 진화 / 도약 points at 0. Same character (full gear, three trees with nodes, a karma level) before
+ * either; neutral values only. 깨달음 stays in both.
+ */
+export const TWO_PART_ABSENT = "이부필드없음";
+export const TWO_PART_EMPTY = "이부필드빈값";
+export const TWO_PART_NAMES = [TWO_PART_ABSENT, TWO_PART_EMPTY];
+/** Two trees in the data (진화 gone, 깨달음 · 도약 kept): the ark passive grids at two tracks (and one on a phone). */
+export const TWO_TREES = "이부두트리";
+export function withTwoTrees(data) {
+  withKarma(data);
+  const ark = data.loadout.arkPassive;
+  ark.points = ark.points.filter((point) => point.name !== "진화");
+  ark.effects = [
+    { name: "테스트 깨달음 노드", description: "깨달음 1티어 테스트 깨달음 노드 Lv.3", icon: "passive.png", effect: null },
+    { name: "테스트 도약 노드", description: "도약 1티어 테스트 도약 노드 Lv.1", icon: "passive.png", effect: null },
+  ];
+  return data;
+}
+const GONE_TREES = ["진화", "도약"];
+const treeOf = (effect) => /^(진화|깨달음|도약)\s*\d+티어/.exec(effect.description ?? "")?.[1] ?? null;
+export function withTwoPart(data, name) {
+  withKarma(data);
+  const ark = data.loadout.arkPassive;
+  ark.effects = [
+    { name: "치명", description: "진화 1티어 치명 Lv.2", icon: "passive.png", effect: null },
+    { name: "테스트 깨달음 노드", description: "깨달음 1티어 테스트 깨달음 노드 Lv.3", icon: "passive.png", effect: null },
+    { name: "테스트 도약 노드", description: "도약 1티어 테스트 도약 노드 Lv.1", icon: "passive.png", effect: null },
+  ];
+  ark.effects = ark.effects.filter((effect) => !GONE_TREES.includes(treeOf(effect)));
+  const enlightenment = ark.points.find((point) => point.name === "깨달음");
+  // No "N랭크 M레벨" any more: the api reads no karma.
+  Object.assign(enlightenment, { karmaLevel: null, description: "포인트 설명" });
+  for (const effect of data.loadout.engravings.arkPassiveEffects ?? []) effect.abilityStoneLevel = null;
+  const eq = data.analysis.equipment;
+  const pieces = data.loadout.equipment.filter((item) => item.detail && item.detail.quality != null);
+  if (name === TWO_PART_ABSENT) {
+    for (const item of data.loadout.equipment)
+      if (item.detail) Object.assign(item.detail, { quality: null, polishEffects: [], stoneEngravings: [] });
+    data.loadout.equipment = data.loadout.equipment.filter((item) => item.type !== "어빌리티 스톤");
+    ark.points = ark.points.filter((point) => !GONE_TREES.includes(point.name));
+    Object.assign(eq, { qualityCount: 0, minQuality: null, maxQuality: null, averageQuality: null });
+    eq.qualityGroups = (eq.qualityGroups ?? []).map((group) => ({ ...group, count: 0, min: null, max: null, average: null }));
+    eq.arkPassivePoints = (eq.arkPassivePoints ?? []).filter((point) => !GONE_TREES.includes(point.name));
+    data.analysis.arkPassive.points = (data.analysis.arkPassive.points ?? []).filter((point) => !GONE_TREES.includes(point.name));
+  } else {
+    for (const item of pieces) item.detail.quality = 0;
+    for (const item of data.loadout.equipment) if (item.detail) Object.assign(item.detail, { polishEffects: [], stoneEngravings: [] });
+    const stone = data.loadout.equipment.find((item) => item.type === "어빌리티 스톤");
+    if (stone) stone.detail = null;
+    for (const point of ark.points) if (GONE_TREES.includes(point.name)) Object.assign(point, { value: 0, description: "" });
+    Object.assign(eq, { qualityCount: pieces.length, minQuality: 0, maxQuality: 0, averageQuality: 0 });
+    eq.qualityGroups = (eq.qualityGroups ?? []).map((group) => (group.count ? { ...group, min: 0, max: 0, average: 0 } : group));
+    for (const list of [eq.arkPassivePoints, data.analysis.arkPassive.points])
+      for (const point of list ?? []) if (GONE_TREES.includes(point.name)) point.value = 0;
+  }
+  return data;
+}
 export function withKarma(data) {
   withArkSimulator(data);
   const point = data.loadout.arkPassive.points.find((item) => item.name === "깨달음");

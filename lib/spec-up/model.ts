@@ -447,10 +447,24 @@ export function editsFor(
       return change.tree === KARMA_TREE && isKarmaLevel(change.karmaLevel)
         ? { ...base, karma: { ...base.karma, [KARMA_TREE]: change.karmaLevel } }
         : null;
+    // 아크 그리드 코어 (api #1259): one core's next threshold, as the simulator's own core edit (Edits.core[slotIndex] =
+    // {grade, point}; grade is the core's current one, a core row never changes it). Same Δ as the row (백엔드 12-01).
+    case "ARK_GRID_CORE":
+      return isCoreSlot(change.slotIndex) && isCorePoint(change.point) && isCoreGrade(change.grade)
+        ? { ...base, core: { ...base.core, [change.slotIndex]: { grade: change.grade, point: change.point } } }
+        : null;
     default:
       return null;
   }
 }
+
+/** The core grades and points the simulator edits (its options: coreGrades, corePointMax 20; 6 core slots). */
+const CORE_GRADES = ["영웅", "전설", "유물", "고대"] as const;
+const CORE_POINT_MAX = 20;
+const isCoreSlot = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < 6;
+const isCorePoint = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= CORE_POINT_MAX;
+const isCoreGrade = (value: unknown): value is string => (CORE_GRADES as readonly unknown[]).includes(value);
 
 const isKarmaLevel = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) <= KARMA_MAX;
@@ -527,6 +541,10 @@ function changeOf(value: unknown): SpecUpChange | null {
     // 깨달음 카르마 steps (api #1004): the tree and the level. Dropped, a path opened without its karma step.
     ...(v.kind === "ARK_PASSIVE_POINT" && v.tree === KARMA_TREE && isKarmaLevel(v.karmaLevel)
       ? { tree: KARMA_TREE, karmaLevel: v.karmaLevel }
+      : {}),
+    // 아크 그리드 코어 rows (api #1259): the core slot, its grade and the target point. Dropped, the row opened nothing.
+    ...(v.kind === "ARK_GRID_CORE" && isCoreSlot(v.slotIndex) && isCorePoint(v.point) && isCoreGrade(v.grade)
+      ? { slotIndex: v.slotIndex, point: v.point, grade: v.grade }
       : {}),
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useContext, type CSSProperties, type ReactNode } from "react";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import {
   ItemDetail,
   ItemDetailSection,
@@ -206,7 +207,9 @@ export function EquipmentCard({ item, slot, extra }: { item: Equipment; slot?: s
   const gradeLine = d?.titleLine ?? [item.grade, slot ?? item.type].filter(Boolean).join(" ");
   const level = levelLine(d?.itemLevel, d?.tier);
   const { after, tail } = placeExtraLines(extra ?? { lines: [], sections: [] }, shownSections(d));
-  const quality = d?.quality != null && d.quality >= 0 ? d.quality : null;
+  // WEB_REMOVED_KINDS EQUIPMENT_QUALITY (2부 day): no quality bar in the card.
+  const qualityRemoved = useContext(SimRemovedKinds).includes("EQUIPMENT_QUALITY");
+  const quality = !qualityRemoved && d?.quality != null && d.quality >= 0 ? d.quality : null;
   const info: ReactNode[] = [gradeLine];
   if (level) info.push(level);
   if (quality != null) info.push(<ItemQuality value={quality} />);

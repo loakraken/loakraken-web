@@ -23,7 +23,7 @@ import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
-import { NO_EDITS } from "@/lib/combat-power/model";
+import { NO_EDITS, isCoreOpen } from "@/lib/combat-power/model";
 import { LIST_BUSY, SpecUpQueryError, fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   SORTS,
@@ -78,9 +78,10 @@ import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expir
 import { Warning } from "@/components/ui/icons";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
+import { rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format";
 
-const two = (value: number) =>
-  value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
+const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
 
 function failureCopy(code: string) {
   switch (code) {
@@ -451,6 +452,8 @@ export default function SpecUpGuide({
           simulator &&
           !supporter &&
           c.kind !== "POLISH" &&
+          // A core the simulator keeps locked (the weapon core) opens nothing there: no button for its row.
+          (c.kind !== "ARK_GRID_CORE" || isCoreOpen(c.target)) &&
           editsFor(c.change, NO_EDITS, gearType, armor) != null &&
           c.change;
         return (
@@ -473,6 +476,14 @@ export default function SpecUpGuide({
                 cooldownGemsIncluded={cooldownIncluded}
                 free={listFree}
               />
+              {/* A score that drops: the score engine judged another build after this step (PM 총괄 12-01, no build
+                  names). From the api's own Δ alone; drawn with the row, so nothing moves. Seen here, under the target;
+                  read once with the score instead (inside the row header it would be read again on every cell). */}
+              {krakenShown && c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && (
+                <small className={styles.specUpRowNote} aria-hidden="true">
+                  {KRAKEN_DROP_NOTE}
+                </small>
+              )}
               {!sub && group.more.length > 0 && (
                 <button
                   type="button"
@@ -501,25 +512,26 @@ export default function SpecUpGuide({
                 className={styles.specUpGain}
                 data-figure=""
               >
-                {c.deltaKrakenScore == null ? "—" : `+${two(c.deltaKrakenScore)}`}
+                {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
+                {c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
-                {noCombatPower(c) ? "—" : `+${two(c.deltaCombatPower ?? 0)}`}
-                {c.deltaPercent != null && <small> ({c.deltaPercent.toFixed(3)}%)</small>}
+                {noCombatPower(c) ? "—" : signedTwo(c.deltaCombatPower ?? 0)}
+                {c.deltaPercent != null && <small> ({ratePercent(c.deltaPercent)})</small>}
               </td>
             )}
             <CostCell candidate={c} pulse={pulseOf(c.id, "cost")} now={now} />
             {krakenShown ? (
               <td data-cell="eff" data-label="10만G당" data-figure="">
                 <ChangeMark key={c.krakenScorePer100kGold ?? "none"} pulse={pulseOf(c.id, "eff")}>
-                  {c.krakenScorePer100kGold == null ? <NoFigure candidate={c} /> : two(c.krakenScorePer100kGold)}
+                  {c.krakenScorePer100kGold == null ? <NoFigure candidate={c} /> : rateTwo(c.krakenScorePer100kGold)}
                 </ChangeMark>
               </td>
             ) : (
               <td data-cell="eff" data-label="1만G당" data-figure="">
                 <ChangeMark key={c.combatPowerPer10kGold ?? "none"} pulse={pulseOf(c.id, "eff")}>
-                  {c.combatPowerPer10kGold == null ? <NoFigure candidate={c} /> : two(c.combatPowerPer10kGold)}
+                  {c.combatPowerPer10kGold == null ? <NoFigure candidate={c} /> : rateTwo(c.combatPowerPer10kGold)}
                 </ChangeMark>
               </td>
             )}

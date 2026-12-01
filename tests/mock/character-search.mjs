@@ -1,7 +1,7 @@
 // Synthetic backend for e2e: character-search (split from tests/mock-backend.mjs, web mock split 12-01).
 import { readFileSync } from "node:fs";
 import { STAGGER_MANY, STAGGER_OLD, counts, read, staggerSkills } from "./state.mjs";
-import { ARK_UNREAD, ARMOR_GATE_NAMES, ARM_GUARD_UNREAD, AVATAR_NAME, AVATAR_ONE_PIECE, AVATAR_ONE_PIECE_ROWS, AVATAR_ROWS, AVATAR_UNREAD, AVATAR_UNREAD_ROWS, ESTHER_WEAPON, GEM_SWAP, GUARDED, GUARDED_EFFICIENCY, GUARD_CODE, GUARD_TEXT, KARMA_NAMES, MANY_GEMS, ROLE_ROSTER, UPGRADE_WEAPON, guardedArkReal, withAdvancedGear, withArkSimulator, withGemSwap, withKarma, withManyGems, withSampleGear, withSimulatorGear, withUpgradeWeapon } from "./gear.mjs";
+import { ARK_UNREAD, ARMOR_GATE_NAMES, ARM_GUARD_UNREAD, AVATAR_NAME, AVATAR_ONE_PIECE, AVATAR_ONE_PIECE_ROWS, AVATAR_ROWS, AVATAR_UNREAD, AVATAR_UNREAD_ROWS, ESTHER_WEAPON, GEM_SWAP, GUARDED, GUARDED_EFFICIENCY, GUARD_CODE, GUARD_TEXT, KARMA_NAMES, MANY_GEMS, ROLE_ROSTER, TWO_PART_NAMES, TWO_TREES, UPGRADE_WEAPON, guardedArkReal, withAdvancedGear, withArkSimulator, withGemSwap, withKarma, withManyGems, withSampleGear, withSimulatorGear, withTwoPart, withTwoTrees, withUpgradeWeapon } from "./gear.mjs";
 
 /** Segment 'search' of the mock's handler (moved as is from tests/mock-backend.mjs). */
 export async function search({ url, send }) {
@@ -83,6 +83,9 @@ export async function search({ url, send }) {
   if (name.startsWith("실표본")) withSampleGear(envelope.data, name.slice(3));
   if (name === "재련상급") withAdvancedGear(envelope.data);
   if (KARMA_NAMES.includes(name)) withKarma(envelope.data);
+  // 2부 day (screen list item 4): the removed fields dropped, or kept empty / zero.
+  if (TWO_PART_NAMES.includes(name)) withTwoPart(envelope.data, name);
+  if (name === TWO_TREES) withTwoTrees(envelope.data);
   // A weapon below options refineMin (10): the refine select still shows 8, not an empty box (#1555).
   if (name === "전투력계산저재련") envelope.data.loadout.equipment.find((item) => item.type === "무기").detail.refineLevel = 8;
   // 그 외 장착 보석 (L34): a second gem set on a skill the skill list does not
@@ -563,6 +566,14 @@ export async function search({ url, send }) {
       d.characterLevel = 70;
       d.expeditionLevel = 300;
     }
+    // All three trees' points, as a 1부 armory always lists them: the screen draws the trees the data has (2부 day
+    // drops 진화 · 도약, character-2bu-fields.spec), so the detail character carries the three.
+    if (name === "상세" && d.loadout.arkPassive && !process.env.MOCK_CHARACTER_FILE)
+      d.loadout.arkPassive.points = [
+        { name: "진화", value: 120, description: "포인트 설명" },
+        { name: "깨달음", value: 95, description: "포인트 설명" },
+        { name: "도약", value: 60, description: "포인트 설명" },
+      ];
     if (name === "상세서포터") {
       d.className = "바드";
       d.loadout.arkPassive.effects = [

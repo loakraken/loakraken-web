@@ -47,6 +47,7 @@ import { GameIcon } from "./imagery";
 import { useMarkExpired } from "./spec-up-expired";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
+import { signedTwo } from "@/lib/spec-up/format";
 
 /** Prices refresh by the minute, like every market screen. */
 const DETAIL_STALE_MS = 60_000;
@@ -96,18 +97,18 @@ function DetailBody({ detail, characterName, score }: { detail: SpecUpDetail; ch
         // row ranked it by, from the row itself (no other answer to wait for).
         <ItemDetailSection label={score.name}>
           {score.gain != null && score.before != null && score.after != null ? (
-            <ItemStat label={`${two(score.before)} → ${two(score.after)}`} value={`+${two(score.gain)}`} tone="up" emphasis />
+            <ItemStat label={`${two(score.before)} → ${two(score.after)}`} value={signedTwo(score.gain)} tone="up" emphasis />
           ) : (
-            <ItemStat label={`오르는 ${score.name}`} value={score.gain == null ? "—" : `+${two(score.gain)}`} tone="up" emphasis />
+            <ItemStat label={`오르는 ${score.name}`} value={score.gain == null ? "—" : signedTwo(score.gain)} tone="up" emphasis />
           )}
           {score.perGold != null && <ItemStat label="10만 골드당 점수" value={two(score.perGold)} />}
         </ItemDetailSection>
       ) : (
         <ItemDetailSection label="전투력">
           {before != null && after != null ? (
-            <ItemStat label={`${two(before)} → ${two(after)}`} value={`+${two(after - before)}`} tone="up" emphasis />
+            <ItemStat label={`${two(before)} → ${two(after)}`} value={signedTwo(after - before)} tone="up" emphasis />
           ) : (
-            <ItemStat label="오르는 전투력" value={c.deltaCombatPower == null ? "—" : `+${two(c.deltaCombatPower)}`} tone="up" emphasis />
+            <ItemStat label="오르는 전투력" value={c.deltaCombatPower == null ? "—" : signedTwo(c.deltaCombatPower)} tone="up" emphasis />
           )}
         </ItemDetailSection>
       )}
