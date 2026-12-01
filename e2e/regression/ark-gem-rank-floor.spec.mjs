@@ -42,7 +42,8 @@ for (const width of [320, 1280]) {
     await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent(NAME)}`);
     // 의지력 효율 1 runs the core short: the api's 'not computed' with its sentence.
     const { row, moved, shift } = await firstSwap(page, "살상연희 젬 2", "의지력 효율", "1");
-    await expect(row).toContainText("계산하지 않음");
+    // The shown value (the cell also holds an unseen copy of its widest text, which keeps its width).
+    await expect(row.locator("span:not([aria-hidden])", { hasText: /^계산하지 않음$/ })).toHaveCount(1);
     await expect(row).toContainText("의지력이 모자라");
     expect(moved, "순위 아래 카드가 그대로").toBe(0);
     expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
