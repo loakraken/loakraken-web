@@ -1,6 +1,6 @@
 // Synthetic backend for e2e: character-search (split from tests/mock-backend.mjs, web mock split 12-01).
 import { readFileSync } from "node:fs";
-import { STAGGER_MANY, STAGGER_OLD, counts, read, staggerSkills } from "./state.mjs";
+import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, counts, read, staggerSkills } from "./state.mjs";
 import { ARK_UNREAD, ARMOR_GATE_NAMES, ARM_GUARD_UNREAD, AVATAR_NAME, AVATAR_ONE_PIECE, AVATAR_ONE_PIECE_ROWS, AVATAR_ROWS, AVATAR_UNREAD, AVATAR_UNREAD_ROWS, ESTHER_WEAPON, GEM_SWAP, GUARDED, GUARDED_EFFICIENCY, GUARD_CODE, GUARD_TEXT, KARMA_NAMES, MANY_GEMS, ROLE_ROSTER, TWO_PART_NAMES, TWO_TREES, UPGRADE_WEAPON, guardedArkReal, withAdvancedGear, withArkSimulator, withGemSwap, withKarma, withManyGems, withSampleGear, withSimulatorGear, withTwoPart, withTwoTrees, withUpgradeWeapon } from "./gear.mjs";
 
 /** Segment 'search' of the mock's handler (moved as is from tests/mock-backend.mjs). */
@@ -79,7 +79,7 @@ export async function search({ url, send }) {
   // The guard holds the grid's real efficiency too (the simulator's '지금 아크 그리드 효율' line).
   if (name === GUARDED) envelope.data.arkGridEfficiency.real = guardedArkReal();
   if (name === MANY_GEMS) withManyGems(envelope.data);
-  if (name === STAGGER_MANY || name === STAGGER_OLD) envelope.data.loadout.skills = staggerSkills();
+  if (name === STAGGER_MANY || name === STAGGER_OLD || name === STAGGER_MISSING) envelope.data.loadout.skills = staggerSkills();
   if (name.startsWith("실표본")) withSampleGear(envelope.data, name.slice(3));
   if (name === "재련상급") withAdvancedGear(envelope.data);
   if (KARMA_NAMES.includes(name)) withKarma(envelope.data);

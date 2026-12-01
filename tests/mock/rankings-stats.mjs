@@ -67,9 +67,16 @@ export async function rankingsStats({ url, send }) {
     // 길드 (M19, api #1271): only with a server (else 400); a guild's members (60: page 1 is full, as without it), each row with guildName; '없는길드' has none.
     const guild = q.get("guild");
     if (guild && !q.get("server")) return send({ code: "INVALID_REQUEST", message: "guild needs server" }, 400);
-    const population = guild ? (guild === "없는길드" ? 0 : 60) : q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
+    // 역할 (M19, api #1279): role=DEALER|SUPPORT keeps that role's characters only — every row has that position, from
+    // the classes that play it — and narrows the count (a guild keeps its 60 so page 1 stays full).
+    const role = q.get("role");
+    const all = guild ? (guild === "없는길드" ? 0 : 60) : q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
+    const population = role && !guild ? Math.round(all * (role === "SUPPORT" ? 0.25 : 0.75)) : all;
     const servers = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
-    const classes = ["바드", "블래스터", "소울이터", "홀리나이트", "슬레이어", "기상술사", "도화가", "버서커"];
+    const SUPPORTS = ["바드", "홀리나이트", "도화가"];
+    const classes = ["바드", "블래스터", "소울이터", "홀리나이트", "슬레이어", "기상술사", "도화가", "버서커"].filter(
+      (c) => !role || (role === "SUPPORT") === SUPPORTS.includes(c),
+    );
     const rows = [];
     for (let rank = (page - 1) * size + 1; rank <= Math.min(population, page * size); rank++) {
       const top = Math.round((rank / population) * 10000) / 100;
@@ -81,7 +88,7 @@ export async function rankingsStats({ url, send }) {
       rows.push({
         imageUrl: rank === 2 ? null : "https://cdn-lostark.game.onstove.com/armory/5/1f61ab26ba20544608685989f1c415e19ae64e362888e9766b76dd2cb54540d5.jpg",
         rank, characterName: real ? `무라타Himek0${rank}` : `랭커${rank}`, serverName: q.get("server") || servers[rank % servers.length], className: cls,
-        position: cls === "바드" || cls === "홀리나이트" || cls === "도화가" ? "SUPPORT" : "DEALER",
+        position: role || (SUPPORTS.includes(cls) ? "SUPPORT" : "DEALER"),
         itemLevel: real ? 1805 : Math.round((1790 - rank * 0.05) * 100) / 100,
         combatPower: Math.round(((real ? 11170.05 : 4800) - rank * 1.3) * 100) / 100,
         topPercent: real ? Math.round(rank * 0.11 * 100) / 100 : top, tier: real ? "TOP1" : tier,
