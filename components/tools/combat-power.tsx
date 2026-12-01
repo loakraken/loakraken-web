@@ -97,6 +97,8 @@ import {
   polishPresetOf,
   wornPolish,
   POLISH_NONE,
+  refineBulk,
+  refineBulkParts,
   refineEdit,
   type Grade,
   NO_EDITS,
@@ -312,6 +314,67 @@ function Card({
 }
 
 const LOCKED_NOTE = "계산식을 확인하고 있어 아직 바꿀 수 없어요. 확인되는 대로 열어요.";
+
+/**
+ * 재련 한꺼번에 (PM 총괄 12-01, reference spec L52): pick parts (the gear rows whose 재련 is open, named as those rows;
+ * armour picked first), one stage, then apply: each picked part gets the ordinary 재련 edit, as one 이전 step. Shown
+ * only with two or more open parts (the armour gate shut: the weapon alone, no bulk). No 품질 or 상급 재련 here.
+ */
+function RefineBulk({
+  parts,
+  values,
+  setEdits,
+}: {
+  parts: Current["gear"];
+  values: number[];
+  setEdits: (update: (prev: Edits) => Edits) => void;
+}) {
+  const lead = useId();
+  const [picked, setPicked] = useState<number[]>(() => parts.filter((item) => item.type !== "무기").map((item) => item.index));
+  // The highest stage worn among the parts, inside the options' range: the usual aim is to bring the rest up to it.
+  const [stage, setStage] = useState<number>(() => {
+    const top = Math.max(...parts.map((item) => item.refine ?? values[0]));
+    return Math.min(values[values.length - 1], Math.max(values[0], top));
+  });
+  const toggle = (index: number) =>
+    setPicked((prev) => (prev.includes(index) ? prev.filter((at) => at !== index) : [...prev, index]));
+  return (
+    <div className={styles.refineBulk} role="group" aria-labelledby={lead}>
+      <span id={lead} className={styles.refineBulkLead}>
+        재련 한꺼번에
+      </span>
+      <div className={styles.presets}>
+        {parts.map((item) => (
+          <button
+            key={item.index}
+            type="button"
+            className={`${styles.preset} hit-44`}
+            aria-pressed={picked.includes(item.index)}
+            onClick={() => toggle(item.index)}
+          >
+            {item.type}
+          </button>
+        ))}
+      </div>
+      <span className={styles.bulk}>
+        <ChoiceSelect
+          value={String(stage)}
+          onValueChange={(value) => setStage(Number(value))}
+          aria-label="고른 부위의 재련 단계"
+          items={values.map((value) => ({ value: String(value), label: `+${value}` }))}
+        />
+      </span>
+      <button
+        type="button"
+        className={`${styles.preset} hit-44`}
+        disabled={picked.length === 0}
+        onClick={() => setEdits((prev) => refineBulk(prev, parts, picked, stage))}
+      >
+        고른 부위에 적용
+      </button>
+    </div>
+  );
+}
 
 /** 연마 한꺼번에: the grades the options offer, then no scoring option. */
 const POLISH_PRESETS: readonly { value: PolishPreset; label: string }[] = [
@@ -630,6 +693,9 @@ function Editors({
         <header className={styles.cardHead}>
           <h2 id="cp-gear">{gone("EQUIPMENT_QUALITY") ? "장비 재련" : "장비 재련·품질"}</h2>
         </header>
+        {refineBulkParts(current).length >= 2 && (
+          <RefineBulk parts={refineBulkParts(current)} values={refineValues} setEdits={setEdits} />
+        )}
         {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
         {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
           <p className={styles.none}>

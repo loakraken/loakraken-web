@@ -490,6 +490,31 @@ export function polishPresetOf(edits: Edits, lines: readonly PolishLine[]): Poli
   return states.every((state) => state != null && state === states[0]) ? (states[0] as PolishPreset) : null;
 }
 
+type GearRow = Current["gear"][number];
+
+/**
+ * 재련 한꺼번에 (PM 총괄 12-01, from the reference spec L52): the parts it can set are the gear rows whose 재련 is open
+ * here, the armour gate as for one row (ARMOR_CP_SIM off: the weapon alone, so no bulk). Read from the rows the
+ * character has, never a fixed list: 2부 brings more slots.
+ */
+export function refineBulkParts(current: Pick<Current, "gear" | "armor">): GearRow[] {
+  return current.gear.filter((item) => item.refine != null && isRefineOpen(item.type, current.armor));
+}
+
+/**
+ * One refine stage on the picked parts at once: each becomes the ordinary per-part 재련 edit (one setEdits, one 이전
+ * step); a part already at that stage has no edit. A per-part pick made afterwards overwrites its own edit, so it wins.
+ */
+export function refineBulk(edits: Edits, parts: readonly GearRow[], picked: readonly number[], refine: number): Edits {
+  const next = { ...edits.refine };
+  for (const item of parts) {
+    if (!picked.includes(item.index)) continue;
+    if (item.refine === refine) delete next[item.index];
+    else next[item.index] = refine;
+  }
+  return { ...edits, refine: next };
+}
+
 /** A polish line back to the one worn: its other option and grade go (one 이전 step). */
 export function wornPolish(edits: Edits, key: string): Edits {
   const drop = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([at]) => at !== key));
