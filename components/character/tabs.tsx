@@ -1,8 +1,12 @@
 "use client";
 
 import {
+  Component,
   createContext,
+  lazy,
   memo,
+  Suspense,
+  type ComponentType,
   useContext,
   useEffect,
   useId,
@@ -169,6 +173,7 @@ import { useCrossfade } from "@/lib/motion";
 import { EngravingIcon } from "@/components/ui/engraving-icon";
 import { belowRange, rangeDetail, rangePercent, RANGE_BASIS, type AccessoryStats } from "@/lib/character/accessory-range";
 import { FpEnd } from "@/components/ui/fp-end";
+import { Button } from "@/components/ui/button";
 import { HistoryChart } from "./history-chart";
 
 /* Tabs off the first screen ------------------------------------------------- */
@@ -176,7 +181,9 @@ import { HistoryChart } from "./history-chart";
 // stays: its panel would grow when the code came). A tab opened by its address (?tab=…) is still drawn on the server.
 // Hovering, focusing or touching a tab fetches its code ahead, and once the first screen has settled an idle moment
 // fetches them all (not on Save-Data or 2G), so a click rarely waits; while it does, the panel keeps its full height
-// (.tabPanel) and shows the orb.
+// (.tabPanel) and shows the orb. Code that fails to come (offline, or an old page after a deploy whose chunk names are
+// gone) is fetched once more on its own; if that fails too, only that tab says so, with a retry and a reload, and the
+// rest of the page keeps working.
 const loadSimulator = () => import("./simulator-tab");
 const loadSpecUp = () => import("./spec-up-tab");
 const loadGuild = () => import("./guild-tab");
@@ -189,18 +196,93 @@ const TAB_CODE: Partial<Record<string, () => Promise<unknown>>> = {
   avatars: loadInner,
 };
 const fetchTabCode = (id: string) => void TAB_CODE[id]?.().catch(() => undefined);
+/** The tab's code on its way: the orb, a status line for screen readers, and the panel marked busy. */
 function TabCodeLoading() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = ref.current?.closest(`.${styles.tabPanel}`);
+    panel?.setAttribute("aria-busy", "true");
+    return () => panel?.removeAttribute("aria-busy");
+  }, []);
   return (
-    <div className={styles.tabCodeLoading}>
+    <div ref={ref} className={styles.tabCodeLoading} role="status">
       <InlineOrb />
+      <span className={styles.srOnly}>탭을 불러오고 있어요.</span>
     </div>
   );
 }
-const SimulatorTab = dynamic(() => loadSimulator().then((m) => m.SimulatorTab), { loading: TabCodeLoading });
-const SpecUpTab = dynamic(() => loadSpecUp().then((m) => m.SpecUpTab), { loading: TabCodeLoading });
-const GuildTab = dynamic(() => loadGuild().then((m) => m.GuildTab), { loading: TabCodeLoading });
-const CollectiblesTab = dynamic(() => loadInner().then((m) => m.CollectiblesTab), { loading: TabCodeLoading });
-const AvatarsTab = dynamic(() => loadInner().then((m) => m.AvatarsTab), { loading: TabCodeLoading });
+
+/** The tab's code did not come, even fetched again: this tab only, with a fresh try and a reload (after a deploy). */
+function TabCodeFailed({ onRetry }: { onRetry: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div className={styles.tabCodeFailed} role="alert">
+      <p>이 탭을 불러오지 못했어요. 연결을 확인하거나 새로고침해 주세요.</p>
+      <div className={styles.tabCodeActions}>
+        <Button ref={ref} size="sm" onClick={onRetry}>
+          다시 불러오기
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+          새로고침
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Catches a tab whose code failed: the first failure tries again at once (`onRetry`), a later one asks. */
+class TabCodeBoundary extends Component<
+  { attempt: number; onRetry: () => void; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    if (this.props.attempt === 0) this.props.onRetry();
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return this.props.attempt === 0 ? <TabCodeLoading /> : <TabCodeFailed onRetry={this.props.onRetry} />;
+  }
+}
+
+/**
+ * A tab body loaded on first use. The first try is next/dynamic (drawn on the server for ?tab=); a rejected import
+ * stays cached there, so every later try is a new lazy component with a new import (the chunk is asked for again).
+ */
+function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
+  const First = dynamic(load, { loading: TabCodeLoading });
+  // Once a later try has the code, the tab opened again starts from it (not from next/dynamic's cached failure).
+  let loaded: ComponentType<P> | null = null;
+  const fresh = () =>
+    lazy(() =>
+      load().then((component) => {
+        loaded = component;
+        return { default: component };
+      }),
+    );
+  function LazyTab(props: P) {
+    const [tried, setTried] = useState<{ attempt: number; Body: ComponentType<P> }>(() => ({ attempt: 0, Body: loaded ?? First }));
+    const retry = () => setTried((now) => ({ attempt: now.attempt + 1, Body: fresh() }));
+    const { attempt, Body } = tried;
+    return (
+      <TabCodeBoundary key={attempt} attempt={attempt} onRetry={retry}>
+        <Suspense fallback={<TabCodeLoading />}>
+          <Body {...props} />
+        </Suspense>
+      </TabCodeBoundary>
+    );
+  }
+  return LazyTab;
+}
+const SimulatorTab = lazyTab(() => loadSimulator().then((m) => m.SimulatorTab));
+const SpecUpTab = lazyTab(() => loadSpecUp().then((m) => m.SpecUpTab));
+const GuildTab = lazyTab(() => loadGuild().then((m) => m.GuildTab));
+const CollectiblesTab = lazyTab(() => loadInner().then((m) => m.CollectiblesTab));
+const AvatarsTab = lazyTab(() => loadInner().then((m) => m.AvatarsTab));
 
 /** After the first screen settles, an idle moment fetches every off-screen tab's code (not on Save-Data or 2G). */
 function useIdleTabCode() {
