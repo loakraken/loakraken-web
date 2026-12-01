@@ -10,7 +10,7 @@ for (const width of [320, 1280])
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${characterPath("스펙업코어넷", "specup")}&sort=EFFICIENCY`);
     const table = page.getByRole("table", { name: /스펙업 후보/ });
-    const coreRows = table.locator("tbody tr").filter({ has: table.locator('[data-cell="kind"]', { hasText: "아크 그리드" }) });
+    const coreRows = table.locator("tbody tr").filter({ has: page.locator('[data-cell="kind"]', { hasText: "아크 그리드" }) });
     await expect(coreRows).toHaveCount(16);
     // The target rows: one a core, in the api's order, each opening its own 3 other points.
     const heads = coreRows.and(table.locator("tbody tr:not([data-sub])"));
