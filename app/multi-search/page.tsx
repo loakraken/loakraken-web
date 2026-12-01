@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { MultiSearchView } from "@/components/multi-search/multi-search-view";
+import { webRemovedKinds } from "@/lib/tools/flags";
 
 export const metadata: Metadata = {
   title: "멀티서치",
@@ -13,5 +14,5 @@ export default async function MultiSearchPage() {
   // Rendered per request, so a shared link's names (?names=, read by the
   // view itself) are in the first HTML. Invalid names in it are dropped.
   await connection();
-  return <MultiSearchView />;
+  return <MultiSearchView removed={webRemovedKinds()} />;
 }

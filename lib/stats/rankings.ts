@@ -111,14 +111,34 @@ const ARK_PASSIVE_SLOTS = [
   ["leap", "도약"],
 ] as const;
 
-/** "140 · 101 · 70": always three slots in 진화·깨달음·도약 order, "-" for a missing one; null when none is known. */
-export function arkPassiveNumbers(points: RankedCharacter["arkPassivePoints"] | undefined) {
-  if (!points || ARK_PASSIVE_SLOTS.every(([key]) => points[key] == null)) return null;
-  return ARK_PASSIVE_SLOTS.map(([key]) => (points[key] == null ? "-" : String(points[key]))).join(" · ");
+/**
+ * The slots shown: all three, or on 2부 day (WEB_REMOVED_KINDS EVOLUTION / LEAP) without the trees the update removes.
+ * 깨달음 is always there.
+ */
+export function arkPassiveSlots(removed: readonly string[] = []) {
+  if (!removed.includes("EVOLUTION") && !removed.includes("LEAP")) return ARK_PASSIVE_SLOTS;
+  return ARK_PASSIVE_SLOTS.filter(
+    ([key]) => !(key === "evolution" && removed.includes("EVOLUTION")) && !(key === "leap" && removed.includes("LEAP")),
+  );
+}
+
+/** The column's header: "진화·깨달음·도약", or the slots left on 2부 day. */
+export function arkPassiveHeader(removed: readonly string[] = []) {
+  return arkPassiveSlots(removed)
+    .map(([, name]) => name)
+    .join("·");
+}
+
+/** "140 · 101 · 70": the shown slots in 진화·깨달음·도약 order, "-" for a missing one; null when none is known. */
+export function arkPassiveNumbers(points: RankedCharacter["arkPassivePoints"] | undefined, removed: readonly string[] = []) {
+  const slots = arkPassiveSlots(removed);
+  if (!points || slots.every(([key]) => points[key] == null)) return null;
+  return slots.map(([key]) => (points[key] == null ? "-" : String(points[key]))).join(" · ");
 }
 
 /** The same in words for the cell's label and title: "진화 140, 깨달음 101, 도약 70" ("정보 없음" for a missing one). */
-export function arkPassiveLabel(points: RankedCharacter["arkPassivePoints"] | undefined) {
-  if (!points || ARK_PASSIVE_SLOTS.every(([key]) => points[key] == null)) return null;
-  return ARK_PASSIVE_SLOTS.map(([key, name]) => `${name} ${points[key] == null ? "정보 없음" : points[key]}`).join(", ");
+export function arkPassiveLabel(points: RankedCharacter["arkPassivePoints"] | undefined, removed: readonly string[] = []) {
+  const slots = arkPassiveSlots(removed);
+  if (!points || slots.every(([key]) => points[key] == null)) return null;
+  return slots.map(([key, name]) => `${name} ${points[key] == null ? "정보 없음" : points[key]}`).join(", ");
 }

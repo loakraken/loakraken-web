@@ -15,7 +15,8 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { TIER_LABEL, TIER_LEGEND } from "@/lib/character/rank";
 import { fetchRankings } from "@/lib/stats/client";
 import { conditionsKey, fixed, percent, sampleText } from "@/lib/stats/model";
-import { MAX_PAGE, PAGE_SIZE, arkPassiveLabel, arkPassiveNumbers, estherText, rankingSearch, type RankingQuery } from "@/lib/stats/rankings";
+import { MAX_PAGE, PAGE_SIZE, arkPassiveHeader, arkPassiveLabel, arkPassiveNumbers, estherText, rankingSearch, type RankingQuery } from "@/lib/stats/rankings";
+import type { WebRemovable } from "@/lib/removed-kinds";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
 import { LevelPresets } from "./level-presets";
@@ -39,12 +40,25 @@ const SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단"
 // box, so the metric-matched fallback (display: optional, #1753) fits as well (#1787 P2).
 const COLUMNS = rankingColumns([4.6, 14, 6.6, 10.7, 7, 7.5, 7.1, 9.5, 9.4, 9.7, 8.3]);
 
+/** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly WebRemovable[] = [];
+
 /**
  * Ranking (backend #100): combat power or item level, filtered
  * like the statistics page, 50 per page. The list is LOAKraken's sample, not
  * the official ranking, and hidden characters never appear.
  */
-export function RankingsView({ initial, types }: { initial: RankingQuery; types: readonly RankingType[] }) {
+
+export function RankingsView({
+  initial,
+  types,
+  removed = NO_REMOVED,
+}: {
+  initial: RankingQuery;
+  types: readonly RankingType[];
+  /** WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop their numbers from the 아크 패시브 column; its width stays. */
+  removed?: readonly WebRemovable[];
+}) {
   const router = useRouter();
   const [query, setQuery] = useState<RankingQuery>(initial);
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
@@ -230,7 +244,7 @@ export function RankingsView({ initial, types }: { initial: RankingQuery; types:
                   <th scope="col">아이템 레벨</th>
                   <th scope="col">전투력</th>
                   <th scope="col">최고 전투력</th>
-                  <th scope="col" className={styles.left}>진화·깨달음·도약</th>
+                  <th scope="col" className={styles.left}>{arkPassiveHeader(removed)}</th>
                   <th scope="col" className={styles.left}>직업 각인</th>
                   <th scope="col" className={styles.left}>에스더 무기</th>
                   <th scope="col">상위</th>
@@ -257,13 +271,13 @@ export function RankingsView({ initial, types }: { initial: RankingQuery; types:
                     <td>{row.bestCombatPower != null ? fixed(row.bestCombatPower) : "-"}</td>
                     <td
                       className={`${styles.left} ${styles.k32} ${styles.arkNumbers}`}
-                      aria-label={arkPassiveLabel(row.arkPassivePoints) ?? undefined}
+                      aria-label={arkPassiveLabel(row.arkPassivePoints, removed) ?? undefined}
                     >
                       {/* The hover text sits on the numbers, hidden from screen readers: the cell's label already says
                           it, and a title on the cell would be read a second time (PM-프론트 #1787 P3). */}
-                      {arkPassiveNumbers(row.arkPassivePoints) ? (
-                        <span title={arkPassiveLabel(row.arkPassivePoints) ?? undefined} aria-hidden="true">
-                          {arkPassiveNumbers(row.arkPassivePoints)}
+                      {arkPassiveNumbers(row.arkPassivePoints, removed) ? (
+                        <span title={arkPassiveLabel(row.arkPassivePoints, removed) ?? undefined} aria-hidden="true">
+                          {arkPassiveNumbers(row.arkPassivePoints, removed)}
                         </span>
                       ) : (
                         "-"

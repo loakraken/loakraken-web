@@ -15,6 +15,7 @@ import {
   isGuildRankingEnabled,
   isPopularGuildsEnabled,
   isRosterRankingEnabled,
+  webRemovedKinds,
 } from "@/lib/tools/flags";
 import { efficiencyKey, parseEfficiencyQuery, parseRankingQuery } from "@/lib/stats/rankings";
 import { getEfficiencyRanking } from "@/lib/stats/server";
@@ -70,5 +71,5 @@ export default async function RankingsPage({
   }
   // Invalid values in a shared link fall back to the defaults.
   const query = parseRankingQuery(params) ?? { metric: "COMBAT_POWER" as const, page: 1 };
-  return <RankingsView initial={query} types={types} />;
+  return <RankingsView initial={query} types={types} removed={webRemovedKinds()} />;
 }

@@ -40,6 +40,10 @@ import { BasisNote } from "./basis-note";
 import { BuildCompare } from "./build-compare";
 import { FpEnd } from "@/components/ui/fp-end";
 import { OverflowRow } from "@/components/ui/overflow-row";
+import type { WebRemovable } from "@/lib/removed-kinds";
+
+/** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly WebRemovable[] = [];
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -181,15 +185,25 @@ const SECTION_NAMES = [
   "팔찌 전투 특성",
 ] as const;
 
+/** The ark passive trees 2부 removes (WEB_REMOVED_KINDS EVOLUTION / LEAP): their sections are not drawn. 깨달음 stays. */
+const goneTrees = (removed: readonly WebRemovable[]) => ({
+  evolution: removed.includes("EVOLUTION"),
+  leap: removed.includes("LEAP"),
+});
+
 /**
  * A short sample's room (held at a screen's height) is not left blank: the
  * sections that come once the sample is enough, by name, as quiet cards.
  * Compact, so they fit the held room at 360 without growing it.
  */
-function UpcomingSections() {
+function UpcomingSections({ removed }: { removed: readonly WebRemovable[] }) {
+  const gone = goneTrees(removed);
+  const names = SECTION_NAMES.filter(
+    (name) => !(gone.evolution && name === "아크 패시브 진화") && !(gone.leap && name === "아크 패시브 도약"),
+  );
   return (
     <ul className={own.upcoming} aria-label="표본이 모이면 보여 드릴 항목">
-      {SECTION_NAMES.map((name) => (
+      {names.map((name) => (
         // Drawn once whole (data-fp-whole, A7 rest sweep): the card centres its two lines, so the second arriving moved the name up.
         <li key={name} data-fp-whole="">
           <b>{name}</b>
@@ -201,9 +215,11 @@ function UpcomingSections() {
   );
 }
 
-function Sections({ data, fixing }: { data: ClassBuilds; fixing: Fixing }) {
+function Sections({ data, fixing, removed }: { data: ClassBuilds; fixing: Fixing; removed: readonly WebRemovable[] }) {
   const d = data.definitions ?? {};
   const ap = data.arkPassivePoints;
+  // 2부 day: a removed tree's section is not drawn; the points' definition goes with the first tree shown.
+  const gone = goneTrees(removed);
   const point = (kind: FixPoint) => (value: number) => ({ kind, value }) as FixItem;
   return (
     <div className={own.grid}>
@@ -238,28 +254,33 @@ function Sections({ data, fixing }: { data: ClassBuilds; fixing: Fixing }) {
         people
         note={data.topStats && data.topStats.ties > 0 ? `가장 큰 특성이 둘 이상인 ${whole(data.topStats.ties)}명은 치명→특화→신속→제압→인내→숙련 순으로 골랐어요` : null}
       />
-      <Section
-        title="아크 패시브 진화"
-        definition={d.arkPassivePoints}
-        rows={values(ap?.evolution?.cells, (v) => `${whole(v)} 포인트`, point("evolution"))}
-        hidden={ap?.evolution?.hidden}
-        people
-        fixing={fixing}
-      />
+      {!gone.evolution && (
+        <Section
+          title="아크 패시브 진화"
+          definition={d.arkPassivePoints}
+          rows={values(ap?.evolution?.cells, (v) => `${whole(v)} 포인트`, point("evolution"))}
+          hidden={ap?.evolution?.hidden}
+          people
+          fixing={fixing}
+        />
+      )}
       <Section
         title="아크 패시브 깨달음"
+        definition={gone.evolution ? d.arkPassivePoints : undefined}
         rows={values(ap?.enlightenment?.cells, (v) => `${whole(v)} 포인트`, point("enlightenment"))}
         hidden={ap?.enlightenment?.hidden}
         people
         fixing={fixing}
       />
-      <Section
-        title="아크 패시브 도약"
-        rows={values(ap?.leap?.cells, (v) => `${whole(v)} 포인트`, point("leap"))}
-        hidden={ap?.leap?.hidden}
-        people
-        fixing={fixing}
-      />
+      {!gone.leap && (
+        <Section
+          title="아크 패시브 도약"
+          rows={values(ap?.leap?.cells, (v) => `${whole(v)} 포인트`, point("leap"))}
+          hidden={ap?.leap?.hidden}
+          people
+          fixing={fixing}
+        />
+      )}
       <Section
         title="카드 세트"
         definition={d.cardSets}
@@ -460,8 +481,11 @@ export function ClassBuildsView({
   initial,
   compare,
   compareMissing = false,
+  removed = NO_REMOVED,
 }: {
   initial: ClassBuildsQuery;
+  /** WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop those trees' sections; 깨달음 stays. */
+  removed?: readonly WebRemovable[];
   /** 대세 빌드 비교 (M26): this character's setting beside the most chosen ones. */
   compare?: string | null;
   /** The server already found no record of that character (not asked again). */
@@ -661,12 +685,12 @@ export function ClassBuildsView({
                   <ClassEngravings data={data} />
                 </div>
               )}
-              <UpcomingSections />
+              <UpcomingSections removed={removed} />
             </div>
           ) : (
             // Drawn anew when an answer lands: counts rewritten in place (right
             // aligned) start elsewhere and count as moving (A7).
-            <Sections key={builds.dataUpdatedAt} data={data} fixing={fixing} />
+            <Sections key={builds.dataUpdatedAt} data={data} fixing={fixing} removed={removed} />
           )}
         </div>
         {!unknownFix && <TopCharacters query={query} />}

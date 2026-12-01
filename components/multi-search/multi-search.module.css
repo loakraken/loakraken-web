@@ -132,6 +132,11 @@
   min-width: 1110px;
   table-layout: fixed;
 }
+/* 2부 day (WEB_REMOVED_KINDS EQUIPMENT_QUALITY): the 84px 장비 품질 column is gone, so the other columns keep
+   their widths instead of sharing its room. */
+.table.noQuality {
+  min-width: 1026px;
+}
 .table td,
 .table th[scope="row"] {
   height: 64px;
