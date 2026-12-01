@@ -224,6 +224,28 @@
   min-height: 100vh;
   min-height: 100svh;
 }
+/* A tab whose code is still on its way (tabs.tsx): the orb where the panel starts; the panel keeps its height. */
+/* A tab whose code did not come, even fetched again (tabs.tsx): one line and two buttons where the panel starts. */
+.tabCodeFailed {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: var(--muted-foreground);
+  font-size: var(--text-body);
+  text-align: center;
+}
+.tabCodeActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.tabCodeLoading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
 .layout {
   display: grid;
   gap: 20px;
