@@ -15,6 +15,25 @@ export const gemName = (gem: { core: string; index: number }) => `${gem.core.rep
 
 export const FAILED_TEXT = "계산하지 못했어요. 잠시 뒤 다시 바꿔 보세요.";
 
+/**
+ * Every sentence the api can send as a gem swap's reason (its contribution basis), mirrored from api develop
+ * (CombatPowerReasons / CombatPowerSimulationService) so the ranking's held floor row is never shorter than a real
+ * 'not computed' row (#2151 review P2). A new, longer api reason belongs here; the floor and its test follow it.
+ */
+export const API_GEM_REASONS = [
+  // CombatPowerReasons.ARK_GRID_WILL_SHORT
+  "젬을 바꾸면 그 코어의 의지력이 모자라 어느 젬이 꺼질지 알 수 없어 계산하지 않았어요.",
+  // CombatPowerSimulationService.ARK_GRID_GEM_CORE_PARTIAL
+  "같은 코어의 젬 교체 가운데 계산할 수 없는 것이 있어 그 코어의 교체는 모두 계산하지 않았어요(의지력은 코어의 교체 전부를 함께 봐요).",
+] as const;
+
+const OWN_REASON = "이 젬은 계산하지 않았어요.";
+
+/** The longest reason a row can show (the api's and the web's own): the floor row's reason line. */
+export const LONGEST_GEM_REASON = [...API_GEM_REASONS, WILL_SHORT_TEXT, FAILED_TEXT, OWN_REASON].reduce((a, b) =>
+  b.length > a.length ? b : a,
+);
+
 /** One swap's answer as a row: its increase, or why it has none (the api's sentence first), or still waiting. */
 export function rowOf(item: GemSwap, data: Simulation | undefined, failed: boolean): GemRankRow {
   const label = gemName(item.gem);
@@ -22,7 +41,7 @@ export function rowOf(item: GemSwap, data: Simulation | undefined, failed: boole
   if (!data) return failed ? { key: item.key, state: "NOT_COMPUTED", label, to, why: FAILED_TEXT } : { key: item.key, state: "WAITING", label, to };
   const line = data.contributions[0];
   if (line?.status === "OK" && data.deltaPercent != null) return { key: item.key, state: "OK", label, to, percent: data.deltaPercent };
-  const why = line?.basis || (line?.reasonCode === WILL_SHORT ? WILL_SHORT_TEXT : "이 젬은 계산하지 않았어요.");
+  const why = line?.basis || (line?.reasonCode === WILL_SHORT ? WILL_SHORT_TEXT : OWN_REASON);
   return { key: item.key, state: "NOT_COMPUTED", label, to, why };
 }
 

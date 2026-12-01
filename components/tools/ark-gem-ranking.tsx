@@ -10,9 +10,8 @@
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { postSimulation } from "@/lib/combat-power/client";
-import { percentText, rankRows, rowOf, type GemSwap } from "@/lib/combat-power/gem-ranking";
+import { LONGEST_GEM_REASON, percentText, rankRows, rowOf, type GemSwap } from "@/lib/combat-power/gem-ranking";
 import { gemChange } from "@/lib/combat-power/model";
-import { WILL_SHORT_TEXT } from "@/lib/combat-power/ark-gems";
 import styles from "./combat-power.module.css";
 
 export function ArkGemRanking({
@@ -81,7 +80,7 @@ export function ArkGemRanking({
             <span className={styles.gemRankValue}>
               <span className={styles.pending}>계산하지 않음</span>
             </span>
-            <small className={styles.why}>{WILL_SHORT_TEXT}</small>
+            <small className={styles.why}>{LONGEST_GEM_REASON}</small>
           </li>
         )}
         {empty && (
