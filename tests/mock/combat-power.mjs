@@ -122,7 +122,11 @@ export async function combatPower({ req, url, send }) {
       ];
     rows = rows.map((row) => {
       if (pheon == null) return { ...row, expectedCost: null, goldPerPercent: null, missingPrices: ["PHEON"] };
-      const gem = Math.round(GEM_PRICE[row.grade][row.gemType] * row.expectedGems);
+      // A grade or type the table lacks fails loudly (#2127 review P3): a bare lookup threw an unnamed TypeError or
+      // priced the gem as NaN, which read as a web bug in the e2e that hit it.
+      const price = GEM_PRICE[row.grade]?.[row.gemType];
+      if (price == null) throw new Error(`mock GEM_PRICE has no ${row.grade} ${row.gemType}: add it to the table`);
+      const gem = Math.round(price * row.expectedGems);
       const pheonGold = Math.round(12 * pheon * row.expectedGems);
       const processingGold = Math.round(900 * 9 * row.expectedGems);
       const resetTicket = row.reset ? Math.round((ticket ?? 0) * row.expectedGems * 0.5) : 0;

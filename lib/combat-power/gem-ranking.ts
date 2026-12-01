@@ -16,9 +16,11 @@ export const gemName = (gem: { core: string; index: number }) => `${gem.core.rep
 export const FAILED_TEXT = "계산하지 못했어요. 잠시 뒤 다시 바꿔 보세요.";
 
 /**
- * Every sentence the api can send as a gem swap's reason (its contribution basis), mirrored from api develop
+ * The longest sentences the api can send as a gem swap's reason (its contribution basis), mirrored from api develop
  * (CombatPowerReasons / CombatPowerSimulationService) so the ranking's held floor row is never shorter than a real
- * 'not computed' row (#2151 review P2). A new, longer api reason belongs here; the floor and its test follow it.
+ * 'not computed' row (#2151 review P2). Not every reason: the floor needs only the longest, and the other reasons a
+ * gem row can get are shorter (41 characters at most on api develop, 12-02; the longer armor-gate sentence never
+ * reaches a gem row). A new api reason longer than these belongs here; the floor and its test follow it.
  */
 export const API_GEM_REASONS = [
   // CombatPowerReasons.ARK_GRID_WILL_SHORT
