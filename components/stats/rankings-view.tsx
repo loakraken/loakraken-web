@@ -8,7 +8,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
 import { Select } from "@/components/ui/select";
-import { CLASS_NAMES } from "@/lib/stats/class-groups";
+import { CLASS_GROUPS, CLASS_NAMES } from "@/lib/stats/class-groups";
 import { countdownText, retryLabel } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -64,7 +64,7 @@ export function RankingsView({
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
   const latest = useRef(initial);
   const levelTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const ids = { server: useId(), role: useId(), cls: useId(), days: useId(), level: useId() };
+  const ids = { server: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
   const list = useQuery({
     queryKey: ["rankings", conditionsKey(rankingSearch(query))],
     queryFn: ({ signal }) => fetchRankings(query, signal),
@@ -137,12 +137,22 @@ export function RankingsView({
               items={[{ value: "", label: "전체" }, ...SERVERS.map((s) => ({ value: s, label: s }))]}
             />
           </label>
+          {/* 직업군 (M19, PM 총괄 12-01): one or the other with 직업; picking one clears the other. */}
+          <label htmlFor={ids.group}>
+            직업군
+            <Select
+              id={ids.group}
+              value={query.classGroup ?? ""}
+              onValueChange={(v) => filter({ classGroup: (v || undefined) as RankingQuery["classGroup"], className: undefined })}
+              items={[{ value: "", label: "전체" }, ...CLASS_GROUPS.map((g) => ({ value: g, label: g }))]}
+            />
+          </label>
           <label htmlFor={ids.cls}>
             직업
             <Select
               id={ids.cls}
               value={query.className ?? ""}
-              onValueChange={(v) => filter({ className: v || undefined })}
+              onValueChange={(v) => filter({ className: v || undefined, classGroup: undefined })}
               items={[{ value: "", label: "전체" }, ...CLASS_NAMES.map((c) => ({ value: c, label: c }))]}
             />
           </label>

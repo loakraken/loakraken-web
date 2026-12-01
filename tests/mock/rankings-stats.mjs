@@ -61,6 +61,8 @@ export async function rankingsStats({ url, send }) {
     const metric = q.get("metric") || "COMBAT_POWER";
     const page = Number(q.get("page") || 1);
     const size = Number(q.get("size") || 50);
+    // 직업군 (M19): the api takes className repeated; the rows spread over the classes picked.
+    const picked = q.getAll("className");
     const population = q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
     const servers = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
     const classes = ["바드", "블래스터", "소울이터", "홀리나이트", "슬레이어", "기상술사", "도화가", "버서커"];
@@ -68,7 +70,7 @@ export async function rankingsStats({ url, send }) {
     for (let rank = (page - 1) * size + 1; rank <= Math.min(population, page * size); rank++) {
       const top = Math.round((rank / population) * 10000) / 100;
       const tier = top <= 1 ? "TOP1" : top <= 5 ? "TOP5" : top <= 10 ? "TOP10" : top <= 25 ? "TOP25" : top <= 50 ? "TOP50" : "REST";
-      const cls = q.get("className") || classes[rank % classes.length];
+      const cls = picked.length > 1 ? picked[rank % picked.length] : q.get("className") || classes[rank % classes.length];
       // 디스트로이어: values as long as real data has them (QA 10-17 20시: five-digit
       // combat power, long ark passive, small top percent with a tier, long names).
       const real = cls === "디스트로이어";
@@ -90,7 +92,7 @@ export async function rankingsStats({ url, send }) {
       message: "성공",
       data: {
         meta: {
-          population, conditions: { server: q.get("server"), role: q.get("role"), className: q.get("className"), activeDays: Number(q.get("activeDays") || 30), itemLevelMin: Number(q.get("itemLevelMin") || 1640), itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+          population, conditions: { server: q.get("server"), role: q.get("role"), className: picked.length > 1 ? null : q.get("className"), activeDays: Number(q.get("activeDays") || 30), itemLevelMin: Number(q.get("itemLevelMin") || 1640), itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
           aggregatedAt: new Date(Date.now() - 600_000).toISOString(), snapshot: "latest", ruleVersion: "stats-v1", minSample: 30,
           sampleStatus: population >= 30 ? "READY" : "COLLECTING", coverage: { observedCharacters: population, knownCharacters: population * 3, discoveredAccounts: 100 },
         },
