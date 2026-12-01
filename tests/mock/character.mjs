@@ -144,7 +144,9 @@ export async function characterRoster({ req, url, send }) {
     if (who === "기록끔") return send({ code: "CHARACTER_HISTORY_DISABLED" }, 503);
     const day = 86_400_000;
     const start = Date.now() - 40 * day;
-    const values = who === "기록없음" ? [] : [[1740, 2600, 350], [1750, 2780, 352], [1765, 2950, 358], [1780.83, 3180.29, 364]];
+    // '기록하나' (PM 총괄 12-02): one record only (seen once, nothing changed since): the note in place of each chart.
+    const values =
+      who === "기록없음" ? [] : who === "기록하나" ? [[1780.83, 3180.29, 364]] : [[1740, 2600, 350], [1750, 2780, 352], [1765, 2950, 358], [1780.83, 3180.29, 364]];
     const points = values.map(([itemLevel, combatPower, expeditionLevel], i) => ({
       observedAt: new Date(start + i * 12 * day).toISOString(),
       lastConfirmedAt: new Date(start + i * 12 * day + (i === values.length - 1 ? 4 * day : day)).toISOString(),
