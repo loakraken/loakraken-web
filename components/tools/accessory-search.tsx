@@ -129,6 +129,9 @@ export function AccessorySearchTool({
   const [request, setRequest] = useState<SearchRequest | null>(null);
 
   const noPolish = removed.includes("POLISH");
+  // 2부 day (EQUIPMENT_QUALITY, PM 총괄 12-02): the update removes 품질, so no 품질 최소 and an old link's ?quality= goes.
+  const noQuality = removed.includes("EQUIPMENT_QUALITY");
+  if (noQuality && quality !== ANY) setQuality(ANY);
   const options = OPTIONS_BY[role][slot];
   const enlightenmentMax = ENLIGHTENMENT_MAX[grade][slot];
   // The address holds what this slot, role and grade take (codex #1925 P3): a polish effect the slot does not carry
@@ -170,7 +173,7 @@ export function AccessorySearchTool({
       polish: lines,
       enlightenmentMin: enlightenment === ANY ? null : Math.min(Number(enlightenment), enlightenmentMax),
       mainStatRangeMinPct: range === ANY ? null : Number(range),
-      minQuality: quality === ANY ? null : Number(quality),
+      minQuality: noQuality || quality === ANY ? null : Number(quality),
       sort: "BUY_PRICE",
       page: 1,
     });
@@ -265,6 +268,7 @@ export function AccessorySearchTool({
                       />
                     )}
                   </Field>
+                  {!noQuality && (
                   <Field label="품질 최소">
                     {(id) => (
                       <Select
@@ -275,12 +279,13 @@ export function AccessorySearchTool({
                       />
                     )}
                   </Field>
+                  )}
                 </div>
                 <button type="submit" className={styles.submit} aria-disabled={busy || undefined}>
                   {search.isFetching && !search.isFetchingNextPage ? "검색하는 중…" : "검색"}
                 </button>
               </form>
-              <p className={quote.caption}>즉시 구매가가 낮은 순서로 보여 드려요. 힘민지 범위는 부위와 연마 단계별 최솟값~최댓값 중 위치예요.</p>
+              <p className={quote.caption}>{`즉시 구매가가 낮은 순서로 보여 드려요. 힘민지 범위는 ${noPolish ? "부위별" : "부위와 연마 단계별"} 최솟값~최댓값 중 위치예요.`}</p>
             </section>
 
             <section className={quote.card} aria-labelledby="accessory-results">
