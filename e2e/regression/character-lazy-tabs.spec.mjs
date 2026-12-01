@@ -235,7 +235,6 @@ test.describe("탭이 오지 않거나 그려지지 않을 때", () => {
     await expect(failed(page)).toBeVisible({ timeout: 15_000 });
     await expect(failed(page).getByRole("button")).toHaveText(["다시 불러오기", "새로고침"]);
     await expect(broken(page)).toHaveCount(0);
-    console.log(`PROBE-CSS ${JSON.stringify(logged).slice(0, 600)}`);
     expect(logged.filter((line) => line.includes("[캐릭터 탭] 탭을 그리지 못했어요"))).toEqual([]);
     check();
   });
