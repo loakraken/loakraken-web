@@ -31,10 +31,13 @@ for (const width of [320, 1280]) {
     );
     await expect(page.getByRole("combobox", { name: "품질 최소" })).toHaveCount(0);
     // No empty third track where 품질 최소 was: two at 1280, one at 320 (PM 총괄 P3).
-    const tracks = await page
-      .locator("form [data-no-quality]")
-      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-    expect(tracks).toBe(width === 1280 ? 2 : 1);
+    // The grid that holds 깨달음 최소 and 힘민지 범위 최소 (found by what it holds, not by a hook of this change).
+    const tracks = await page.getByRole("combobox", { name: "깨달음 최소" }).evaluate((el) => {
+      let grid = el.parentElement;
+      while (grid && !grid.textContent.includes("힘민지 범위 최소")) grid = grid.parentElement;
+      return getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+    });
+    expect.soft(tracks, "조건 칸 줄 수").toBe(width === 1280 ? 2 : 1);
     await expect(
       page.getByText("즉시 구매가가 낮은 순서로 보여 드려요. 힘민지 범위는 부위별 최솟값~최댓값 중 위치예요.", { exact: true }),
     ).toBeVisible();
