@@ -9,8 +9,11 @@ const bar = (page) => page.locator("[data-nav-pending][data-pending]");
 // from before the list opens, so no prefetched loading screen ends the move at once.
 const isMove = (url) => url.pathname.startsWith("/character/") && url.searchParams.has("_rsc");
 
-test("목록의 이름 링크: 누르면 바로 막대, 고정이라 흔들림 없음, 새 화면이 오면 사라짐 @regression", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+// The router puts the new path in a frame before the page's content (its code still coming): the footer, with nothing
+// above it, must not sit at the top then and be pushed off by the page (0.205 at 320, 12 of 20 runs before the fix).
+for (const width of [360, 320])
+test(`${width} 목록의 이름 링크: 누르면 바로 막대, 고정이라 흔들림 없음, 새 화면이 오면 사라짐 @regression`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
   await watchShifts(page);
   // Held for a moment so the bar is seen on its own, before anything of the new page.
   await page.route((url) => isMove(url), async (route) => {
@@ -30,6 +33,25 @@ test("목록의 이름 링크: 누르면 바로 막대, 고정이라 흔들림 �
   const { all, moved } = await shiftsSince(page, mark);
   expect(all, `흔들림 (${moved})`).toBe(0);
 });
+
+// The footer waits only while no page is drawn: a page at rest shows it, the not-found page too (PM 총괄 on the fix).
+for (const path of ["/rankings", "/no-such-page-for-footer"])
+  test.describe(path, () => {
+  // The not-found page answers 404, which the browser logs as a failed resource (the page itself is what is checked).
+  if (path !== "/rankings") test.use({ allowConsoleErrors: true });
+  test(`320 ${path}: 가만히 있는 화면에는 맨 아래 안내가 보인다 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(path);
+    const legal = page.getByRole("navigation", { name: "사이트 정책" });
+    await legal.scrollIntoViewIfNeeded();
+    await expect(legal).toBeVisible();
+    // Reachable by keyboard too (one scroll away on a short page).
+    const privacy = legal.getByRole("link", { name: "개인정보 처리방침" });
+    await expect(privacy).toBeVisible();
+    await privacy.focus();
+    await expect(privacy).toBeFocused();
+  });
+  });
 
 test("검색으로 옮길 때도 바로 막대, 새 화면이 오면 사라짐 @regression", async ({ page }) => {
   await page.route((url) => isMove(url), async (route) => {
