@@ -36,6 +36,9 @@ test(`${width} 목록의 이름 링크: 누르면 바로 막대, 고정이라 �
 
 // The footer waits only while no page is drawn: a page at rest shows it, the not-found page too (PM 총괄 on the fix).
 for (const path of ["/rankings", "/no-such-page-for-footer"])
+  test.describe(path, () => {
+  // The not-found page answers 404, which the browser logs as a failed resource (the page itself is what is checked).
+  if (path !== "/rankings") test.use({ allowConsoleErrors: true });
   test(`320 ${path}: 가만히 있는 화면에는 맨 아래 안내가 보인다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(path);
@@ -43,6 +46,7 @@ for (const path of ["/rankings", "/no-such-page-for-footer"])
     await legal.scrollIntoViewIfNeeded();
     await expect(legal).toBeVisible();
     await expect(legal.getByRole("link", { name: "개인정보 처리방침" })).toBeVisible();
+  });
   });
 
 test("검색으로 옮길 때도 바로 막대, 새 화면이 오면 사라짐 @regression", async ({ page }) => {
