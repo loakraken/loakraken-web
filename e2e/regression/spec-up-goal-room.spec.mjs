@@ -75,10 +75,17 @@ test(`${width} 펼친 긴 답에서 재화 가치 칩을 누르면 그 자리에
   await expect(steps).toHaveCount(12);
   await page.waitForTimeout(600);
 
-  const answered = page.waitForResponse((r) => {
-    const url = new URL(r.url());
-    return url.pathname === "/api/characters/spec-up/goal" && url.searchParams.has("freeCurrencies");
-  });
+  // The chip's answer comes late (past the tap's 500 ms input window), as a real one may: a list left grown would move
+  // the page then, outside any input.
+  const chipGoal = (url) => url.pathname === "/api/characters/spec-up/goal" && url.searchParams.has("freeCurrencies");
+  await page.route(
+    (url) => chipGoal(url),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.continue();
+    },
+  );
+  const answered = page.waitForResponse((r) => chipGoal(new URL(r.url())));
   const tapped = await shiftMark(page);
   await page.getByRole("group", { name: "0골드로 셀 재료" }).getByRole("button", { name: "재련 책", exact: true }).click();
   await answered;
