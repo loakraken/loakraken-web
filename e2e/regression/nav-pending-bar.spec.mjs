@@ -47,10 +47,13 @@ test("검색으로 옮길 때도 바로 막대, 새 화면이 오면 사라짐 @
 
 test("옮기는 중에 뒤로 가면 막대가 남지 않는다 @regression", async ({ page }) => {
   await gotoReady(page, "/");
-  // The move never answers: it stays pending until the user goes back.
+  // The move never answers: it stays pending until the user goes back. (The held prefetches never let the network go
+  // idle, so the list is opened up to its load event, not gotoReady.)
   await page.route((url) => isMove(url), () => {});
-  await gotoReady(page, "/rankings");
-  await page.locator('main a[href^="/character/"]').first().click();
+  await page.goto("/rankings", { waitUntil: "load" });
+  const link = page.locator('main a[href^="/character/"]').first();
+  await link.waitFor();
+  await link.click();
   await expect(bar(page)).toBeVisible();
   await page.goBack();
   await expect(bar(page)).toHaveCount(0, { timeout: 5_000 });
