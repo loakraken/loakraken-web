@@ -32,7 +32,6 @@ import {
   keepOrder,
   candidateKindLabel,
   noCombatPower,
-  krakenRanked,
   KRAKEN_NOTE_ALL,
   guardedGuide,
   krakenUnavailableCopy,
@@ -406,9 +405,11 @@ export default function SpecUpGuide({
   // for a supporter, whose rows all have none (the role note says why).
   const noCp = krakenShown ? ok.filter(noCombatPower).length : 0;
   const noCpNote = noCp > 0 && noCp < ok.length;
-  // The rows the api counted in total that came back: under 크라켄 점수 also the OK rows with no Δ점수, which
-  // fold (빈 보석 칸, v0.3.15). Without them an uncut list read '41개 중 위에서 36개'.
-  const rankedShown = krakenShown ? candidates.filter(krakenRanked).length : ok.length;
+  // Cut by the limit: the answer's own numbers, nothing counted here. total is the ranked rows before the limit cut
+  // (contract), limit the cut applied, so ranked rows shown = limit when cut. Rows the api adds after the ranked ones
+  // (OK rows with no sort key, e.g. a core row whose cost is unknown, F1 12-02) are in neither, and an older api counts
+  // them in both: the same answer either way (a web count of the rows read '41개 중 위에서 36개' or hid a real cut).
+  const cut = guide != null && guide.total > guide.limit;
   // One row per target, its other stages behind '자세히' (사용자 제보 #26).
   const groups = useMemo(() => groupStages(ok), [ok]);
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
@@ -873,13 +874,13 @@ export default function SpecUpGuide({
                 </table>
               </div>
             )}
-            {guide.total > rankedShown && (
+            {cut && (
               <p className={styles.muted}>
-                계산된 후보 {guide.total}개 중 위에서 {rankedShown}개를 보여 드려요.
+                계산된 후보 {guide.total}개 중 위에서 {guide.limit}개를 보여 드려요.
                 {noCpNote && ` 그중 ${noCp}개는 전투력을 아직 계산하지 않았어요.`}
               </p>
             )}
-            {guide.total <= rankedShown && noCpNote && (
+            {!cut && noCpNote && (
               <p className={styles.muted}>
                 보여 드린 {ok.length}개 중 {noCp}개는 전투력을 아직 계산하지 않았어요.
               </p>
