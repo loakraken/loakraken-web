@@ -212,15 +212,16 @@ function TabCodeLoading() {
   );
 }
 
-/** The tab's code did not come, even fetched again: this tab only, with a fresh try and a reload (after a deploy). */
+/**
+ * The tab's code did not come, even fetched again: this tab only, with a fresh try and a reload (after a deploy).
+ * Focus stays where it is (the alert reads the line out; a late failure must not pull a keyboard user back).
+ */
 function TabCodeFailed({ onRetry }: { onRetry: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus(), []);
   return (
     <div className={styles.tabCodeFailed} role="alert">
       <p>이 탭을 불러오지 못했어요. 연결을 확인하거나 새로고침해 주세요.</p>
       <div className={styles.tabCodeActions}>
-        <Button ref={ref} size="sm" onClick={onRetry}>
+        <Button size="sm" onClick={onRetry}>
           다시 불러오기
         </Button>
         <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
