@@ -477,30 +477,137 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-/* 스킬별 치명타 적중률: one card a skill, its rate at the end of the name line, how it is made under it. */
-.skillList {
-  display: grid;
-  gap: 12px;
+/* 스킬별 치명타 적중률 report (K20): a table a skill a row, number columns of fixed width with tabular numbers, so a
+   sort only reorders rows; below 640px a card a skill with one sort select. */
+.skillReport {
   margin-top: 8px;
-  padding: 0;
-  list-style: none;
 }
-.skillHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+.skillSortSelect {
+  display: none;
 }
-/* A long skill name wraps inside its line instead of pushing the rate off it (codex P3 on #2077). */
-.skillHead strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.skillTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-meta);
 }
-.skillHead b {
-  margin-left: auto;
-  font-weight: 700;
+.skillColName {
+  width: 9.5rem;
+}
+.skillColNumber {
+  width: 7.5rem;
+}
+.skillTable th,
+.skillTable td {
+  padding: 8px 6px;
+  border-top: 1px solid var(--hairline);
+  vertical-align: top;
+  text-align: left;
+}
+.skillTable thead th {
+  border-top: 0;
+  color: var(--slate);
+  font-weight: 600;
+}
+.skillTable [data-col],
+.skillTable td[data-cell="cooldown"],
+.skillTable td[data-cell="rate"],
+.skillTable td[data-cell="damage"] {
+  text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.skillTable td b {
+  font-weight: 700;
+}
+/* A long skill name wraps inside its cell instead of pushing the numbers (codex P3 on #2077). */
+.skillTable th[data-cell="name"] strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.skillTable th[data-cell="name"] .kind {
+  display: inline-block;
+  margin-top: 2px;
+}
+.skillSortButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+/* The mark's room is always held, so pressing a header does not widen it. */
+.skillSortMark {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+}
+.skillSortButton:focus-visible {
+  outline: 2px solid var(--action-text);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .skillSortSelect {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: var(--text-meta);
+  }
+  .skillTable,
+  .skillTable tbody,
+  .skillTable tr,
+  .skillTable th,
+  .skillTable td {
+    display: block;
+  }
+  .skillTable colgroup {
+    display: none;
+  }
+  /* The header row stays for screen readers, out of sight. */
+  .skillTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .skillTable tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 10px 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .skillTable tbody th,
+  .skillTable tbody td {
+    padding: 0;
+    border: 0;
+  }
+  .skillTable tbody th[data-cell="name"],
+  .skillTable td[data-cell="parts"] {
+    grid-column: 1 / -1;
+  }
+  .skillTable td[data-cell="cooldown"],
+  .skillTable td[data-cell="rate"],
+  .skillTable td[data-cell="damage"] {
+    display: contents;
+  }
+  .skillTable td[data-cell="cooldown"]::before,
+  .skillTable td[data-cell="rate"]::before,
+  .skillTable td[data-cell="damage"]::before {
+    content: attr(data-label);
+    color: var(--slate);
+    text-align: left;
+  }
 }
 .skillParts,
 .skillNote {
@@ -523,21 +630,6 @@
 .condTag {
   color: var(--ink);
   font-weight: 600;
-}
-/* The skill's crit damage (api #1216) under its rate: the number, then what made it (wraps, never cut). */
-.skillDamage {
-  margin-top: 4px;
-  color: var(--ink);
-  font-size: var(--text-meta);
-  overflow-wrap: anywhere;
-}
-.skillDamageValue {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.skillDamage .skillParts {
-  display: block;
-  margin-top: 0;
 }
 
 @media (max-width: 900px) {

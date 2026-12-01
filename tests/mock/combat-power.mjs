@@ -334,6 +334,11 @@ export async function combatPower({ req, url, send }) {
             // A long name, and a cap other than 100 (뭉툭한 가시's 80).
             row("아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다", "HEAD_ATTACK", 0, [{ name: "약점 노출", value: 60, text: "치명타 적중률이 60.0% 증가한다." }], [], [], 80),
           ];
+    // K20 (PM 총괄 12-02): each skill's gem-adjusted cooldown (skills[].cooldownWithGemsSec, the api's own value, the same
+    // code as the character answer's SkillCooldownResponse), synthetic: 12.5 s, 6 s, none for 돌진 (null: '—'), 216 s.
+    // '치명피해구버전' (an older api) sends no such field, so the column is not drawn.
+    const cooldowns = { "급소 찌르기": 12.5, "회전 베기": 6, "돌진": null, "아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다": 216 };
+    for (const s of d.skills) s.cooldownWithGemsSec = cooldowns[s.name] ?? null;
     // A group whose members no official source lists (api #1216): placed on no skill, said once with why.
     if (d.crit.damage)
       d.crit.damage.skillUnconfirmed = [
@@ -349,6 +354,7 @@ export async function combatPower({ req, url, send }) {
         delete s.damageTripod;
         delete s.damageTripods;
         delete s.damageConditional;
+        delete s.cooldownWithGemsSec;
       }
       if (d.crit.damage) delete d.crit.damage.skillUnconfirmed;
     }

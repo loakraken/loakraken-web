@@ -4,7 +4,10 @@
 // condition; a conditional row not added shows its official sentence. Behind CRIT_SPEED_SKILLS: hidden on production until 계산 검증 passes these rows (M40 left them out).
 // A row is only required to have its name (the validator is tolerant of older backends), so every number is read
 // as it may be missing.
+import { useState } from "react";
+import { Select } from "@/components/ui/select";
 import { percent, type CritSpeed } from "@/lib/crit-speed/model";
+import { sortSkills, type SortDir } from "@/lib/crit-speed/sort";
 import styles from "./crit-speed.module.css";
 
 type Skill = NonNullable<CritSpeed["skills"]>[number];
@@ -57,11 +60,104 @@ function damagePartsOf(s: Skill): string {
   return parts.join(" · ");
 }
 
+/**
+ * The skill's gem-adjusted cooldown (K20, api: skills[].cooldownWithGemsSec, the same code as the character answer's
+ * SkillCooldownResponse): as sent, null when the api has none for it. Absent on an older api, which hides the column.
+ */
+const cooldownOf = (s: Skill) => {
+  const v = (s as { cooldownWithGemsSec?: number | null }).cooldownWithGemsSec;
+  return finite(v) ? v : null;
+};
+const sentCooldown = (s: Skill) => "cooldownWithGemsSec" in (s as object);
+const seconds = (v: number) => `${v.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}초`;
+
+type SortKey = "cooldown" | "rate" | "damage";
+type Sort = { key: SortKey; dir: SortDir } | null;
+/** The first press of each number column: the useful end first (a short cooldown, a high rate or damage). */
+const FIRST_DIR: Record<SortKey, SortDir> = { cooldown: "asc", rate: "desc", damage: "desc" };
+const SORT_NAME: Record<SortKey, string> = { cooldown: "보석 반영 쿨타임", rate: "치명타 적중률", damage: "치명타 피해" };
+const SORT_OPTIONS: { value: string; label: string; sort: Sort }[] = [
+  { value: "default", label: "기본 순서(이름순)", sort: null },
+  { value: "cooldown-asc", label: "쿨타임 짧은 순", sort: { key: "cooldown", dir: "asc" } },
+  { value: "cooldown-desc", label: "쿨타임 긴 순", sort: { key: "cooldown", dir: "desc" } },
+  { value: "rate-desc", label: "치명타 적중률 높은 순", sort: { key: "rate", dir: "desc" } },
+  { value: "rate-asc", label: "치명타 적중률 낮은 순", sort: { key: "rate", dir: "asc" } },
+  { value: "damage-desc", label: "치명타 피해 높은 순", sort: { key: "damage", dir: "desc" } },
+  { value: "damage-asc", label: "치명타 피해 낮은 순", sort: { key: "damage", dir: "asc" } },
+];
+
+/**
+ * 스킬별 치명타 적중률 as a report (K20, PM 총괄 12-02): one row a skill — 보석 반영 쿨타임, 치명타 적중률, 치명타 피해 and what
+ * the api counted in them (its own breakdown, conditions included) — sortable by each number column. The rate adds no
+ * assumption (the api's rule), and the user's own-state toggles are inside the damage's '기본' (damageBase), so the
+ * breakdown is all that applies to the row; a toggle list per row would claim more. A table at desktop (header buttons
+ * with aria-sort), a card a skill below 640px with one sort select. Fixed column widths and tabular numbers: sorting
+ * only reorders the rows.
+ */
 export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
+  const [sort, setSort] = useState<Sort>(null);
   if (!skills.length) return <p className={styles.skillNote}>레벨 2 이상인 스킬이 없어 스킬별로 보여 드릴 게 없어요.</p>;
+  // A column only for what this api sends: the cooldown (K20) and the crit damage (api #1216).
+  const hasCooldown = skills.some(sentCooldown);
+  const hasDamage = skills.some(hasSkillDamage);
+  const valueOf = (key: SortKey) => (s: Skill) =>
+    key === "cooldown"
+      ? cooldownOf(s)
+      : key === "rate"
+        ? finite(s.effective) ? s.effective : null
+        : hasSkillDamage(s) && finite((s as { damage?: number }).damage) ? (s as { damage: number }).damage : null;
+  const active = sort && ((sort.key === "cooldown" && hasCooldown) || (sort.key === "damage" && hasDamage) || sort.key === "rate") ? sort : null;
+  const rows = active ? sortSkills(skills, valueOf(active.key), active.dir) : skills;
+  const press = (key: SortKey) =>
+    setSort((now) =>
+      !now || now.key !== key ? { key, dir: FIRST_DIR[key] } : now.dir === FIRST_DIR[key] ? { key, dir: now.dir === "asc" ? "desc" : "asc" } : null,
+    );
+  const ariaSort = (key: SortKey) => (active?.key === key ? (active.dir === "asc" ? "ascending" : "descending") : undefined);
+  const header = (key: SortKey) => (
+    <th scope="col" data-col={key} aria-sort={ariaSort(key)}>
+      <button type="button" className={styles.skillSortButton} onClick={() => press(key)}>
+        {SORT_NAME[key]}
+        <span aria-hidden="true" className={styles.skillSortMark}>
+          {active?.key === key ? (active.dir === "asc" ? "▲" : "▼") : ""}
+        </span>
+      </button>
+    </th>
+  );
+  const options = SORT_OPTIONS.filter(
+    (o) => !o.sort || (o.sort.key === "cooldown" ? hasCooldown : o.sort.key === "damage" ? hasDamage : true),
+  );
+  const selected = active ? `${active.key}-${active.dir}` : "default";
   return (
-    <ul className={styles.skillList} aria-label="스킬별 치명타 적중률">
-      {skills.map((s) => {
+    <div className={styles.skillReport} data-cooldown={hasCooldown || undefined} data-damage={hasDamage || undefined}>
+      {/* Below 640px the header row is not shown: one select sorts the cards (the same state). */}
+      <div className={styles.skillSortSelect}>
+        <span aria-hidden="true">정렬</span>
+        <Select
+          aria-label="정렬"
+          value={selected}
+          items={options.map((o) => ({ value: o.value, label: o.label }))}
+          onValueChange={(next) => setSort(options.find((o) => o.value === next)?.sort ?? null)}
+        />
+      </div>
+      <table className={styles.skillTable} aria-label="스킬별 치명타 적중률">
+        <colgroup>
+          <col className={styles.skillColName} />
+          {hasCooldown && <col className={styles.skillColNumber} />}
+          <col className={styles.skillColNumber} />
+          {hasDamage && <col className={styles.skillColNumber} />}
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">스킬</th>
+            {hasCooldown && header("cooldown")}
+            {header("rate")}
+            {hasDamage && header("damage")}
+            <th scope="col">더한 항목</th>
+          </tr>
+        </thead>
+        <tbody>
+      {rows.map((s) => {
         const conditional = list(s.conditional);
         // Counted on a condition the player meets by how the skill is used (api #1189: '퍼펙트 존 성공 시', '차지 완료
         // 가정', "'운명: 연파' 효과 중"): added, and it says so, so it never reads as unconditional (codex 11-30).
@@ -76,21 +172,34 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
         const damageOut = hasSkillDamage(s) ? list(damageExtra.damageConditional) : [];
         const capped = finite(s.total) && finite(s.effective) && s.total > s.effective;
         const attack = s.attackType ? ATTACK_LABEL[s.attackType] : undefined;
+        const cooldown = cooldownOf(s);
         return (
-          <li key={s.name}>
-            <p className={styles.skillHead}>
+          <tr key={s.name}>
+            <th scope="row" data-cell="name">
               <strong>{s.name}</strong>
               {attack && <small className={styles.kind}>{attack}</small>}
+            </th>
+            {hasCooldown && (
+              <td data-cell="cooldown" data-label="보석 반영 쿨타임">
+                {cooldown == null ? "—" : seconds(cooldown)}
+              </td>
+            )}
+            <td data-cell="rate" data-label="치명타 적중률">
               <b>{finite(s.effective) ? percent(s.effective) : "—"}</b>
-            </p>
+            </td>
+            {hasDamage && (
+              <td data-cell="damage" data-label="치명타 피해">
+                <b>{finite(damage) ? percent(damage) : "—"}</b>
+              </td>
+            )}
+            <td data-cell="parts" data-label="더한 항목">
             <p className={styles.skillParts}>
               {partsOf(s) || "더한 항목이 없어요."}
               {capped && ` · 합계 ${percent(s.total as number)}에서 상한 ${percent(s.effective as number)}`}
             </p>
             {finite(damage) && (
-              <p className={styles.skillDamage}>
-                치명타 피해 <span className={styles.skillDamageValue}>{percent(damage)}</span>
-                <span className={styles.skillParts}>{damagePartsOf(s)}</span>
+              <p className={styles.skillParts}>
+                치명타 피해 {damagePartsOf(s)}
               </p>
             )}
             {(countedIf.length > 0 || conditional.length > 0 || damageIf.length > 0 || damageOut.length > 0) && (
@@ -125,10 +234,13 @@ export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
                 ))}
               </ul>
             )}
-          </li>
+            </td>
+          </tr>
         );
       })}
-    </ul>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
