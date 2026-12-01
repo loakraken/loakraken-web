@@ -47,6 +47,8 @@ for (const name of ["전투력계산", "대세블레이드"])
         const tapped = await shiftMark(page);
         await more.click();
         await expect(steps).toHaveCount(12);
+        // The button goes away on its own tap: focus is on the first step it showed, not lost to the page.
+        await expect(steps.nth(count).getByRole("button").first()).toBeFocused();
         await page.waitForTimeout(400);
         const grown = await shiftsSince(page, tapped);
         expect(grown.quiet, `단추를 누른 뒤 입력 밖 흔들림 (${grown.moved})`).toBe(0);

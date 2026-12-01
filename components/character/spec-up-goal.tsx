@@ -263,6 +263,15 @@ function GoalAnswer({
 }) {
   const steps = goal.steps;
   const visible = shown == null ? steps : steps.slice(0, shown);
+  // '단계 모두 보기' goes away on its own tap: focus moves to the first step it showed, never to the page.
+  const listRef = useRef<HTMLOListElement>(null);
+  const focusFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const from = focusFrom.current;
+    if (from == null || shown != null) return;
+    focusFrom.current = null;
+    listRef.current?.children[from]?.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
+  }, [shown]);
   const known = (PATH_STOPS as readonly string[]).includes(goal.stopReasonCode);
   const final = goal.finalCombatPower;
   const cost = goal.totalCost != null ? `${koreanGold(goal.totalCost)}G` : null;
@@ -300,7 +309,7 @@ function GoalAnswer({
       </p>
       {!goal.reached && <p className={styles.note}>{goal.stopReason}</p>}
       {steps.length > 0 && (
-        <ol className={styles.steps} aria-label="효율 순으로 고른 경로">
+        <ol ref={listRef} className={styles.steps} aria-label="효율 순으로 고른 경로">
           {visible.map((step) => (
             <li key={`${step.order}-${step.candidateId}`}>
               <span className={styles.kind}>{stepKindLabel(step.kind)}</span>
@@ -325,7 +334,14 @@ function GoalAnswer({
         </ol>
       )}
       {visible.length < steps.length && (
-        <button type="button" className={`${styles.showAll} hit-44`} onClick={onShowAll}>
+        <button
+          type="button"
+          className={`${styles.showAll} hit-44`}
+          onClick={() => {
+            focusFrom.current = visible.length;
+            onShowAll();
+          }}
+        >
           단계 모두 보기
         </button>
       )}
