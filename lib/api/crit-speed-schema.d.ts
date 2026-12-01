@@ -175,6 +175,7 @@ export interface components {
             skillLimited?: number | null;
             /** @description 소속 스킬을 공식 자료로 가릴 수 없는 분류(포격 스킬, 핸드건 및 라이플 스킬)의 치명타 피해: 어느 스킬에도 넣지 않았고 condition에 이유를 담는다. 없으면 빈 목록 */
             skillUnconfirmed?: components["schemas"]["CritSpeedSkillTripodResponse"][];
+            skillExcludedNote?: string | null;
         };
         CritSpeedSkillTripodResponse: {
             name: string;
@@ -266,6 +267,8 @@ export interface components {
             damageTripods?: components["schemas"]["CritSpeedSkillTripodResponse"][];
             /** @description 조건부라 합산하지 않은 트라이포드 치명타 피해(확률로 걸리는 효과, 다른 대상, '…상태에서'·'…일 때' 등). condition에 조건이 늘 있다 */
             damageConditional?: components["schemas"]["CritSpeedSkillTripodResponse"][];
+            /** @description 이 스킬의 기본 치명타 피해(%): 200 + 관측 + 직업 상태 가정. damage = damageBase + damageTripod(null이면 0) + damageNodes 값 합. 켠 가정(crit.damage.skillExcludedNote)은 들지 않는다 */
+            damageBase?: number;
         };
         CritSpeedToggleResponse: {
             /** @description 요청 assumptions.toggles 키(노드·버프·트라이포드 이름). 한 key가 축마다 여러 행(예: 광기 ATTACK_SPEED·MOVE_SPEED, 폭주 CRIT·공이속)을 가질 수 있고, 요청 key 하나로 함께 켜고 끈다 */

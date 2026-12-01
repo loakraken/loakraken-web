@@ -89,6 +89,36 @@ test("치명 스탯을 읽지 못하면 스킬별 줄 대신 한 줄로 알린�
   await expect(page.getByText("급소 찌르기")).toHaveCount(0);
 });
 
+// 계산 검증 12-01: an assumed crit-damage toggle that is on (crit total 220 %) is in no skill's number; each skill's
+// '기본' is its own damageBase (200 %), so the parts still sum to the skill's value, and the api's sentence says once
+// what was left out. The api owns every part: the web never takes '기본' from the crit total.
+test("치명타 피해 가정을 켜도 스킬별 값 · '기본'은 그대로, 넣지 않은 가정은 한 번 알린다 @regression", async ({ page }) => {
+  await calculate(page, "치명피해가정켬");
+  await expect(card(page, "급소 찌르기")).toContainText("치명타 피해 242%기본 200% · 트라이포드 +30%(치명적인 일격) · 노드·코어 +12%(분노의 망치)");
+  await expect(card(page, "돌진")).toContainText("치명타 피해 200%기본 200%");
+  await expect(page.getByRole("region", { name: "스킬별 치명타 적중률과 치명타 피해" })).toContainText(
+    "켠 가정(치명타 피해 가정) 치명타 피해 +20%는 스킬별 값에 넣지 않았어요.",
+  );
+  await expect(skills(page)).not.toContainText("기본 220%");
+});
+
+// The user's own '…가정(…)' toggle (단련, 팔찌) is in every skill's damageBase (계산 검증 12-01 08:59): base and value
+// rise together by the same amount, and no note.
+test("내 장비 가정(단련 등)을 켜면 모든 스킬의 '기본'과 값이 같이 오르고, 알림은 없다 @regression", async ({ page }) => {
+  await calculate(page, "치명피해단련켬");
+  await expect(card(page, "급소 찌르기")).toContainText("치명타 피해 257%기본 215% · 트라이포드 +30%(치명적인 일격) · 노드·코어 +12%(분노의 망치)");
+  await expect(card(page, "돌진")).toContainText("치명타 피해 215%기본 215%");
+  await expect(page.getByText("스킬별 값에 넣지 않았어요")).toHaveCount(0);
+});
+
+test("스킬의 기본 치명타 피해(damageBase)를 보내지 않는 api면 '기본' 항목을 그리지 않는다 @regression", async ({ page }) => {
+  await calculate(page, "치명피해기본없음");
+  await expect(card(page, "급소 찌르기")).toContainText("치명타 피해 242%트라이포드 +30%(치명적인 일격) · 노드·코어 +12%(분노의 망치)");
+  await expect(skills(page)).not.toContainText("기본 200%");
+  // No note when nothing is left out.
+  await expect(page.getByText("스킬별 값에 넣지 않았어요")).toHaveCount(0);
+});
+
 // An api before #1216 sends `damage` without the tripod share: no crit damage line, heading as before.
 test("치명타 피해를 트라이포드까지 보내지 않는 api면 스킬별 치명타 피해를 보이지 않는다 @regression", async ({ page }) => {
   await calculate(page, "치명피해구버전");
