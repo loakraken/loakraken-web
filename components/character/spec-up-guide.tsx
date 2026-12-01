@@ -480,9 +480,12 @@ export default function SpecUpGuide({
                 free={listFree}
               />
               {/* A score that drops: the score engine judged another build after this step (PM 총괄 12-01, no build
-                  names). From the api's own Δ alone; drawn with the row, so nothing moves. */}
+                  names). From the api's own Δ alone; drawn with the row, so nothing moves. Seen here, under the target;
+                  read once with the score instead (inside the row header it would be read again on every cell). */}
               {krakenShown && c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && (
-                <small className={styles.specUpRowNote}>{KRAKEN_DROP_NOTE}</small>
+                <small className={styles.specUpRowNote} aria-hidden="true">
+                  {KRAKEN_DROP_NOTE}
+                </small>
               )}
               {!sub && group.more.length > 0 && (
                 <button
@@ -513,6 +516,7 @@ export default function SpecUpGuide({
                 data-figure=""
               >
                 {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
+                {c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">

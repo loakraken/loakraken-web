@@ -44,15 +44,20 @@ for (const width of [320, 1280]) {
     const drop = table.locator("tbody tr").filter({ hasText: "유물 16P" });
     const rise = table.locator("tbody tr").filter({ hasText: "유물 15P" });
     await expect(drop).toHaveCount(1);
-    await expect(drop.locator('[data-cell="gain"]')).toHaveText("−449.83");
-    await expect(drop.getByText(DROP, { exact: true })).toBeVisible();
+    // Seen under the target (aria-hidden there), read once with the score (a hidden copy in the score cell).
+    const seen = drop.locator('[data-cell="target"]').getByText(DROP, { exact: true });
+    await expect(seen).toBeVisible();
+    await expect(seen).toHaveAttribute("aria-hidden", "true");
+    await expect(drop.locator('[data-cell="gain"]')).toHaveText(`−449.83 ${DROP}`);
+    // Not part of the row header's name (it would be read again on every cell of the row).
+    await expect(drop.getByRole("rowheader")).not.toHaveAccessibleName(/빌드가 바뀌어/);
     await expect(rise.locator('[data-cell="gain"]')).toHaveText("+120.50");
     await expect(rise.getByText(DROP, { exact: true })).toHaveCount(0);
     // One minus sign on every negative score, never '+-' or '+−'.
     await expect(table).not.toContainText("+-");
     await expect(table).not.toContainText("+−");
     // Wrapped inside the row, never cut (320 card too).
-    const fit = await drop.getByText(DROP, { exact: true }).evaluate((el) => {
+    const fit = await seen.evaluate((el) => {
       const style = getComputedStyle(el);
       return el.scrollWidth <= el.clientWidth + 1 && style.textOverflow !== "ellipsis" && style.whiteSpace !== "nowrap";
     });
