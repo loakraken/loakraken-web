@@ -18,7 +18,8 @@ for (const name of ["전투력계산", "대세블레이드"])
       await watchShifts(page);
       await page.goto(specUpListPath(name));
       const goal = page.getByRole("region", { name: "목표 전투력" });
-      await expect(goal.getByText("목표를 넣으면 여기에 단계가 나와요.", { exact: true })).toBeVisible();
+      // Soft: without the room this fails too, and the run goes on to the shift it is for.
+      await expect.soft(goal.getByText("목표를 넣으면 여기에 단계가 나와요.", { exact: true })).toBeVisible();
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(600);
       // The list's own line below the goal: where it sits before the press.
