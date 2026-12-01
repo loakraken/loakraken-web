@@ -30,6 +30,8 @@ const emptyBoxes = (page) =>
     for (const el of main.querySelectorAll("*")) {
       const style = getComputedStyle(el);
       if (style.visibility === "hidden" || style.display === "none") continue;
+      // A control is a bordered box with no text by nature.
+      if (el.matches("input, select, textarea, button")) continue;
       const sides = ["Top", "Right", "Bottom", "Left"].filter((side) => parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== "none");
       if (sides.length < 4) continue;
       const box = el.getBoundingClientRect();
