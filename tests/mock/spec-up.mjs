@@ -555,31 +555,52 @@ export async function specUp({ req, url, send }) {
     // score; combat power is UNSUPPORTED (role reason) on every row.
     // "서포터옛응답" is a backend from before #722: the supporter's 크라켄 answer
     // comes back as EFFICIENCY with SUPPORTER_PENDING.
-    // '스펙업코어' (api #1259): two 아크 그리드 코어 rows for the mock's core (slot 0, 테스트 코어, 유물 14P), from the api's own
-    // sample row: 15P (+4.74, Δk +120.50) and 16P (+9.21, Δk −449.83: the score engine judged another build, PM 총괄 12-01).
-    // They replace the single '준비 중' core line, as the api does once a core has rows.
+    // '스펙업코어' (api #1259 · #1261 · #1267): 아크 그리드 코어 rows for the mock's core (slot 0, 테스트 코어, 유물 14P), from the
+    // api's own sample row. They replace the single '준비 중' core line, as the api does once a core has rows.
+    // - 15P, 16P: cost not confirmed (CORE_COST_UNCONFIRMED), change kept, so '적용해 보기'. 15P +4.74 (Δk +120.50);
+    //   16P +9.21 (Δk −449.83: the score engine judged another build, PM 총괄 12-01, so the build-switch line).
+    // - 17P, 18P: priced by a gem swap (CORE_GEM_SWAP_EXPECTED, #1267): no change (no button, an expected value over many gem
+    //   outcomes), coreGemSwap.label under the target, gold + 페온 + price time. 17P +12.50 per 1만G 0.10 (ranked), Δk −30.25
+    //   (#1273's shape: no build-switch line, the drop can come from the swapped gem's options, PM 총괄 12-02); 18P −2.50 (no
+    //   per-gold), Δk null with KRAKEN_SCORE_CORE_GEM_SWAP_PENDING (folds unscored in the 크라켄 list).
     const withCoreRows = (envelope) => {
       if (who !== "스펙업코어") return envelope;
       const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
-      // api #1261: priced by the gem swap (CORE_GEM_SWAP_EXPECTED), gold plus an expected 페온 count kept apart; per-gold
-      // stays null (unranked, the api tails them). 24.5 and 24.00 pin both shown formats.
+      // api #1267's basis for a gem swap (#1273 adds 크라켄 점수 to its wording; the web shows the api's sentence as is). The
+      // pending sentence below is #1273's (only when the swap's score cannot be measured).
       const SWAP_BASIS =
-        "젬을 사서 가공해 이 포인트를 맞출 기대 비용(젬 시세·가공 골드)이에요. 페온은 골드에 넣지 않았고, 이 방법으로 셈한 기대 비용이라 실제보다 높을 수 있어요. 바꾸는 젬의 효과 변화는 전투력에 넣지 않아 효율 순위에는 넣지 않았어요.";
+        "젬 하나를 사서 가공해 바꿔 이 포인트를 맞출 때의 기대 비용(젬 시세·가공 골드)과 기대 전투력 변화예요. 바꾸는 젬의 옵션이 빠지는 것까지 넣었어요. 페온은 골드에 넣지 않았고, 이 방법으로 셈한 기대 비용이라 실제보다 높을 수 있어요.";
       // The api always sends the gem price time on these costs (PM-프론트 #2190 review): the list's own gem price time,
       // so the cell is the real three lines (gold, 페온, price time).
       const observedAt =
         envelope.data.candidates.find((c) => c.kind === "GEM_LEVEL" && c.cost?.priceObservedAt)?.cost.priceObservedAt ?? "2026-10-11T07:00:00Z";
-      const row = (point, dcp, dk, gold, pheonCount) => ({
+      const core = (point, dcp, dk) => ({
         ...structuredClone(sample),
         id: `ARK_GRID_CORE:0:${point}`,
         target: "테스트 코어",
         from: "유물 14P",
         to: `유물 ${point}P`,
         deltaCombatPower: dcp,
+        deltaPercent: null,
         deltaKrakenScore: dk,
         change: { ...sample.change, slotIndex: 0, grade: "유물", point },
-        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
       });
+      const swap = (point, dcp, per10k, dk, gold, pheonCount, coreGemSwap) => ({
+        ...core(point, dcp, dk),
+        change: null,
+        combatPowerPer10kGold: per10k,
+        coreGemSwap,
+        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
+        ...(dk == null
+          ? { krakenScoreReasonCode: "KRAKEN_SCORE_CORE_GEM_SWAP_PENDING", krakenScoreReason: "젬 교체의 크라켄 점수 변화는 셀 수 없어 매기지 않았어요." }
+          : {}),
+      });
+      const rows = [
+        core(15, 4.74, 120.5),
+        core(16, 9.21, -449.83),
+        swap(17, 12.5, 0.1, -30.25, 1_234_567, 24.5, { gemIndex: 1, type: "안정", grade: "HERO", label: "2번 젬을 영웅 안정 젬으로 바꿀 때" }),
+        swap(18, -2.5, null, null, 2_469_134, 24, { gemIndex: 0, type: "견고", grade: "RARE", label: "1번 젬을 희귀 견고 젬으로 바꿀 때" }),
+      ];
       const list = envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE");
       // One sign row (#2182 P3, synthetic values): the last OK row of another kind goes down in every figure, so the
       // shared sign rule is pinned on ΔCP, its percent and both per-gold cells too ('−', never '+-' or an ASCII '-').
@@ -591,7 +612,7 @@ export async function specUp({ req, url, send }) {
           combatPowerPer10kGold: -0.42,
           ...(envelope.data.sort === "KRAKEN" ? { deltaKrakenScore: -12.34, krakenScorePer100kGold: -1.5 } : {}),
         });
-      envelope.data.candidates = [...list, row(15, 4.74, 120.5, 1_234_567, 24.5), row(16, 9.21, -449.83, 2_469_134, 24)];
+      envelope.data.candidates = [...list, ...rows];
       return envelope;
     };
     if (url.searchParams.get("sort") === "KRAKEN") {

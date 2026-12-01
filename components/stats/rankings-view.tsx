@@ -40,6 +40,11 @@ const SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단"
 // box, so the metric-matched fallback (display: optional, #1753) fits as well (#1787 P2).
 const COLUMNS = rankingColumns([4.6, 14, 6.6, 10.7, 7, 7.5, 7.1, 9.5, 9.4, 9.7, 8.3]);
 
+/** A guild name as the address takes it (lib/stats/rankings): letters and digits, no space or symbol, 32 at most. */
+const GUILD_MAX = 32;
+const GUILD_STRIP = /[^\p{L}\p{N}]/gu;
+const GUILD_NOTE = "길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요.";
+
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly WebRemovable[] = [];
 
@@ -64,7 +69,7 @@ export function RankingsView({
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
   const latest = useRef(initial);
   const levelTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const ids = { server: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
+  const ids = { server: useId(), guild: useId(), guildNote: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
   const list = useQuery({
     queryKey: ["rankings", conditionsKey(rankingSearch(query))],
     queryFn: ({ signal }) => fetchRankings(query, signal),
@@ -93,6 +98,37 @@ export function RankingsView({
     }, 300);
   }
   useEffect(() => () => clearTimeout(levelTimer.current), []);
+  // The guild name, applied once typing stops (as the level). The field keeps only what a guild name can hold
+  // (letters and digits, 32 at most; #2203 review, PM 총괄): anything else is taken out as it is typed or pasted, except
+  // while an input method is still composing (Hangul), and a screen reader hears why (a hidden live line, no row drawn).
+  const [guildText, setGuildText] = useState(initial.guild ?? "");
+  const [guildNote, setGuildNote] = useState("");
+  const guildTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const guildInput = useRef<HTMLInputElement>(null);
+  /**
+   * `composing`: a Korean input method keeps the last syllable open until Enter, a space or blur, so the field shows
+   * it as typed (cleaning it would break the syllable) and is cleaned on compositionend; the filter still follows the
+   * typing (300 ms), on the cleaned value, so a name applies without leaving the field (#2203 review P2).
+   */
+  function typeGuild(raw: string, composing: boolean, caret: number | null) {
+    const clean = raw.replace(GUILD_STRIP, "").slice(0, GUILD_MAX);
+    if (!composing) {
+      setGuildNote(clean !== raw ? GUILD_NOTE : "");
+      setGuildText(clean);
+      // A cleaned value goes back into the field as a new value (React restores it even when the state is unchanged),
+      // and the browser puts the caret at the end: put it back after what was kept, once that restore is done.
+      if (clean !== raw && caret != null) {
+        const at = Math.min(raw.slice(0, caret).replace(GUILD_STRIP, "").length, clean.length);
+        requestAnimationFrame(() => guildInput.current?.setSelectionRange(at, at));
+      }
+    } else setGuildText(raw);
+    clearTimeout(guildTimer.current);
+    guildTimer.current = setTimeout(() => {
+      const name = clean || undefined;
+      if (name !== latest.current.guild) filter({ guild: name });
+    }, 300);
+  }
+  useEffect(() => () => clearTimeout(guildTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
     clearTimeout(levelTimer.current);
@@ -133,9 +169,38 @@ export function RankingsView({
             <Select
               id={ids.server}
               value={query.server ?? ""}
-              onValueChange={(v) => filter({ server: v || undefined })}
+              // A guild name is unique per server only: another server (or none) clears it.
+              onValueChange={(v) => {
+                clearTimeout(guildTimer.current);
+                setGuildText("");
+                filter({ server: v || undefined, guild: undefined });
+              }}
               items={[{ value: "", label: "전체" }, ...SERVERS.map((s) => ({ value: s, label: s }))]}
             />
+          </label>
+          {/* 길드 (M19, api #1271): its exact name, only with a server (the api asks for one). */}
+          <label htmlFor={ids.guild}>
+            길드
+            <input
+              id={ids.guild}
+              value={guildText}
+              placeholder={query.server ? "길드 이름" : "서버를 먼저 골라 주세요"}
+              disabled={!query.server}
+              maxLength={GUILD_MAX}
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={guildNote ? ids.guildNote : undefined}
+              ref={guildInput}
+              onChange={(e) =>
+                typeGuild(e.target.value, (e.nativeEvent as InputEvent).isComposing, e.target.selectionStart)
+              }
+              // The last composed syllable comes with compositionend, not always with a change after it.
+              onCompositionEnd={(e) => typeGuild(e.currentTarget.value, false, e.currentTarget.selectionStart)}
+            />
+            {/* Hidden, always there (a live region must exist before it speaks); draws nothing, so nothing moves. */}
+            <span id={ids.guildNote} className="sr-only" aria-live="polite">
+              {guildNote}
+            </span>
           </label>
           {/* 직업군 (M19, PM 총괄 12-01): one or the other with 직업; picking one clears the other. */}
           <label htmlFor={ids.group}>
@@ -249,7 +314,8 @@ export function RankingsView({
                 <tr>
                   <th scope="col">순위</th>
                   <th scope="col">캐릭터</th>
-                  <th scope="col" className={styles.left}>서버</th>
+                  {/* With a guild filter every row is that server's: the slot names the guild instead (widths unchanged). */}
+                  <th scope="col" className={styles.left}>{query.guild ? "길드" : "서버"}</th>
                   <th scope="col" className={styles.left}>직업</th>
                   <th scope="col">아이템 레벨</th>
                   <th scope="col">전투력</th>
@@ -269,7 +335,11 @@ export function RankingsView({
                         {row.characterName}
                       </Link>
                     </th>
-                    <td className={styles.left} title={row.serverName}>{row.serverName}</td>
+                    {query.guild ? (
+                      <td className={styles.left} title={row.guildName ?? undefined}>{row.guildName ?? "-"}</td>
+                    ) : (
+                      <td className={styles.left} title={row.serverName}>{row.serverName}</td>
+                    )}
                     <td className={styles.left} title={`${row.className}${row.position === "SUPPORT" ? " · 서포터" : ""}`}>
                       {row.className}
                       {row.position === "SUPPORT" && <span className={styles.role}> · 서포터</span>}

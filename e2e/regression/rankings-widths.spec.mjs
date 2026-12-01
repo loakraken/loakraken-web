@@ -4,7 +4,7 @@
 // 드문 긴 값이 '…'로 끝나고 title을 가진다. 320·768은 표 상자 안에서 밀린다(같은 꼴). 값은 자리표시 글자(실제 이름 없음).
 import { test, expect, gotoReady, expectNoHorizontalOverflow, fixtureIgnoresConsole } from "../support/fixtures.mjs";
 import { drawnFace } from "../support/fonts.mjs";
-import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const LONGEST = [
   {
@@ -114,3 +114,31 @@ test("@A7 320 캐릭터 랭킹 첫 로드 흔들림 0(가장 긴 값) @regressio
   const loaded = await shiftsSince(page);
   expect(loaded.all, `첫 로드 흔들림 (${loaded.moved})`).toBe(0);
 });
+
+// 길드(M19, #2203 리뷰): 길드 이름을 쓰면(빼야 할 글자를 섞어도) 조건 막대 높이와 표 열 폭이 그대로이고 흔들림 0. 길드일 때
+// 서버 칸은 같은 폭의 길드 칸이다. 목의 길드는 첫 쪽을 채워(60명) 줄 수가 같다: 여기서는 막대와 열을 본다.
+for (const width of [320, 1280])
+  test(`${width} 길드를 쓴 뒤 막대 높이 · 열 폭 그대로, 입력 뒤 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, `/rankings?server=${encodeURIComponent("아만")}`);
+    await expect(table(page).locator("tbody tr").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const form = page.getByRole("form", { name: "랭킹 조건" });
+    const measure = () =>
+      page.evaluate(() => ({
+        bar: Math.round(document.querySelector("form[aria-label='랭킹 조건']").getBoundingClientRect().height),
+        cols: [...document.querySelector("main table").querySelectorAll("thead th")].map((th) => Math.round(th.getBoundingClientRect().width)),
+      }));
+    const before = await measure();
+    const mark = await shiftMark(page);
+    await form.getByRole("textbox", { name: "길드" }).fill("테스트길드#");
+    await expect(form.getByRole("textbox", { name: "길드" })).toHaveValue("테스트길드");
+    await expect(table(page).locator("thead th").nth(2)).toHaveText("길드");
+    await expect(table(page).locator("tbody tr").first().locator("td").nth(1)).toHaveText("테스트길드");
+    await page.waitForTimeout(500);
+    expect(await measure()).toEqual(before);
+    const typed = await shiftsSince(page, mark);
+    expect(typed.all, `입력 뒤 흔들림 (${typed.moved})`).toBe(0);
+    await expectNoHorizontalOverflow(page);
+  });

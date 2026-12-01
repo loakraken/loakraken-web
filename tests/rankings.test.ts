@@ -67,6 +67,19 @@ test("직업군 (M19): the address keeps the group, the api gets its classes as 
   assert.equal(seen?.searchParams.get("server"), "아만");
 });
 
+test("길드 (M19, api #1271): only with a server; kept in the address and sent as is; never on the efficiency boards", async () => {
+  const q = parseRankingQuery(new URLSearchParams("server=아만&guild=테스트길드"))!;
+  assert.equal(q.guild, "테스트길드");
+  assert.equal(rankingSearch(q).get("guild"), "테스트길드");
+  assert.equal(rankingApiSearch(q).get("guild"), "테스트길드");
+  // No server: the guild is dropped (the api would answer 400), the rest of the link stays.
+  const alone = parseRankingQuery(new URLSearchParams("guild=테스트길드&role=SUPPORT"))!;
+  assert.deepEqual([alone.guild, alone.role], [undefined, "SUPPORT"]);
+  // A name with a space or a symbol is no guild name: the link is invalid.
+  for (const bad of ["server=아만&guild=길 드", "server=아만&guild=<x>"]) assert.equal(parseRankingQuery(new URLSearchParams(bad)), null, bad);
+  assert.equal(parseEfficiencyQuery(new URLSearchParams("type=gems&server=아만&guild=테스트길드")).guild, undefined);
+});
+
 test("requests always send metric, page and size 50", async () => {
   let seen: URL | undefined;
   const fetcher = (async (input: URL) => {
