@@ -2,6 +2,8 @@
 // server-only env: the image is built once and promoted from staging to
 // production, so a build-time value could not tell the two apart.
 import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
+import { SIM_REMOVABLE } from "../combat-power/removed-kinds";
+import { parseWebRemovedKinds, unknownWebRemovedKinds, WEB_REMOVABLE } from "../removed-kinds";
 
 type Env = Record<string, string | undefined>;
 
@@ -373,4 +375,29 @@ function isProductionHost(value: string | undefined) {
   } catch {
     return false;
   }
+}
+
+let warnedUnknownKinds = false;
+
+/**
+ * 2부 day on the web (WEB_REMOVED_KINDS, comma separated, exact upper-case names as the api's #1252): what the update
+ * removes, each page hiding its part.
+ * Accepted (lib/removed-kinds): EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE (the
+ * api's names, #1252) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP. Empty or unset: nothing
+ * changes. Unknown names are ignored, with one console warning per server process (as the api ignores and warns);
+ * 깨달음 cannot be listed.
+ */
+export function webRemovedKinds(env: Env = process.env) {
+  const unknown = unknownWebRemovedKinds(env.WEB_REMOVED_KINDS);
+  if (unknown.length && !warnedUnknownKinds) {
+    warnedUnknownKinds = true;
+    console.warn(`WEB_REMOVED_KINDS: ignored unknown names ${unknown.join(", ")}; accepted: ${WEB_REMOVABLE.join(", ")}`);
+  }
+  return parseWebRemovedKinds(env.WEB_REMOVED_KINDS);
+}
+
+/** The simulator's part of WEB_REMOVED_KINDS (lib/combat-power/removed-kinds). */
+export function simRemovedKinds(env: Env = process.env) {
+  const listed = new Set<string>(webRemovedKinds(env));
+  return SIM_REMOVABLE.filter((kind) => listed.has(kind));
 }

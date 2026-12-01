@@ -50,6 +50,12 @@ import { positionOf } from "@/lib/character/detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
+import { SimRemovedKinds } from "./sim-removed";
+import { openNote } from "@/lib/combat-power/open-note";
+import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
+
+/** No kind removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly SimRemovable[] = [];
 import { gemName, type GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
   ARM_GUARD_GRADES,
@@ -167,7 +173,11 @@ function currentOf(
   armorSim = false,
   gemSim = false,
   options: Pick<Options, "avatarParts" | "avatarTargetGrades"> | null = null,
+  removed: readonly SimRemovable[] = NO_REMOVED,
 ) {
+  // 2부 day (WEB_REMOVED_KINDS): a removed kind reads as not there, so its editors draw nothing and no change of it
+  // is made. Empty: every line below is as it was.
+  const gone = (kind: SimRemovable) => removed.includes(kind);
   const worn = (data.loadout.gems?.items ?? []).flatMap((gem) =>
     gem.slot != null && gem.level != null
       ? [{ slot: gem.slot, level: gem.level, name: gem.name ?? `보석 ${gem.slot + 1}` }]
@@ -175,23 +185,24 @@ function currentOf(
   );
   const labels = gemLabels(worn, data.loadout.gems?.effects?.skills);
   const gems = worn.map((gem) => ({ ...gem, label: labels.get(gem.slot) ?? gem.name }));
+  const quality = (item: (typeof data.loadout.equipment)[number]) => (gone("EQUIPMENT_QUALITY") ? null : (item.detail?.quality ?? null));
   const gear = data.loadout.equipment.flatMap((item, index) =>
     (GEAR_TYPES as readonly string[]).includes(item.type ?? "") &&
-    (item.detail?.refineLevel != null || item.detail?.quality != null)
+    (item.detail?.refineLevel != null || quality(item) != null)
       ? [
           {
             index,
             type: item.type ?? "",
             name: item.name ?? item.type ?? "",
             refine: item.detail?.refineLevel ?? null,
-            quality: item.detail?.quality ?? null,
+            quality: quality(item),
             // No advanced step on 전율 gear: nothing to show or edit. A weapon's opens only when it is 업화; any
             // other weapon (에스더, special, 결단) has no model, so its field is hidden (PM 총괄 11-21).
             advanced:
-              hasNoAdvancedRefine(item.name) || (item.type === "무기" && !isUpgradeGear(item.name))
+              gone("EQUIPMENT_ADVANCED_REFINE") || hasNoAdvancedRefine(item.name) || (item.type === "무기" && !isUpgradeGear(item.name))
                 ? null
                 : (item.detail?.advancedRefineLevel ?? null),
-            noAdvanced: hasNoAdvancedRefine(item.name),
+            noAdvanced: !gone("EQUIPMENT_ADVANCED_REFINE") && hasNoAdvancedRefine(item.name),
             upgrade: isUpgradeGear(item.name),
           },
         ]
@@ -200,7 +211,7 @@ function currentOf(
   const isGrade = (value: string | null | undefined): value is Grade =>
     (GRADES as readonly string[]).includes(value ?? "");
   const polish = data.loadout.equipment.flatMap((item, index) =>
-    (item.detail?.polishEffects ?? []).map((effect, line) => ({
+    (gone("POLISH") ? [] : (item.detail?.polishEffects ?? [])).map((effect, line) => ({
       index,
       line,
       item: item.name ?? item.type ?? "",
@@ -212,7 +223,7 @@ function currentOf(
   );
   const braceletItem = data.loadout.equipment.find((item) => item.type === "팔찌");
   // Range-type lines (combat stats) have no grade and are not changeable yet.
-  const bracelet = (braceletItem?.detail?.braceletEffects ?? []).flatMap((effect, line) =>
+  const bracelet = (gone("BRACELET_EFFECT") ? [] : (braceletItem?.detail?.braceletEffects ?? [])).flatMap((effect, line) =>
     isGrade(effect.grade)
       ? [{ line, text: effect.text, name: braceletName(effect.text), grade: effect.grade }]
       : [],
@@ -220,7 +231,7 @@ function currentOf(
   const engravings = (data.loadout.engravings?.arkPassiveEffects ?? []).flatMap((item) =>
     item.name && item.level != null ? [{ name: item.name, level: item.level }] : [],
   );
-  const stones = data.loadout.equipment.flatMap((item) => item.detail?.stoneEngravings ?? []);
+  const stones = gone("ABILITY_STONE") ? [] : data.loadout.equipment.flatMap((item) => item.detail?.stoneEngravings ?? []);
   const arkPassive = (data.loadout.arkPassive?.points ?? []).flatMap((item) =>
     item.name && item.value != null ? [{ tree: item.name, points: item.value }] : [],
   );
@@ -235,7 +246,8 @@ function currentOf(
       ? { level: guardItem.detail.refineLevel, grade: guardItem.grade, name: guardItem.name ?? "팔 보호구" }
       : null;
   // 깨달음 카르마 레벨 (api #1004): only where the screen edits it, and only once it was read.
-  const karma = karmaSim ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
+  // KARMA_LEVEL (WEB_REMOVED_KINDS) removes this level only; the 깨달음 tree's points stay.
+  const karma = karmaSim && !gone("KARMA_LEVEL") ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
   // 아크 그리드 젬 (ARK_GEM_SIM, api #1079): the gems a swap starts from, in the cores that are open.
   const arkGems = gemSim ? currentGems(data.loadout.arkGrid?.slots ?? [], isCoreOpen) : [];
   // 아바타 등급 (api #1169): only while the options offer parts and grades (empty lists while its switch is off).
@@ -555,6 +567,9 @@ function Editors({
     value: grade,
     label: GRADE_LABEL[grade] ?? grade,
   }));
+  // 2부 day (WEB_REMOVED_KINDS): a removed kind's card or field is not drawn, and the words naming it go.
+  const removed = useContext(SimRemovedKinds);
+  const gone = (kind: SimRemovable) => removed.includes(kind);
   return (
     // Drawn once whole (data-fp-whole): the first HTML can arrive in parts, and a row's select half-in sat beside its
     // name, then wrapped under it (CI 11-30, 320); the 보석 heading dropped when its 모두 select came. Its end mark also
@@ -610,7 +625,7 @@ function Editors({
 
       <section className={styles.card} aria-labelledby="cp-gear">
         <header className={styles.cardHead}>
-          <h2 id="cp-gear">장비 재련·품질</h2>
+          <h2 id="cp-gear">{gone("EQUIPMENT_QUALITY") ? "장비 재련" : "장비 재련·품질"}</h2>
         </header>
         {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
         {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
@@ -619,7 +634,7 @@ function Editors({
           </p>
         )}
         {current.gear.length === 0 ? (
-          <p className={styles.none}>재련 단계나 품질을 읽은 장비가 없어요.</p>
+          <p className={styles.none}>{gone("EQUIPMENT_QUALITY") ? "재련 단계를 읽은 장비가 없어요." : "재련 단계나 품질을 읽은 장비가 없어요."}</p>
         ) : (
           <ul className={styles.rows}>
             {current.gear.map((item) => (
@@ -675,7 +690,7 @@ function Editors({
                       setEdits((prev) => ({ ...prev, quality: { ...prev.quality, [item.index]: quality } }))
                     }
                   />
-                ) : (
+                ) : gone("EQUIPMENT_QUALITY") ? null : (
                   <span className={styles.rowFrom}>품질 —</span>
                 )}
               </li>
@@ -859,7 +874,7 @@ function Editors({
       )}
 
       {(current.engravings.length > 0 || current.stones.length > 0) && (
-        <Card id="cp-engravings" title="각인·스톤">
+        <Card id="cp-engravings" title={gone("ABILITY_STONE") ? "각인" : "각인·스톤"}>
           {current.engravings.map((item) => (
             <li key={`e-${item.name}`}>
               <span className={styles.rowName}>{item.name}</span>
@@ -1006,17 +1021,7 @@ function Editors({
         </Card>
       )}
       {gemRanking}
-      {current.armor ? (
-        <p className={styles.later}>
-          지금은 보석·품질·각인·스톤·연마·팔찌·팔 보호구·재련·상급 재련(업화 무기·방어구)·아크 그리드 코어·아크 패시브
-          진화와 도약을 바꿀 수 있어요. 아크 패시브 깨달음·혼돈의 별 무기 코어는 계산식을 확인하는 대로 열어요.
-        </p>
-      ) : (
-        <p className={styles.later}>
-          지금은 보석·품질·각인·스톤·연마·팔찌·팔 보호구·무기 재련·업화 무기 상급 재련·아크 그리드 코어·아크 패시브 진화와
-          도약을 바꿀 수 있어요. 방어구 재련·상급 재련·아크 패시브 깨달음·혼돈의 별 무기 코어는 계산식을 확인하는 대로 열어요.
-        </p>
-      )}
+      <p className={styles.later}>{openNote(current.armor, gone)}</p>
       {/* The side waits for this (combat-power.module.css, one-column screens); never drawn. */}
       <template data-cp-editors-end="" />
       <FpEnd />
@@ -1311,9 +1316,11 @@ export function CombatPowerSimulator({
   });
   const data = character.data?.data ?? initial ?? null;
   const optionData = options.data?.data ?? null;
+  // WEB_REMOVED_KINDS (2부 day): provided by the tool page and the character page; empty by default.
+  const removed = useContext(SimRemovedKinds);
   const current = useMemo(
-    () => (data ? currentOf(data, karma, armor, gem, optionData) : null),
-    [data, karma, armor, gem, optionData],
+    () => (data ? currentOf(data, karma, armor, gem, optionData, removed) : null),
+    [data, karma, armor, gem, optionData, removed],
   );
   const refineMin = options.data?.data.refineMin;
   const refineMax = options.data?.data.refineMax;
@@ -1708,6 +1715,7 @@ export function CombatPowerTool({
   gem = false,
   efficiency = false,
   gemRanking = false,
+  removedKinds = NO_REMOVED,
 }: {
   initialName: string;
   karma?: boolean;
@@ -1718,10 +1726,14 @@ export function CombatPowerTool({
   efficiency?: boolean;
   /** GEM_RANKING on this deployment (server flag): 젬 가공 순위 (M49 phase 2, web #1969). */
   gemRanking?: boolean;
+  /** WEB_REMOVED_KINDS on this deployment (server flag, 2부 day): the kinds hidden. */
+  removedKinds?: readonly SimRemovable[];
 }) {
   return (
     <GemRankingEnabled.Provider value={gemRanking}>
-      <CombatPowerContent initialName={initialName} karma={karma} armor={armor} gem={gem} efficiency={efficiency} />
+      <SimRemovedKinds.Provider value={removedKinds}>
+        <CombatPowerContent initialName={initialName} karma={karma} armor={armor} gem={gem} efficiency={efficiency} />
+      </SimRemovedKinds.Provider>
     </GemRankingEnabled.Provider>
   );
 }

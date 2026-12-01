@@ -58,6 +58,9 @@ export default defineConfig({
         // alone: with these off too, the 404 legs would pass even if a route forgot the master switch.
         REFINING_ADVANCED: "on",
         SPECIAL_STONE: "on",
+        // 2부 day for the simulator (WEB_REMOVED_KINDS): two kinds hidden here (armor-off/sim-removed-kinds.spec); the
+        // main server leaves it empty, so every other spec sees the simulator as it is.
+        WEB_REMOVED_KINDS: "EQUIPMENT_QUALITY,POLISH",
         E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "1",
         PORT: String(WEB_PORT),
       },

@@ -15,6 +15,7 @@ import {
   isCombatPowerEnabled,
   isGemRankingEnabled,
   isKarmaSimEnabled,
+  simRemovedKinds,
 } from "@/lib/tools/flags";
 
 const metadata: Metadata = {
@@ -45,6 +46,7 @@ export default async function CombatPowerPage({
       gem={isArkGemSimEnabled()}
       efficiency={isCharacterEfficiencyEnabled()}
       gemRanking={isGemRankingEnabled()}
+      removedKinds={simRemovedKinds()}
     />
   );
   // The simulator's first screen (its editors and notes) waited on the character and options requests, which the
