@@ -98,8 +98,13 @@ const point = (value: string | null) => {
   return n <= 300 ? n : undefined;
 };
 
-/** The fixes in an address: the ones the backend takes, unique, the first three. */
-function parseFix(input: URLSearchParams): BuildFix | undefined {
+/**
+ * The fixes in an address: the ones the backend takes, unique, the first three. On 2부 day (WEB_REMOVED_KINDS
+ * EVOLUTION / LEAP) an old link's 진화 / 도약 point fix is dropped with its section; 깨달음's always stays.
+ */
+function parseFix(input: URLSearchParams, removed: readonly string[]): BuildFix | undefined {
+  const gone = (kind: FixPoint) =>
+    (kind === "evolution" && removed.includes("EVOLUTION")) || (kind === "leap" && removed.includes("LEAP"));
   const all = (key: string, valid: (value: string) => boolean) => [
     ...new Set(input.getAll(key).map((value) => value.trim()).filter(valid)),
   ];
@@ -112,6 +117,7 @@ function parseFix(input: URLSearchParams): BuildFix | undefined {
     ...all("fixEngraving", isEngraving).map((value) => ({ kind: "engraving" as const, value })),
     ...[one("fixTopStat", isCombatStat)].flatMap((value) => (value ? [{ kind: "topStat" as const, value }] : [])),
     ...(["evolution", "enlightenment", "leap"] as const).flatMap((kind) => {
+      if (gone(kind)) return [];
       const value = point(input.get(`fix${kind[0].toUpperCase()}${kind.slice(1)}`));
       return value != null ? [{ kind, value }] : [];
     }),
@@ -134,12 +140,19 @@ export function setFix(out: URLSearchParams, fix: BuildFix | undefined) {
   for (const stat of fix.bracelet) out.append("fixBracelet", stat);
 }
 
-/** From the page address; unknown values fall back to every class engraving, 30 days and no fix. */
-export function parseClassBuildsQuery(className: string, input: URLSearchParams): ClassBuildsQuery | null {
+/**
+ * From the page address; unknown values fall back to every class engraving, 30 days and no fix. `removed` is
+ * WEB_REMOVED_KINDS (empty: as before).
+ */
+export function parseClassBuildsQuery(
+  className: string,
+  input: URLSearchParams,
+  removed: readonly string[] = [],
+): ClassBuildsQuery | null {
   if (!isClassName(className)) return null;
   const engraving = input.get("classEngraving")?.trim();
   const days = Number(input.get("activeDays") ?? 30);
-  const fix = parseFix(input);
+  const fix = parseFix(input, removed);
   return {
     className,
     classEngraving: engraving && isEngraving(engraving) ? engraving : undefined,

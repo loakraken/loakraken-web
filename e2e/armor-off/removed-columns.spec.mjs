@@ -1,5 +1,5 @@
 // 2부 날의 표(WEB_REMOVED_KINDS EVOLUTION · LEAP · EQUIPMENT_QUALITY): 랭킹의 아크 패시브 칸은 깨달음만, 직업 통계에는 진화 ·
-// 도약 항목이 없고, 멀티서치에는 장비 품질 칸 · 카드 줄 · 그 정렬이 없다. 깨달음은 늘 남고, 다른 칸은 그대로, 흔들림 없음(320 · 1280).
+// 도약 항목(과 예전 링크의 그 고정)이 없고, 멀티서치에는 장비 품질 칸 · 카드 줄 · 그 정렬이 없다. 깨달음은 늘 남고, 다른 칸은 그대로, 흔들림 없음(320 · 1280).
 import { test, expect } from "@playwright/test";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
@@ -48,8 +48,10 @@ for (const width of [320, 1280]) {
   test(`${width}: 직업 통계에 진화 · 도약 항목이 없고 깨달음은 있다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
-    await page.goto(`/stats/classes/${encodeURIComponent("블레이드")}`);
+    // An old shared link with a 진화 fix: the fix goes with the section (no '진화 140' chip).
+    await page.goto(`/stats/classes/${encodeURIComponent("블레이드")}?fixEvolution=140`);
     await expect(page.getByRole("heading", { level: 1, name: "블레이드" })).toBeVisible();
+    await expect(page.getByText(/진화 140/)).toHaveCount(0);
     await expect(page.getByText("아크 패시브 깨달음", { exact: true })).toBeVisible();
     await expect(page.getByText("아크 패시브 진화", { exact: true })).toHaveCount(0);
     await expect(page.getByText("아크 패시브 도약", { exact: true })).toHaveCount(0);

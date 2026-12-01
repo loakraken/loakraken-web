@@ -26,7 +26,8 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
   const raw = await searchParams;
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) if (typeof value === "string") search.set(key, value);
-  const query = parseClassBuildsQuery(className, search);
+  const removed = webRemovedKinds();
+  const query = parseClassBuildsQuery(className, search, removed);
   if (!query) notFound();
   // 대세 빌드 비교 (M26): the character to compare, when the address names one.
   const compare = parseCompareCharacter(search.get("character"));
@@ -50,7 +51,7 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
   const compareMissing = !!cells && !cells.ok && cells.error.code === "CHARACTER_NOT_CACHED";
   return (
     <HydrationBoundary state={dehydrate(client)}>
-      <ClassBuildsView initial={query} compare={compare} compareMissing={compareMissing} removed={webRemovedKinds()} />
+      <ClassBuildsView initial={query} compare={compare} compareMissing={compareMissing} removed={removed} />
     </HydrationBoundary>
   );
 }
