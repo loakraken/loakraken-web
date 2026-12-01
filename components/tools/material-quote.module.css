@@ -13,8 +13,15 @@
   line-height: 1.43;
   letter-spacing: -0.01em;
 }
-.page button,
-.page [data-slot="select"] {
+.page button {
+  font: inherit;
+  cursor: pointer;
+}
+/* A base for every select on a tool page, kept below any module's own select rule: :where() drops the attribute's
+   weight, so `.filters [data-slot="select"]` (rankings) or `.bulk [data-slot="select"]` (simulator) always set the
+   font, whatever order the CSS chunks load in. At equal weight the later chunk won, and an unrelated import that
+   reordered chunks reset their font (rankings class names 83 > 75px, simulator 일괄 label +5px; #2113, #2135). */
+.page :where([data-slot="select"]) {
   font: inherit;
   cursor: pointer;
 }
