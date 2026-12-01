@@ -29,7 +29,7 @@ export async function requestSimulation(
   // karma: KARMA_SIM on this deployment; off, a karmaLevel change is refused here (PM 총괄 #1815 P2).
   // armor: ARMOR_CP_SIM on this deployment; off, every 상급 재련 change is refused here (PM 총괄 11-21).
   // gem: ARK_GEM_SIM on this deployment; off, every ARK_GRID_GEM change is refused here (api #1079, web #1935).
-  // removed: SIM_REMOVED_KINDS on this deployment (2부 day); a change of a removed kind is refused here.
+  // removed: WEB_REMOVED_KINDS on this deployment (2부 day); a change of a removed kind is refused here.
   const request = parseSimulateRequest(body, { karma, armor, gem });
   if (!request || request.changes.some((change) => isRemovedChange(change, removed)))
     return { ok: false, error: { code: "INVALID_REQUEST", status: 400 } };

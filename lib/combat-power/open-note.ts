@@ -1,7 +1,7 @@
 import type { SimRemovable } from "./removed-kinds";
 
 /**
- * What can be changed now, and what opens later, under the editors. A kind SIM_REMOVED_KINDS removes (2부 day) is
+ * What can be changed now, and what opens later, under the editors. A kind WEB_REMOVED_KINDS removes (2부 day) is
  * not named; with none removed the sentence is the one it always was.
  */
 export function openNote(armor: boolean, gone: (kind: SimRemovable) => boolean) {

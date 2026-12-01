@@ -54,7 +54,7 @@ import { SimRemovedKinds } from "./sim-removed";
 import { openNote } from "@/lib/combat-power/open-note";
 import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
 
-/** No kind removed (SIM_REMOVED_KINDS empty or unset). */
+/** No kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
 import { gemName, type GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
@@ -175,7 +175,7 @@ function currentOf(
   options: Pick<Options, "avatarParts" | "avatarTargetGrades"> | null = null,
   removed: readonly SimRemovable[] = NO_REMOVED,
 ) {
-  // 2부 day (SIM_REMOVED_KINDS): a removed kind reads as not there, so its editors draw nothing and no change of it
+  // 2부 day (WEB_REMOVED_KINDS): a removed kind reads as not there, so its editors draw nothing and no change of it
   // is made. Empty: every line below is as it was.
   const gone = (kind: SimRemovable) => removed.includes(kind);
   const worn = (data.loadout.gems?.items ?? []).flatMap((gem) =>
@@ -246,7 +246,7 @@ function currentOf(
       ? { level: guardItem.detail.refineLevel, grade: guardItem.grade, name: guardItem.name ?? "팔 보호구" }
       : null;
   // 깨달음 카르마 레벨 (api #1004): only where the screen edits it, and only once it was read.
-  // KARMA_LEVEL (SIM_REMOVED_KINDS) removes this level only; the 깨달음 tree's points stay.
+  // KARMA_LEVEL (WEB_REMOVED_KINDS) removes this level only; the 깨달음 tree's points stay.
   const karma = karmaSim && !gone("KARMA_LEVEL") ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
   // 아크 그리드 젬 (ARK_GEM_SIM, api #1079): the gems a swap starts from, in the cores that are open.
   const arkGems = gemSim ? currentGems(data.loadout.arkGrid?.slots ?? [], isCoreOpen) : [];
@@ -567,7 +567,7 @@ function Editors({
     value: grade,
     label: GRADE_LABEL[grade] ?? grade,
   }));
-  // 2부 day (SIM_REMOVED_KINDS): a removed kind's card or field is not drawn, and the words naming it go.
+  // 2부 day (WEB_REMOVED_KINDS): a removed kind's card or field is not drawn, and the words naming it go.
   const removed = useContext(SimRemovedKinds);
   const gone = (kind: SimRemovable) => removed.includes(kind);
   return (
@@ -1316,7 +1316,7 @@ export function CombatPowerSimulator({
   });
   const data = character.data?.data ?? initial ?? null;
   const optionData = options.data?.data ?? null;
-  // SIM_REMOVED_KINDS (2부 day): provided by the tool page and the character page; empty by default.
+  // WEB_REMOVED_KINDS (2부 day): provided by the tool page and the character page; empty by default.
   const removed = useContext(SimRemovedKinds);
   const current = useMemo(
     () => (data ? currentOf(data, karma, armor, gem, optionData, removed) : null),
@@ -1726,7 +1726,7 @@ export function CombatPowerTool({
   efficiency?: boolean;
   /** GEM_RANKING on this deployment (server flag): 젬 가공 순위 (M49 phase 2, web #1969). */
   gemRanking?: boolean;
-  /** SIM_REMOVED_KINDS on this deployment (server flag, 2부 day): the kinds hidden. */
+  /** WEB_REMOVED_KINDS on this deployment (server flag, 2부 day): the kinds hidden. */
   removedKinds?: readonly SimRemovable[];
 }) {
   return (

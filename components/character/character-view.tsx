@@ -42,7 +42,7 @@ import { GemRankingEnabled } from "@/components/tools/gem-processing-ranking";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
 
-/** No simulator kind removed (SIM_REMOVED_KINDS empty or unset). */
+/** No simulator kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
 import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
@@ -523,7 +523,7 @@ export function CharacterView({
   characterEfficiency?: boolean;
   /** BYOK on this deployment (server flag): the shared-quota notice links to /settings/api-key. */
   byok?: boolean;
-  /** SIM_REMOVED_KINDS on this deployment (server flag, 2부 day): the simulator kinds hidden in its tab. */
+  /** WEB_REMOVED_KINDS on this deployment (server flag, 2부 day): the simulator kinds hidden in its tab. */
   simRemovedKinds?: readonly SimRemovable[];
 }) {
   return (

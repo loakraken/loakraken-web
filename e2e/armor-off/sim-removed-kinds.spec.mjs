@@ -1,4 +1,4 @@
-// 2부 날의 시뮬레이터(SIM_REMOVED_KINDS): 이 서버는 EQUIPMENT_QUALITY · POLISH를 뺀다. 빠진 항목은 편집기도, 이름도, 바꾸기 요청도 없고
+// 2부 날의 시뮬레이터(WEB_REMOVED_KINDS): 이 서버는 EQUIPMENT_QUALITY · POLISH를 뺀다. 빠진 항목은 편집기도, 이름도, 바꾸기 요청도 없고
 // (프록시가 거절), 다른 항목은 그대로, 깨달음은 늘 남는다. 빠져도 화면이 흔들리지 않는다(320 · 1280).
 import { test, expect } from "@playwright/test";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
