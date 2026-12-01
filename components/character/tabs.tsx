@@ -3086,11 +3086,16 @@ export function StatsTab({ data }: { data: Character }) {
         // No record yet: the loading state's panels, its line replaced, so nothing below moves (PM 총괄 12-02: it
         // collapsed to one panel and the title records jumped up).
         <HeldHistoryPanels
-          line={(i) => (
-            <p className={styles.muted}>
-              {i === 0 ? "아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요." : "아직 기록이 없어요."}
-            </p>
-          )}
+          line={(i) =>
+            // The first line keeps the loading line's status role: the same live region, so its new text is read out.
+            i === 0 ? (
+              <p className={styles.muted} role="status">
+                아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.
+              </p>
+            ) : (
+              <p className={styles.muted}>아직 기록이 없어요.</p>
+            )
+          }
         />
       ) : (
         <>
