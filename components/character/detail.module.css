@@ -224,6 +224,12 @@
   min-height: 100vh;
   min-height: 100svh;
 }
+/* A tab whose code is still on its way (tabs.tsx): the orb where the panel starts; the panel keeps its height. */
+.tabCodeLoading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
 .layout {
   display: grid;
   gap: 20px;
