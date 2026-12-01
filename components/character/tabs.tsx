@@ -1956,7 +1956,11 @@ export function SkillsTab({ data }: { data: Character }) {
   const counters = summary.active.filter((skill) => skill.counter === true);
   // Read from the item tooltips, which arrive after the page wakes: until then (or if they fail) the count is not
   // known, not 0 (v0.3.18 pre-QA walk: '무력화 0개' was shown, then the real count).
-  const staggers = extra ? summary.active.filter((skill) => staggerOf(skillLines(extra, skill.name)?.infoLines)).length : null;
+  // An older tooltip cache has the skills with their info lines empty (contract: '이전 캐시면 빈 목록'): counting those as
+  // no 무력화 read low, so the count is not known then either (#2111 P3).
+  const infos = extra ? summary.active.map((skill) => skillLines(extra, skill.name)?.infoLines) : null;
+  const staggers =
+    infos && !infos.some((lines) => lines != null && lines.length === 0) ? infos.filter((lines) => staggerOf(lines)).length : null;
   // Every equipped gem, the same numbers as the 전투 tab's 보석 line (the
   // backend's analysis, else counted here) — gems on skills outside the list
   // included.

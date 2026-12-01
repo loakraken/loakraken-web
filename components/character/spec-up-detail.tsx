@@ -213,10 +213,17 @@ export function SpecUpRowDetail({
   free = [],
   step,
   inline = false,
+  krakenScoreNote = null,
 }: {
   characterName: string;
   fetchedAt: string | null | undefined;
   candidate: Candidate;
+  /**
+   * A KRAKEN 추천 순서 step that fills or raises an empty gem slot: which skill its 크라켄 점수 assumed the gem goes on
+   * (api #1222, the api's own sentence, shown as it is). From the path row, so it is in the card from the first frame it
+   * opens, before or without the step's detail answer.
+   */
+  krakenScoreNote?: string | null;
   /** The list's applied cooldown-gem choice, sent with the detail (api #588). */
   cooldownGemsIncluded?: boolean | null;
   /** The list's own 재화 가치 (its echo, api #1162), sent with the detail so its cost matches the row's. */
@@ -322,6 +329,8 @@ export function SpecUpRowDetail({
         >
           {/* What a 연마 row's combat power assumes (shown only with a ΔCP). */}
           {basis && <ItemLine tone="muted">{basis}</ItemLine>}
+          {/* What a KRAKEN step's score assumed for its gem (api #1222): wraps in the card, never cut. */}
+          {krakenScoreNote?.trim() && <ItemLine tone="muted">{krakenScoreNote.trim()}</ItemLine>}
           {/* An api before #1208: the candidate as it is now, and the card says so. */}
           {data && fallback && <ItemLine tone="muted">앞 단계를 올리기 전, 지금 장비 기준이에요.</ItemLine>}
           {data ? (

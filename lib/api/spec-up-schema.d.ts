@@ -377,6 +377,7 @@ export interface components {
             deltaKrakenScore?: number | null;
             krakenScoreAfter?: number | null;
             krakenScorePer100kGold?: number | null;
+            krakenScoreNote?: string | null;
         };
         /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
         ApiResponseSpecUpDetailResponse: {

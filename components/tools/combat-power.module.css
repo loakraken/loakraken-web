@@ -469,8 +469,9 @@
   border-radius: var(--radius-md);
   background: var(--background);
   color: var(--foreground);
+  /* Proportional digits, as they always drew: the tool page base's `font: inherit` used to reset a tabular-nums here
+     by loading later, and a reordered chunk let it through (the 일괄 label 4px wider after a pick, #2135). */
   font: inherit;
-  font-variant-numeric: tabular-nums;
 }
 .select[data-changed] [data-slot="select"] {
   border-color: var(--primary);

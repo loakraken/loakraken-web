@@ -40,7 +40,7 @@ import quote from "./material-quote.module.css";
 import { SiteHeader } from "@/components/site/site-header";
 import styles from "./crit-speed.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
-import { SkillCrits } from "./crit-skills";
+import { SkillCrits, UnplacedSkillDamage, hasSkillDamage } from "./crit-skills";
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -674,12 +674,18 @@ function Results({
       {showSkills && Array.isArray(data.skills) && (
         <section className={styles.block} aria-labelledby="skill-crit-heading">
           <p className={styles.kicker} id="skill-crit-heading">
-            스킬별 치명타 적중률
+            {/* With the skills' crit damage (api #1216) the heading says both. */}
+            {data.skills.some(hasSkillDamage) ? "스킬별 치명타 적중률과 치명타 피해" : "스킬별 치명타 적중률"}
           </p>
           {critReason ? (
             <p className={styles.skillNote}>치명 스탯을 읽지 못해 스킬별 치명타 적중률도 보여 드리지 않아요.</p>
           ) : (
-            <SkillCrits skills={data.skills} />
+            <>
+              <SkillCrits skills={data.skills} damageBase={damage?.total} />
+              {data.skills.some(hasSkillDamage) && (
+                <UnplacedSkillDamage rows={(damage as { skillUnconfirmed?: unknown } | undefined)?.skillUnconfirmed} />
+              )}
+            </>
           )}
         </section>
       )}
