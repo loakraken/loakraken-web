@@ -16,7 +16,7 @@ import {
   type GemEdit,
 } from "../lib/combat-power/ark-gems";
 import { NO_EDITS, isCoreOpen, parseSimulateRequest, toChanges, type Current, type Simulation } from "../lib/combat-power/model";
-import { percentText, rankRows, rowOf, type GemSwap } from "../lib/combat-power/gem-ranking";
+import { API_GEM_REASONS, FAILED_TEXT, LONGEST_GEM_REASON, percentText, rankRows, rowOf, type GemSwap } from "../lib/combat-power/gem-ranking";
 import { applySaved, parseSaved, serializeSaved, type Identity } from "../lib/combat-power/history";
 
 // The shape real data has (원본 2026-10-17 g01): '질서의 젬 : 안정', options 공격력 · 아군 피해 강화 …
@@ -179,4 +179,13 @@ test("the gem table matches the api contract's own words (contract-first: one so
     assert.equal(GEM_BASE_WILL[match[2]], Number(match[3]), match[2]);
   }
   assert.equal(seen, 3, "three base 의지력 values");
+});
+
+// #2151 review P2: the ranking's held floor row carries the longest reason a row can show, so a 'not computed' first
+// row never wraps past it. Every api reason (mirrored in API_GEM_REASONS) and the web's own are no longer than it.
+test("순위 바닥 줄의 이유는 api · 웹이 보일 수 있는 이유 가운데 가장 길다", () => {
+  for (const reason of [...API_GEM_REASONS, WILL_SHORT_TEXT, FAILED_TEXT])
+    assert.ok(LONGEST_GEM_REASON.length >= reason.length, `더 긴 이유: ${reason}`);
+  assert.ok((API_GEM_REASONS as readonly string[]).includes(LONGEST_GEM_REASON), "지금은 api의 77자 문장(ARK_GRID_GEM_CORE_PARTIAL)");
+  assert.equal(LONGEST_GEM_REASON.length, 77);
 });

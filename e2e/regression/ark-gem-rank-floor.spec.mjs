@@ -6,6 +6,10 @@ import { test, expect, gotoReady, chooseOption } from "../support/fixtures.mjs";
 import { watchShifts, shiftMark, shiftsSince } from "../support/shifts.mjs";
 
 const NAME = "전투력젬바꿈";
+const API_REASONS = [
+  "젬을 바꾸면 그 코어의 의지력이 모자라 어느 젬이 꺼질지 알 수 없어 계산하지 않았어요.",
+  "같은 코어의 젬 교체 가운데 계산할 수 없는 것이 있어 그 코어의 교체는 모두 계산하지 않았어요(의지력은 코어의 교체 전부를 함께 봐요).",
+];
 const simulate = (r) => r.url().includes("/api/combat-power/simulate") && r.request().method() === "POST";
 const gemCard = (page) => page.getByRole("region", { name: "아크 그리드 젬", exact: true });
 const ranking = (page) => page.getByRole("region", { name: "바꿔 본 젬 순위", exact: true });
@@ -48,6 +52,30 @@ for (const width of [320, 1280]) {
     expect(moved, "순위 아래 카드가 그대로").toBe(0);
     expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
   });
+
+  // #2151 review P2: every reason the api can send, word for word (api develop: CombatPowerReasons.ARK_GRID_WILL_SHORT,
+  // CombatPowerSimulationService.ARK_GRID_GEM_CORE_PARTIAL; the web's lib/combat-power/gem-ranking.ts API_GEM_REASONS
+  // mirrors them and sizes the floor by the longest). The swap's answer is rewritten to 'not computed' with it.
+  for (const reason of API_REASONS)
+    test(`${width}: 첫 편집이 api 이유 ${reason.length}자로 '계산하지 않음'이어도 순위 아래 카드가 움직이지 않는다 @regression`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.route("**/api/combat-power/simulate", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const data = body.envelope?.data ?? body.data;
+        if (data?.contributions?.length) {
+          data.contributions = data.contributions.map((line) => ({ ...line, status: "UNSUPPORTED", basis: reason }));
+          data.deltaPercent = null;
+        }
+        await route.fulfill({ response, json: body });
+      });
+      await watchShifts(page);
+      await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent(NAME)}`);
+      const { row, moved, shift } = await firstSwap(page, "살상연희 젬 1", "옵션 1 레벨", "4");
+      await expect(row).toContainText(reason);
+      expect(moved, "순위 아래 카드가 그대로").toBe(0);
+      expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
+    });
 
   test(`${width}: 이름이 가장 긴 젬을 처음 바꿔도 순위 아래 카드가 움직이지 않는다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
