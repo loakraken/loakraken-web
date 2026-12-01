@@ -18,7 +18,7 @@ const ORDERS = ["빌드 그대로", "기본 규칙이 마지막", "모듈 규칙
 
 /**
  * Puts one side's select rules last: a copy of each matching rule (its own selector and declarations, so the same
- * weight; inside its @media when it has one) in a style element after every sheet. Returns how many rules it copied.
+ * weight; inside its @media when it has one) in a style element after every sheet. Returns how many of the copies set a font (the pointer rule alone does not count).
  */
 const putLast = (page, order) =>
   page.evaluate((order) => {
@@ -30,10 +30,14 @@ const putLast = (page, order) =>
         ? /_page\b[^,{]*\[data-slot="select"\]/
         : /_(filters|statsBar|server|select|bulk|avatarBulk|mini)\b[^,{]*\[data-slot="select"\]/;
     const copies = [];
+    let fonts = 0;
     const walk = (rules, wrap) => {
       for (const rule of rules) {
         if (rule.selectorText) {
-          if (re.test(rule.selectorText)) copies.push(wrap(rule.cssText));
+          if (re.test(rule.selectorText)) {
+            copies.push(wrap(rule.cssText));
+            if (/(^|;\s*)font(-[a-z-]+)?\s*:/.test(rule.style.cssText)) fonts++;
+          }
         } else if (rule.media && rule.cssRules) walk(rule.cssRules, (text) => wrap(`@media ${rule.media.mediaText} { ${text} }`));
       }
     };
@@ -50,14 +54,14 @@ const putLast = (page, order) =>
     style.dataset.orderProbe = order;
     style.textContent = copies.join("\n");
     document.head.append(style);
-    return copies.length;
+    return fonts;
   }, order);
 
 /** Runs `check` in each of the three orders; the two forced ones must have found rules to move. */
 async function inEveryOrder(page, check) {
   for (const order of ORDERS) {
     const moved = await putLast(page, order);
-    if (order !== "빌드 그대로") expect(moved, `${order}: 옮긴 규칙`).toBeGreaterThan(0);
+    if (order !== "빌드 그대로") expect(moved, `${order}: 옮긴 글꼴 규칙`).toBeGreaterThan(0);
     await check(order);
   }
   await putLast(page, "빌드 그대로");
