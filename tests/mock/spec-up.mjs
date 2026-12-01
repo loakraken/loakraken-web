@@ -609,7 +609,7 @@ export async function specUp({ req, url, send }) {
       envelope.data.candidates = [...list, ...rows];
       return envelope;
     };
-    // '스펙업꼬리' (F1, api #1274 shape, 12-02): a long list cut by its limit. 50 ranked OK rows (each its own target,
+    // '스펙업꼬리' (F1, issue #1274 shape, 12-02): a long list cut by its limit. 50 ranked OK rows (each its own target,
     // with a 1만G당 figure) out of total 63, then 16 OK rows with no sort key (4 cores × 4 points, cost not confirmed)
     // that the api always adds after the ranked ones and does not count in total — a real long list's shape.
     const withTailRows = (envelope) => {
