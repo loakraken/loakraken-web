@@ -65,10 +65,7 @@ function damagePartsOf(s: Skill): string {
  * SkillCooldownResponse): as sent, null when the api has none for it. The column is drawn only when some row has a value:
  * the api always sends the key (null when absent, #1277), and an older api sends none (PM 총괄 12-02).
  */
-const cooldownOf = (s: Skill) => {
-  const v = (s as { cooldownWithGemsSec?: number | null }).cooldownWithGemsSec;
-  return finite(v) ? v : null;
-};
+const cooldownOf = (s: Skill) => (finite(s.cooldownWithGemsSec) ? s.cooldownWithGemsSec : null);
 const seconds = (v: number) => `${v.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}초`;
 
 type SortKey = "cooldown" | "rate" | "damage";
