@@ -58,8 +58,8 @@ test("단계 보기는 옵션 범위(+10~+25)뿐이고 처음 고른 단계도 �
   const stage = page.getByRole("group", { name: "재련 한꺼번에" }).getByRole("combobox", { name: "고른 부위의 재련 단계" });
   await expect(stage).toHaveText(/^\+(1\d|2[0-5])$/);
   await stage.click();
-  const labels = await page.getByRole("listbox").getByRole("option").allTextContents();
-  expect(labels.map((label) => label.trim())).toEqual(Array.from({ length: 16 }, (_, i) => `+${10 + i}`));
+  // toHaveText waits for the list to open (a read of the texts would not).
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveText(Array.from({ length: 16 }, (_, i) => `+${10 + i}`));
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
 });
