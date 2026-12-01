@@ -206,7 +206,7 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
       {/* Stand-ins as long as a real three-step answer's longest lines (an unpriced step's cost words, the simulator
           line's skip clause), so a three-step answer fits the held room whole (N1). */}
       <p className={styles.summary}>
-        <span>3단계면 전투력 00,000.00(목표 00,000.00) · 기대 비용 미정(비용을 모르는 단계 0개)</span>
+        <span>3단계까지 올려도 전투력 00,000.00, 목표까지 0,000.00 남아요 · 기대 비용 미정(비용을 모르는 단계 0개)</span>
       </p>
       {/* A path that stops short of the target says why under its summary: its line is in the room too. */}
       <p className={styles.note}>
