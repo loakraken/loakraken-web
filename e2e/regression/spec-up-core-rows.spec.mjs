@@ -160,7 +160,7 @@ for (const width of [320, 1280]) {
     await expect(row(17).getByText(DROP, { exact: true })).toHaveCount(0);
     await expect(row(16).locator('[data-cell="target"]').getByText(DROP, { exact: true })).toBeVisible();
     await expect(table.locator("tbody tr").filter({ hasText: "유물 18P" })).toHaveCount(0);
-    await expect(page.getByText("젬 교체의 크라켄 점수 변화는 아직 계산하지 않아요.").first()).toBeAttached();
+    await expect(page.getByText("젬 교체의 크라켄 점수 변화는 셀 수 없어 매기지 않았어요.").first()).toBeAttached();
   });
 
   // #2182 P3 (PM 총괄 12-01): a change (ΔCP, Δk) reads '+' up and '−' (U+2212) down; a rate (per gold, %) stays unsigned

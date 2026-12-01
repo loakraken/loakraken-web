@@ -560,7 +560,8 @@ export async function specUp({ req, url, send }) {
     const withCoreRows = (envelope) => {
       if (who !== "스펙업코어") return envelope;
       const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
-      // api #1267's basis for a gem swap.
+      // api #1267's basis for a gem swap (#1273 adds 크라켄 점수 to its wording; the web shows the api's sentence as is). The
+      // pending sentence below is #1273's (only when the swap's score cannot be measured).
       const SWAP_BASIS =
         "젬 하나를 사서 가공해 바꿔 이 포인트를 맞출 때의 기대 비용(젬 시세·가공 골드)과 기대 전투력 변화예요. 바꾸는 젬의 옵션이 빠지는 것까지 넣었어요. 페온은 골드에 넣지 않았고, 이 방법으로 셈한 기대 비용이라 실제보다 높을 수 있어요.";
       // The api always sends the gem price time on these costs (PM-프론트 #2190 review): the list's own gem price time,
@@ -585,7 +586,7 @@ export async function specUp({ req, url, send }) {
         coreGemSwap,
         cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
         ...(dk == null
-          ? { krakenScoreReasonCode: "KRAKEN_SCORE_CORE_GEM_SWAP_PENDING", krakenScoreReason: "젬 교체의 크라켄 점수 변화는 아직 계산하지 않아요." }
+          ? { krakenScoreReasonCode: "KRAKEN_SCORE_CORE_GEM_SWAP_PENDING", krakenScoreReason: "젬 교체의 크라켄 점수 변화는 셀 수 없어 매기지 않았어요." }
           : {}),
       });
       const rows = [
