@@ -183,7 +183,8 @@ test.describe("탭 코드가 오지 않을 때", () => {
     const check = onlyChunkErrors(page);
     const state = { block: true, once: false };
     await failScripts(page, state);
-    // Opened from the keyboard: the focus is on the tab link, and a failure must leave it there.
+    // Opened from the keyboard: the page puts the focus on the new tab's heading (screen readers hear the tab), and the
+    // failure must leave it there (no button pulls it).
     const link = tabs(page).getByRole("link", {
       name: "시뮬레이터",
       exact: true,
@@ -191,7 +192,7 @@ test.describe("탭 코드가 오지 않을 때", () => {
     await link.focus();
     await page.keyboard.press("Enter");
     await expect(failed(page)).toBeVisible({ timeout: 15_000 });
-    await expect(link).toBeFocused();
+    await expect(page.locator("#character-tab-heading")).toBeFocused();
     const retry = page.getByRole("button", { name: "다시 불러오기" });
     // The two buttons in that order.
     await expect(failed(page).getByRole("button")).toHaveText([
