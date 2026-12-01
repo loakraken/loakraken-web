@@ -3023,6 +3023,7 @@ export function StatsTab({ data }: { data: Character }) {
   // Minute clock (null until hydrated) for "~ 오늘 · N일".
   const now = useClock(MINUTE);
   const first = points[0];
+  const single = points.length === 1;
   return (
     <div className={styles.layout}>
       <p className={styles.caption}>
@@ -3089,7 +3090,14 @@ export function StatsTab({ data }: { data: Character }) {
                   meta={summary ? `${shortDate(summary.since)} ~ 오늘 · ${number(summary.days)}일` : undefined}
                 >
                   <HistoryCells summary={summary} />
-                  {steps.length ? (
+                  {steps.length && single ? (
+                    // One record: a flat line says nothing a chart could, and a new record comes only when a value
+                    // changes (not on every lookup), so say when change starts to show (PM 총괄 12-02). In the chart's
+                    // own held box (the loading state's), so nothing moves when the records land.
+                    <div className={styles.chartHold}>
+                      <p className={styles.muted}>기록이 하나뿐이라 변화는 값이 바뀐 뒤부터 보여요.</p>
+                    </div>
+                  ) : steps.length ? (
                     <HistoryChart label={label} steps={steps} />
                   ) : (
                     <p className={styles.muted}>이 값은 기록되지 않았어요.</p>
