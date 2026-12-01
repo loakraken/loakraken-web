@@ -40,6 +40,10 @@ const SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단"
 // box, so the metric-matched fallback (display: optional, #1753) fits as well (#1787 P2).
 const COLUMNS = rankingColumns([4.6, 14, 6.6, 10.7, 7, 7.5, 7.1, 9.5, 9.4, 9.7, 8.3]);
 
+/** A guild name as the address takes it (lib/stats/rankings): letters and digits, no space or symbol, 32 at most. */
+const GUILD_MAX = 32;
+const GUILD_NAME = /^[\p{L}\p{N}]{1,32}$/u;
+
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly WebRemovable[] = [];
 
@@ -64,7 +68,7 @@ export function RankingsView({
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
   const latest = useRef(initial);
   const levelTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const ids = { server: useId(), guild: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
+  const ids = { server: useId(), guild: useId(), guildNote: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
   const list = useQuery({
     queryKey: ["rankings", conditionsKey(rankingSearch(query))],
     queryFn: ({ signal }) => fetchRankings(query, signal),
@@ -101,10 +105,17 @@ export function RankingsView({
     clearTimeout(guildTimer.current);
     guildTimer.current = setTimeout(() => {
       const name = text.trim() || undefined;
-      if (name !== undefined && !/^[\p{L}\p{N}]{1,32}$/u.test(name)) return;
+      if (name !== undefined && !GUILD_NAME.test(name)) return;
       if (name !== latest.current.guild) filter({ guild: name });
     }, 300);
   }
+  // Text that cannot be a guild name filters nothing, so the line says what a name is (never silently ignored).
+  const guildInvalid = !!query.server && guildText.trim() !== "" && !GUILD_NAME.test(guildText.trim());
+  const guildNote = !query.server
+    ? "길드로 거르려면 서버를 먼저 골라 주세요."
+    : guildInvalid
+      ? "길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요."
+      : "";
   useEffect(() => () => clearTimeout(guildTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
@@ -163,8 +174,11 @@ export function RankingsView({
               value={guildText}
               placeholder={query.server ? "길드 이름" : "서버를 먼저 골라 주세요"}
               disabled={!query.server}
+              maxLength={GUILD_MAX}
               autoComplete="off"
               spellCheck={false}
+              aria-invalid={guildInvalid || undefined}
+              aria-describedby={guildNote ? ids.guildNote : undefined}
               onChange={(e) => typeGuild(e.target.value)}
             />
           </label>
@@ -224,6 +238,12 @@ export function RankingsView({
             />
           </label>
           <LevelPresets level={query.itemLevelMin} onPick={pickLevel} />
+          {/* The guild field's line (#2203 review P3s, PM 총괄 copy): why it is off, or why the typed text filters
+              nothing. A whole row at the bar's foot, its height held whether it says anything or not (0 shift); a line
+              under the field itself would lift that field above the others, which sit on the bar's bottom line. */}
+          <p id={ids.guildNote} className={styles.filtersNote} aria-live="polite">
+            {guildNote}
+          </p>
           {/* Last: the bar is drawn once all of it is here (data-fp-whole). */}
           <FpEnd />
         </form>

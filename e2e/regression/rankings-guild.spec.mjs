@@ -1,8 +1,9 @@
 // 랭킹 길드(M19, api #1271): 길드 이름은 서버를 고른 뒤에만 쓸 수 있고(api가 서버 없이는 거절), 이름을 다 쓰면 그 길드 캐릭터만,
 // 주소에 남아 새로 열어도 그대로다. 그때 표의 서버 칸은 길드 칸이 되고(모든 줄이 그 서버라, 칸 폭은 그대로) 서버를 바꾸면
-// 길드가 풀린다. 320 · 1280, 흔들림 · 가로 넘침 없음.
+// 길드가 풀린다. 서버가 없을 때와 길드 이름이 될 수 없는 글일 때는 칸에 묶인 안내 줄이 말하고(그 줄의 자리는 늘 잡혀 있음),
+// 32자를 넘게는 들어가지 않는다. 320 · 1280, 흔들림 · 가로 넘침 없음.
 import { test, expect, chooseOption, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
-import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const table = (page) => page.locator("main table").first();
 const heads = (page) => table(page).locator("thead th");
@@ -13,8 +14,12 @@ for (const width of [320, 1280])
     await watchShifts(page);
     await gotoReady(page, "/rankings");
     const guild = page.getByRole("textbox", { name: "길드" });
-    // No server: the field cannot be used (the api asks for one).
+    // No server: the field cannot be used (the api asks for one), and a visible line tied to it says why.
     await expect(guild).toBeDisabled();
+    await expect(guild).toHaveAccessibleDescription("길드로 거르려면 서버를 먼저 골라 주세요.");
+    const note = page.getByText("길드로 거르려면 서버를 먼저 골라 주세요.", { exact: true });
+    await expect(note).toBeVisible();
+    const noteHeight = await note.evaluate((el) => el.getBoundingClientRect().height);
     await expect(heads(page).nth(2)).toHaveText("서버");
     await expectNoHorizontalOverflow(page);
     await page.waitForTimeout(400);
@@ -23,7 +28,28 @@ for (const width of [320, 1280])
 
     await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
     await expect(guild).toBeEnabled();
+    // The line empties but keeps its room.
+    const line = page.getByRole("form", { name: "랭킹 조건" }).locator("p[aria-live]");
+    await expect(line).toHaveText("");
+    expect(await line.evaluate((el) => el.getBoundingClientRect().height)).toBe(noteHeight);
+
+    // Text that cannot be a guild name: said, not silently ignored; nothing filtered; the line's room unchanged.
+    const before = await shiftMark(page);
+    await guild.fill("길 드");
+    await expect(line).toHaveText("길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요.");
+    await expect(guild).toHaveAttribute("aria-invalid", "true");
+    await expect(guild).toHaveAccessibleDescription("길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요.");
+    await page.waitForTimeout(400);
+    await expect(page).not.toHaveURL(/guild=/);
+    expect(await line.evaluate((el) => el.getBoundingClientRect().height)).toBe(noteHeight);
+    const typed = await shiftsSince(page, before);
+    expect(typed.all, `안내 줄이 바뀔 때 흔들림 (${typed.moved})`).toBe(0);
+    // No more than 32 characters go in.
+    await guild.fill("가".repeat(40));
+    await expect(guild).toHaveValue("가".repeat(32));
+
     await guild.fill("테스트길드");
+    await expect(line).toHaveText("");
     await expect(page).toHaveURL(/[?&]guild=%ED%85%8C%EC%8A%A4%ED%8A%B8%EA%B8%B8%EB%93%9C(&|$)/);
     await expect(heads(page).nth(2)).toHaveText("길드");
     const cells = table(page).locator("tbody tr").locator("td:nth-of-type(2)");
