@@ -81,6 +81,10 @@ import styles from "./detail.module.css";
 
 const two = (value: number) =>
   value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** A score change with its sign: '+12.30', '−449.83' (a drop read '+-449.83' before, PM 총괄 12-01). */
+const signedTwo = (value: number) => (value < 0 ? `−${two(-value)}` : `+${two(value)}`);
+/** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
+const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
 
 function failureCopy(code: string) {
   switch (code) {
@@ -473,6 +477,11 @@ export default function SpecUpGuide({
                 cooldownGemsIncluded={cooldownIncluded}
                 free={listFree}
               />
+              {/* A score that drops: the score engine judged another build after this step (PM 총괄 12-01, no build
+                  names). From the api's own Δ alone; drawn with the row, so nothing moves. */}
+              {krakenShown && c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && (
+                <small className={styles.specUpRowNote}>{KRAKEN_DROP_NOTE}</small>
+              )}
               {!sub && group.more.length > 0 && (
                 <button
                   type="button"
@@ -501,7 +510,7 @@ export default function SpecUpGuide({
                 className={styles.specUpGain}
                 data-figure=""
               >
-                {c.deltaKrakenScore == null ? "—" : `+${two(c.deltaKrakenScore)}`}
+                {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
