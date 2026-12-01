@@ -219,6 +219,26 @@ test.describe("탭이 오지 않거나 그려지지 않을 때", () => {
     check();
   });
 
+  test("탭의 스타일(CSS) 조각이 오지 않아도 연결 실패: 연결 안내와 버튼 둘, 그리기 오류로 남기지 않음 @regression", async ({ page }) => {
+    await saveData(page);
+    await gotoReady(page, `/character/${encodeURIComponent(NAME)}`);
+    await page.waitForLoadState("networkidle");
+    const logged = [];
+    page.on("console", (message) => message.type() === "error" && logged.push(message.text()));
+    const check = onlyExpectedErrors(page, /CSS|ChunkLoadError|Failed to load chunk|Failed to load resource|net::ERR_FAILED/);
+    // From now on every stylesheet fails (the scripts come).
+    await page.route(
+      (url) => /\/_next\/static\/(chunks|css)\/.+\.css(\?|$)/.test(url.href),
+      (route) => route.abort("failed"),
+    );
+    await openPlain(page, "시뮬레이터");
+    await expect(failed(page)).toBeVisible({ timeout: 15_000 });
+    await expect(failed(page).getByRole("button")).toHaveText(["다시 불러오기", "새로고침"]);
+    await expect(broken(page)).toHaveCount(0);
+    expect(logged.filter((line) => line.includes("[캐릭터 탭] 탭을 그리지 못했어요"))).toEqual([]);
+    check();
+  });
+
   test("코드는 왔는데 그리다 실패하면(탭의 버그) 연결 안내가 아닌 다른 한 줄과 '새로고침', 오류는 남기고 다른 탭은 열림 @regression", async ({
     page,
   }) => {

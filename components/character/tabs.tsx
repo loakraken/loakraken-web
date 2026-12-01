@@ -175,6 +175,7 @@ import { EngravingIcon } from "@/components/ui/engraving-icon";
 import { belowRange, rangeDetail, rangePercent, RANGE_BASIS, type AccessoryStats } from "@/lib/character/accessory-range";
 import { FpEnd } from "@/components/ui/fp-end";
 import { Button } from "@/components/ui/button";
+import { isChunkError } from "@/lib/character/tab-errors";
 import { HistoryChart } from "./history-chart";
 
 /* Tabs off the first screen ------------------------------------------------- */
@@ -255,10 +256,6 @@ function TabRenderFailed() {
   );
 }
 
-/** A script that did not come (offline, a chunk gone after a deploy), as webpack and the browsers word it. */
-const CHUNK_ERROR = /ChunkLoadError|Loading chunk|Failed to load chunk|dynamically imported module|Importing a module script failed/i;
-const isChunkError = (error: unknown) =>
-  error instanceof Error ? CHUNK_ERROR.test(`${error.name} ${error.message}`) : CHUNK_ERROR.test(String(error));
 
 /**
  * Catches a tab that failed. Code that did not come: the first failure tries again at once (`onRetry`), a later one
