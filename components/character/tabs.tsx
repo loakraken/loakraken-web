@@ -2702,6 +2702,33 @@ function PowerLine({
   );
 }
 
+/** A query problem's title and sentence (the same words wherever the problem is said). */
+function queryProblemCopy(error: unknown, subject: string): { title: string; text: string } {
+  const info =
+    error instanceof CharacterQueryError
+      ? error.info
+      : { code: "LOST_ARK_API_ERROR", status: 502 };
+  return info.code === "CHARACTER_HISTORY_DISABLED"
+    ? {
+        title: "기록 기능이 꺼져 있어요",
+        text: "서비스에서 기록 저장을 사용하지 않고 있어요.",
+      }
+    : info.code === "CHARACTER_HISTORY_UNAVAILABLE"
+      ? {
+          title: "기록을 잠시 불러올 수 없어요",
+          text: "저장소에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
+        }
+      : info.code === "LOST_ARK_RATE_LIMITED"
+        ? rateLimitCopy(info)
+        : info.code === "LOST_ARK_NOT_CONFIGURED" ||
+            info.code === "FRONTEND_API_NOT_CONFIGURED"
+          ? failureCopy(info)
+          : {
+              title: `${subject} 불러오지 못했어요`,
+              text: "캐릭터 정보는 그대로예요. 잠시 후 다시 시도해 주세요.",
+            };
+}
+
 function QueryProblem({
   error,
   onRetry,
@@ -2711,31 +2738,8 @@ function QueryProblem({
   onRetry: () => void;
   subject: string;
 }) {
-  const info =
-    error instanceof CharacterQueryError
-      ? error.info
-      : { code: "LOST_ARK_API_ERROR", status: 502 };
   const limit = useRateLimit(error);
-  const copy =
-    info.code === "CHARACTER_HISTORY_DISABLED"
-      ? {
-          title: "기록 기능이 꺼져 있어요",
-          text: "서비스에서 기록 저장을 사용하지 않고 있어요.",
-        }
-      : info.code === "CHARACTER_HISTORY_UNAVAILABLE"
-        ? {
-            title: "기록을 잠시 불러올 수 없어요",
-            text: "저장소에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
-          }
-        : info.code === "LOST_ARK_RATE_LIMITED"
-          ? rateLimitCopy(info)
-          : info.code === "LOST_ARK_NOT_CONFIGURED" ||
-            info.code === "FRONTEND_API_NOT_CONFIGURED"
-          ? failureCopy(info)
-          : {
-              title: `${subject} 불러오지 못했어요`,
-              text: "캐릭터 정보는 그대로예요. 잠시 후 다시 시도해 주세요.",
-            };
+  const copy = queryProblemCopy(error, subject);
 
   return (
     <div className={styles.problem}>
@@ -3014,13 +3018,17 @@ function HistoryCells({ summary }: { summary?: ReturnType<typeof historySummary>
  * blank at rest). The table's toggle stays in place, disabled.
  */
 function HeldHistoryPanels({ line }: { line: (index: number) => ReactNode }) {
+  // The first box's line is also why the table's button cannot be pressed (#2229 review).
+  const reason = useId();
   return (
     <>
       <div className={styles.chartGrid}>
         {METRICS.map(({ key, label }, i) => (
           <Panel key={key} title={label}>
             <HistoryCells />
-            <div className={styles.chartHold}>{line(i)}</div>
+            <div className={styles.chartHold} id={i === 0 ? reason : undefined}>
+              {line(i)}
+            </div>
           </Panel>
         ))}
       </div>
@@ -3028,7 +3036,7 @@ function HeldHistoryPanels({ line }: { line: (index: number) => ReactNode }) {
         title="기록 표"
         wide
         meta={
-          <button type="button" className={styles.textButton} disabled>
+          <button type="button" className={styles.textButton} disabled aria-describedby={reason}>
             기록 보기
           </button>
         }
@@ -3075,13 +3083,20 @@ export function StatsTab({ data }: { data: Character }) {
           }
         />
       ) : query.isError ? (
-        <Panel title="통계" wide>
-          <QueryProblem
-            error={query.error}
-            onRetry={() => query.refetch()}
-            subject="기록을"
-          />
-        </Panel>
+        // A problem (history off: 503 CHARACTER_HISTORY_DISABLED / UNAVAILABLE, or a failure): the loading state's
+        // panels, the problem in the first box, so nothing below moves on every visit where history is off (#2229
+        // review). The other boxes say the same title (its existing words), once for screen readers.
+        <HeldHistoryPanels
+          line={(i) =>
+            i === 0 ? (
+              <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="기록을" />
+            ) : (
+              <p className={styles.muted} aria-hidden="true">
+                {queryProblemCopy(query.error, "기록을").title}
+              </p>
+            )
+          }
+        />
       ) : !points.length ? (
         // No record yet: the loading state's panels, its line replaced, so nothing below moves (PM 총괄 12-02: it
         // collapsed to one panel and the title records jumped up).
@@ -3100,7 +3115,7 @@ export function StatsTab({ data }: { data: Character }) {
       ) : (
         <>
           <div ref={fade} className={styles.chartGrid}>
-            {METRICS.map(({ key, label }) => {
+            {METRICS.map(({ key, label }, i) => {
               const steps = stepSeries(points, key);
               const summary = historySummary(steps, now ?? steps.at(-1)?.t ?? 0);
               return (
@@ -3114,7 +3129,8 @@ export function StatsTab({ data }: { data: Character }) {
                     // One record: a flat line says nothing a chart could, and a new record comes only when a value
                     // changes (not on every lookup), so say when change starts to show (PM 총괄 12-02). In the chart's
                     // own held box (the loading state's), so nothing moves when the records land.
-                    <div className={styles.chartHold}>
+                    // Read once: the same sentence in each panel, the copies hidden from screen readers (#2229 review).
+                    <div className={styles.chartHold} aria-hidden={i > 0 || undefined}>
                       <p className={styles.muted}>기록이 하나뿐이라 변화는 값이 바뀐 뒤부터 보여요.</p>
                     </div>
                   ) : steps.length ? (
