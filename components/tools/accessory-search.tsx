@@ -50,6 +50,7 @@ import {
   type PolishPicks,
 } from "@/lib/tools/accessory-url";
 import { useUrlState } from "@/lib/tools/url-state";
+import type { WebRemovable } from "@/lib/removed-kinds";
 import { AccessoryCard } from "./accessory-detail";
 import { DetailPanel, RowExpander } from "@/components/market/listing-detail";
 import quote from "./material-quote.module.css";
@@ -59,6 +60,8 @@ const ANY = ACCESSORY_ANY;
 const OFF = ACCESSORY_OFF;
 const RANGE_STEPS = ACCESSORY_RANGE_STEPS;
 const QUALITY_STEPS = ACCESSORY_QUALITY_STEPS;
+/** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly WebRemovable[] = [];
 
 const kst = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -92,7 +95,7 @@ function useWait(error: unknown) {
   return { code: failure?.code ?? null, seconds: secondsUntil(retryAt, now) };
 }
 
-function failureCopy(code: string | null, limit?: "client") {
+function failureCopy(code: string | null, limit?: "client", noPolish = false) {
   switch (code) {
     case RATE_LIMITED:
       return rateLimitCopy({ limit });
@@ -102,13 +105,18 @@ function failureCopy(code: string | null, limit?: "client") {
       return { title: "장신구 매물 검색은 아직 열리지 않았어요", text: "준비가 끝나면 이 화면에서 바로 검색할 수 있어요." };
     case "INVALID_AUCTION_FILTER":
     case "INVALID_REQUEST":
-      return { title: "이 조건으로는 검색할 수 없어요", text: "부위에 붙지 않는 연마 효과나 범위를 넘는 값이 있는지 확인해 주세요." };
+      return { title: "이 조건으로는 검색할 수 없어요", text: noPolish ? "범위를 넘는 값이 있는지 확인해 주세요." : "부위에 붙지 않는 연마 효과나 범위를 넘는 값이 있는지 확인해 주세요." };
     default:
       return { title: "검색하지 못했어요", text: "잠시 뒤 다시 시도해 주세요." };
   }
 }
 
-export function AccessorySearchTool() {
+export function AccessorySearchTool({
+  removed = NO_REMOVED,
+}: {
+  /** WEB_REMOVED_KINDS (2부 day): POLISH drops the 연마 효과 filters, the request's polish lines and the listings' 연마 lines. */
+  removed?: readonly WebRemovable[];
+} = {}) {
   // The conditions are kept in the address (M51 follow-up, PM 총괄 11-22): reload, back and a shared link come back
   // to them. Not the search: it reads the auction, so the user presses 검색 (lib/tools/accessory-url.ts).
   const [slot, setSlot] = useUrlState<Slot>("slot", "NECKLACE", ACCESSORY_SLOT_CODEC);
@@ -120,13 +128,14 @@ export function AccessorySearchTool() {
   const [quality, setQuality] = useUrlState<string>("quality", ANY, ACCESSORY_QUALITY_CODEC);
   const [request, setRequest] = useState<SearchRequest | null>(null);
 
+  const noPolish = removed.includes("POLISH");
   const options = OPTIONS_BY[role][slot];
   const enlightenmentMax = ENLIGHTENMENT_MAX[grade][slot];
   // The address holds what this slot, role and grade take (codex #1925 P3): a polish effect the slot does not carry
-  // for the role is dropped, and 깨달음 최소 comes down to the top. Adjusting state while rendering (guarded, so it
-  // settles in one pass); useUrlState then writes the address.
-  if (Object.keys(polish).some((option) => !options.includes(option as PolishOption)))
-    setPolish(Object.fromEntries(Object.entries(polish).filter(([option]) => options.includes(option as PolishOption))));
+  // for the role is dropped (every one on 2부 day: an old link's ?polish= goes), and 깨달음 최소 comes down to the top.
+  // Adjusting state while rendering (guarded, so it settles in one pass); useUrlState then writes the address.
+  if (Object.keys(polish).some((option) => noPolish || !options.includes(option as PolishOption)))
+    setPolish(noPolish ? {} : Object.fromEntries(Object.entries(polish).filter(([option]) => options.includes(option as PolishOption))));
   if (enlightenment !== ANY && Number(enlightenment) > enlightenmentMax) setEnlightenment(String(enlightenmentMax));
 
   const search = useInfiniteQuery({
@@ -150,7 +159,7 @@ export function AccessorySearchTool() {
 
   const submit = () => {
     if (busy) return;
-    const lines = options.flatMap((option) => {
+    const lines = (noPolish ? [] : options).flatMap((option) => {
       const value = polish[option] ?? OFF;
       if (value === OFF) return [];
       return [{ option, level: value === ANY ? null : value }];
@@ -177,7 +186,7 @@ export function AccessorySearchTool() {
         <section className={quote.hero} aria-labelledby="accessory-heading">
           <p className={quote.heroKicker}>경매장</p>
           <h1 id="accessory-heading">장신구 매물 검색</h1>
-          <p className={quote.heroCopy}>연마 효과·깨달음·힘민지 범위로 T4 장신구 매물을 찾아요.</p>
+          <p className={quote.heroCopy}>{`${noPolish ? "" : "연마 효과·"}깨달음·힘민지 범위로 T4 장신구 매물을 찾아요.`}</p>
           <span className={quote.heroIcon} aria-hidden="true">
             {/* The 장신구 tab's mark, as on its 시세 view (one screen, user 11-02). */}
             <Diamonds size={18} />
@@ -201,6 +210,7 @@ export function AccessorySearchTool() {
                 <Segment label="등급" value={grade} items={GRADES} onChange={(v) => setGrade(v as Grade)} />
                 <Segment label="역할" value={role} items={ROLES} onChange={(v) => setRole(v as Role)} />
 
+                {!noPolish && (
                 <fieldset className={styles.polish}>
                   <legend>연마 효과</legend>
                   {/* One row per effect the slot carries for this role (at most two). */}
@@ -225,6 +235,7 @@ export function AccessorySearchTool() {
                     ))}
                   </div>
                 </fieldset>
+                )}
 
                 <div className={styles.numbers}>
                   <Field label="깨달음 최소">
@@ -282,8 +293,8 @@ export function AccessorySearchTool() {
               <div aria-busy={search.isFetching || undefined} data-stale={(search.isFetching && !search.isFetchingNextPage) || undefined} className={styles.results}>
                 {failure && !search.isFetchingNextPage ? (
                   <div className={styles.failure} role="alert">
-                    <strong>{failureCopy(failure, limitKind).title}</strong>
-                    <p>{failureCopy(failure, limitKind).text}</p>
+                    <strong>{failureCopy(failure, limitKind, noPolish).title}</strong>
+                    <p>{failureCopy(failure, limitKind, noPolish).text}</p>
                     {failure !== "NOT_FOUND" && (
                       <button type="button" aria-disabled={busy || undefined} onClick={() => !busy && void search.refetch()}>
                         {retryLabel(wait.seconds, "다시 검색")}
@@ -307,6 +318,7 @@ export function AccessorySearchTool() {
                         key={`${item.name}-${i}`}
                         item={item}
                         slotLabel={SLOTS.find((s) => s.id === request?.slot)?.label ?? ""}
+                        noPolish={noPolish}
                       />
                     ))}
                   </ol>
@@ -368,7 +380,7 @@ function Segment({
   );
 }
 
-function Listing({ item, slotLabel }: { item: SearchItem; slotLabel: string }) {
+function Listing({ item, slotLabel, noPolish }: { item: SearchItem; slotLabel: string; noPolish: boolean }) {
   // The listing's card opens below its row from the arrow on its name (user
   // 10-24, the ark grid's expand pattern); several rows may be open.
   const [open, setOpen] = useState(false);
@@ -383,6 +395,7 @@ function Listing({ item, slotLabel }: { item: SearchItem; slotLabel: string }) {
           {item.buyPrice == null ? <span className={styles.muted}>입찰만 가능</span> : `${koreanGold(item.buyPrice)}G`}
         </span>
       </div>
+      {!noPolish && (
       <ul className={styles.polishLines} aria-label="연마 효과">
         {item.polish.map((line, i) => (
           <li key={`${line.name}-${i}`} data-core={line.option ? "" : undefined}>
@@ -391,6 +404,7 @@ function Listing({ item, slotLabel }: { item: SearchItem; slotLabel: string }) {
           </li>
         ))}
       </ul>
+      )}
       <dl className={styles.facts}>
         <div>
           <dt>품질</dt>
@@ -419,7 +433,7 @@ function Listing({ item, slotLabel }: { item: SearchItem; slotLabel: string }) {
       </dl>
       {open && (
         <DetailPanel id={detailId}>
-          <AccessoryCard item={item} slotLabel={slotLabel} polishValue={polishValue} />
+          <AccessoryCard item={noPolish ? { ...item, polish: [] } : item} slotLabel={slotLabel} polishValue={polishValue} />
         </DetailPanel>
       )}
     </li>
