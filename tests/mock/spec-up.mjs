@@ -645,7 +645,8 @@ export async function specUp({ req, url, send }) {
           change: { ...sample.change, slotIndex, grade: "유물", point },
         })),
       );
-      const rest = envelope.data.candidates.filter((c) => c.status !== "OK");
+      // The rows that fold below the table; under 크라켄 점수 an UNSUPPORTED row with a Δ점수 is listed, so it is not one.
+      const rest = envelope.data.candidates.filter((c) => c.status !== "OK" && (!kraken || c.deltaKrakenScore == null));
       if (who === "스펙업꼬리옛") Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...ranked, ...rest] });
       else if (who === "스펙업꼬리짧음") Object.assign(envelope.data, { limit: 50, total: 30, candidates: [...ranked.slice(0, 30), ...tail, ...rest] });
       else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
