@@ -90,10 +90,12 @@
 .reserve {
   visibility: hidden;
 }
+/* Cut to the room's height only: a sideways cut would clip the focus ring of a control at the left edge. */
 .layer {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow-x: visible;
+  overflow-y: clip;
 }
 .result[data-expanded] .reserve {
   display: none;
@@ -119,6 +121,11 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .showAll:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 .answer[data-stale] {
   opacity: 0.6;

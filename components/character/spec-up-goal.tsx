@@ -94,7 +94,10 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
     if (!layer || expanded || !answerKey || !goal.data) return;
     const total = goal.data.data.steps.length;
     const now = fit && fit.key === answerKey ? fit.shown : total;
-    const over = layer.scrollHeight > layer.clientHeight + 0.5 && now > 0;
+    const overflowing = layer.scrollHeight > layer.clientHeight + 0.5;
+    // Nothing left to fold and still taller than the room: the answer takes its own height rather than be cut.
+    if (overflowing && now === 0) return setExpanded(true);
+    const over = overflowing && now > 0;
     // Sized from the drawn room (the DOM), before paint.
     if (over || !fit || fit.key !== answerKey) setFit({ key: answerKey, shown: over ? now - 1 : now });
   }, [expanded, answerKey, goal.data, fit]);
