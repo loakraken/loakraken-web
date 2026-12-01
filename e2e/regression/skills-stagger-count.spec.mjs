@@ -63,11 +63,26 @@ test("툴팁 요청이 실패하면 무력화 수는 '—'로 남는다(0개라�
   await expect(stagger(page)).toHaveText(UNKNOWN);
 });
 
+/**
+ * '—' is also the state before the tooltips land, so each old-cache leg first sees the answer drawn: the first skill's
+ * card shows a line only the tooltip answer gives (#2131 review P3), then the count is read.
+ */
+async function seeTooltipsDrawn(page, line) {
+  await page.getByRole("button", { name: "무력화 스킬 1 상세 보기" }).click();
+  await expect(page.getByRole("dialog", { name: "무력화 스킬 1" })).toContainText(line);
+  await page.keyboard.press("Escape");
+}
+
 test("옛 캐시라 툴팁의 스킬 정보 줄이 비어 있으면 무력화 수는 '—'(적게 세지 않음) @regression", async ({ page }) => {
-  // The tooltips answer (with the skills, their info lines empty) is in before the check.
-  const answered = page.waitForResponse((r) => r.url().includes("/api/characters/item-tooltips") && r.ok());
   await gotoReady(page, characterPath(OLD, "skills"));
-  await answered;
-  await nextFrame(page);
+  await seeTooltipsDrawn(page, "옛 캐시 제목 줄");
+  await expect(stagger(page)).toHaveText(UNKNOWN);
+});
+
+// The only behavior change of #2131's P3s: a skill missing from the tooltip cache (an older cache without it) leaves the
+// count unknown — before, it counted as 'no 무력화' and read 10개 for 11.
+test("툴팁 캐시에 스킬 하나가 없으면 무력화 수는 '—'(없는 스킬을 무력화 없음으로 세지 않음) @regression", async ({ page }) => {
+  await gotoReady(page, characterPath("툴팁스킬빠짐", "skills"));
+  await seeTooltipsDrawn(page, "무력화 : 중");
   await expect(stagger(page)).toHaveText(UNKNOWN);
 });

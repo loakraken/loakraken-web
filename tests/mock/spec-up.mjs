@@ -641,6 +641,43 @@ export async function specUp({ req, url, send }) {
       envelope.data.candidates = [...list, ...rows];
       return envelope;
     };
+    // '스펙업꼬리' (F1, issue #1274 shape, 12-02): a long list cut by its limit. 50 ranked OK rows (each its own target,
+    // with a 1만G당 figure) out of total 63, then 16 OK rows with no sort key (4 cores × 4 points, cost not confirmed)
+    // that the api always adds after the ranked ones and does not count in total — a real long list's shape.
+    const withTailRows = (envelope) => {
+      // '스펙업꼬리옛': an api before #1274 cutting the same list (no tail, total counts every OK row: 66). '스펙업꼬리짧음': the
+      // new api with a short list (30 ranked, total 30, not cut) and the same 16 tail rows: no 'N개 중' note.
+      if (who !== "스펙업꼬리" && who !== "스펙업꼬리옛" && who !== "스펙업꼬리짧음") return envelope;
+      const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
+      const gem = envelope.data.candidates.find((c) => c.status === "OK" && c.kind === "GEM_LEVEL" && c.combatPowerPer10kGold != null);
+      const ranked = Array.from({ length: 50 }, (_, i) => ({
+        ...structuredClone(gem),
+        id: `GEM_LEVEL:${20 + i}:9`,
+        target: `꼬리 보석 ${i + 1}`,
+        change: { ...gem.change, slot: 20 + i },
+        deltaCombatPower: 50 - i * 0.5,
+        combatPowerPer10kGold: 40 - i * 0.5,
+      }));
+      const cores = ["질서의 해 코어 : 꼬리", "질서의 달 코어 : 꼬리", "혼돈의 해 코어 : 꼬리", "혼돈의 달 코어 : 꼬리"];
+      const tail = cores.flatMap((name, slotIndex) =>
+        [17, 18, 19, 20].map((point) => ({
+          ...structuredClone(sample),
+          id: `ARK_GRID_CORE:${slotIndex}:${point}`,
+          target: name,
+          from: "유물 16P",
+          to: `유물 ${point}P`,
+          deltaCombatPower: point - 15,
+          deltaPercent: null,
+          combatPowerPer10kGold: null,
+          change: { ...sample.change, slotIndex, grade: "유물", point },
+        })),
+      );
+      const rest = envelope.data.candidates.filter((c) => c.status !== "OK");
+      if (who === "스펙업꼬리옛") Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...ranked, ...rest] });
+      else if (who === "스펙업꼬리짧음") Object.assign(envelope.data, { limit: 50, total: 30, candidates: [...ranked.slice(0, 30), ...tail, ...rest] });
+      else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
+      return envelope;
+    };
     if (url.searchParams.get("sort") === "KRAKEN") {
       const off = who === "스펙업점수꺼짐" || who === "서포터옛응답";
       const kraken = specUp(off ? "character-spec-up-kraken-unavailable.json" : "character-spec-up-kraken.json");
@@ -787,7 +824,7 @@ export async function specUp({ req, url, send }) {
       envelope.data.candidates = [...ok, ...envelope.data.candidates.filter((c) => c.status !== "OK")];
     }
     if (freeEchoOf()) envelope.data.freeCurrencies = freeEchoOf();
-    return send(withCoreRows(envelope));
+    return send(withTailRows(withCoreRows(envelope)));
   }
   return NEXT;
 }

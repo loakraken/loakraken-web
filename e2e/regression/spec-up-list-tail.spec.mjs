@@ -1,0 +1,52 @@
+// 스펙업 목록이 limit에 잘린 긴 목록(F1, issue #1274, PM 총괄 12-02): api는 순위 줄을 limit까지 주고, 순위 열쇠가 없는
+// OK 줄(비용을 모르는 코어 줄 등)은 늘 그 뒤에 따로 붙이며 total에 세지 않는다. 웹은 그 꼬리 줄을 보이고,
+// '계산된 후보 N개 중 위에서 M개'는 api의 total · limit만으로 말한다(꼬리 줄 수가 숫자를 바꾸지 않음). 옛 api(꼬리 없음)에도
+// 같은 말이 맞다. 목 '스펙업꼬리': 순위 줄 50개(total 63, limit 50) + 코어 4개 × 4포인트 = 꼬리 16줄 — 실제 긴 목록의 모양.
+import { test, expect, characterPath, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const NAME = "스펙업꼬리";
+const listTable = (page) => page.getByRole("table", { name: /스펙업 후보/ });
+
+for (const width of [320, 1280])
+  test(`${width}: 잘린 긴 목록 — 꼬리 코어 줄 16개가 보이고 '계산된 후보 63개 중 위에서 50개', 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.goto(`${characterPath(NAME, "specup")}&sort=EFFICIENCY`);
+    const table = listTable(page);
+    await table.locator("tbody tr").first().waitFor();
+    // The note says the api's numbers: 63 ranked before the cut, the top 50 shown (the 16 tail rows change neither).
+    await expect(page.getByText("계산된 후보 63개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
+    // Nothing moves once the list is drawn.
+    const mark = await shiftMark(page);
+    await page.waitForTimeout(800);
+    const settled = await shiftsSince(page, mark);
+    expect(settled.all, `흔들림 (${settled.moved})`).toBe(0);
+    // The tail rows are there, after the 50 ranked rows: 4 core targets, each with its 4 stages.
+    const more = table.getByRole("button", { name: /^자세히 · 다른 단계/ });
+    for (let i = 0; i < 60 && (await more.count()) > 0; i += 1) await more.first().click();
+    const rows = table.locator("tbody tr:not([data-collapsed])");
+    const kinds = await rows.locator('[data-cell="kind"]').allInnerTexts();
+    expect(kinds.filter((k) => k === "아크 그리드")).toHaveLength(16);
+    // Ranked rows first, then the tail (kind order in the table).
+    const firstCore = kinds.indexOf("아크 그리드");
+    expect(firstCore, "꼬리 줄은 순위 줄 뒤").toBe(kinds.length - 16);
+    expect(kinds.slice(0, firstCore).every((k) => k !== "아크 그리드")).toBe(true);
+    await expect(table.locator("tbody tr").filter({ hasText: "꼬리 보석 50" })).toHaveCount(1);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
+// Both api shapes, so the deploy window (old api still answering) never shows a wrong count: an older api cutting the
+// same list (total over every OK row, no tail) reads its own numbers; the new api with a short uncut list plus a tail
+// shows no note at all (46 rows on screen against total 30 is not a cut).
+test("옛 api(꼬리 없이 잘림)는 '66개 중 위에서 50개', 새 api의 안 잘린 짧은 목록 + 꼬리는 안내 없음 @regression", async ({ page }) => {
+  await page.goto(`${characterPath("스펙업꼬리옛", "specup")}&sort=EFFICIENCY`);
+  await listTable(page).locator("tbody tr").first().waitFor();
+  await expect(page.getByText("계산된 후보 66개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
+
+  await page.goto(`${characterPath("스펙업꼬리짧음", "specup")}&sort=EFFICIENCY`);
+  // The whole list first (its last ranked row and a tail row), so the 'no note' check runs on the drawn answer.
+  await expect(listTable(page).locator("tbody tr").filter({ hasText: "꼬리 보석 30" })).toHaveCount(1);
+  await expect(listTable(page).locator("tbody tr").filter({ hasText: "질서의 해 코어 : 꼬리" }).first()).toBeAttached();
+  await expect(page.getByText(/^계산된 후보 \d+개 중/)).toHaveCount(0);
+});
