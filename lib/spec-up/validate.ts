@@ -51,6 +51,11 @@ export function isDetailEnvelope(value: unknown): value is DetailEnvelope {
   return detail(value) && value.code === "SPEC_UP_DETAIL_SUCCESS" && Number.isFinite(Date.parse(value.data.fetchedAt));
 }
 
+/** api #1218 목표 경로 단계 상세: the candidate detail's shape, counted after the goal path's earlier steps. */
+export function isGoalStepEnvelope(value: unknown): value is DetailEnvelope {
+  return detail(value) && value.code === "SPEC_UP_GOAL_STEP_DETAIL_SUCCESS" && Number.isFinite(Date.parse(value.data.fetchedAt));
+}
+
 /** api #1208 추천 순서 단계 상세: the candidate detail's shape, counted after the path's earlier steps. */
 export function isPathStepEnvelope(value: unknown): value is DetailEnvelope {
   return detail(value) && value.code === "SPEC_UP_PATH_STEP_DETAIL_SUCCESS" && Number.isFinite(Date.parse(value.data.fetchedAt));

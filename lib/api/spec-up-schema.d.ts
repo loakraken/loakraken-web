@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/characters/spec-up/goal/steps/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 스펙업 목표 경로 단계 상세(앞 단계 적용 기준, 공식 호출 없음)
+         * @description 목표 경로(/spec-up/goal)의 order번째 단계를 후보 줄 상세와 같은 모양으로 줍니다. 그 줄을 받은 목표 경로 요청과 같은 targetCombatPower·freeCurrencies를 주세요. 규칙은 추천 순서 단계 상세(/spec-up/path/steps/{order})와 같습니다: 앞 단계를 모두 적용한 상태 기준, candidate.cost.amount는 그 단계 비용(목표 경로 줄의 extraCost와 같은 금액), combatPowerBefore는 앞 단계의 combatPowerAfter(1단계는 목표 경로 combatPower), stats·market·materials·refine은 그 단계의 from→to로 만듭니다. 시세 줄로 다시 구한 금액이 단계 비용과 다르면 market·materials·goldFee만 null이고 stats·refine은 그대로입니다. 목표 경로를 만든 뒤 캐릭터를 다시 불러왔으면 market·materials·goldFee·refine은 null, stats는 빈 목록입니다(단계 값만). fetchedAt·pricesAt은 같은 목표 경로 응답의 값과 같습니다. 다르면 목표 경로를 다시 부르세요. 목표 경로와 같은 10분 캐시를 쓰고, 캐시가 지났으면 목표 경로를 다시 계산합니다(같은 계산 자리, 같은 오류). kind·cost.code·role·priceStatus·breath는 문자열이며 값이 늘 수 있습니다.
+         */
+        get: operations["goalStep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/characters/spec-up/candidates/{candidateId}": {
         parameters: {
             query?: never;
@@ -682,6 +702,75 @@ export interface operations {
                 };
             };
             /** @description SPEC_UP_BUSY: 목표 경로 계산 자리가 모두 차 있거나 이 클라이언트가 이미 계산 중(클라이언트당 1개, 기다리지 않음, Retry-After 초 뒤 다시) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CHARACTER_STORAGE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    goalStep: {
+        parameters: {
+            query: {
+                /** @description 캐릭터명 */
+                characterName: string;
+                /** @description 목표 경로 요청과 같은 목표 전투력(0 초과, 소수 둘째 자리까지) */
+                targetCombatPower: number;
+                /** @description 목표 경로 요청과 같은 값. 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다 */
+                freeCurrencies?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description 목표 경로 단계 order(1부터)
+                 * @example 2
+                 */
+                order: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SPEC_UP_GOAL_STEP_DETAIL_SUCCESS */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSpecUpDetailResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST: 캐릭터명·order·목표 형식(0 초과, 소수 둘째 자리까지) · SPEC_UP_GOAL_OUT_OF_RANGE: 목표가 지금 전투력의 2배 초과 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SPEC_UP_CANDIDATE_NOT_FOUND: 목표 경로에 그 단계가 없음(마지막 단계 뒤) · SPEC_UP_DISABLED: 기능이 꺼져 있음 · CHARACTER_NOT_CACHED: 캐릭터를 먼저 검색해야 함 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CLIENT_RATE_LIMITED: 요청이 많음(Retry-After 초) · SPEC_UP_BUSY: 목표 경로를 다시 계산할 자리가 모두 차 있거나 이 클라이언트가 이미 계산 중(Retry-After 초 뒤 다시) */
             429: {
                 headers: {
                     [name: string]: unknown;
