@@ -103,6 +103,11 @@ export function ArkGemRanking({
                 <small className={styles.gemText}>{row.to}</small>
               </span>
               <span className={styles.gemRankValue}>
+                {/* The widest value held under the shown one, so '계산 중' → '+1.23%' / '계산하지 않음' never moves the
+                    name column (#2125 P3 measurement). */}
+                <span className={`${styles.pending} ${styles.gemRankValueRoom}`} aria-hidden="true">
+                  계산하지 않음
+                </span>
                 {row.state === "OK" ? (
                   <b>{percentText(row.percent)}</b>
                 ) : row.state === "WAITING" ? (
