@@ -45,7 +45,8 @@ test("옛 api(꼬리 없이 잘림)는 '66개 중 위에서 50개', 새 api의 �
   await expect(page.getByText("계산된 후보 66개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
 
   await page.goto(`${characterPath("스펙업꼬리짧음", "specup")}&sort=EFFICIENCY`);
-  await listTable(page).locator("tbody tr").first().waitFor();
-  await expect(page.getByText(/^계산된 후보 \d+개 중/)).toHaveCount(0);
+  // The whole list first (its last ranked row and a tail row), so the 'no note' check runs on the drawn answer.
   await expect(listTable(page).locator("tbody tr").filter({ hasText: "꼬리 보석 30" })).toHaveCount(1);
+  await expect(listTable(page).locator("tbody tr").filter({ hasText: "질서의 해 코어 : 꼬리" }).first()).toBeAttached();
+  await expect(page.getByText(/^계산된 후보 \d+개 중/)).toHaveCount(0);
 });
