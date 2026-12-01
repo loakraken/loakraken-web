@@ -22,7 +22,7 @@ export const GAME_UPDATE_COPY = {
   },
   /** 원정대 영수증, one member (status UNAVAILABLE + unavailableReasonCode): the row's short word, then its sentence. */
   receiptRow: "업데이트로 계산 안 함",
-  receiptRowText: "게임 업데이트로 바뀐 캐릭터 정보라 아직 이 캐릭터의 재련 비용을 계산하지 않아요.",
+  receiptRowText: "게임 업데이트로 정보가 바뀌어 아직 이 캐릭터의 재련 비용을 계산하지 않아요.",
   /** Every member held (CP_KILL_RECEIPT, or every raw failing): said once at the total, never '0 G'. */
   receiptRoster: "게임 업데이트로 바뀐 캐릭터 정보라 아직 원정대 재련 비용을 계산하지 않아요.",
   /** The coverage line's count for held members, apart from the ones not found. */
