@@ -191,6 +191,11 @@ const goneTrees = (removed: readonly WebRemovable[]) => ({
   leap: removed.includes("LEAP"),
 });
 
+/** The api's points definition names all three trees ('진화·깨달음·도약 포인트 값별 인원'): on 2부 day only the trees still shown. */
+const TREES = "진화·깨달음·도약";
+const pointsDefinition = (text: string | undefined, gone: ReturnType<typeof goneTrees>) =>
+  text?.replace(TREES, [!gone.evolution && "진화", "깨달음", !gone.leap && "도약"].filter(Boolean).join("·"));
+
 /**
  * A short sample's room (held at a screen's height) is not left blank: the
  * sections that come once the sample is enough, by name, as quiet cards.
@@ -257,7 +262,7 @@ function Sections({ data, fixing, removed }: { data: ClassBuilds; fixing: Fixing
       {!gone.evolution && (
         <Section
           title="아크 패시브 진화"
-          definition={d.arkPassivePoints}
+          definition={pointsDefinition(d.arkPassivePoints, gone)}
           rows={values(ap?.evolution?.cells, (v) => `${whole(v)} 포인트`, point("evolution"))}
           hidden={ap?.evolution?.hidden}
           people
@@ -266,7 +271,7 @@ function Sections({ data, fixing, removed }: { data: ClassBuilds; fixing: Fixing
       )}
       <Section
         title="아크 패시브 깨달음"
-        definition={gone.evolution ? d.arkPassivePoints : undefined}
+        definition={gone.evolution ? pointsDefinition(d.arkPassivePoints, gone) : undefined}
         rows={values(ap?.enlightenment?.cells, (v) => `${whole(v)} 포인트`, point("enlightenment"))}
         hidden={ap?.enlightenment?.hidden}
         people
