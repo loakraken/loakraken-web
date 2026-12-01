@@ -61,8 +61,9 @@ for (const name of ["전투력계산", "대세블레이드"])
 
 // PM 총괄 P3 on #2211: a 재화 가치 chip asks the goal again. The grown list folds back on the tap itself (the user's
 // input), so the new answer, coming later, lands in the held room: nothing moves outside the tap's input window.
-test("320 펼친 긴 답에서 재화 가치 칩을 누르면 그 자리에서 접히고, 새 답이 와도 입력 밖 흔들림 0 @regression", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+for (const width of [320, 1280])
+test(`${width} 펼친 긴 답에서 재화 가치 칩을 누르면 그 자리에서 접히고, 새 답이 와도 입력 밖 흔들림 0 @regression`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
   await watchShifts(page);
   await page.goto(specUpListPath("전투력계산"));
   const goal = page.getByRole("region", { name: "목표 전투력" });
@@ -81,9 +82,9 @@ test("320 펼친 긴 답에서 재화 가치 칩을 누르면 그 자리에서 �
   const tapped = await shiftMark(page);
   await page.getByRole("group", { name: "0골드로 셀 재료" }).getByRole("button", { name: "재련 책", exact: true }).click();
   await answered;
-  // Folded back into the held room, '단계 모두 보기' again.
-  await expect(more).toBeVisible();
-  expect(await steps.count()).toBeLessThan(12);
+  // Folded back into the held room, '단계 모두 보기' again (soft: a red run goes on to the shift it is for).
+  await expect.soft(more).toBeVisible();
+  expect.soft(await steps.count()).toBeLessThan(12);
   await page.waitForTimeout(800);
   const after = await shiftsSince(page, tapped);
   expect(after.quiet, `칩을 누른 뒤 입력 밖 흔들림 (${after.moved})`).toBe(0);
