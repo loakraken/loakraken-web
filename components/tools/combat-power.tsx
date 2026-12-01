@@ -52,7 +52,7 @@ import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
 import { SimRemovedKinds } from "./sim-removed";
 import { openNote } from "@/lib/combat-power/open-note";
-import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
+import { REMOVED_TREE, type SimRemovable } from "@/lib/combat-power/removed-kinds";
 
 /** No kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
@@ -232,8 +232,11 @@ function currentOf(
     item.name && item.level != null ? [{ name: item.name, level: item.level }] : [],
   );
   const stones = gone("ABILITY_STONE") ? [] : data.loadout.equipment.flatMap((item) => item.detail?.stoneEngravings ?? []);
+  // EVOLUTION / LEAP (WEB_REMOVED_KINDS, 2부 day): that tree's points are not drawn; 깨달음's always are.
   const arkPassive = (data.loadout.arkPassive?.points ?? []).flatMap((item) =>
-    item.name && item.value != null ? [{ tree: item.name, points: item.value }] : [],
+    item.name && item.value != null && !(REMOVED_TREE[item.name] && gone(REMOVED_TREE[item.name]))
+      ? [{ tree: item.name, points: item.value }]
+      : [],
   );
   const cores = (data.loadout.arkGrid?.slots ?? []).flatMap((slot) =>
     slot.index != null && slot.grade && slot.point != null

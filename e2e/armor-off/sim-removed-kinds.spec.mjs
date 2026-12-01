@@ -35,8 +35,14 @@ for (const width of [320, 1280])
 test("깨달음은 그대로: 아크 패시브 카드의 깨달음 줄과 깨달음 카르마 레벨이 남는다", async ({ page }) => {
   // A character whose ark passive has 깨달음 (and its karma level, KARMA_SIM on here).
   await page.goto(`/tools/combat-power?character=${encodeURIComponent("전투력카르마")}`);
-  await expect(page.locator("section[aria-labelledby='cp-ark-passive']")).toContainText("깨달음");
+  const ark = page.locator("section[aria-labelledby='cp-ark-passive']");
+  await expect(ark).toContainText("깨달음");
   await expect(page.getByRole("combobox", { name: "깨달음 카르마 레벨" })).toBeVisible();
+  // This server also lists EVOLUTION / LEAP (removed-columns.spec): those trees' rows and point fields are gone, and the
+  // note under the editors no longer says they can be changed.
+  await expect(ark).not.toContainText(/진화|도약/);
+  await expect(page.getByLabel(/^아크 패시브 (진화|도약) 포인트$/)).toHaveCount(0);
+  await expect(page.getByText(/^지금은 보석/)).not.toContainText(/진화|도약/);
 });
 
 test("프록시: 빠진 항목의 바꾸기는 거절, 다른 항목은 그대로 보냄", async ({ page }) => {
@@ -56,4 +62,7 @@ test("프록시: 빠진 항목의 바꾸기는 거절, 다른 항목은 그대�
     );
   expect(await send({ kind: "EQUIPMENT_QUALITY", index: 0, quality: 100 })).toBe(400);
   expect(await send({ kind: "GEM_LEVEL_ALL", level: 10 })).not.toBe(400);
+  // EVOLUTION is listed here too: a 진화 points change (an open tree before 2부) is refused. 깨달음's points are never
+  // removed (unit-pinned: no name reaches them).
+  expect(await send({ kind: "ARK_PASSIVE_POINT", tree: "진화", points: 100 })).toBe(400);
 });

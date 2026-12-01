@@ -40,6 +40,25 @@ test("fixes: read from the address (valid, unique, three at most), written back 
   assert.deepEqual(classBuildsKey({ ...q, fix: undefined }), classBuildsKey({ ...q, fix: { engravings: [], bracelet: [] } }));
 });
 
+test("2부 day (WEB_REMOVED_KINDS EVOLUTION / LEAP): an old link's 진화 / 도약 fix is dropped, 깨달음's stays", () => {
+  const address = new URLSearchParams("fixEvolution=140&fixEnlightenment=101&fixLeap=70");
+  const all = { engravings: [], bracelet: [], evolution: 140, enlightenment: 101, leap: 70 };
+  // Nothing removed (and names that are not trees): as before.
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address)!.fix, all);
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address, ["EQUIPMENT_QUALITY"])!.fix, all);
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address, ["EVOLUTION"])!.fix, { engravings: [], bracelet: [], enlightenment: 101, leap: 70 });
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address, ["EVOLUTION", "LEAP"])!.fix, { engravings: [], bracelet: [], enlightenment: 101 });
+  // Only removed trees fixed: no fix at all.
+  assert.equal(parseClassBuildsQuery("블레이드", new URLSearchParams("fixEvolution=140"), ["EVOLUTION", "LEAP"])!.fix, undefined);
+  // A removed tree's fix does not take one of the three places.
+  const q = parseClassBuildsQuery(
+    "블레이드",
+    new URLSearchParams("fixEvolution=140&fixEngraving=원한&fixTopStat=특화&fixCardSet=세상을 구하는 빛"),
+    ["EVOLUTION"],
+  )!;
+  assert.deepEqual(q.fix, { engravings: ["원한"], bracelet: [], topStat: "특화", cardSet: "세상을 구하는 빛" });
+});
+
 test("fixes: toggled on and off, never past three; each said in words", () => {
   let fix = toggleFix(undefined, { kind: "engraving", value: "원한" });
   fix = toggleFix(fix, { kind: "bracelet", value: "치명" });

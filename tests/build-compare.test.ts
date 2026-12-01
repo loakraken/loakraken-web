@@ -82,6 +82,19 @@ test("comparison: first three, the rest, and where mine stands in words", () => 
   assert.equal(sections.bracelet.mine, null);
 });
 
+test("2부 day (WEB_REMOVED_KINDS EVOLUTION / LEAP): those trees' rows are not compared, 깨달음's is", () => {
+  const ids = (removed?: string[]) => compareBuild(builds, cells(), null, removed).map((s) => s.id);
+  const all = ids();
+  assert.ok(all.includes("evolution") && all.includes("leap"));
+  // Nothing removed, or names that are not trees: the very same rows.
+  assert.deepEqual(ids([]), all);
+  assert.deepEqual(ids(["EQUIPMENT_QUALITY", "CUBE"]), all);
+  assert.deepEqual(ids(["EVOLUTION"]), all.filter((id) => id !== "evolution"));
+  assert.deepEqual(ids(["LEAP"]), all.filter((id) => id !== "leap"));
+  assert.deepEqual(ids(["EVOLUTION", "LEAP"]), all.filter((id) => id !== "evolution" && id !== "leap"));
+  assert.ok(ids(["EVOLUTION", "LEAP"]).includes("enlightenment"));
+});
+
 test("comparison: the combo matches whatever order the names come in; a tie says how it was counted", () => {
   const sections = Object.fromEntries(
     compareBuild(builds, cells({ engravingCombos: { engravings: ["원한", "아드레날린", "예리한 둔기"] }, topStats: { name: "치명", tie: true } })).map((s) => [s.id, s]),

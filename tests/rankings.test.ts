@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  arkPassiveHeader,
   arkPassiveLabel,
   arkPassiveNumbers,
+  arkPassiveSlots,
   efficiencyDefinition,
   efficiencySearch,
   estherText,
@@ -78,6 +80,24 @@ test("K32 row fields: the older sample without them still passes; text for the c
   assert.equal(arkPassiveLabel({ evolution: 140, enlightenment: 101, leap: 70 }), "진화 140, 깨달음 101, 도약 70");
   assert.equal(arkPassiveLabel({ evolution: null, enlightenment: 90, leap: null }), "진화 정보 없음, 깨달음 90, 도약 정보 없음");
   assert.equal(arkPassiveLabel(null), null);
+});
+
+test("2부 day (WEB_REMOVED_KINDS EVOLUTION / LEAP): the 아크 패시브 column drops those trees, 깨달음 always stays", () => {
+  const points = { evolution: 140, enlightenment: 101, leap: 70 };
+  // Nothing removed (and names that are not trees): the column as before.
+  for (const removed of [[], ["EQUIPMENT_QUALITY", "CUBE"]]) {
+    assert.equal(arkPassiveHeader(removed), "진화·깨달음·도약");
+    assert.equal(arkPassiveNumbers(points, removed), "140 · 101 · 70");
+  }
+  assert.equal(arkPassiveHeader(["EVOLUTION"]), "깨달음·도약");
+  assert.equal(arkPassiveNumbers(points, ["EVOLUTION"]), "101 · 70");
+  assert.equal(arkPassiveLabel(points, ["LEAP"]), "진화 140, 깨달음 101");
+  assert.equal(arkPassiveHeader(["EVOLUTION", "LEAP"]), "깨달음");
+  assert.deepEqual(arkPassiveSlots(["EVOLUTION", "LEAP"]), [["enlightenment", "깨달음"]]);
+  assert.equal(arkPassiveNumbers(points, ["EVOLUTION", "LEAP"]), "101");
+  assert.equal(arkPassiveLabel(points, ["EVOLUTION", "LEAP"]), "깨달음 101");
+  // Only a removed tree known: nothing to show, as when none is known.
+  assert.equal(arkPassiveNumbers({ evolution: 140, enlightenment: null, leap: null }, ["EVOLUTION", "LEAP"]), null);
 });
 
 const efficiencySample = () => {

@@ -132,6 +132,11 @@
   min-width: 1110px;
   table-layout: fixed;
 }
+/* 2부 day (WEB_REMOVED_KINDS EQUIPMENT_QUALITY): the 84px 장비 품질 column is gone. Where the table scrolls (narrow
+   screens) it is 84px shorter and the other columns keep their widths; where it fills the box they share it as now. */
+.table.noQuality {
+  min-width: 1026px;
+}
 .table td,
 .table th[scope="row"] {
   height: 64px;

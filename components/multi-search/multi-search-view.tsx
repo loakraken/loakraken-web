@@ -37,8 +37,12 @@ import { askLastNames, readLastNames, saveLastNames } from "@/lib/multi-search/l
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./multi-search.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+import type { WebRemovable } from "@/lib/removed-kinds";
 
-const number = (value: number, digits = 2) => value.toLocaleString("ko-KR", { maximumFractionDigits: digits });
+/** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly WebRemovable[] = [];
+
+const number =(value: number, digits = 2) => value.toLocaleString("ko-KR", { maximumFractionDigits: digits });
 const characterHref = (name: string) => `/character/${encodeURIComponent(name)}`;
 
 type Entry = {
@@ -198,8 +202,11 @@ function CompareTable({
   onRemove,
   addressSort,
   onSort,
+  noQuality = false,
 }: {
   entries: Entry[];
+  /** WEB_REMOVED_KINDS EQUIPMENT_QUALITY (2부 day): no 장비 품질 column; the other columns keep their widths. */
+  noQuality?: boolean;
   best: Record<SortKey, string[]>;
   onRemove: (name: string) => void;
   /** The order in the address (?sort=), so back and reload keep it. */
@@ -222,10 +229,10 @@ function CompareTable({
   }, [sort, addressSort, onSort]);
   const isBest = (key: SortKey, name: string) => best[key].includes(name);
   return (
-    <DataTable label="캐릭터 비교 표" stickyFirst className={styles.table}>
+    <DataTable label="캐릭터 비교 표" stickyFirst className={noQuality ? `${styles.table} ${styles.noQuality}` : styles.table}>
       {/* Fixed widths: a column does not widen when a later character arrives. */}
       <colgroup>
-        {[136, 108, 124, 244, 150, 84, 84, 124, 56].map((w, i) => (
+        {[136, 108, 124, 244, 150, 84, 84, 124, 56].filter((_, i) => !(noQuality && i === QUALITY_COLUMN)).map((w, i) => (
           <col key={i} style={{ width: w }} />
         ))}
       </colgroup>
@@ -242,9 +249,11 @@ function CompareTable({
           <th scope="col">아크 패시브</th>
           <th scope="col">재련</th>
           {/* Says whose quality: every item that has one, averaged. */}
-          <SortHeader sortKey="quality" sort={sort} onSort={toggle} numeric title={QUALITY_NOTE}>
-            장비 품질
-          </SortHeader>
+          {!noQuality && (
+            <SortHeader sortKey="quality" sort={sort} onSort={toggle} numeric title={QUALITY_NOTE}>
+              장비 품질
+            </SortHeader>
+          )}
           <SortHeader sortKey="gems" sort={sort} onSort={toggle} numeric>
             보석
           </SortHeader>
@@ -279,11 +288,13 @@ function CompareTable({
                   <td>{show(s.engravings, (list) => <Engravings list={list} className={styles.chips} />)}</td>
                   <td>{show(s.arkPassive, (points) => <ArkPoints points={points} className={styles.chips} />)}</td>
                   <td>{show(s.refine, refineText)}</td>
-                  <td data-numeric>
-                    {show(s.quality, (v) => (
-                      <Best on={isBest("quality", s.name)}>{number(v, 1)}</Best>
-                    ))}
-                  </td>
+                  {!noQuality && (
+                    <td data-numeric>
+                      {show(s.quality, (v) => (
+                        <Best on={isBest("quality", s.name)}>{number(v, 1)}</Best>
+                      ))}
+                    </td>
+                  )}
                   <td data-numeric>
                     {show(s.gems, (v) => (
                       <Best on={isBest("gems", s.name)}>{gemText(v)}</Best>
@@ -297,11 +308,11 @@ function CompareTable({
                   <td><SkeletonValue chars={22} /></td>
                   <td><SkeletonValue chars={18} /></td>
                   <td><SkeletonValue chars={6} /></td>
-                  <td data-numeric><SkeletonValue chars={4} /></td>
+                  {!noQuality && <td data-numeric><SkeletonValue chars={4} /></td>}
                   <td data-numeric><SkeletonValue chars={9} /></td>
                 </>
               ) : (
-                <td colSpan={7}>
+                <td colSpan={noQuality ? 6 : 7}>
                   <Failure entry={entry} />
                 </td>
               )}
@@ -317,6 +328,9 @@ function CompareTable({
     </DataTable>
   );
 }
+
+/** The 장비 품질 column's place in the table's widths. */
+const QUALITY_COLUMN = 6;
 
 /** What the quality column averages (the backend's equipment average quality). */
 const QUALITY_NOTE = "무기·방어구·장신구 중 품질이 있는 장비의 평균 품질";
@@ -392,7 +406,10 @@ function cardOf(entry: Entry, best: Record<SortKey, string[]>, onRemove: (name: 
 const writeAddress = (list: string[], sort: CompareSort = null) =>
   window.history.replaceState(null, "", `${window.location.pathname}${namesSearch(list, sort)}`);
 
-export function MultiSearchView() {
+export function MultiSearchView({ removed = NO_REMOVED }: { removed?: readonly WebRemovable[] }) {
+  // 2부 day (WEB_REMOVED_KINDS EQUIPMENT_QUALITY): no 장비 품질 column or card row, and an old ?sort=quality orders nothing.
+  const noQuality = removed.includes("EQUIPMENT_QUALITY");
+  const cardRows = noQuality ? CARD_ROWS.filter((row) => row.id !== "quality") : CARD_ROWS;
   const ids = { field: useId(), hint: useId(), error: useId() };
   // The list lives only in the address, read from there on every render, so
   // back, reload and a shared link all show the same list. (A copy seeded
@@ -402,7 +419,10 @@ export function MultiSearchView() {
   const raw = params.get("names");
   const fromAddress = useMemo(() => namesFromParam(raw), [raw]);
   const rawSort = params.get("sort");
-  const sort = useMemo(() => sortFromParam(rawSort), [rawSort]);
+  const sort = useMemo(() => {
+    const parsed = sortFromParam(rawSort);
+    return noQuality && parsed?.key === "quality" ? null : parsed;
+  }, [rawSort, noQuality]);
   // The last list brought back on open. Held here too: on mount the router
   // may not watch replaceState yet (its effect runs after ours), so the
   // address can change without useSearchParams seeing it.
@@ -560,10 +580,10 @@ export function MultiSearchView() {
               </button>
             </div>
             <div className={styles.panel}>
-              <CompareTable entries={entries} best={best} onRemove={remove} addressSort={sort} onSort={writeSort} />
+              <CompareTable entries={entries} best={best} onRemove={remove} addressSort={sort} onSort={writeSort} noQuality={noQuality} />
             </div>
             <div className={styles.cards}>
-              <CompareCards label="캐릭터 비교 카드" rows={CARD_ROWS} cards={entries.map((e) => cardOf(e, best, remove))} />
+              <CompareCards label="캐릭터 비교 카드" rows={cardRows} cards={entries.map((e) => cardOf(e, best, remove))} />
             </div>
           </>
         ) : (
