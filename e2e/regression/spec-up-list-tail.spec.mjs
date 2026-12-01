@@ -12,7 +12,7 @@ const RANKS = [...Array.from({ length: 50 }, (_, i) => `${i + 1}`), ...Array(4).
 // Every tail row, all 16 (4 core targets × 4 stages): the web shows one row a target with its other stages under it, so
 // a target row reads '—' (순위 없음) and its 3 stages '같은 대상' — none of the 16 carries a number.
 async function expectTailUnnumbered(table) {
-  const tail = table.locator("tbody tr").filter({ has: table.locator('[data-cell="kind"]', { hasText: "아크 그리드" }) });
+  const tail = table.locator("tbody tr").filter({ has: table.page().locator('[data-cell="kind"]', { hasText: "아크 그리드" }) });
   await expect(tail).toHaveCount(16);
   await expect(tail.locator('[data-cell="rank"]')).toHaveText(Array(4).fill(["—순위 없음", "같은 대상", "같은 대상", "같은 대상"]).flat());
 }
