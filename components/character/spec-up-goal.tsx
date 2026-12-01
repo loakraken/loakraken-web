@@ -213,12 +213,16 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
         <span>더 올릴 수 있는 후보가 없어요</span>
       </p>
       <ol className={styles.steps}>
-        {["스킬 이름 · 8레벨 겁화", "스킬 이름 · 9레벨 겁화", "+20 장비 이름"].map((target) => (
+        {[
+          ["보석", "스킬 이름 · 8레벨 겁화", "8레벨 → 9레벨", "000만G"],
+          ["보석", "스킬 이름 · 9레벨 겁화", "9레벨 → 10레벨", "0,000만G"],
+          ["장비", "+20 장비 이름", "품질 00 → 품질 000", "000만G"],
+        ].map(([kind, target, change, cost]) => (
           <li key={target}>
-            <span className={styles.kind}>보석</span>
+            <span className={styles.kind}>{kind}</span>
             <span className={styles.target}>{target}</span>
-            <span className={styles.change}>8레벨 → 9레벨</span>
-            <span className={styles.cost}>000만G</span>
+            <span className={styles.change}>{change}</span>
+            <span className={styles.cost}>{cost}</span>
           </li>
         ))}
       </ol>
