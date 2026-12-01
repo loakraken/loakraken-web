@@ -1,0 +1,71 @@
+// 2부 날의 표(WEB_REMOVED_KINDS EVOLUTION · LEAP · EQUIPMENT_QUALITY): 랭킹의 아크 패시브 칸은 깨달음만, 직업 통계에는 진화 ·
+// 도약 항목이 없고, 멀티서치에는 장비 품질 칸 · 카드 줄 · 그 정렬이 없다. 깨달음은 늘 남고, 다른 칸은 그대로, 흔들림 없음(320 · 1280).
+import { test, expect } from "@playwright/test";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const steady = async (page) => {
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(400);
+  const { all, moved } = await shiftsSince(page, 0);
+  expect(all, `흔들림 (${moved})`).toBe(0);
+};
+
+for (const width of [320, 1280]) {
+  test(`${width}: 랭킹의 아크 패시브 칸은 깨달음만, 칸 수 · 폭은 그대로`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    // The first row with all three trees known, as before 2부 (the backend may still send them).
+    await page.route(
+      (url) => url.pathname === "/api/rankings",
+      async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.envelope.data.rows[0].arkPassivePoints = { evolution: 140, enlightenment: 101, leap: 70 };
+        await route.fulfill({ response, json });
+      },
+    );
+    await page.goto("/rankings");
+    const table = page.locator("main table").first();
+    const heads = table.locator("thead th");
+    await expect(heads.nth(7)).toHaveText("깨달음");
+    await expect(heads).toHaveCount(11);
+    await expect(table.locator("col")).toHaveCount(11);
+    // The cell: 깨달음's number alone, and its label names 깨달음 alone.
+    const ark = table.locator("tbody tr").first().locator("td").nth(6);
+    await expect(ark).toHaveText("101");
+    await expect(ark).toHaveAttribute("aria-label", "깨달음 101");
+    await expect(ark.locator("span[title]")).toHaveAttribute("title", "깨달음 101");
+    await steady(page);
+  });
+
+  test(`${width}: 직업 통계에 진화 · 도약 항목이 없고 깨달음은 있다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.goto(`/stats/classes/${encodeURIComponent("블레이드")}`);
+    await expect(page.getByRole("heading", { level: 1, name: "블레이드" })).toBeVisible();
+    await expect(page.getByText("아크 패시브 깨달음", { exact: true })).toBeVisible();
+    await expect(page.getByText("아크 패시브 진화", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("아크 패시브 도약", { exact: true })).toHaveCount(0);
+    await steady(page);
+  });
+
+  test(`${width}: 멀티서치에 장비 품질 칸 · 카드 줄이 없고, 예전 ?sort=quality는 정렬하지 않는다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.goto("/multi-search?names=비교1,비교2,비교3&sort=quality");
+    const region = page.getByRole("region", { name: width === 320 ? "캐릭터 비교 카드" : "캐릭터 비교 표" });
+    await expect(region).toContainText("1,717.5");
+    await expect(page.getByText("장비 품질", { exact: true })).toHaveCount(0);
+    if (width === 1280) {
+      const table = region.locator("table");
+      await expect(table.locator("col")).toHaveCount(8);
+      await expect(table.locator("thead th")).toHaveCount(8);
+      await expect(table.locator("tbody tr").first().locator("th, td")).toHaveCount(8);
+      // No column is sorted: the old address orders nothing.
+      await expect(table.locator('thead th[aria-sort$="ending"]')).toHaveCount(0);
+      // The rest stays: item level, combat power.
+      await expect(table.getByRole("columnheader", { name: "아이템 레벨" })).toBeVisible();
+    }
+    await steady(page);
+  });
+}
