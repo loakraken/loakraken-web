@@ -60,6 +60,14 @@ export function checkShopData(data: ShopData): string[] {
 }
 
 /** Names to ask the market for: every DIRECT row's item and every shop currency (for the cart's net value). */
+/** The 길드 혈석 shop: 2부 removes it (WEB_REMOVED_KINDS BLOODSTONE_SHOP hides its tab, rows and prices). */
+export const BLOODSTONE_SHOP_ID = "guild";
+
+/** The shops shown: all of them, or without the 길드 혈석 shop on 2부 day. Nothing removed: the data itself. */
+export function visibleShopData(removed: readonly string[], data: ShopData = SHOP_DATA): ShopData {
+  return removed.includes("BLOODSTONE_SHOP") ? { ...data, shops: data.shops.filter((shop) => shop.id !== BLOODSTONE_SHOP_ID) } : data;
+}
+
 export function shopMarketNames(data: ShopData = SHOP_DATA): string[] {
   const names = new Set<string>();
   for (const shop of data.shops)
