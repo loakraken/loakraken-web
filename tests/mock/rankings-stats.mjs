@@ -61,7 +61,8 @@ export async function rankingsStats({ url, send }) {
     const metric = q.get("metric") || "COMBAT_POWER";
     const page = Number(q.get("page") || 1);
     const size = Number(q.get("size") || 50);
-    // 직업군 (M19): the api takes className repeated; the rows spread over the classes picked.
+    // 직업군 (M19, api #1269): the api takes className repeated; the rows spread over the classes picked, and meta.conditions says
+    // className null + classNames (sorted) for 2 or more.
     const picked = q.getAll("className");
     const population = q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
     const servers = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
@@ -92,7 +93,7 @@ export async function rankingsStats({ url, send }) {
       message: "성공",
       data: {
         meta: {
-          population, conditions: { server: q.get("server"), role: q.get("role"), className: picked.length > 1 ? null : q.get("className"), activeDays: Number(q.get("activeDays") || 30), itemLevelMin: Number(q.get("itemLevelMin") || 1640), itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+          population, conditions: { server: q.get("server"), role: q.get("role"), className: picked.length > 1 ? null : q.get("className"), ...(picked.length > 1 && { classNames: [...picked].sort() }), activeDays: Number(q.get("activeDays") || 30), itemLevelMin: Number(q.get("itemLevelMin") || 1640), itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
           aggregatedAt: new Date(Date.now() - 600_000).toISOString(), snapshot: "latest", ruleVersion: "stats-v1", minSample: 30,
           sampleStatus: population >= 30 ? "READY" : "COLLECTING", coverage: { observedCharacters: population, knownCharacters: population * 3, discoveredAccounts: 100 },
         },
