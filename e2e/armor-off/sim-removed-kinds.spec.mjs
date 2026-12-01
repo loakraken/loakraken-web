@@ -26,13 +26,18 @@ for (const width of [320, 1280])
     await expect(page.getByRole("combobox", { name: /재련 단계$/ }).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "각인·스톤", exact: true })).toBeVisible();
     await expect(note).toContainText("스톤");
-    // 깨달음 stays (its tree in the ark passive card, and in the note).
-    await expect(page.locator("section[aria-labelledby='cp-ark-passive']")).toContainText("깨달음");
     await expect(note).toContainText("깨달음");
     await page.waitForTimeout(600);
     const { all, moved } = await shiftsSince(page, 0);
     expect(all, `흔들림 (${moved})`).toBe(0);
   });
+
+test("깨달음은 그대로: 아크 패시브 카드의 깨달음 줄과 깨달음 카르마 레벨이 남는다", async ({ page }) => {
+  // A character whose ark passive has 깨달음 (and its karma level, KARMA_SIM on here).
+  await page.goto(`/tools/combat-power?character=${encodeURIComponent("전투력카르마")}`);
+  await expect(page.locator("section[aria-labelledby='cp-ark-passive']")).toContainText("깨달음");
+  await expect(page.getByRole("combobox", { name: "깨달음 카르마 레벨" })).toBeVisible();
+});
 
 test("프록시: 빠진 항목의 바꾸기는 거절, 다른 항목은 그대로 보냄", async ({ page }) => {
   await page.goto(PATH);
