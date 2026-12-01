@@ -81,6 +81,12 @@ import { pheonText, rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format
 
 /** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
 const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
+/**
+ * The drop line's rows: a 크라켄 점수 that goes down, except a core gem swap's (CORE_GEM_SWAP_EXPECTED), whose drop can come
+ * from the swapped gem's options leaving, not a build switch; the basis under the table says so (PM 총괄 12-02).
+ */
+const buildDrop = (c: Candidate) =>
+  c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && c.cost?.code !== "CORE_GEM_SWAP_EXPECTED";
 
 function failureCopy(code: string) {
   switch (code) {
@@ -480,10 +486,13 @@ export default function SpecUpGuide({
                 cooldownGemsIncluded={cooldownIncluded}
                 free={listFree}
               />
+              {/* Which gem swap a core row's cost and Δ assume (api #1267 coreGemSwap.label, the api's own sentence):
+                  part of what the row is, so it stays in the row header. Drawn with the row, so nothing moves. */}
+              {c.coreGemSwap?.label?.trim() && <small className={styles.specUpRowNote}>{c.coreGemSwap.label.trim()}</small>}
               {/* A score that drops: the score engine judged another build after this step (PM 총괄 12-01, no build
                   names). From the api's own Δ alone; drawn with the row, so nothing moves. Seen here, under the target;
                   read once with the score instead (inside the row header it would be read again on every cell). */}
-              {krakenShown && c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && (
+              {krakenShown && buildDrop(c) && (
                 <small className={styles.specUpRowNote} aria-hidden="true">
                   {KRAKEN_DROP_NOTE}
                 </small>
@@ -517,7 +526,7 @@ export default function SpecUpGuide({
                 data-figure=""
               >
                 {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
-                {c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
+                {buildDrop(c) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
