@@ -233,7 +233,7 @@ function PathAnswer({
   // steps keep their own place instead of folding under the first one.
   const rows = useMemo(() => {
     const extras = extraCosts(steps);
-    return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step) }));
+    return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step), prev: i > 0 ? steps[i - 1] : null }));
   }, [steps]);
   const shown = all ? rows : rows.slice(0, PATH_FIRST_ROWS);
   // The answer a row's step detail is asked from: its rule and its character and price times (api #1208).
@@ -287,7 +287,7 @@ function PathAnswer({
           </caption>
           <Head name={figures.name} perGold={figures.perGold} />
           <tbody>
-            {shown.map(({ step, extra, candidate: c }) => {
+            {shown.map(({ step, extra, candidate: c, prev }) => {
               const f = stepFigures(step, figures.scored);
               return (
                 <tr key={c.id}>
@@ -304,6 +304,9 @@ function PathAnswer({
                       step={stepSource ? { ...stepSource, order: step.order } : undefined}
                       // api #1222: null except on a KRAKEN step that fills or raises an empty gem slot (absent before it).
                       krakenScoreNote={step.krakenScoreNote ?? null}
+                      // The score before this step is the api's own value, never after − gain (each is rounded from
+                      // its own unrounded value, PM-프론트 #2172 P2): the step before's after, or the path's start.
+                      score={figures.scored ? { name: figures.name, ...f, before: prev ? (prev.krakenScoreAfter ?? null) : start } : null}
                     />
                   </th>
                   <td data-cell="change">

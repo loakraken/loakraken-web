@@ -28,6 +28,7 @@ import { applyThemeChoice, THEME_CHOICES, useThemeChoice } from "@/components/ui
 import { PillTab, PillTabs } from "@/components/ui/pill-tabs"
 import { Bookmark, BookmarkBold, Calculator, Copy, MessageQuestion, SearchNormal, Sun } from "@/components/ui/icons"
 import { clearHistoryMark } from "@/components/landing/history-mark"
+import { startNavPending } from "@/components/site/nav-pending"
 
 const number = (n: number | null | undefined) =>
   n == null ? null : n.toLocaleString("ko-KR", { maximumFractionDigits: 2 })
@@ -148,6 +149,7 @@ export function useSearchResults({ open, text, onLeave }: { open: boolean; text:
   const goCharacter = (name: string) => {
     onLeave()
     reset()
+    startNavPending(`/character/${encodeURIComponent(name)}`)
     router.push(`/character/${encodeURIComponent(name)}`)
   }
   /** The typed name: opens it, or says what is wrong (false). */

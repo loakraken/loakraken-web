@@ -72,7 +72,14 @@ function failureText(error: unknown) {
   return "상세를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.";
 }
 
-function DetailBody({ detail, characterName }: { detail: SpecUpDetail; characterName: string }) {
+/**
+ * A scored (KRAKEN) 추천 순서 step's own figures, from its path row: the score's name and the step's gain, after and per
+ * gold, and the score before it as the api gave it (the step before's after, or the path's start). All api values; the
+ * web computes none of them.
+ */
+export type StepScore = { name: string; gain: number | null; before: number | null; after: number | null; perGold: number | null };
+
+function DetailBody({ detail, characterName, score }: { detail: SpecUpDetail; characterName: string; score: StepScore | null }) {
   const c = detail.candidate;
   const total = materialsTotal(detail);
   const link = refiningLink(characterName, detail.refine);
@@ -81,15 +88,29 @@ function DetailBody({ detail, characterName }: { detail: SpecUpDetail; character
   // A gem cost's price time (api #759); a last-known price says so.
   const now = useClock(MINUTE);
   const priceNote = now == null ? null : costPriceNote(c.cost, now);
+  const cpKnown = (before != null && after != null) || c.deltaCombatPower != null;
   return (
     <>
-      <ItemDetailSection label="전투력">
-        {before != null && after != null ? (
-          <ItemStat label={`${two(before)} → ${two(after)}`} value={`+${two(after - before)}`} tone="up" emphasis />
-        ) : (
-          <ItemStat label="오르는 전투력" value={c.deltaCombatPower == null ? "—" : `+${two(c.deltaCombatPower)}`} tone="up" emphasis />
-        )}
-      </ItemDetailSection>
+      {!cpKnown && score ? (
+        // A step with no combat power (a supporter's: the score is its only figure, W-SO 12-01) shows the score the
+        // row ranked it by, from the row itself (no other answer to wait for).
+        <ItemDetailSection label={score.name}>
+          {score.gain != null && score.before != null && score.after != null ? (
+            <ItemStat label={`${two(score.before)} → ${two(score.after)}`} value={`+${two(score.gain)}`} tone="up" emphasis />
+          ) : (
+            <ItemStat label={`오르는 ${score.name}`} value={score.gain == null ? "—" : `+${two(score.gain)}`} tone="up" emphasis />
+          )}
+          {score.perGold != null && <ItemStat label="10만 골드당 점수" value={two(score.perGold)} />}
+        </ItemDetailSection>
+      ) : (
+        <ItemDetailSection label="전투력">
+          {before != null && after != null ? (
+            <ItemStat label={`${two(before)} → ${two(after)}`} value={`+${two(after - before)}`} tone="up" emphasis />
+          ) : (
+            <ItemStat label="오르는 전투력" value={c.deltaCombatPower == null ? "—" : `+${two(c.deltaCombatPower)}`} tone="up" emphasis />
+          )}
+        </ItemDetailSection>
+      )}
       {detail.stats.length > 0 && (
         <ItemDetailSection label="바뀌는 능력치">
           {detail.stats.map((s) => (
@@ -214,6 +235,7 @@ export function SpecUpRowDetail({
   step,
   inline = false,
   krakenScoreNote = null,
+  score = null,
 }: {
   characterName: string;
   fetchedAt: string | null | undefined;
@@ -224,6 +246,8 @@ export function SpecUpRowDetail({
    * opens, before or without the step's detail answer.
    */
   krakenScoreNote?: string | null;
+  /** A KRAKEN 추천 순서 step's score figures (its row's): the card shows them where the step has no combat power. */
+  score?: StepScore | null;
   /** The list's applied cooldown-gem choice, sent with the detail (api #588). */
   cooldownGemsIncluded?: boolean | null;
   /** The list's own 재화 가치 (its echo, api #1162), sent with the detail so its cost matches the row's. */
@@ -334,7 +358,7 @@ export function SpecUpRowDetail({
           {/* An api before #1208: the candidate as it is now, and the card says so. */}
           {data && fallback && <ItemLine tone="muted">앞 단계를 올리기 전, 지금 장비 기준이에요.</ItemLine>}
           {data ? (
-            <DetailBody detail={data} characterName={characterName} />
+            <DetailBody detail={data} characterName={characterName} score={score} />
           ) : (
             // Loading and failure are announced; the loaded card is read on its own.
             <div role="status">
