@@ -41,6 +41,11 @@
   font-size: 14px;
   font-weight: 500;
 }
+/* A select takes its label's font (12px/600), as it always drew: the tool page base used to win here only by
+   loading later, so a reordered chunk turned it 14px/500 (#2135). Said here, it no longer depends on that order. */
+.filters [data-slot="select"] {
+  font: inherit;
+}
 .filters input:not([type="checkbox"]) {
   width: 110px;
   font-variant-numeric: tabular-nums;
@@ -291,8 +296,8 @@
   border-radius: 10px;
   background: var(--background);
   color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
+  /* Its label's font, as it always drew (the tool page base won by load order; see .filters above). */
+  font: inherit;
 }
 .range {
   display: inline-flex;

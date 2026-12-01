@@ -18,9 +18,10 @@
   cursor: pointer;
 }
 /* A base for every select on a tool page, kept below any module's own select rule: :where() drops the attribute's
-   weight, so `.filters [data-slot="select"]` (rankings) or `.bulk [data-slot="select"]` (simulator) always set the
-   font, whatever order the CSS chunks load in. At equal weight the later chunk won, and an unrelated import that
-   reordered chunks reset their font (rankings class names 83 > 75px, simulator 일괄 label +5px; #2113, #2135). */
+   weight, so a module's `.x [data-slot="select"]` always wins, whatever order the CSS chunks load in. At equal weight
+   the later chunk won, and an unrelated import that reordered the chunks changed a select's font (rankings class
+   names 12 → 14px, 83 > 75px; the simulator's 일괄 digits went tabular; #2113, #2135). The modules that used to lose
+   here now say so themselves (stats `.filters`/`.statsBar`, simulator `.select`/`.bulk`). */
 .page :where([data-slot="select"]) {
   font: inherit;
   cursor: pointer;
