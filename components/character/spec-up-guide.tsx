@@ -78,7 +78,7 @@ import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expir
 import { Warning } from "@/components/ui/icons";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
-import { rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format";
+import { pheonText, rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format";
 
 /** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
 const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
@@ -116,6 +116,8 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
   // Gem costs carry their price time (api #759): a second line on every gem
   // row, fresh or not, so a refresh that turns one stale keeps the row's height.
   const note = now == null ? null : costPriceNote(cost, now);
+  // A core gem swap's 페온, not in its gold (api #1261): a line under the amount, drawn with the row.
+  const pheon = pheonText(cost?.pheonCount);
   if (!cost)
     return (
       <td data-cell="cost" data-label="기대 비용">
@@ -139,13 +141,14 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
         // minute's refresh does not widen the column or the phone card (A7).
         data-room={cost.unit === "GOLD" ? costRoom(cost.amount) : undefined}
         data-stale={note?.stale || undefined}
-        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${note ? ` · ${note.text}` : ""}`}
+        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${pheon ? ` · ${pheon}` : ""}${note ? ` · ${note.text}` : ""}`}
       >
         {/* Right-aligned text rewritten in place starts elsewhere and counts as
             moving (A7): a new amount draws new text. */}
         <ChangeMark key={cost.amount} pulse={pulse}>
           {cost.unit === "GOLD" ? `${koreanGold(cost.amount)}G` : `${cost.amount.toLocaleString("ko-KR")} ${cost.unit}`}
         </ChangeMark>
+        {pheon && <small className={styles.specUpCostTime}>{pheon}</small>}
         {note && <small className={styles.specUpCostTime}>{note.text}</small>}
       </td>
     );
