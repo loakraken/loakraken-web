@@ -2124,8 +2124,13 @@ createServer(async (req, res) => {
     // counted. '치명피해구버전' answers as an api before #1216 (no damageTripod(s) / damageConditional / skillUnconfirmed).
     // damageBase (계산 검증 12-01): 200 + observed + class state, never the assumed crit-damage toggles — '치명피해가정켬'
     // has one on (+20 in crit.damage, the skill numbers unchanged, and the api's sentence saying it is left out).
+    // External assumptions (synergy, pet, supporter) stay out of the skills; the user's own '…가정(…)' toggles (단련,
+    // 팔찌) are in every skill's damageBase (계산 검증 12-01 08:59): '치명피해단련켬' has one on (+15 on the crit total
+    // and on every skill's base and damage, no note).
     const cdAssumed = request.characterName === "치명피해가정켬" ? 20 : 0;
-    if (d.crit.damage && cdAssumed) Object.assign(d.crit.damage, { assumed: cdAssumed, total: r2(d.crit.damage.total + cdAssumed) });
+    const cdOwn = request.characterName === "치명피해단련켬" ? 15 : 0;
+    if (d.crit.damage && (cdAssumed || cdOwn))
+      Object.assign(d.crit.damage, { assumed: cdAssumed + cdOwn, total: r2(d.crit.damage.total + cdAssumed + cdOwn) });
     const cd = r2((d.crit.damage?.total ?? 200) - cdAssumed);
     const dmg = ({ tripods = [], nodes = [], out = [] } = {}) => {
       const tripod = tripods.reduce((s, t) => s + t.value, 0);
