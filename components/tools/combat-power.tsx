@@ -185,7 +185,7 @@ function currentOf(
   );
   const labels = gemLabels(worn, data.loadout.gems?.effects?.skills);
   const gems = worn.map((gem) => ({ ...gem, label: labels.get(gem.slot) ?? gem.name }));
-  const quality = (item: (typeof data.loadout.equipment)[number]) => (gone("QUALITY") ? null : (item.detail?.quality ?? null));
+  const quality = (item: (typeof data.loadout.equipment)[number]) => (gone("EQUIPMENT_QUALITY") ? null : (item.detail?.quality ?? null));
   const gear = data.loadout.equipment.flatMap((item, index) =>
     (GEAR_TYPES as readonly string[]).includes(item.type ?? "") &&
     (item.detail?.refineLevel != null || quality(item) != null)
@@ -199,10 +199,10 @@ function currentOf(
             // No advanced step on 전율 gear: nothing to show or edit. A weapon's opens only when it is 업화; any
             // other weapon (에스더, special, 결단) has no model, so its field is hidden (PM 총괄 11-21).
             advanced:
-              gone("ADVANCED_REFINE") || hasNoAdvancedRefine(item.name) || (item.type === "무기" && !isUpgradeGear(item.name))
+              gone("EQUIPMENT_ADVANCED_REFINE") || hasNoAdvancedRefine(item.name) || (item.type === "무기" && !isUpgradeGear(item.name))
                 ? null
                 : (item.detail?.advancedRefineLevel ?? null),
-            noAdvanced: !gone("ADVANCED_REFINE") && hasNoAdvancedRefine(item.name),
+            noAdvanced: !gone("EQUIPMENT_ADVANCED_REFINE") && hasNoAdvancedRefine(item.name),
             upgrade: isUpgradeGear(item.name),
           },
         ]
@@ -246,8 +246,8 @@ function currentOf(
       ? { level: guardItem.detail.refineLevel, grade: guardItem.grade, name: guardItem.name ?? "팔 보호구" }
       : null;
   // 깨달음 카르마 레벨 (api #1004): only where the screen edits it, and only once it was read.
-  // KARMA (SIM_REMOVED_KINDS) removes this level only; the 깨달음 tree's points stay.
-  const karma = karmaSim && !gone("KARMA") ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
+  // KARMA_LEVEL (SIM_REMOVED_KINDS) removes this level only; the 깨달음 tree's points stay.
+  const karma = karmaSim && !gone("KARMA_LEVEL") ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
   // 아크 그리드 젬 (ARK_GEM_SIM, api #1079): the gems a swap starts from, in the cores that are open.
   const arkGems = gemSim ? currentGems(data.loadout.arkGrid?.slots ?? [], isCoreOpen) : [];
   // 아바타 등급 (api #1169): only while the options offer parts and grades (empty lists while its switch is off).
@@ -625,7 +625,7 @@ function Editors({
 
       <section className={styles.card} aria-labelledby="cp-gear">
         <header className={styles.cardHead}>
-          <h2 id="cp-gear">{gone("QUALITY") ? "장비 재련" : "장비 재련·품질"}</h2>
+          <h2 id="cp-gear">{gone("EQUIPMENT_QUALITY") ? "장비 재련" : "장비 재련·품질"}</h2>
         </header>
         {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
         {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
@@ -634,7 +634,7 @@ function Editors({
           </p>
         )}
         {current.gear.length === 0 ? (
-          <p className={styles.none}>{gone("QUALITY") ? "재련 단계를 읽은 장비가 없어요." : "재련 단계나 품질을 읽은 장비가 없어요."}</p>
+          <p className={styles.none}>{gone("EQUIPMENT_QUALITY") ? "재련 단계를 읽은 장비가 없어요." : "재련 단계나 품질을 읽은 장비가 없어요."}</p>
         ) : (
           <ul className={styles.rows}>
             {current.gear.map((item) => (
@@ -690,7 +690,7 @@ function Editors({
                       setEdits((prev) => ({ ...prev, quality: { ...prev.quality, [item.index]: quality } }))
                     }
                   />
-                ) : gone("QUALITY") ? null : (
+                ) : gone("EQUIPMENT_QUALITY") ? null : (
                   <span className={styles.rowFrom}>품질 —</span>
                 )}
               </li>
