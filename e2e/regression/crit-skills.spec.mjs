@@ -195,6 +195,25 @@ test("치명타 피해 · 쿨타임을 보내지 않는 api면 그 칸을 그리
   await expect(page.getByRole("list", { name: "어느 스킬에 해당하는지 확인하지 못한 치명타 피해" })).toHaveCount(0);
 });
 
+// api #1277 always sends the key, null where it has no cooldown: when every row is null the column is not drawn either
+// (shown only when some row has a value, PM 총괄 12-02), and no cooldown sort is offered.
+for (const width of [320, 1280])
+  test(`${width}: 쿨타임 값이 모두 null이면(키는 있음) 쿨타임 칸도 정렬도 없다 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await calculate(page, "쿨타임모두없음");
+    await expect(cards(page)).toHaveCount(4);
+    await expect(table(page).locator('[data-cell="cooldown"]')).toHaveCount(0);
+    await expect(table(page).locator('[data-cell="rate"]')).toHaveCount(4);
+    if (width === 1280) {
+      await expect(table(page).getByRole("columnheader", { name: "보석 반영 쿨타임" })).toHaveCount(0);
+      await expect(table(page).getByRole("columnheader", { name: "치명타 적중률" })).toBeVisible();
+    } else {
+      await page.getByRole("combobox", { name: "정렬" }).click();
+      await expect(page.getByRole("option", { name: "치명타 적중률 높은 순", exact: true })).toBeVisible();
+      await expect(page.getByRole("option", { name: /쿨타임/ })).toHaveCount(0);
+    }
+  });
+
 test("스킬이 없으면 빈 목록 대신 한 줄로 알린다 @regression", async ({ page }) => {
   await calculate(page, "스킬없음");
   const region = page.getByRole("region", { name: "스킬별 치명타 적중률" });

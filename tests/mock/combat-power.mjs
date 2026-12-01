@@ -339,6 +339,9 @@ export async function combatPower({ req, url, send }) {
     // '치명피해구버전' (an older api) sends no such field, so the column is not drawn.
     const cooldowns = { "급소 찌르기": 12.5, "회전 베기": 6, "돌진": null, "아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다": 216 };
     for (const s of d.skills) s.cooldownWithGemsSec = cooldowns[s.name] ?? null;
+    // '쿨타임모두없음' (api #1277): the key is always sent, null where the api has no cooldown; all null here, so the
+    // column is not drawn either (PM 총괄 12-02: shown only when some row has a value).
+    if (request.characterName === "쿨타임모두없음") for (const s of d.skills) s.cooldownWithGemsSec = null;
     // A group whose members no official source lists (api #1216): placed on no skill, said once with why.
     if (d.crit.damage)
       d.crit.damage.skillUnconfirmed = [

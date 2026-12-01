@@ -62,13 +62,13 @@ function damagePartsOf(s: Skill): string {
 
 /**
  * The skill's gem-adjusted cooldown (K20, api: skills[].cooldownWithGemsSec, the same code as the character answer's
- * SkillCooldownResponse): as sent, null when the api has none for it. Absent on an older api, which hides the column.
+ * SkillCooldownResponse): as sent, null when the api has none for it. The column is drawn only when some row has a value:
+ * the api always sends the key (null when absent, #1277), and an older api sends none (PM 총괄 12-02).
  */
 const cooldownOf = (s: Skill) => {
   const v = (s as { cooldownWithGemsSec?: number | null }).cooldownWithGemsSec;
   return finite(v) ? v : null;
 };
-const sentCooldown = (s: Skill) => "cooldownWithGemsSec" in (s as object);
 const seconds = (v: number) => `${v.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}초`;
 
 type SortKey = "cooldown" | "rate" | "damage";
@@ -97,8 +97,8 @@ const SORT_OPTIONS: { value: string; label: string; sort: Sort }[] = [
 export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
   const [sort, setSort] = useState<Sort>(null);
   if (!skills.length) return <p className={styles.skillNote}>레벨 2 이상인 스킬이 없어 스킬별로 보여 드릴 게 없어요.</p>;
-  // A column only for what this api sends: the cooldown (K20) and the crit damage (api #1216).
-  const hasCooldown = skills.some(sentCooldown);
+  // A column only for what this api sends: the cooldown when some row has one (K20) and the crit damage (api #1216).
+  const hasCooldown = skills.some((s) => cooldownOf(s) != null);
   const hasDamage = skills.some(hasSkillDamage);
   const valueOf = (key: SortKey) => (s: Skill) =>
     key === "cooldown"
