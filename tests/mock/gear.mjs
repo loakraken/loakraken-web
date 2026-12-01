@@ -309,6 +309,18 @@ export const armourGated = (search, change) =>
 export const TWO_PART_ABSENT = "이부필드없음";
 export const TWO_PART_EMPTY = "이부필드빈값";
 export const TWO_PART_NAMES = [TWO_PART_ABSENT, TWO_PART_EMPTY];
+/** Two trees in the data (진화 gone, 깨달음 · 도약 kept): the ark passive grids at two tracks (and one on a phone). */
+export const TWO_TREES = "이부두트리";
+export function withTwoTrees(data) {
+  withKarma(data);
+  const ark = data.loadout.arkPassive;
+  ark.points = ark.points.filter((point) => point.name !== "진화");
+  ark.effects = [
+    { name: "테스트 깨달음 노드", description: "깨달음 1티어 테스트 깨달음 노드 Lv.3", icon: "passive.png", effect: null },
+    { name: "테스트 도약 노드", description: "도약 1티어 테스트 도약 노드 Lv.1", icon: "passive.png", effect: null },
+  ];
+  return data;
+}
 const GONE_TREES = ["진화", "도약"];
 const treeOf = (effect) => /^(진화|깨달음|도약)\s*\d+티어/.exec(effect.description ?? "")?.[1] ?? null;
 export function withTwoPart(data, name) {

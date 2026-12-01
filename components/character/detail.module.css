@@ -2209,7 +2209,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 @media (max-width: 900px) {
-  .passiveColumns {
+  /* With the data-trees rules too: their attribute would outrank a bare class here (one column on a phone). */
+  .passiveColumns,
+  .passiveColumns[data-trees] {
     grid-template-columns: minmax(0, 1fr);
   }
 }

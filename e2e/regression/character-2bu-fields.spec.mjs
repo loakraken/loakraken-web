@@ -44,6 +44,28 @@ const emptyBoxes = (page) =>
     return out;
   });
 
+// Two trees (진화 gone, 깨달음 · 도약 kept, tests/mock/gear.mjs TWO_TREES): the effects grid at two tracks on a wide
+// screen and one column on a phone (the data-trees rule must not outrank the phone's one-column rule), no shift.
+for (const width of [320, 1280])
+  test(`두 트리 ${width}: 활성 효과는 넓은 화면 두 칸 · 휴대폰 한 칸, 요약 카드는 두 칸, 흔들림 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, characterPath("이부두트리", "arkpassive"));
+    await expect(page.getByRole("tablist", { name: "아크 패시브 트리" }).getByRole("tab")).toHaveText([/^깨달음 95$/, /^도약 60$/]);
+    // The effects columns: side by side only when wide (one row at 1280, two stacked at 320).
+    const effects = page.locator("main div[data-trees]").filter({ has: page.getByRole("region", { name: "깨달음 활성 효과" }) });
+    const rows = await effects.evaluate((grid) => new Set([...grid.children].map((cell) => Math.round(cell.getBoundingClientRect().top))).size);
+    expect(rows, "활성 효과 줄 수").toBe(width === 320 ? 2 : 1);
+    // The summary card: its two cells side by side at every width (as the three are today).
+    const summary = page.locator("main dl[data-trees]");
+    await expect(summary).toHaveAttribute("data-trees", "2");
+    const summaryRows = await summary.evaluate((grid) => new Set([...grid.children].map((cell) => Math.round(cell.getBoundingClientRect().top))).size);
+    expect(summaryRows, "요약 카드 줄 수").toBe(1);
+    await page.waitForTimeout(500);
+    const { all, moved } = await shiftsSince(page, 0);
+    expect(all, `흔들림 (${moved})`).toBe(0);
+  });
+
 for (const [shape, name] of SHAPES)
   for (const width of [320, 1280])
     test.describe(`${shape} ${width}`, () => {
