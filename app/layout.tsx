@@ -14,6 +14,7 @@ import { ThemeKeeper } from "@/components/ui/theme-keeper";
 import { earlyClickScript } from "@/lib/early-clicks";
 import { SiteLegal } from "@/components/site/site-legal";
 import { PerRoute } from "@/components/site/per-route";
+import { NavPending } from "@/components/site/nav-pending";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -88,6 +89,7 @@ export default async function RootLayout({ children }: Readonly<{
         <CSPProvider nonce={nonce}>
           <NonceProvider nonce={nonce}>
             <ThemeKeeper />
+            <NavPending />
             <Providers>{children}</Providers>
             <PerRoute>
               <SiteLegal />

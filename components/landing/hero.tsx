@@ -22,6 +22,7 @@ import { characterNameError, normalizeCharacterName } from "@/lib/character/mode
 import { cameFromHistory, clearHistoryMark } from "./history-mark";
 import styles from "./landing.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+import { startNavPending } from "@/components/site/nav-pending";
 
 const noSubscribe = () => () => {};
 // Platform is unknown during SSR; render the hint only after hydration to avoid a mismatch.
@@ -95,6 +96,7 @@ export function Hero({
       return;
     }
     setError(""); setSearching(true);
+    startNavPending();
     router.push(`/character/${encodeURIComponent(name)}`);
   }
 
