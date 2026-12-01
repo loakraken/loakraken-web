@@ -34,6 +34,7 @@ import {
 } from "@/lib/spec-up/path";
 import { gearTypeOf, koreanGold, notCachedText, tryPathParam } from "@/lib/spec-up/model";
 import detail from "./detail.module.css";
+import { signedTwo } from "@/lib/spec-up/format";
 import styles from "./spec-up-path.module.css";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
@@ -313,7 +314,7 @@ function PathAnswer({
                     {c.from} → {c.to}
                   </td>
                   <td data-cell="gain" data-label={figures.name} className={detail.specUpGain} data-figure="">
-                    {f.gain == null ? "—" : `+${two(f.gain)}`}
+                    {f.gain == null ? "—" : signedTwo(f.gain)}
                     {f.after != null && <small className={detail.specUpCostTime}>→ {two(f.after)}</small>}
                   </td>
                   <td data-cell="cost" data-label="추가 비용" data-figure="">
