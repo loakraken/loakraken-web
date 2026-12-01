@@ -61,9 +61,12 @@ for (const [shape, name] of SHAPES)
           expect(await emptyBoxes(page), "내용 없이 테두리만 남은 상자").toEqual([]);
           await expectNoHorizontalOverflow(page);
           if (tab === "arkpassive") {
-            // 깨달음 stays: its points and its node; 진화 / 도약 are not drawn as trees with points.
-            const panel = page.locator("main");
-            await expect(panel.getByText("깨달음", { exact: false }).first()).toBeVisible();
+            // 깨달음 stays (its tree tab, its points, its node). The screen follows the data: with 진화 · 도약 gone from
+            // it they are not drawn at all; kept at 0 they are drawn with 0.
+            const trees = page.getByRole("tablist", { name: "아크 패시브 트리" }).getByRole("tab");
+            await expect(trees).toHaveText(name === "이부필드없음" ? [/^깨달음 95$/] : [/^진화 0$/, /^깨달음 95$/, /^도약 0$/]);
+            await expect(page.getByRole("region", { name: "깨달음 활성 효과" })).toContainText("테스트 깨달음 노드");
+            if (name === "이부필드없음") await expect(page.locator("main")).not.toContainText(/진화|도약/);
           }
           const { all, moved } = await shiftsSince(page, 0);
           expect(all, `흔들림 (${moved})`).toBe(0);

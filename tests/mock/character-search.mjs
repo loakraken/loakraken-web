@@ -565,6 +565,14 @@ export async function search({ url, send }) {
       d.characterLevel = 70;
       d.expeditionLevel = 300;
     }
+    // All three trees' points, as a 1부 armory always lists them: the screen draws the trees the data has (2부 day
+    // drops 진화 · 도약, character-2bu-fields.spec), so the detail character carries the three.
+    if (name === "상세" && d.loadout.arkPassive && !process.env.MOCK_CHARACTER_FILE)
+      d.loadout.arkPassive.points = [
+        { name: "진화", value: 120, description: "포인트 설명" },
+        { name: "깨달음", value: 95, description: "포인트 설명" },
+        { name: "도약", value: 60, description: "포인트 설명" },
+      ];
     if (name === "상세서포터") {
       d.className = "바드";
       d.loadout.arkPassive.effects = [
