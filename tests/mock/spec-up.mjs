@@ -419,8 +419,19 @@ export async function specUp({ req, url, send }) {
     const who = url.searchParams.get("characterName");
     if (who === "스펙단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
     const fixture = (name) => JSON.parse(readFileSync(new URL(`../spec-up-fixtures/${name}`, import.meta.url), "utf8"));
-    const path = fixture("character-spec-up-path.json").data;
     const order = Number(stepPath[1]);
+    // '점수순서서폿' (KRAKEN, krakenScoreRole SUPPORT): the step of its own path answer, with no combat power anywhere
+    // (combatPowerBefore/After and the candidate's ΔCP null), as the api sends a supporter's step (W-SO walk 12-01).
+    if (who === "점수순서서폿") {
+      const own = fixture("character-spec-up-path-kraken-supporter.json").data;
+      const step = own.steps.find((s) => s.order === order);
+      if (!step) return send(fixture("character-spec-up-path-step-not-found.json"), 404);
+      const envelope = fixture("character-spec-up-path-step.json");
+      Object.assign(envelope.data, { characterName: who, fetchedAt: own.fetchedAt, pricesAt: own.pricesAt, combatPowerBefore: null, combatPowerAfter: null, stats: [], market: null });
+      Object.assign(envelope.data.candidate, { id: step.candidateId, kind: step.kind, target: step.target, from: step.from, to: step.to, deltaCombatPower: null, deltaPercent: null, combatPowerPer10kGold: null });
+      return send(envelope);
+    }
+    const path = fixture("character-spec-up-path.json").data;
     const step = path.steps.find((s) => s.order === order);
     if (!step) return send(fixture("character-spec-up-path-step-not-found.json"), 404);
     const envelope = fixture("character-spec-up-path-step.json");
