@@ -566,6 +566,16 @@ export async function specUp({ req, url, send }) {
         change: { ...sample.change, slotIndex: 0, grade: "유물", point },
       });
       const list = envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE");
+      // One sign row (#2182 P3, synthetic values): the last OK row of another kind goes down in every figure, so the
+      // shared sign rule is pinned on ΔCP, its percent and both per-gold cells too ('−', never '+-' or an ASCII '-').
+      const sign = [...list].reverse().find((c) => c.status === "OK");
+      if (sign)
+        Object.assign(sign, {
+          deltaCombatPower: -3.21,
+          deltaPercent: -0.05,
+          combatPowerPer10kGold: -0.42,
+          ...(envelope.data.sort === "KRAKEN" ? { deltaKrakenScore: -12.34, krakenScorePer100kGold: -1.5 } : {}),
+        });
       envelope.data.candidates = [...list, row(15, 4.74, 120.5), row(16, 9.21, -449.83)];
       return envelope;
     };

@@ -75,4 +75,37 @@ for (const width of [320, 1280]) {
     expect(fit, "설명은 줄바꿈, 말줄임 없음").toBe(true);
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
+
+  // #2182 P3: one sign rule on every change cell (ΔCP and its percent, Δk, both per-gold cells): '+' up, '−' (U+2212)
+  // down. The mock's sign row goes down in every figure.
+  test(`${width}: 변화 칸 부호 하나 — 오르면 '+', 내리면 '−', '+-'나 ASCII '-' 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const cellsOf = (table) =>
+      table.locator('tbody tr [data-cell="gain"], tbody tr [data-cell="eff"]').evaluateAll((cells) => cells.map((c) => c.textContent.trim()));
+    const byGain = (table, text) => table.locator("tbody tr").filter({ has: page.locator('[data-cell="gain"]', { hasText: text }) });
+
+    await page.goto(`${characterPath(NAME, "specup")}&sort=EFFICIENCY`);
+    let table = listTable(page);
+    await expandAll(page);
+    let sign = byGain(table, "−3.21");
+    await expect(sign).toHaveCount(1);
+    await expect(sign.locator('[data-cell="gain"]')).toHaveText("−3.21 (−0.050%)");
+    await expect(sign.locator('[data-cell="eff"]')).toHaveText("−0.42");
+    await expect(table.locator("tbody tr").first().locator('[data-cell="eff"]')).toHaveText(/^\+[\d,]+\.\d\d$/);
+    for (const text of await cellsOf(table)) {
+      expect(text, `부호: ${text}`).not.toMatch(/\+[-−]|(^|[\s(])-\d/);
+    }
+
+    await page.goto(`${characterPath(NAME, "specup")}&sort=KRAKEN`);
+    table = listTable(page);
+    await expandAll(page);
+    sign = byGain(table, "−12.34");
+    await expect(sign).toHaveCount(1);
+    await expect(sign.locator('[data-cell="gain"]')).toHaveText(`−12.34 ${DROP}`);
+    await expect(sign.locator('[data-cell="eff"]')).toHaveText("−1.50");
+    await expect(byGain(table, "+120.50")).toHaveCount(1);
+    for (const text of await cellsOf(table)) {
+      expect(text, `부호: ${text}`).not.toMatch(/\+[-−]|(^|[\s(])-\d/);
+    }
+  });
 }
