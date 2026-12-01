@@ -72,8 +72,12 @@ function failureText(error: unknown) {
   return "상세를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.";
 }
 
-/** A scored (KRAKEN) 추천 순서 step's own figures, from its path row: the score's name and the step's gain, after and per gold. */
-export type StepScore = { name: string; gain: number | null; after: number | null; perGold: number | null };
+/**
+ * A scored (KRAKEN) 추천 순서 step's own figures, from its path row: the score's name and the step's gain, after and per
+ * gold, and the score before it as the api gave it (the step before's after, or the path's start). All api values; the
+ * web computes none of them.
+ */
+export type StepScore = { name: string; gain: number | null; before: number | null; after: number | null; perGold: number | null };
 
 function DetailBody({ detail, characterName, score }: { detail: SpecUpDetail; characterName: string; score: StepScore | null }) {
   const c = detail.candidate;
@@ -91,8 +95,8 @@ function DetailBody({ detail, characterName, score }: { detail: SpecUpDetail; ch
         // A step with no combat power (a supporter's: the score is its only figure, W-SO 12-01) shows the score the
         // row ranked it by, from the row itself (no other answer to wait for).
         <ItemDetailSection label={score.name}>
-          {score.gain != null && score.after != null ? (
-            <ItemStat label={`${two(score.after - score.gain)} → ${two(score.after)}`} value={`+${two(score.gain)}`} tone="up" emphasis />
+          {score.gain != null && score.before != null && score.after != null ? (
+            <ItemStat label={`${two(score.before)} → ${two(score.after)}`} value={`+${two(score.gain)}`} tone="up" emphasis />
           ) : (
             <ItemStat label={`오르는 ${score.name}`} value={score.gain == null ? "—" : `+${two(score.gain)}`} tone="up" emphasis />
           )}

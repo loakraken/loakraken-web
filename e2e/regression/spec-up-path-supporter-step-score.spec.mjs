@@ -38,6 +38,42 @@ for (const width of [320, 1280])
     await expect(card).toBeHidden();
   });
 
+// The api rounds each score from its own unrounded value (Δ = round2(best − now), after = round2(best)), so after − Δ
+// can be 0.01 off the step before's after (PM-프론트 #2172 P2). Here: start 100.25; step 1 +10.24 → 110.50 (110.50 − 10.24
+// = 100.26); step 2 +5.13 → 115.62 (115.62 − 5.13 = 110.49). The card's 'before' is the api's own value: step 1 the
+// path's start, step N the step N−1 row's after, exactly as shown.
+test("반올림: 단계 카드의 '전'은 앞 줄의 '후'(1단계는 경로 시작 점수) 그대로, 뺄셈하지 않음 @regression", async ({ page }) => {
+  await page.route("**/api/characters/spec-up/path?**", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const d = body?.envelope?.data ?? body?.data;
+    if (d?.sort === "KRAKEN" && d.steps?.length >= 2) {
+      d.krakenScore = 100.25;
+      Object.assign(d.steps[0], { deltaKrakenScore: 10.24, krakenScoreAfter: 110.5 });
+      Object.assign(d.steps[1], { deltaKrakenScore: 5.13, krakenScoreAfter: 115.62 });
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(characterPath("점수순서서폿", "specup"));
+  await expect(answer(page).getByRole("table")).toHaveAccessibleName("추천 순서, 서포터 점수 기준");
+  await expect(answer(page)).toContainText("서포터 점수 100.25 →");
+  const shownAfter = async (i) => ((await row(page, i).locator('[data-cell="gain"] small').innerText()).match(/[\d,.]+/) ?? [""])[0];
+  const cases = [
+    { i: 0, before: "100.25", after: "110.50", gain: "+10.24" },
+    { i: 1, before: await shownAfter(0), after: "115.62", gain: "+5.13" },
+  ];
+  expect(cases[1].before, "1단계 줄이 보인 '후'").toBe("110.50");
+  for (const { i, before, after, gain } of cases) {
+    await open(page, i);
+    const card = page.getByRole("dialog");
+    await expect(card).toBeVisible();
+    await expect(card.getByText(`${before} → ${after}`, { exact: true })).toBeVisible();
+    await expect(card.getByText(gain, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
+  }
+});
+
 test("전투력이 있는 딜러의 점수 효율 단계 카드는 전투력을 그대로 보인다 @regression", async ({ page }) => {
   await page.goto(characterPath("점수순서딜러", "specup"));
   await expect(rule(page).getByRole("button", { name: "점수 효율" })).toBeVisible();
