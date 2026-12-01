@@ -183,11 +183,25 @@ jobs:
       - name: Install Chromium with system dependencies
         if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: e2e
-        run: npx playwright install --with-deps chromium
+        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "::warning::browser dependencies install failed (try $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
+          done
+          exit 1
       - name: Install Chromium system dependencies only
         if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: e2e
-        run: npx playwright install-deps chromium
+        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install-deps chromium && exit 0
+            echo "::warning::browser dependencies install failed (try $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
+          done
+          exit 1
       - name: Download build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -261,11 +275,25 @@ jobs:
       - name: Install Chromium with system dependencies
         if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: e2e
-        run: npx playwright install --with-deps chromium
+        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "::warning::browser dependencies install failed (try $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
+          done
+          exit 1
       - name: Install Chromium system dependencies only
         if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: e2e
-        run: npx playwright install-deps chromium
+        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install-deps chromium && exit 0
+            echo "::warning::browser dependencies install failed (try $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
+          done
+          exit 1
       - name: Download build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -417,11 +445,25 @@ jobs:
       - name: Install WebKit with system dependencies
         if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: e2e
-        run: npx playwright install --with-deps webkit
+        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps webkit && exit 0
+            echo "::warning::browser dependencies install failed (try $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
+          done
+          exit 1
       - name: Install WebKit system dependencies only
         if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: e2e
-        run: npx playwright install-deps webkit
+        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install-deps webkit && exit 0
+            echo "::warning::browser dependencies install failed (try $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
+          done
+          exit 1
       - name: Download build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
