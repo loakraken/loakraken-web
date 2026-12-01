@@ -29,22 +29,6 @@
   font-size: 12px;
   font-weight: 600;
 }
-/* A bar's own line at its foot (the ranking guild field's invalid-name line, #2203; drawn once a server is picked):
-   a whole row, one line high whether it says anything or not, so the message coming or going moves nothing. */
-.filtersNote {
-  flex-basis: 100%;
-  min-height: 18px;
-  margin: -4px 0 0;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 18px;
-}
-/* A phone's bar is ~256px: either sentence takes two lines there, so two are held. */
-@media (max-width: 640px) {
-  .filtersNote {
-    min-height: 36px;
-  }
-}
 .filters [data-slot="select"],
 .filters input:not([type="checkbox"]) {
   min-width: 96px;

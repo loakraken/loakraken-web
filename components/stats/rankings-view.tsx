@@ -42,7 +42,8 @@ const COLUMNS = rankingColumns([4.6, 14, 6.6, 10.7, 7, 7.5, 7.1, 9.5, 9.4, 9.7, 
 
 /** A guild name as the address takes it (lib/stats/rankings): letters and digits, no space or symbol, 32 at most. */
 const GUILD_MAX = 32;
-const GUILD_NAME = /^[\p{L}\p{N}]{1,32}$/u;
+const GUILD_STRIP = /[^\p{L}\p{N}]/gu;
+const GUILD_NOTE = "길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요.";
 
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly WebRemovable[] = [];
@@ -97,21 +98,23 @@ export function RankingsView({
     }, 300);
   }
   useEffect(() => () => clearTimeout(levelTimer.current), []);
-  // The guild name, applied once typing stops (as the level), whole names only (letters and digits, as the address).
+  // The guild name, applied once typing stops (as the level). The field keeps only what a guild name can hold
+  // (letters and digits, 32 at most; #2203 review, PM 총괄): anything else is taken out as it is typed or pasted, except
+  // while an input method is still composing (Hangul), and a screen reader hears why (a hidden live line, no row drawn).
   const [guildText, setGuildText] = useState(initial.guild ?? "");
+  const [guildNote, setGuildNote] = useState("");
   const guildTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  function typeGuild(text: string) {
+  function typeGuild(raw: string, composing = false) {
+    const text = composing ? raw : raw.replace(GUILD_STRIP, "").slice(0, GUILD_MAX);
+    setGuildNote(text !== raw ? GUILD_NOTE : "");
     setGuildText(text);
+    if (composing) return;
     clearTimeout(guildTimer.current);
     guildTimer.current = setTimeout(() => {
-      const name = text.trim() || undefined;
-      if (name !== undefined && !GUILD_NAME.test(name)) return;
+      const name = text || undefined;
       if (name !== latest.current.guild) filter({ guild: name });
     }, 300);
   }
-  // Text that cannot be a guild name filters nothing, so the line says what a name is (never silently ignored).
-  const guildInvalid = !!query.server && guildText.trim() !== "" && !GUILD_NAME.test(guildText.trim());
-  const guildNote = guildInvalid ? "길드 이름은 띄어쓰기·기호 없이 글자와 숫자(32자까지)로 입력해 주세요." : "";
   useEffect(() => () => clearTimeout(guildTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
@@ -173,10 +176,15 @@ export function RankingsView({
               maxLength={GUILD_MAX}
               autoComplete="off"
               spellCheck={false}
-              aria-invalid={guildInvalid || undefined}
-              aria-describedby={guildInvalid ? ids.guildNote : undefined}
-              onChange={(e) => typeGuild(e.target.value)}
+              aria-describedby={guildNote ? ids.guildNote : undefined}
+              onChange={(e) => typeGuild(e.target.value, (e.nativeEvent as InputEvent).isComposing)}
+              // The last composed syllable comes with compositionend, not always with a change after it.
+              onCompositionEnd={(e) => typeGuild(e.currentTarget.value)}
             />
+            {/* Hidden, always there (a live region must exist before it speaks); draws nothing, so nothing moves. */}
+            <span id={ids.guildNote} className="sr-only" aria-live="polite">
+              {guildNote}
+            </span>
           </label>
           {/* 직업군 (M19, PM 총괄 12-01): one or the other with 직업; picking one clears the other. */}
           <label htmlFor={ids.group}>
@@ -234,15 +242,6 @@ export function RankingsView({
             />
           </label>
           <LevelPresets level={query.itemLevelMin} onPick={pickLevel} />
-          {/* The guild field's line (#2203 review P3, PM 총괄 copy and (c)): why the typed text filters nothing. Only
-              while a server is picked (the placeholder says to pick one first), so the bar is as before until the user's
-              own pick; then a whole row at the bar's foot, its height held whether it says anything or not, so typing
-              moves nothing. A line under the field itself would lift that field above the others (bottom-aligned). */}
-          {query.server && (
-            <p id={ids.guildNote} className={styles.filtersNote} aria-live="polite">
-              {guildNote}
-            </p>
-          )}
           {/* Last: the bar is drawn once all of it is here (data-fp-whole). */}
           <FpEnd />
         </form>

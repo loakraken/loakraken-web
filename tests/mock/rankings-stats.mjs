@@ -64,10 +64,10 @@ export async function rankingsStats({ url, send }) {
     // 직업군 (M19, api #1269): the api takes className repeated; the rows spread over the classes picked, and meta.conditions says
     // className null + classNames (sorted) for 2 or more.
     const picked = q.getAll("className");
-    // 길드 (M19, api #1271): only with a server (else 400); a guild's members, each row with guildName; '없는길드' has none.
+    // 길드 (M19, api #1271): only with a server (else 400); a guild's members (60: page 1 is full, as without it), each row with guildName; '없는길드' has none.
     const guild = q.get("guild");
     if (guild && !q.get("server")) return send({ code: "INVALID_REQUEST", message: "guild needs server" }, 400);
-    const population = guild ? (guild === "없는길드" ? 0 : 24) : q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
+    const population = guild ? (guild === "없는길드" ? 0 : 60) : q.get("className") === "환수사" ? 0 : q.get("server") ? 312 : 1234;
     const servers = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
     const classes = ["바드", "블래스터", "소울이터", "홀리나이트", "슬레이어", "기상술사", "도화가", "버서커"];
     const rows = [];
