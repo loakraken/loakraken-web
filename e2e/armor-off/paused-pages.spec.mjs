@@ -35,6 +35,30 @@ for (const [path, title] of [
     expect(sitemap).not.toContain(`${path}<`);
   });
 
+// At 320 the paused page takes the legal pages' narrow step (16px sides, a 26px title), and nothing runs off the side.
+test("320: 멈춘 화면은 약관 화면과 같은 좁은 화면 여백 · 제목 크기, 가로 넘침 없음", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const look = () =>
+    page.getByRole("main").evaluate((main) => {
+      const h1 = main.querySelector("h1");
+      const box = main.querySelector("h1").parentElement;
+      const style = getComputedStyle(box);
+      return {
+        sides: `${style.paddingLeft} ${style.paddingRight}`,
+        title: getComputedStyle(h1).fontSize,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+  await page.goto("/privacy");
+  const legal = await look();
+  for (const path of ["/tools/refining", "/market/accessories"]) {
+    await page.goto(path);
+    await expect(page.getByRole("main").locator("p")).toHaveText([PAUSED]);
+    expect(await look(), path).toEqual({ ...legal, overflow: 0 });
+  }
+  expect(legal).toMatchObject({ sides: "16px 16px", title: "26px" });
+});
+
 test("스위치를 끄면 두 도구의 웹 경로 6개가 모두 404이고 백엔드에는 한 번도 묻지 않는다 @regression", async ({ page, request }) => {
   const before = await asked(request);
   // What an open tab from before the switch would still ask. The switch is checked first, before any input check.
