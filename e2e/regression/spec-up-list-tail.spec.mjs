@@ -69,7 +69,8 @@ for (const width of [320, 1280])
 for (const width of [320, 1280])
   test(`${width}: 전투력 증가(기본) — 모든 대상에 1~42, 가운데의 비용 미확인 코어 줄도 번호, '—' 없음 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(characterPath(NAME, "specup"));
+    // The list (the tab opens on the path when no list is asked for), sorted as the dealer's first list.
+    await page.goto(`${characterPath(NAME, "specup")}&sort=DELTA`);
     const table = listTable(page);
     await expect(page.getByText("계산된 후보 66개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
     await expect(table.locator("tbody tr:not([data-sub]) [data-cell='rank']")).toHaveText(Array.from({ length: 42 }, (_, i) => `${i + 1}`));
