@@ -80,9 +80,52 @@
     filter: brightness(1.08);
   }
 }
+/* The answer's room (N1): the hidden 3-step skeleton sets the height from the first paint, and what shows is laid over
+   it, cut to it, so a press or a late answer never moves the lists below. '단계 모두 보기' (the user's tap) lets the
+   answer take its own height. */
 .result {
-  min-height: 1lh;
+  position: relative;
   margin-top: 8px;
+}
+.reserve {
+  visibility: hidden;
+}
+/* Cut to the room's height only: a sideways cut would clip the focus ring of a control at the left edge. */
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow-x: visible;
+  overflow-y: clip;
+}
+.result[data-expanded] .reserve {
+  display: none;
+}
+.result[data-expanded] .layer {
+  position: static;
+  overflow: visible;
+}
+/* Where a step's target is a 44px tap button (detail.module.css .specUpTargetInline, same query), the room's stand-in
+   rows are as tall, so a three-step answer fits it whole. */
+@media (max-width: 699px), (pointer: coarse) {
+  .skeleton .target {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+.showAll {
+  margin-top: 6px;
+  padding: 0;
+  color: var(--link);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .showAll:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 .answer[data-stale] {
   opacity: 0.6;

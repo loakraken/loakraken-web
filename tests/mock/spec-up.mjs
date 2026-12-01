@@ -315,6 +315,14 @@ export async function specUp({ req, url, send }) {
       step.combatPowerAfter = shift(step.combatPowerAfter);
       if (step.change.kind === "GEM_LEVEL") step.change.slot = 1;
     }
+    // A long path (N1, the held answer room): 13001 answers twelve steps for any dealer, the sample's first one repeated
+    // with its own order and id (neutral values; the screen only lays them out). With 재화 가치 chosen it is eight, so the
+    // answer to a chip tap is another height (PM 총괄 P3 on #2211: an expanded list that stayed expanded moved here).
+    if (target === 13001) {
+      const [first] = d.steps;
+      const length = url.searchParams.has("freeCurrencies") ? 8 : 12;
+      d.steps = Array.from({ length }, (_, i) => ({ ...first, order: i + 1, candidateId: `${first.candidateId}#${i + 1}` }));
+    }
     // 스펙업무기재련 (#1567): a weapon refine step and an armour one at the end of the path.
     if (who === "스펙업무기재련") {
       const [gem] = d.steps;
