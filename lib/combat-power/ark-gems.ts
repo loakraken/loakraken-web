@@ -112,6 +112,28 @@ export const gemText = (edit: GemEdit) =>
     `${edit.point}P`,
   ].join(" · ");
 
+/**
+ * The widest gem text a swap can produce (#2125 P3): the two longest option names of any one type's pool at the top
+ * level, with 의지력 효율 and point at the top too. A held row sized by it is never shorter than a real one.
+ */
+export const WIDEST_GEM_TEXT = (() => {
+  let widest = "";
+  for (const [type, pool] of Object.entries(GEM_OPTIONS)) {
+    const [a, b] = [...pool].sort((x, y) => y.length - x.length);
+    const text = gemText({
+      gemType: type,
+      willEfficiency: GEM_MAX,
+      point: GEM_MAX,
+      effects: [
+        { name: a, level: GEM_MAX },
+        { name: b, level: GEM_MAX },
+      ],
+    });
+    if (text.length > widest.length) widest = text;
+  }
+  return widest;
+})();
+
 type SlotLike = {
   index: number | null;
   name: string | null;
