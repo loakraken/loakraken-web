@@ -3,6 +3,8 @@
 import { test, expect } from "@playwright/test";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
+const PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
 const steady = async (page) => {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(400);
@@ -14,6 +16,11 @@ for (const width of [320, 1280]) {
   test(`${width}: 랭킹의 아크 패시브 칸은 깨달음만, 칸 수 · 폭은 그대로`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
+    // The podium's official portraits load (a 1x1 image), so a slow or failed outside image (its fallback box is
+    // narrower at 320) does not count as this page's shift: the podium is not what this leg checks.
+    await page.route("https://cdn-lostark.game.onstove.com/**", (route) =>
+      route.fulfill({ contentType: "image/png", body: Buffer.from(PNG_1X1, "base64") }),
+    );
     // The first row with all three trees known, as before 2부 (the backend may still send them).
     await page.route(
       (url) => url.pathname === "/api/rankings",
