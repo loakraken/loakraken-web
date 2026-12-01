@@ -685,7 +685,14 @@ export async function specUp({ req, url, send }) {
       const rest = envelope.data.candidates.filter((c) => c.status !== "OK" && (!kraken || c.deltaKrakenScore == null));
       if (who === "스펙업꼬리옛") Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...ranked, ...rest] });
       else if (who === "스펙업꼬리짧음") Object.assign(envelope.data, { limit: 50, total: 30, candidates: [...ranked.slice(0, 30), ...tail, ...rest] });
-      else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
+      else if (envelope.data.sort === "DELTA") {
+        // 전투력 증가 (the default, #2231 P1): the api ranks every OK row by its Δ — no tail, total counts them all (66),
+        // cut at the limit. The cost-unknown core rows (Δ 47.3 down to 24.8) interleave with the gems (Δ 50 down to 25.5).
+        const all = [...ranked, ...tail.map((row, i) => ({ ...row, deltaCombatPower: Math.round((47.3 - i * 1.5) * 10) / 10 }))].sort(
+          (a, b) => b.deltaCombatPower - a.deltaCombatPower,
+        );
+        Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...all.slice(0, 50), ...rest] });
+      } else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
       return envelope;
     };
     if (url.searchParams.get("sort") === "KRAKEN") {

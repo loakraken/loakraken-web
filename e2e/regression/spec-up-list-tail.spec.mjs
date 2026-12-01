@@ -63,6 +63,22 @@ for (const width of [320, 1280])
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
+// The default list, 전투력 증가 (#2231 P1): the api ranks every row by its Δ (no tail), so every target is numbered as
+// before — a cost-unknown core row mid-list gets its place, never '—' (which would drop every later number by one). Mock:
+// the 66 rows by Δ, cut at 50 = 39 gems + 11 core rows (3 core targets) → 42 targets, the first core at 7th.
+for (const width of [320, 1280])
+  test(`${width}: 전투력 증가(기본) — 모든 대상에 1~42, 가운데의 비용 미확인 코어 줄도 번호, '—' 없음 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(characterPath(NAME, "specup"));
+    const table = listTable(page);
+    await expect(page.getByText("계산된 후보 66개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
+    await expect(table.locator("tbody tr:not([data-sub]) [data-cell='rank']")).toHaveText(Array.from({ length: 42 }, (_, i) => `${i + 1}`));
+    await expect(table.locator("[data-cell='rank']").filter({ hasText: "순위 없음" })).toHaveCount(0);
+    const firstCore = table.locator("tbody tr:not([data-sub])").filter({ hasText: "질서의 해 코어 : 꼬리" });
+    await expect(firstCore.locator("[data-cell='rank']")).toHaveText("7");
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
 // Both api shapes, so the deploy window (old api still answering) never shows a wrong count: an older api cutting the
 // same list (total over every OK row, no tail) reads its own numbers; the new api with a short uncut list plus a tail
 // shows no note at all (46 rows on screen against total 30 is not a cut).

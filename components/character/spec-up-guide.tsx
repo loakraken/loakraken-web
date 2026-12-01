@@ -49,6 +49,7 @@ import {
   DEFAULT_SORT,
   specUpQuery,
   groupStages,
+  hasRankKey,
   splitCandidates,
   armorHeldNotice,
   tryParam,
@@ -451,14 +452,12 @@ export default function SpecUpGuide({
   // its ~50 rows (each with its detail popover and query) are not drawn again before the first paint.
   const cooldownIncluded = guide?.cooldownGemsIncluded ?? null;
   const rows = useMemo(() => {
-    // 순위 = the place among the rows the api ranked (F1, PM 총괄 12-02): a row is ranked when its own sort value is
-    // there — per 100,000 gold under 크라켄 점수, per 10,000 gold under 전투력 효율 — the api's own key, so no rank
-    // field is needed. The rows the api adds after them (no sort value: cost unknown, or no gain) get no number; a
-    // position number there would read as a rank. The cells beside say why, so the rank cell claims no reason.
+    // 순위 = the place among the rows the api ranked under the answer's sort (hasRankKey, the api's own rule: every row
+    // under 전투력 증가, a 1만G당 figure under 효율, a 10만G당 점수 under 크라켄; F1 · #2231 P1, 12-02). The rows the api adds
+    // after them (no key: cost unknown, or no gain) get no number; a position number there would read as a rank. The
+    // cells beside say why, so the rank cell claims no reason.
     let ranked = 0;
-    const ranks = groups.map((group) =>
-      (krakenShown ? group.head.krakenScorePer100kGold : group.head.combatPowerPer10kGold) != null ? ++ranked : null,
-    );
+    const ranks = groups.map((group) => (hasRankKey(guide?.sort, group.head) ? ++ranked : null));
     return groups.flatMap((group, i) => {
         // One row per target (#26): its other stages open under it.
         const open = openGroups.has(group.head.id);
@@ -588,7 +587,7 @@ export default function SpecUpGuide({
         );
         });
       });
-  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, pulseOf, now]);
+  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, guide?.sort, pulseOf, now]);
 
   return (
     <SpecUpExpired.Provider value={expiry}>
