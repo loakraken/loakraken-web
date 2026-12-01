@@ -769,6 +769,11 @@
   html {
     @apply font-sans;
   }
+  /* The layout's room for the page (app/layout.tsx, #2218): a screen high at least, so the footer never stands at
+     the top of the screen while a moved-to page is not drawn yet. */
+  .page-room {
+    min-height: 100svh;
+  }
   /* Fallback ring for anything a screen module does not style itself. */
   :focus-visible {
     outline: 3px solid var(--ring);
