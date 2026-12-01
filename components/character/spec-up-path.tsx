@@ -24,7 +24,7 @@ import {
   pathCostNote,
   pathCpStopNote,
   pathFigures,
-  PATH_SCOPE_LEAD,
+  pathScopeLead,
   pathScopeNote,
   pathTotal,
   stepCandidate,
@@ -39,6 +39,7 @@ import styles from "./spec-up-path.module.css";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { freeParam, knownFree, type FreeCurrency } from "@/lib/spec-up/free-currencies";
 
 const BUSY = "SPEC_UP_BUSY";
@@ -166,6 +167,8 @@ export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sor
   const limit = useRateLimit(path.error, [BUSY]);
   useMarkExpired(path.error);
   const { expired } = useContext(SpecUpExpired);
+  // WEB_REMOVED_KINDS (2부 day): the lead and the answer's scope note name no kind the update removes (F2).
+  const removed = useContext(SimRemovedKinds);
   const failure = path.error instanceof SpecUpQueryError ? path.error.info : path.error ? { code: "ERROR" } : null;
   const busy = path.isFetching || limit.seconds > 0;
   const answer = path.data?.data;
@@ -178,7 +181,7 @@ export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sor
       </p>
       {/* The kinds every path takes (PM 총괄 11-01). 장신구 연마 and 깨달음 카르마 depend on api switches, so the answer's own
           note says whether this one takes them (pathScopeNote, PM 총괄 11-21). */}
-      <p className={styles.lead}>{PATH_SCOPE_LEAD}</p>
+      <p className={styles.lead}>{pathScopeLead(removed)}</p>
       {failure && !path.isFetching ? (
         <div className={detail.specUpFailure} role="alert">
           <p>{failureText(failure.code, "limit" in failure ? failure.limit : undefined)}</p>
@@ -227,7 +230,7 @@ function PathAnswer({
   const { start, final } = figures;
   const total = pathTotal(path);
   const cpStop = pathCpStopNote(path);
-  const scope = pathScopeNote(path);
+  const scope = pathScopeNote(path, useContext(SimRemovedKinds));
   const sim = simulatorPath(steps, gearTypeOf(data), useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
   const simulator = useContext(SimulatorEnabled);
   // One list row per step, numbered by its order (user 11-08): a target's later
