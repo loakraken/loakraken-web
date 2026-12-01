@@ -629,6 +629,8 @@ export async function specUp({ req, url, send }) {
         deltaCombatPower: 50 - i * 0.5,
         combatPowerPer10kGold: 40 - i * 0.5,
         ...(kraken ? { deltaKrakenScore: 30 - i * 0.25, krakenScorePer100kGold: 20 - i * 0.25 } : {}),
+        // Under 크라켄 점수 3 of the ranked rows have no combat power (the api ranks them by the score alone).
+        ...(kraken && i < 3 ? { deltaCombatPower: null, combatPowerPer10kGold: null, deltaPercent: null } : {}),
       }));
       const cores = ["질서의 해 코어 : 꼬리", "질서의 달 코어 : 꼬리", "혼돈의 해 코어 : 꼬리", "혼돈의 달 코어 : 꼬리"];
       const tail = cores.flatMap((name, slotIndex) =>
@@ -642,6 +644,8 @@ export async function specUp({ req, url, send }) {
           deltaPercent: null,
           combatPowerPer10kGold: null,
           ...(kraken ? { deltaKrakenScore: slotIndex * 4 + point - 17 < 9 ? 1.5 : 0, krakenScorePer100kGold: null } : {}),
+          // ③ rows (no gain) have no combat power either: 7 more without it, after the ranked ones.
+          ...(kraken && slotIndex * 4 + point - 17 >= 9 ? { deltaCombatPower: null } : {}),
           change: { ...sample.change, slotIndex, grade: "유물", point },
         })),
       );

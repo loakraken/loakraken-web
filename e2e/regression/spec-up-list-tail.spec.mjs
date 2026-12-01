@@ -51,12 +51,13 @@ for (const width of [320, 1280])
 // The same long list under 크라켄 점수 (F1 rule, PM 총괄 12-02): ranked = a 10만G당 점수, so the 50 ranked rows read 1..50
 // and every tail row — a Δ점수 > 0 with no cost (②) or no gain (③) — reads '—', never a position that looks like a rank.
 for (const width of [320, 1280])
-  test(`${width}: 크라켄 점수 — 순위는 1~50, 꼬리 코어 줄은 '—'(순위 없음), '계산된 후보 63개 중 위에서 50개' @regression`, async ({ page }) => {
+  test(`${width}: 크라켄 점수 — 순위는 1~50, 꼬리 코어 줄은 '—'(순위 없음), '63개 중 위에서 50개 · 그중 3개'(꼬리는 안 셈) @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${characterPath(NAME, "specup")}&sort=KRAKEN`);
     const table = listTable(page);
     await expect(table.locator("tbody tr").filter({ hasText: "꼬리 보석 50" })).toHaveCount(1);
-    await expect(page.getByText("계산된 후보 63개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
+    // '그중' is of the top 50 ranked rows: 3 there have no combat power; the 7 tail rows without it are not counted.
+    await expect(page.getByText("계산된 후보 63개 중 위에서 50개를 보여 드려요. 그중 3개는 전투력을 아직 계산하지 않았어요.", { exact: true })).toBeVisible();
     await expect(table.locator("tbody tr:not([data-sub]) [data-cell='rank']")).toHaveText(RANKS);
     await expectTailUnnumbered(table);
     if (width === 320) await expectNoHorizontalOverflow(page);

@@ -406,11 +406,16 @@ export default function SpecUpGuide({
     [guide, candidates, krakenShown],
   );
   const heldNotice = armorHeldNotice(folded);
-  // Under 크라켄 점수 the api ranks scored rows with and without combat power together (SpecUpService: ranked = OK or a
-  // Δ점수); how many shown have none, counted by the same test the 전투력 cell uses for its dash (noCombatPower). Not
-  // for a supporter, whose rows all have none (the role note says why).
+  // Under 크라켄 점수 the api ranks rows with and without combat power together (ranked = a 10만G당 점수, F1 12-02); how
+  // many shown have none, counted by the same test the 전투력 cell uses for its dash (noCombatPower). Not for a
+  // supporter, whose rows all have none (the role note says why). The cut note speaks of the top ranked rows ('위에서
+  // N개 … 그중'), so it counts those only: the tail after them is not in that N (F1 walk 12-02: 16 of the top 50, not
+  // the 31 shown in all).
   const noCp = krakenShown ? ok.filter(noCombatPower).length : 0;
   const noCpNote = noCp > 0 && noCp < ok.length;
+  const rankedOk = krakenShown ? ok.filter((c) => c.krakenScorePer100kGold != null) : [];
+  const noCpRanked = rankedOk.filter(noCombatPower).length;
+  const noCpRankedNote = noCpRanked > 0 && noCpRanked < rankedOk.length;
   // Cut by the limit: the answer's own numbers, nothing counted here. total is the ranked rows before the limit cut
   // (contract), limit the cut applied, so ranked rows shown = limit when cut. Rows the api adds after the ranked ones
   // (OK rows with no sort key, e.g. a core row whose cost is unknown, F1 12-02) are in neither, and an older api counts
@@ -903,7 +908,7 @@ export default function SpecUpGuide({
             {cut && (
               <p className={styles.muted}>
                 계산된 후보 {guide.total}개 중 위에서 {guide.limit}개를 보여 드려요.
-                {noCpNote && ` 그중 ${noCp}개는 전투력을 아직 계산하지 않았어요.`}
+                {noCpRankedNote && ` 그중 ${noCpRanked}개는 전투력을 아직 계산하지 않았어요.`}
               </p>
             )}
             {!cut && noCpNote && (
