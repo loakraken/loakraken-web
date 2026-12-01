@@ -41,6 +41,7 @@ import {
   gemText,
   sameGem,
   withGemType,
+  WIDEST_GEM_TEXT,
   type CurrentGem,
   type GemEdit,
 } from "@/lib/combat-power/ark-gems";
@@ -49,7 +50,7 @@ import { positionOf } from "@/lib/character/detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
-import type { GemSwap } from "@/lib/combat-power/gem-ranking";
+import { gemName, type GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
   ARM_GUARD_GRADES,
   AVATAR_ALL,
@@ -144,6 +145,8 @@ const gradeText = (text: string | null | undefined) =>
 
 /** Gem level 0 removes the gem (backend #250). */
 const gemOption = (level: number) => (level === 0 ? "빼기" : String(level));
+/** The longest of some labels (by characters): the ranking's held row sizes by it (#2125 P3). */
+const longest = (labels: readonly string[]) => labels.reduce((a, b) => (b.length > a.length ? b : a), "");
 
 /** How a change's from/to reads: gem 0 is "빼기", grade codes are 하·중·상. */
 const changeText = (kind: string, text: string | null | undefined) =>
@@ -1526,8 +1529,12 @@ export function CombatPowerSimulator({
                   name={name}
                   fetchedAt={data.fetchedAt}
                   swaps={gemSwaps}
-                  // Shown with the gem card (F-C2): one held row until the first swap fills it.
-                  sample={current.arkGems[0] && { key: gemKey(current.arkGems[0]), gem: current.arkGems[0], swap: current.arkGems[0].edit }}
+                  // Shown with the gem card (F-C2); held at the tallest a first row can be (#2125 P3).
+                  floor={
+                    current.arkGems.length
+                      ? { label: longest(current.arkGems.map(gemName)), to: WIDEST_GEM_TEXT }
+                      : undefined
+                  }
                 />
                 {/* M49 phase 2 (GEM_RANKING, web #1969): the api's 젬 가공 순위, under the user's own swaps. */}
                 {rankingOn && current.arkGems.length > 0 && <GemProcessingRanking name={name} fetchedAt={data.fetchedAt} />}
