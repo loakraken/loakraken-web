@@ -551,11 +551,19 @@ export async function specUp({ req, url, send }) {
     // comes back as EFFICIENCY with SUPPORTER_PENDING.
     // '스펙업코어' (api #1259): two 아크 그리드 코어 rows for the mock's core (slot 0, 테스트 코어, 유물 14P), from the api's own
     // sample row: 15P (+4.74, Δk +120.50) and 16P (+9.21, Δk −449.83: the score engine judged another build, PM 총괄 12-01).
-    // Cost unknown (CORE_COST_UNCONFIRMED). They replace the single '준비 중' core line, as the api does once a core has rows.
+    // They replace the single '준비 중' core line, as the api does once a core has rows.
     const withCoreRows = (envelope) => {
       if (who !== "스펙업코어") return envelope;
       const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
-      const row = (point, dcp, dk) => ({
+      // api #1261: priced by the gem swap (CORE_GEM_SWAP_EXPECTED), gold plus an expected 페온 count kept apart; per-gold
+      // stays null (unranked, the api tails them). 24.5 and 24.00 pin both shown formats.
+      const SWAP_BASIS =
+        "젬을 사서 가공해 이 포인트를 맞출 기대 비용(젬 시세·가공 골드)이에요. 페온은 골드에 넣지 않았고, 이 방법으로 셈한 기대 비용이라 실제보다 높을 수 있어요. 바꾸는 젬의 효과 변화는 전투력에 넣지 않아 효율 순위에는 넣지 않았어요.";
+      // The api always sends the gem price time on these costs (PM-프론트 #2190 review): the list's own gem price time,
+      // so the cell is the real three lines (gold, 페온, price time).
+      const observedAt =
+        envelope.data.candidates.find((c) => c.kind === "GEM_LEVEL" && c.cost?.priceObservedAt)?.cost.priceObservedAt ?? "2026-10-11T07:00:00Z";
+      const row = (point, dcp, dk, gold, pheonCount) => ({
         ...structuredClone(sample),
         id: `ARK_GRID_CORE:0:${point}`,
         target: "테스트 코어",
@@ -564,6 +572,7 @@ export async function specUp({ req, url, send }) {
         deltaCombatPower: dcp,
         deltaKrakenScore: dk,
         change: { ...sample.change, slotIndex: 0, grade: "유물", point },
+        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
       });
       const list = envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE");
       // One sign row (#2182 P3, synthetic values): the last OK row of another kind goes down in every figure, so the
@@ -576,7 +585,7 @@ export async function specUp({ req, url, send }) {
           combatPowerPer10kGold: -0.42,
           ...(envelope.data.sort === "KRAKEN" ? { deltaKrakenScore: -12.34, krakenScorePer100kGold: -1.5 } : {}),
         });
-      envelope.data.candidates = [...list, row(15, 4.74, 120.5), row(16, 9.21, -449.83)];
+      envelope.data.candidates = [...list, row(15, 4.74, 120.5, 1_234_567, 24.5), row(16, 9.21, -449.83, 2_469_134, 24)];
       return envelope;
     };
     if (url.searchParams.get("sort") === "KRAKEN") {
