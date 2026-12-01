@@ -208,6 +208,10 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
       <p className={styles.summary}>
         <span>3단계면 전투력 00,000.00(목표 00,000.00) · 기대 비용 미정(비용을 모르는 단계 0개)</span>
       </p>
+      {/* A path that stops short of the target says why under its summary: its line is in the room too. */}
+      <p className={styles.note}>
+        <span>더 올릴 수 있는 후보가 없어요</span>
+      </p>
       <ol className={styles.steps}>
         {["스킬 이름 · 8레벨 겁화", "스킬 이름 · 9레벨 겁화", "+20 장비 이름"].map((target) => (
           <li key={target}>
