@@ -1,5 +1,5 @@
-// 캐릭터 화면의 전투 외 탭(시뮬레이터 · 스펙업 · 길드 · 내실 · 아바타 · 통계 그래프) 코드는 처음 쓸 때 온다: 첫 방문(전투
-// 탭)이 받는 스크립트가 줄어든다. 탭에 마우스를 올리거나 초점이 가면 미리 받고, 첫 화면이 자리 잡은 뒤 한가할 때 모두 받는다
+// 캐릭터 화면의 시뮬레이터 · 스펙업 · 길드 · 내실 · 아바타 탭 코드는 처음 쓸 때 온다: 첫 방문(전투
+// 탭)이 받는 스크립트가 줄어든다. 탭에 마우스를 올리거나 초점이 가면 미리 받고, 첫 화면이 자리 잡은 뒤(불러오기 5초 뒤) 한가할 때 모두 받는다
 // (데이터 절약 모드 · 2G는 빼고). 코드가 늦게 와도 탭 패널은 높이를 그대로 두고 오브를 보인다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 
@@ -22,20 +22,30 @@ test("첫 방문은 시뮬레이터 탭 코드를 받지 않고, 탭에 마우�
   await expect(page.getByRole("combobox", { name: "투구 품질" })).toBeVisible();
 });
 
-test("한가할 때 받아 두어, 탭을 열 때 스크립트를 더 받지 않는다 @regression", async ({ page }) => {
+test("한가할 때 받아 두어, 탭을 열 때 기다림(오브) 없이 바로 그린다 @regression", async ({ page }) => {
   await gotoReady(page, `/character/${encodeURIComponent(NAME)}`);
   await page.waitForLoadState("networkidle");
-  // The idle fetch runs within its 4 s cap; then nothing is left to fetch.
-  await page.waitForTimeout(4_500);
+  // The idle fetch starts 5 s past the load event, within its 4 s idle cap.
+  await page.waitForTimeout(9_500);
   await page.waitForLoadState("networkidle");
-  const late = [];
-  page.on("request", (r) => chunk(r) && late.push(r.url()));
+  // Any waiting panel drawn from now on is counted (a tab's own data loading has its own look).
+  await page.evaluate(() => {
+    window.__waited = 0;
+    new MutationObserver((records) => {
+      for (const r of records)
+        for (const node of r.addedNodes)
+          if (node instanceof Element && (node.matches('[class*="tabCodeLoading"]') || node.querySelector('[class*="tabCodeLoading"]')))
+            window.__waited++;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  // A hover only starts fetching at the click, too late to skip the wait: no orb means the idle fetch brought the code.
   await tabs(page).getByRole("link", { name: "시뮬레이터", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "투구 품질" })).toBeVisible();
+  await tabs(page).getByRole("link", { name: "내실", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "내실 탭" })).toBeAttached();
   await tabs(page).getByRole("link", { name: "스펙업", exact: true }).click();
   await expect(page.getByRole("heading", { name: "스펙업 탭" })).toBeAttached();
-  await page.waitForLoadState("networkidle");
-  expect(late).toEqual([]);
+  expect(await page.evaluate(() => window.__waited)).toBe(0);
 });
 
 test("코드가 늦게 와도 탭 패널은 화면 높이를 지키고 오브를 보인 뒤 탭을 그린다 @regression", async ({ page }) => {
@@ -44,7 +54,7 @@ test("코드가 늦게 와도 탭 패널은 화면 높이를 지키고 오브를
   await gotoReady(page, `/character/${encodeURIComponent(NAME)}`);
   await page.waitForLoadState("networkidle");
   // Every script asked for from now on comes 1.5 s late.
-  await page.route(chunk, async (route) => {
+  await page.route((url) => /\/_next\/static\/chunks\/.+\.js(\?|$)/.test(url.href), async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     await route.continue();
   });

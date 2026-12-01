@@ -169,25 +169,24 @@ import { useCrossfade } from "@/lib/motion";
 import { EngravingIcon } from "@/components/ui/engraving-icon";
 import { belowRange, rangeDetail, rangePercent, RANGE_BASIS, type AccessoryStats } from "@/lib/character/accessory-range";
 import { FpEnd } from "@/components/ui/fp-end";
+import { HistoryChart } from "./history-chart";
 
 /* Tabs off the first screen ------------------------------------------------- */
-// Their code comes when first used, not with the 전투 tab: a cold /character at 360 with a 4x slower CPU fetched 43 KB
-// less script and its blocking time fell from 236 to 158 ms (median of 5). A tab opened by its address (?tab=…) is
-// still drawn on the server. Hovering, focusing or touching a tab fetches its code ahead, and once the first screen has
-// settled an idle moment fetches them all (not on Save-Data or 2G), so a click rarely waits; while it does, the panel
-// keeps its full height (.tabPanel) and shows the orb.
+// The 시뮬레이터 · 스펙업 · 길드 · 내실 · 아바타 tabs' code comes when first used, not with the 전투 tab (the 통계 tab's chart
+// stays: its panel would grow when the code came). A tab opened by its address (?tab=…) is still drawn on the server.
+// Hovering, focusing or touching a tab fetches its code ahead, and once the first screen has settled an idle moment
+// fetches them all (not on Save-Data or 2G), so a click rarely waits; while it does, the panel keeps its full height
+// (.tabPanel) and shows the orb.
 const loadSimulator = () => import("./simulator-tab");
 const loadSpecUp = () => import("./spec-up-tab");
 const loadGuild = () => import("./guild-tab");
 const loadInner = () => import("./inner");
-const loadHistory = () => import("./history-chart");
 const TAB_CODE: Partial<Record<string, () => Promise<unknown>>> = {
   simulator: loadSimulator,
   specup: loadSpecUp,
   guild: loadGuild,
   collectibles: loadInner,
   avatars: loadInner,
-  stats: loadHistory,
 };
 const fetchTabCode = (id: string) => void TAB_CODE[id]?.().catch(() => undefined);
 function TabCodeLoading() {
@@ -202,7 +201,6 @@ const SpecUpTab = dynamic(() => loadSpecUp().then((m) => m.SpecUpTab), { loading
 const GuildTab = dynamic(() => loadGuild().then((m) => m.GuildTab), { loading: TabCodeLoading });
 const CollectiblesTab = dynamic(() => loadInner().then((m) => m.CollectiblesTab), { loading: TabCodeLoading });
 const AvatarsTab = dynamic(() => loadInner().then((m) => m.AvatarsTab), { loading: TabCodeLoading });
-const HistoryChart = dynamic(() => loadHistory().then((m) => m.HistoryChart), { loading: TabCodeLoading });
 
 /** After the first screen settles, an idle moment fetches every off-screen tab's code (not on Save-Data or 2G). */
 function useIdleTabCode() {
@@ -210,13 +208,23 @@ function useIdleTabCode() {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || /2g/.test(connection?.effectiveType ?? "")) return;
     const all = () => Object.keys(TAB_CODE).forEach(fetchTabCode);
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(all, { timeout: 4000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    // Safari has no idle callback: a short wait instead.
-    const id = setTimeout(all, 2000);
-    return () => clearTimeout(id);
+    // Well after the first screen (5 s past the load event), then in an idle moment (Safari has none: right then), so
+    // evaluating the fetched code never lands among the first screen's own work.
+    let timer = 0;
+    let idle = 0;
+    const later = () => {
+      timer = window.setTimeout(() => {
+        if ("requestIdleCallback" in window) idle = window.requestIdleCallback(all, { timeout: 4000 });
+        else all();
+      }, 5000);
+    };
+    if (document.readyState === "complete") later();
+    else window.addEventListener("load", later, { once: true });
+    return () => {
+      window.removeEventListener("load", later);
+      window.clearTimeout(timer);
+      if (idle) window.cancelIdleCallback(idle);
+    };
   }, []);
 }
 
