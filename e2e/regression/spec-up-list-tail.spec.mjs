@@ -7,6 +7,8 @@ import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const NAME = "스펙업꼬리";
 const listTable = (page) => page.getByRole("table", { name: /스펙업 후보/ });
+// The rank cells of the target rows: 1..50 for the ranked ones, then the 4 tail core targets with no number.
+const RANKS = [...Array.from({ length: 50 }, (_, i) => `${i + 1}`), ...Array(4).fill("—순위 없음")];
 
 for (const width of [320, 1280])
   test(`${width}: 잘린 긴 목록 — 꼬리 코어 줄 16개가 보이고 '계산된 후보 63개 중 위에서 50개', 흔들림 0 @regression`, async ({ page }) => {
@@ -33,6 +35,25 @@ for (const width of [320, 1280])
     expect(firstCore, "꼬리 줄은 순위 줄 뒤").toBe(kinds.length - 16);
     expect(kinds.slice(0, firstCore).every((k) => k !== "아크 그리드")).toBe(true);
     await expect(table.locator("tbody tr").filter({ hasText: "꼬리 보석 50" })).toHaveCount(1);
+    // 순위 only on the ranked rows (their own 1만G당 figure); the tail heads get '—', read as '순위 없음'.
+    await expect(table.locator("tbody tr:not([data-sub]) [data-cell='rank']")).toHaveText(RANKS);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
+// The same long list under 크라켄 점수 (F1 rule, PM 총괄 12-02): ranked = a 10만G당 점수, so the 50 ranked rows read 1..50
+// and every tail row — a Δ점수 > 0 with no cost (②) or no gain (③) — reads '—', never a position that looks like a rank.
+for (const width of [320, 1280])
+  test(`${width}: 크라켄 점수 — 순위는 1~50, 꼬리 코어 줄은 '—'(순위 없음), '계산된 후보 63개 중 위에서 50개' @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${characterPath(NAME, "specup")}&sort=KRAKEN`);
+    const table = listTable(page);
+    await expect(table.locator("tbody tr").filter({ hasText: "꼬리 보석 50" })).toHaveCount(1);
+    await expect(page.getByText("계산된 후보 63개 중 위에서 50개를 보여 드려요.", { exact: true })).toBeVisible();
+    await expect(table.locator("tbody tr:not([data-sub]) [data-cell='rank']")).toHaveText(RANKS);
+    // The tail's own stages carry no number either ('같은 대상' only, for screen readers).
+    const tailRanks = table.locator("tbody tr[data-sub] [data-cell='rank']");
+    await expect(tailRanks).toHaveCount(12);
+    await expect(tailRanks).toHaveText(Array(12).fill("같은 대상"));
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 

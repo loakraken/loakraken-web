@@ -445,9 +445,16 @@ export default function SpecUpGuide({
   // (the pressed chip), and while a new sort's answer is coming the list on screen is the same answer, so
   // its ~50 rows (each with its detail popover and query) are not drawn again before the first paint.
   const cooldownIncluded = guide?.cooldownGemsIncluded ?? null;
-  const rows = useMemo(
-    () =>
-      groups.flatMap((group, i) => {
+  const rows = useMemo(() => {
+    // 순위 = the place among the rows the api ranked (F1, PM 총괄 12-02): a row is ranked when its own sort value is
+    // there — per 100,000 gold under 크라켄 점수, per 10,000 gold under 전투력 효율 — the api's own key, so no rank
+    // field is needed. The rows the api adds after them (no sort value: cost unknown, or no gain) get no number; a
+    // position number there would read as a rank. The cells beside say why, so the rank cell claims no reason.
+    let ranked = 0;
+    const ranks = groups.map((group) =>
+      (krakenShown ? group.head.krakenScorePer100kGold : group.head.combatPowerPer10kGold) != null ? ++ranked : null,
+    );
+    return groups.flatMap((group, i) => {
         // One row per target (#26): its other stages open under it.
         const open = openGroups.has(group.head.id);
         // Closed stages stay in the table, collapsed: the columns keep
@@ -475,7 +482,18 @@ export default function SpecUpGuide({
             data-sub={sub || undefined}
             data-collapsed={collapsed || undefined}
           >
-            <td data-cell="rank">{sub ? <span className={styles.sr}>같은 대상</span> : i + 1}</td>
+            <td data-cell="rank">
+              {sub ? (
+                <span className={styles.sr}>같은 대상</span>
+              ) : ranks[i] != null ? (
+                ranks[i]
+              ) : (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className={styles.sr}>순위 없음</span>
+                </>
+              )}
+            </td>
             <td data-cell="kind">{candidateKindLabel(c)}</td>
             <th scope="row" data-cell="target">
               {/* The target opens the row's detail (시세·재련 재료·전후 능력치, #887). */}
@@ -564,9 +582,8 @@ export default function SpecUpGuide({
           </tr>
         );
         });
-      }),
-    [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, pulseOf, now],
-  );
+      });
+  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, pulseOf, now]);
 
   return (
     <SpecUpExpired.Provider value={expiry}>
