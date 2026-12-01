@@ -10,6 +10,27 @@ type Schemas = components["schemas"];
 export type ClassBuildsEnvelope = Schemas["ApiResponseClassBuildsResponse"];
 export type ClassBuilds = Schemas["ClassBuildsResponse"];
 export type ClassBuildHidden = Schemas["ClassBuildHidden"];
+export type ClassBuildDetails = Schemas["ClassBuildDetails"];
+
+/** A core's own name: what follows '<kind>의 <slot> 코어 : ' in the official name (the slot is the section's title). */
+export const coreOwnName = (name: string) => name.replace(/^.*?:\s*/, "");
+
+/** "질서의 해 코어": a core slot's section title, from the api's kind and position (api #1283, details.arkGridCores). */
+export const coreSlotTitle = (slot: { kind: string; position: string }) => `${slot.kind}의 ${slot.position} 코어`;
+
+/**
+ * One core combination (api #1283 arkGridCoreCombos.cells[].cores: the 6 slots in 질서 해·달·별, 혼돈 해·달·별 order,
+ * null = an empty slot) as one line: "질서 A · B · C / 혼돈 D · 없음 · F"; every slot empty → "코어 없음".
+ */
+export function coreComboLabel(cores: readonly (string | null)[]): string {
+  if (cores.every((core) => core == null)) return "코어 없음";
+  const part = (from: number) =>
+    cores
+      .slice(from, from + 3)
+      .map((core) => (core == null ? "없음" : coreOwnName(core)))
+      .join(" · ");
+  return `질서 ${part(0)} / 혼돈 ${part(3)}`;
+}
 /** One character's cells in the statistics (api #498): the same item names and keys. */
 export type ClassBuildCellsEnvelope = Schemas["ApiResponseClassBuildCellsResponse"];
 export type ClassBuildCellsResult = Schemas["ClassBuildCellsResponse"];

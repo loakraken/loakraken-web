@@ -8,11 +8,23 @@ import { tolerantSchemas } from "../api/tolerant";
 import { lazyValidator } from "@/lib/api/lazy-validator";
 import { classBuildCellsSearch, setFix, type ClassBuildsEnvelope, type ClassBuildCellsEnvelope, type ClassBuildTopEnvelope, type ClassBuildsQuery, type RequestOptions, type ClassBuildCellsQuery } from "./class-builds";
 
+/**
+ * The contract, tolerant of additive changes. details.arkGridCoreCombos (api #1283) may be missing: an api before it
+ * sends details without it, and requiring it would fail the whole answer (the page's every section) during the
+ * deploy window; the screen then shows no combination card.
+ */
+const schemas = () => {
+  const tolerant = tolerantSchemas(contract.components.schemas);
+  const details = tolerant.ClassBuildDetails as { required?: string[] };
+  if (details?.required) details.required = details.required.filter((key) => key !== "arkGridCoreCombos");
+  return tolerant;
+};
+
 const compile = <T>(ref: string) =>
   lazyValidator(() =>
     new Ajv2020({ strict: false, validateFormats: false }).compile<T>({
       $ref: `#/components/schemas/${ref}`,
-      components: { ...contract.components, schemas: tolerantSchemas(contract.components.schemas) },
+      components: { ...contract.components, schemas: schemas() },
     }),
   );
 
