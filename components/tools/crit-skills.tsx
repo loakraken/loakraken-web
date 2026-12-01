@@ -36,11 +36,16 @@ function partsOf(s: Skill): string {
  */
 export const hasSkillDamage = (s: Skill) => Array.isArray((s as { damageTripods?: unknown }).damageTripods);
 
-/** "기본 200% · 트라이포드 +30%(급소 공략) · 노드·코어 +12%(분노의 망치)": what the skill's crit damage adds. */
-function damagePartsOf(s: Skill, base: number | undefined): string {
+/**
+ * "기본 200% · 트라이포드 +30%(급소 공략) · 노드·코어 +12%(분노의 망치)": what the skill's crit damage adds, every part the
+ * api's own (PM 총괄 · 계산 검증 12-01: the api owns the breakdown, the web computes nothing). '기본' is the skill's own
+ * damageBase (200 + observed + class state), which leaves out the assumed crit-damage toggles the crit total holds, so
+ * the parts sum to the skill's number; an api without it gets no '기본' part rather than the crit total.
+ */
+function damagePartsOf(s: Skill): string {
   const parts: string[] = [];
-  if (finite(base)) parts.push(`기본 ${percent(base)}`);
-  const extra = s as { damageTripod?: number | null; damageTripods?: unknown; damageNodes?: unknown };
+  const extra = s as { damageBase?: number | null; damageTripod?: number | null; damageTripods?: unknown; damageNodes?: unknown };
+  if (finite(extra.damageBase)) parts.push(`기본 ${percent(extra.damageBase)}`);
   const tripods = list(extra.damageTripods);
   if (finite(extra.damageTripod) && extra.damageTripod !== 0)
     parts.push(`트라이포드 ${plus(extra.damageTripod)}${tripods.length ? `(${tripods.map((t) => t.name).join(", ")})` : ""}`);
@@ -50,7 +55,7 @@ function damagePartsOf(s: Skill, base: number | undefined): string {
   return parts.join(" · ");
 }
 
-export function SkillCrits({ skills, damageBase }: { skills: readonly Skill[]; damageBase?: number }) {
+export function SkillCrits({ skills }: { skills: readonly Skill[] }) {
   if (!skills.length) return <p className={styles.skillNote}>레벨 2 이상인 스킬이 없어 스킬별로 보여 드릴 게 없어요.</p>;
   return (
     <ul className={styles.skillList} aria-label="스킬별 치명타 적중률">
@@ -83,7 +88,7 @@ export function SkillCrits({ skills, damageBase }: { skills: readonly Skill[]; d
             {finite(damage) && (
               <p className={styles.skillDamage}>
                 치명타 피해 <span className={styles.skillDamageValue}>{percent(damage)}</span>
-                <span className={styles.skillParts}>{damagePartsOf(s, damageBase)}</span>
+                <span className={styles.skillParts}>{damagePartsOf(s)}</span>
               </p>
             )}
             {(countedIf.length > 0 || conditional.length > 0 || damageIf.length > 0 || damageOut.length > 0) && (
@@ -129,9 +134,21 @@ export function SkillCrits({ skills, damageBase }: { skills: readonly Skill[]; d
  * Crit damage the api could not place on any skill (api #1216 crit.damage.skillUnconfirmed: a group such as 포격 스킬
  * whose members no official source lists): said once under the cards, with why, never added to a skill.
  */
-export function UnplacedSkillDamage({ rows }: { rows: unknown }) {
+export function UnplacedSkillDamage({ rows, excludedNote }: { rows: unknown; excludedNote?: unknown }) {
   const items = list(rows);
-  if (!items.length) return null;
+  // The assumed crit-damage toggles that are on but in no skill's number (계산 검증 12-01, as the rate side), said once in
+  // the api's own sentence (crit.damage.skillExcludedNote).
+  const note = typeof excludedNote === "string" && excludedNote.trim() ? excludedNote.trim() : null;
+  if (!items.length && !note) return null;
+  return (
+    <>
+      {note && <p className={styles.skillNote}>{note}</p>}
+      {items.length > 0 && <UnplacedRows items={items} />}
+    </>
+  );
+}
+
+function UnplacedRows({ items }: { items: Part[] }) {
   return (
     <ul className={styles.skillConds} aria-label="어느 스킬에 해당하는지 확인하지 못한 치명타 피해">
       {items.map((p, i) => (

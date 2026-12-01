@@ -681,9 +681,12 @@ function Results({
             <p className={styles.skillNote}>치명 스탯을 읽지 못해 스킬별 치명타 적중률도 보여 드리지 않아요.</p>
           ) : (
             <>
-              <SkillCrits skills={data.skills} damageBase={damage?.total} />
+              <SkillCrits skills={data.skills} />
               {data.skills.some(hasSkillDamage) && (
-                <UnplacedSkillDamage rows={(damage as { skillUnconfirmed?: unknown } | undefined)?.skillUnconfirmed} />
+                <UnplacedSkillDamage
+                  rows={(damage as { skillUnconfirmed?: unknown } | undefined)?.skillUnconfirmed}
+                  excludedNote={(damage as { skillExcludedNote?: unknown } | undefined)?.skillExcludedNote}
+                />
               )}
             </>
           )}
