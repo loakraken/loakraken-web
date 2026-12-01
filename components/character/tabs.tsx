@@ -1537,9 +1537,13 @@ function CardsPanel({ data }: { data: Character }) {
   );
 }
 
+/**
+ * The trees the data has: a point or a node. The screen follows the data, so on 2부 day (진화 · 도약 removed from the
+ * official armory) only 깨달음 is drawn. With nothing known about any tree, all three are drawn as before ('—').
+ */
 function passiveByTree(data: Character) {
   const effects = data.loadout.arkPassive?.effects ?? [];
-  return ARK_TREES.map((tree) => ({
+  const all = ARK_TREES.map((tree) => ({
     tree,
     point: data.loadout.arkPassive?.points.find((point) => point.name === tree),
     nodes: effects
@@ -1549,7 +1553,12 @@ function passiveByTree(data: Character) {
       }))
       .filter(({ parsed }) => parsed.tree === tree),
   }));
+  const known = all.filter((item) => item.point || item.nodes.length);
+  return known.length ? known : all;
 }
+
+/** The grids' track count when fewer than three trees are drawn (none with all three: the 1부 HTML as before). */
+const treeCount = (trees: readonly unknown[]) => (trees.length < ARK_TREES.length ? trees.length : undefined);
 
 function ArkPassiveSummary({
   data,
@@ -1579,7 +1588,7 @@ function ArkPassiveSummary({
         )
       }
     >
-      <dl className={styles.points}>
+      <dl className={styles.points} data-trees={treeCount(trees)}>
         {trees.map(({ tree, point }) => (
           <div key={tree} data-tree={tree}>
             <dt>{tree}</dt>
@@ -2346,7 +2355,7 @@ function SkillCodeCopy({ code }: { code: string }) {
 export function ArkPassiveTab({ data }: { data: Character }) {
   const trees = passiveByTree(data);
   const [picked, setPicked] = useState<string | null>(null);
-  const tree = picked ?? trees.find((item) => item.nodes.length)?.tree ?? ARK_TREES[0];
+  const tree = picked ?? trees.find((item) => item.nodes.length)?.tree ?? trees[0].tree;
   const current = trees.find((item) => item.tree === tree) ?? trees[0];
   const tiers = [...new Set(current.nodes.map(({ parsed }) => parsed.tier ?? 0))].sort((a, b) => a - b);
   const card = (tree: string, { effect, parsed }: (typeof current.nodes)[number]) => (
@@ -2415,7 +2424,7 @@ export function ArkPassiveTab({ data }: { data: Character }) {
             ))}
           </PillTabs>
           <Panel title="활성 효과" wide>
-            <div className={styles.passiveColumns}>
+            <div className={styles.passiveColumns} data-trees={treeCount(trees)}>
               {trees.map((item) => (
                 <section key={item.tree} aria-label={`${item.tree} 활성 효과`}>
                   <h3>{item.tree}</h3>
