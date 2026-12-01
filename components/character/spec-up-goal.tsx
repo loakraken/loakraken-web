@@ -228,7 +228,8 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
       </ol>
       {simulator && (
         <p className={styles.note}>
-          <span>이 경로를 시뮬레이터에서 열기 · 0개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.</span>
+          {/* Filler as long as the skip clause, never its words (the room is never read). */}
+          <span>이 경로를 시뮬레이터에서 열기 · 0개 단계는 가가가가가에서 가가 가가 가 가가 가가 가가가.</span>
         </p>
       )}
       <p className={styles.note}>
