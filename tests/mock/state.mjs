@@ -14,6 +14,8 @@ export const counts = {};
 // 스킬 탭 요약 무력화 수 (#2111 P3): 12 active skills (level 10), for a two-digit count and an older tooltip cache.
 export const STAGGER_MANY = "무력화많음";
 export const STAGGER_OLD = "툴팁옛모양";
+// The 12 skills with full info lines, but the tooltip cache lacks one with a 무력화 line (an older cache without it, #2131 P3).
+export const STAGGER_MISSING = "툴팁스킬빠짐";
 export const staggerSkills = () =>
   Array.from({ length: 12 }, (_, i) => ({
     name: `무력화 스킬 ${i + 1}`,
