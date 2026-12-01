@@ -11,7 +11,8 @@ const table = (page) => page.getByRole("table", { name: "스킬별 치명타 적
 const cards = (page) => table(page).locator("tbody > tr");
 const card = (page, name) => cards(page).filter({ hasText: name });
 const cell = (row, name) => row.locator(`[data-cell="${name}"]`);
-const names = (page) => cards(page).locator('[data-cell="name"] strong').allInnerTexts();
+// The name cells in screen order: checked with a retrying toHaveText([...]), never one read right after a click.
+const names = (page) => cards(page).locator('[data-cell="name"] strong');
 const LONG = "아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다";
 
 async function calculate(page, name) {
@@ -28,7 +29,7 @@ for (const width of [320, 1280])
     await expect(page.getByRole("region", { name: "스킬별 치명타 적중률" })).toBeVisible();
     await expect(cards(page)).toHaveCount(4);
     // The api order (name order) until a sort is chosen.
-    expect(await names(page)).toEqual(["급소 찌르기", "회전 베기", "돌진", LONG]);
+    await expect(names(page)).toHaveText(["급소 찌르기", "회전 베기", "돌진", LONG]);
     // Back attack + tripod + node: 105.71 % capped at 100 %, each part named; 12.5 s.
     const first = card(page, "급소 찌르기");
     await expect(first).toContainText("백 어택");
@@ -102,22 +103,22 @@ test("1280: 머리 단추로 쿨타임 · 치명타 적중률 · 치명타 피�
   // Cooldown: short first, 돌진 (none) last; then long first, 돌진 still last; then the api order.
   await head("보석 반영 쿨타임").getByRole("button").click();
   await expect(head("보석 반영 쿨타임")).toHaveAttribute("aria-sort", "ascending");
-  expect(await names(page)).toEqual(["회전 베기", "급소 찌르기", LONG, "돌진"]);
+  await expect(names(page)).toHaveText(["회전 베기", "급소 찌르기", LONG, "돌진"]);
   await head("보석 반영 쿨타임").getByRole("button").click();
   await expect(head("보석 반영 쿨타임")).toHaveAttribute("aria-sort", "descending");
-  expect(await names(page)).toEqual([LONG, "급소 찌르기", "회전 베기", "돌진"]);
+  await expect(names(page)).toHaveText([LONG, "급소 찌르기", "회전 베기", "돌진"]);
   await head("보석 반영 쿨타임").getByRole("button").click();
   await expect(head("보석 반영 쿨타임")).not.toHaveAttribute("aria-sort", /.+/);
-  expect(await names(page)).toEqual(["급소 찌르기", "회전 베기", "돌진", LONG]);
+  await expect(names(page)).toHaveText(["급소 찌르기", "회전 베기", "돌진", LONG]);
   // Rate: high first (100, 80, 37.71, 25.71); only the sorted header carries aria-sort.
   await head("치명타 적중률").getByRole("button").click();
   await expect(head("치명타 적중률")).toHaveAttribute("aria-sort", "descending");
   await expect(head("보석 반영 쿨타임")).not.toHaveAttribute("aria-sort", /.+/);
-  expect(await names(page)).toEqual(["급소 찌르기", LONG, "회전 베기", "돌진"]);
+  await expect(names(page)).toHaveText(["급소 찌르기", LONG, "회전 베기", "돌진"]);
   // Damage: high first (250, 242, 200, 200: the tie keeps the api order, 돌진 before the long one).
   await head("치명타 피해").getByRole("button").click();
   await expect(head("치명타 피해")).toHaveAttribute("aria-sort", "descending");
-  expect(await names(page)).toEqual(["회전 베기", "급소 찌르기", "돌진", LONG]);
+  await expect(names(page)).toHaveText(["회전 베기", "급소 찌르기", "돌진", LONG]);
   expect(await widths(), "정렬해도 칸 너비 그대로").toEqual(before);
 });
 
@@ -132,11 +133,11 @@ test("320: 정렬은 한 select로(카드), 같은 규칙 @regression", async ({
     await expect(select).toHaveText(new RegExp(label.replace(/[()]/g, "\\$&")));
   };
   await choose("쿨타임 짧은 순");
-  expect(await names(page)).toEqual(["회전 베기", "급소 찌르기", LONG, "돌진"]);
+  await expect(names(page)).toHaveText(["회전 베기", "급소 찌르기", LONG, "돌진"]);
   await choose("치명타 적중률 낮은 순");
-  expect(await names(page)).toEqual(["돌진", "회전 베기", LONG, "급소 찌르기"]);
+  await expect(names(page)).toHaveText(["돌진", "회전 베기", LONG, "급소 찌르기"]);
   await choose("기본 순서(이름순)");
-  expect(await names(page)).toEqual(["급소 찌르기", "회전 베기", "돌진", LONG]);
+  await expect(names(page)).toHaveText(["급소 찌르기", "회전 베기", "돌진", LONG]);
   await expectNoHorizontalOverflow(page);
 });
 
