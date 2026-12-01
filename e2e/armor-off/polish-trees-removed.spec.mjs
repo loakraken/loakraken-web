@@ -30,6 +30,11 @@ for (const width of [320, 1280]) {
       "깨달음·힘민지 범위 조건으로 T4 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.",
     );
     await expect(page.getByRole("combobox", { name: "품질 최소" })).toHaveCount(0);
+    // No empty third track where 품질 최소 was: two at 1280, one at 320 (PM 총괄 P3).
+    const tracks = await page
+      .locator("form [data-no-quality]")
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    expect(tracks).toBe(width === 1280 ? 2 : 1);
     await expect(
       page.getByText("즉시 구매가가 낮은 순서로 보여 드려요. 힘민지 범위는 부위별 최솟값~최댓값 중 위치예요.", { exact: true }),
     ).toBeVisible();
@@ -48,11 +53,15 @@ for (const width of [320, 1280]) {
     expect(JSON.parse(asked[0]).polish).toEqual([]);
     expect(JSON.parse(asked[0]).minQuality).toBeNull();
     await expect(results.getByRole("list", { name: "연마 효과" })).toHaveCount(0);
+    // No '품질 —' fact on a listing (PM 총괄 P3); the other facts stay.
+    await expect(rows.first().locator("dt").filter({ hasText: /^품질$/ })).toHaveCount(0);
+    await expect(rows.first().locator("dt").filter({ hasText: /^깨달음$/ })).toHaveCount(1);
     const open = rows.first().locator("strong").getByRole("button");
     await open.click();
     const detail = page.locator(`#${await open.getAttribute("aria-controls")}`);
     await expect(detail).toBeVisible();
     await expect(detail).not.toContainText("연마 효과");
+    await expect(detail).not.toContainText("품질");
   });
 
   test(`${width}: 직업 통계의 깨달음 항목 설명은 남은 트리만 부른다`, async ({ page }) => {

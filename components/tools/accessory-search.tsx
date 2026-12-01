@@ -240,7 +240,7 @@ export function AccessorySearchTool({
                 </fieldset>
                 )}
 
-                <div className={styles.numbers}>
+                <div className={styles.numbers} data-no-quality={noQuality || undefined}>
                   <Field label="깨달음 최소">
                     {(id) => (
                       // Keyed by its top step: when the grade or slot shortens the list (13 → 10), the select carried
@@ -324,6 +324,7 @@ export function AccessorySearchTool({
                         item={item}
                         slotLabel={SLOTS.find((s) => s.id === request?.slot)?.label ?? ""}
                         noPolish={noPolish}
+                        noQuality={noQuality}
                       />
                     ))}
                   </ol>
@@ -385,7 +386,17 @@ function Segment({
   );
 }
 
-function Listing({ item, slotLabel, noPolish }: { item: SearchItem; slotLabel: string; noPolish: boolean }) {
+function Listing({
+  item,
+  slotLabel,
+  noPolish,
+  noQuality,
+}: {
+  item: SearchItem;
+  slotLabel: string;
+  noPolish: boolean;
+  noQuality: boolean;
+}) {
   // The listing's card opens below its row from the arrow on its name (user
   // 10-24, the ark grid's expand pattern); several rows may be open.
   const [open, setOpen] = useState(false);
@@ -410,11 +421,13 @@ function Listing({ item, slotLabel, noPolish }: { item: SearchItem; slotLabel: s
         ))}
       </ul>
       )}
-      <dl className={styles.facts}>
-        <div>
-          <dt>품질</dt>
-          <dd>{item.quality ?? "—"}</dd>
-        </div>
+      <dl className={styles.facts} data-no-quality={noQuality || undefined}>
+        {!noQuality && (
+          <div>
+            <dt>품질</dt>
+            <dd>{item.quality ?? "—"}</dd>
+          </div>
+        )}
         <div>
           <dt>깨달음</dt>
           <dd>{item.enlightenment ?? "—"}</dd>
@@ -438,7 +451,11 @@ function Listing({ item, slotLabel, noPolish }: { item: SearchItem; slotLabel: s
       </dl>
       {open && (
         <DetailPanel id={detailId}>
-          <AccessoryCard item={noPolish ? { ...item, polish: [] } : item} slotLabel={slotLabel} polishValue={polishValue} />
+          <AccessoryCard
+            item={noPolish || noQuality ? { ...item, polish: noPolish ? [] : item.polish, quality: noQuality ? null : item.quality } : item}
+            slotLabel={slotLabel}
+            polishValue={polishValue}
+          />
         </DetailPanel>
       )}
     </li>
