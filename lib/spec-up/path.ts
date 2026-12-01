@@ -230,8 +230,31 @@ export function pathCpStopNote(
   return why ? `${where} ${why}` : where;
 }
 
-/** Kinds every path takes; the lead line above the answer names only these (it shows before any answer). */
-export const PATH_SCOPE_LEAD = "보석·재련·상급 재련·품질·각인·완갑·어빌리티 스톤 단계를 다뤄요.";
+/**
+ * Kinds every path takes, in the lead's order, with the WEB_REMOVED_KINDS name that takes each out (2부 day: the update
+ * removes 상급 재련 · 품질 · 어빌리티 스톤, and the api leaves those steps out by the same names).
+ */
+const LEAD_KINDS = [
+  { name: "보석", removedBy: null },
+  { name: "재련", removedBy: null },
+  { name: "상급 재련", removedBy: "EQUIPMENT_ADVANCED_REFINE" },
+  { name: "품질", removedBy: "EQUIPMENT_QUALITY" },
+  { name: "각인", removedBy: null },
+  { name: "완갑", removedBy: null },
+  { name: "어빌리티 스톤", removedBy: "ABILITY_STONE" },
+] as const;
+
+/**
+ * The lead line above the answer (it shows before any answer): the kinds every path takes, built from what is still
+ * offered, so a 2부 day names none it removed (F2, PM 총괄 12-02). Nothing removed: '보석·재련·상급 재련·품질·각인·완갑·어빌리티
+ * 스톤 단계를 다뤄요.' as before.
+ */
+export function pathScopeLead(removed: readonly string[] = []): string {
+  const kinds = LEAD_KINDS.filter((kind) => kind.removedBy == null || !removed.includes(kind.removedBy));
+  return `${kinds.map((kind) => kind.name).join("·")} 단계를 다뤄요.`;
+}
+/** The lead with nothing removed (today's sentence). */
+export const PATH_SCOPE_LEAD = pathScopeLead();
 
 /** The two switch-gated kinds: the answer's field, the step kind that shows one in the path, and its name. */
 const SCOPE_KINDS = [
@@ -248,12 +271,18 @@ const SCOPE_KINDS = [
  * worth it) → nothing; (a) off, which is anything but true, a missing field (an api before them) included → '… 단계는
  * 아직 추천 순서에 넣지 않아요.' naming only the kinds that are off, with no reason (both are switch-gated now, so the old
  * reasons no longer hold). null when there is nothing to say (no element on screen).
+ * `removed` (WEB_REMOVED_KINDS, 2부 day): a kind the update removes is not named either way (the game no longer has it,
+ * so 'not yet' would promise it; F2, PM 총괄 12-02).
  */
-export function pathScopeNote(path: Pick<SpecUpPath, "steps" | "polishStepsConsidered" | "karmaStepsConsidered">): string | null {
+export function pathScopeNote(
+  path: Pick<SpecUpPath, "steps" | "polishStepsConsidered" | "karmaStepsConsidered">,
+  removed: readonly string[] = [],
+): string | null {
   const on = (kind: (typeof SCOPE_KINDS)[number]) => path[kind.field] === true;
-  const covered = SCOPE_KINDS.filter((kind) => on(kind) && path.steps.some((step) => step.kind === kind.step));
+  const kinds = SCOPE_KINDS.filter((kind) => !removed.includes(kind.step));
+  const covered = kinds.filter((kind) => on(kind) && path.steps.some((step) => step.kind === kind.step));
   // 깨달음 카르마 first in the 'not yet' sentence, as PM 총괄 worded it.
-  const off = SCOPE_KINDS.filter((kind) => !on(kind)).reverse();
+  const off = kinds.filter((kind) => !on(kind)).reverse();
   const parts = [
     covered.length > 0 ? `이 순서는 ${covered.map((kind) => kind.name).join("·")} 단계도 다뤄요.` : null,
     off.length > 0 ? `${off.map((kind) => kind.name).join(" · ")} 단계는 아직 추천 순서에 넣지 않아요.` : null,

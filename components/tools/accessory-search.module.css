@@ -50,6 +50,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* 2부 day (EQUIPMENT_QUALITY): no 품질 최소, so two tracks and no empty third. Normal days never set it. */
+@media (min-width: 721px) {
+  .numbers[data-no-quality] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .submit {
   justify-self: start;
   height: 40px;
@@ -184,5 +190,11 @@
 @media (max-width: 720px) {
   .facts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* 2부 day (EQUIPMENT_QUALITY): no 품질 fact, five tracks for five facts. */
+@media (min-width: 721px) {
+  .facts[data-no-quality] {
+    grid-template-columns: repeat(5, minmax(0, auto));
   }
 }

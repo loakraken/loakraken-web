@@ -122,7 +122,11 @@ export async function combatPower({ req, url, send }) {
       ];
     rows = rows.map((row) => {
       if (pheon == null) return { ...row, expectedCost: null, goldPerPercent: null, missingPrices: ["PHEON"] };
-      const gem = Math.round(GEM_PRICE[row.grade][row.gemType] * row.expectedGems);
+      // A grade or type the table lacks fails loudly (#2127 review P3): a bare lookup threw an unnamed TypeError or
+      // priced the gem as NaN, which read as a web bug in the e2e that hit it.
+      const price = GEM_PRICE[row.grade]?.[row.gemType];
+      if (price == null) throw new Error(`mock GEM_PRICE has no ${row.grade} ${row.gemType}: add it to the table`);
+      const gem = Math.round(price * row.expectedGems);
       const pheonGold = Math.round(12 * pheon * row.expectedGems);
       const processingGold = Math.round(900 * 9 * row.expectedGems);
       const resetTicket = row.reset ? Math.round((ticket ?? 0) * row.expectedGems * 0.5) : 0;
@@ -334,6 +338,14 @@ export async function combatPower({ req, url, send }) {
             // A long name, and a cap other than 100 (뭉툭한 가시's 80).
             row("아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다", "HEAD_ATTACK", 0, [{ name: "약점 노출", value: 60, text: "치명타 적중률이 60.0% 증가한다." }], [], [], 80),
           ];
+    // K20 (PM 총괄 12-02): each skill's gem-adjusted cooldown (skills[].cooldownWithGemsSec, the api's own value, the same
+    // code as the character answer's SkillCooldownResponse), synthetic: 12.5 s, 6 s, none for 돌진 (null: '—'), 216 s.
+    // '치명피해구버전' (an older api) sends no such field, so the column is not drawn.
+    const cooldowns = { "급소 찌르기": 12.5, "회전 베기": 6, "돌진": null, "아주 긴 이름의 각성기 스킬 이름이 한 줄을 넘는다": 216 };
+    for (const s of d.skills) s.cooldownWithGemsSec = cooldowns[s.name] ?? null;
+    // '쿨타임모두없음' (api #1277): the key is always sent, null where the api has no cooldown; all null here, so the
+    // column is not drawn either (PM 총괄 12-02: shown only when some row has a value).
+    if (request.characterName === "쿨타임모두없음") for (const s of d.skills) s.cooldownWithGemsSec = null;
     // A group whose members no official source lists (api #1216): placed on no skill, said once with why.
     if (d.crit.damage)
       d.crit.damage.skillUnconfirmed = [
@@ -349,6 +361,7 @@ export async function combatPower({ req, url, send }) {
         delete s.damageTripod;
         delete s.damageTripods;
         delete s.damageConditional;
+        delete s.cooldownWithGemsSec;
       }
       if (d.crit.damage) delete d.crit.damage.skillUnconfirmed;
     }

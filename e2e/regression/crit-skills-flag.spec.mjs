@@ -20,11 +20,11 @@ test(`@flag 스킬별 치명타 적중률: ${hidden ? "스위치가 꺼지면 �
   await expect(page.getByText(/규칙 crit-speed-v\d+/)).toBeVisible();
   await expect(page.getByRole("region", { name: "치명타 적중률", exact: true })).toBeVisible();
   const region = page.getByRole("region", { name: "스킬별 치명타 적중률" });
-  const list = page.getByRole("list", { name: "스킬별 치명타 적중률" });
+  const list = page.getByRole("table", { name: "스킬별 치명타 적중률" });
   if (!hidden) {
     await expect(region).toBeVisible();
-    // The skill cards only: a card holds its own list of conditions (api #1189).
-    await expect(list.locator(":scope > li")).toHaveCount(4);
+    // One row a skill (K20 report; a row holds its own list of conditions, api #1189).
+    await expect(list.locator("tbody > tr")).toHaveCount(4);
     return;
   }
   await expect(region).toHaveCount(0);
