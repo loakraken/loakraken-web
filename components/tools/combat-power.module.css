@@ -414,6 +414,24 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+/* 재련 한꺼번에 (reference spec L52): lead, part toggles, stage, apply; wraps on a phone, drawn with the card. */
+.refineBulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.refineBulkLead {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.refineBulk .preset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 /* Where hit-44 is on (phones, touch), the 32px buttons take 44px to tap: rows 12px apart (A36). */
 @media (max-width: 699px), (pointer: coarse) {
   .presets {
