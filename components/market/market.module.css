@@ -50,6 +50,8 @@
 .boardHead h2 {
   font-size: 16px;
   font-weight: 700;
+  /* '시세판으로' focuses it: the browser brings it into view below the sticky header (52px), not behind it. */
+  scroll-margin-top: 64px;
 }
 /* the line under the list: when the prices were observed, then how fresh the
    shown board is and its refresh button, at the end */
@@ -647,6 +649,32 @@
   font-size: 17px;
   font-weight: 700;
 }
+/* The title a pick moves focus to (#1357): a heading with the name's look, nothing added. */
+.detailTitle {
+  margin: 0;
+  font: inherit;
+}
+/* '시세판으로' (#1357): out of sight and taking no room until focused, then over the detail's top-left corner. */
+.detail {
+  position: relative;
+}
+.toBoard {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--background);
+  font-size: 13px;
+  clip-path: inset(50%);
+  opacity: 0;
+}
+.toBoard:focus {
+  clip-path: none;
+  opacity: 1;
+}
 .detailHead small {
   color: var(--slate);
   font-size: 12px;
@@ -913,6 +941,10 @@
   .columns > .board,
   .columns > .side {
     grid-area: auto;
+  }
+  /* A pick on the board below brings the detail into view under the sticky header (52px), not behind it (#5). */
+  .detail {
+    scroll-margin-top: 64px;
   }
   .side {
     position: static;

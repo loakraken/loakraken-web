@@ -4,7 +4,7 @@ import { CommandSearch } from "@/components/ui/command-search";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { DiscordLink } from "./discord-link";
 import { KrakenMark } from "./kraken-mark";
-import { SiteNav } from "./site-nav";
+import { SiteMenu, SiteNav } from "./site-nav";
 import styles from "./site-header.module.css";
 
 /**
@@ -35,7 +35,7 @@ export function SiteHeader({
         <span>LOAKraken</span>
         <KrakenMark />
       </Link>
-      <nav className={styles.nav} aria-label="주요 메뉴">
+      <nav className={styles.nav} aria-label="주요 메뉴" data-site-nav="tabs">
         <SiteNav />
       </nav>
       {children && <div className={styles.slot}>{children}</div>}
@@ -44,6 +44,11 @@ export function SiteHeader({
           bar loads on first open. */}
       <CommandSearch className={styles.search} />
       <ThemeToggle className={styles.theme} />
+      {/* The phone menu last in the page, as it is drawn (900px and under; #1358). The tabs' nav above is hidden
+          there, this one above 900px: one 주요 메뉴 at a time. */}
+      <nav className={styles.menu} aria-label="주요 메뉴" data-site-nav="menu">
+        <SiteMenu />
+      </nav>
     </header>
   );
 }

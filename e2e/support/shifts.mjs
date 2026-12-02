@@ -7,6 +7,8 @@
 // where something may legitimately move right after input (content that opens
 // below the pressed control).
 
+import { glyphTops } from "./glyph-tops.mjs";
+
 /**
  * Starts recording layout shifts from the very start of every page load. Each
  * entry keeps `sources` (short names, as specs match them) and `boxes`: every
@@ -15,7 +17,8 @@
  * (the root effect sets window.__lkHydrated, lib/early-clicks.ts) is kept too.
  */
 export async function watchShifts(page) {
-  await page.addInitScript(() => {
+  // Runs in the page before its own scripts, with glyphTops (support/glyph-tops.mjs) defined beside it.
+  const recorder = () => {
     window.__shiftLog = [];
     // When each font face finished loading (or failed), so a text node that moved says whether a face had just
     // landed (hell-reward tablet 11-30: a name's glyph 2px higher before waking, not reproduced on Windows).
@@ -48,27 +51,36 @@ export async function watchShifts(page) {
         // element is a drawing change (font, metrics), not layout. Never throws (a lost entry is a silent pass).
         const glyph = (node, el, source, sources) => {
           try {
-            const own = sources.find((s) => s.node === el && s.previousRect && s.currentRect);
-            const num = (n) => (n == null ? "?" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
-            let before = null;
-            // Case (2) is inferred, not measured: the line says so, so a reader can tell the two apart (PM-프론트 #2063).
-            let inferred = "";
-            let now;
-            if (own && source.previousRect && source.currentRect) {
-              before = source.previousRect.y - own.previousRect.y;
-              now = source.currentRect.y - own.currentRect.y;
-            } else {
-              const range = document.createRange();
-              range.selectNodeContents(node);
-              const top = el.getBoundingClientRect().y;
-              now = range.getBoundingClientRect().y - top;
-              // Not a source: Chrome reports a moved element itself (painted or not; its text then is not), so under
-              // the 5-source cap it did not move and its top now is its top then. At the cap it may have been cut: '?'.
-              if (sources.length < 5 && source.previousRect) {
-                before = source.previousRect.y - top;
-                inferred = " (요소는 출처에 없어 안 움직인 것으로 봄)";
-              }
+            const rects = (s) => (s && s.previousRect && s.currentRect ? { prev: s.previousRect, now: s.currentRect } : null);
+            const own = rects(sources.find((s) => s.node === el));
+            // The nearest ancestor that is a source in this entry (Wave C #36): the element moved with it.
+            let up = el.parentElement;
+            let ancestor = null;
+            while (up && !ancestor) {
+              const found = rects(sources.find((s) => s.node === up));
+              if (found) ancestor = { ...found, name: label(up) };
+              up = up.parentElement;
             }
+            const num = (n) => (n == null ? "?" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            // The pure part (support/glyph-tops.mjs, injected with this script): which tops to compare, and how known.
+            const { before, now, how } = glyphTops({
+              textPrev: source.previousRect,
+              textNow: source.currentRect,
+              own,
+              ancestor,
+              elementTopNow: el.getBoundingClientRect().y,
+              textTopNow: range.getBoundingClientRect().y,
+              sourceCount: sources.length,
+            });
+            // An inferred 'before' says so, so a reader can tell it from a measured one (PM-프론트 #2063).
+            const inferred =
+              how === "still"
+                ? " (요소는 출처에 없어 안 움직인 것으로 봄)"
+                : how === "ancestor"
+                  ? ` (요소는 조상 ${ancestor.name}만큼 움직인 것으로 봄)`
+                  : "";
             const cs = getComputedStyle(el);
             const family = cs.fontFamily.split(",")[0].trim().replace(/["']/g, "");
             const sample = (node.nodeValue ?? "").trim().slice(0, 8) || "가";
@@ -129,7 +141,8 @@ export async function watchShifts(page) {
         window.__shiftLog.push({ t: entry.startTime, v: entry.value, input: entry.hadRecentInput, sources, boxes, moves, ctx });
       }
     }).observe({ type: "layout-shift", buffered: true });
-  });
+  };
+  await page.addInitScript({ content: `${glyphTops.toString()}\n(${recorder.toString()})();` });
 }
 
 /** A point in time to measure from (the page's own clock). */
