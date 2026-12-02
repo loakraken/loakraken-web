@@ -23,6 +23,10 @@ for (const width of [320, 1280])
     await expect(page.getByText(/공식 정보에는 휘장 이름이 없어 아이콘으로만 보여 드려요\. 한 캐릭터가 휘장을 여러 개 달 수 있어/)).toBeVisible();
     await expect(page.getByText("장착 캐릭터가 5명 미만인 휘장은 숨겼어요 · 숨긴 휘장 비율 합 0.58%.")).toBeVisible();
     await expect(page.getByText(/표본 30명 미만이라 참고값/)).toHaveCount(0);
+    // Walk 2 F6: one population on the tab — the basis note counts the same 1,200 as the summary, and the page sample's
+    // cards (another population) are not on this tab.
+    await expect(page.getByRole("region", { name: "집계 기준 안내" })).toContainText("집계 대상 1,200명");
+    await expect(page.getByText("최근 30일 안에 확인한 캐릭터", { exact: true })).toHaveCount(0);
     await page.waitForTimeout(600);
     const { all, moved } = await shiftsSince(page);
     expect(all, `첫 로드 흔들림 (${moved})`).toBe(0);
@@ -41,18 +45,33 @@ for (const width of [320, 1280])
     });
     await watchShifts(page);
     await gotoReady(page, "/stats");
+    // PM 총괄 (walk 2 F6): the cards above leave on the tap itself, so nothing moves outside the input window.
+    const tap = await shiftMark(page);
     await page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click();
     await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
     const foot = page.locator("[class*=emblemFoot]");
     const before = await foot.boundingBox();
+    // #2274 review: the basis note stands from the tap in the answer's shape, so the tab's end does not grow late —
+    // checked by position (below the fold a move is not counted as a shift).
+    const note = page.getByRole("region", { name: "집계 기준 안내" });
+    const end = () => page.evaluate(() => document.documentElement.scrollHeight);
+    // Now, while the box still says it is loading (no waiting: a note that comes with the answer must fail here).
+    expect(await note.count(), "답이 오기 전에 집계 기준 안내 자리가 없음").toBe(1);
+    const noteBefore = await note.boundingBox();
+    const endBefore = await end();
     const mark = await shiftMark(page);
     await expect(list(page).getByRole("listitem")).toHaveCount(5);
+    await expect(note).toContainText("집계 대상 1,200명");
     await page.waitForTimeout(600);
     const after = await foot.boundingBox();
     expect(after.y, "목록이 와서 아래 줄이 밀림").toBe(before.y);
     expect(after.height, "아래 줄 높이가 바뀜").toBe(before.height);
+    expect(await note.boundingBox(), "답이 와서 집계 기준 안내가 움직이거나 늘어남").toEqual(noteBefore);
+    expect(await end(), "답이 와서 페이지 끝이 움직임").toBe(endBefore);
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `답이 와서 흔들림 (${moved})`).toBe(0);
+    const fromTap = await shiftsSince(page, tap);
+    expect(fromTap.quiet, `누른 뒤 입력 창 밖 흔들림 (${fromTap.moved})`).toBe(0);
   });
 // PM 총괄 #2264: an api before #1291 (every 휘장, one worn by 2, no minimum fields; the mock's 카단) fails closed —
 // no rows at all, '휘장 통계는 아직 보여 드릴 수 없어요.' (no retry: pressing again cannot help, #2243) in the middle of the
@@ -71,6 +90,9 @@ for (const width of [320, 1280])
     await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
     const foot = page.locator("[class*=emblemFoot]");
     const before = await foot.boundingBox();
+    // The note's room stays (unseen) after the failure: the page end holds.
+    const end = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const endBefore = await end();
     const mark = await shiftMark(page);
     const box = page.locator("[class*=emblemBox]");
     await expect(box.getByText("휘장 통계는 아직 보여 드릴 수 없어요.", { exact: true })).toBeVisible();
@@ -81,6 +103,7 @@ for (const width of [320, 1280])
     await page.waitForTimeout(600);
     const after = await foot.boundingBox();
     expect(after.y, "문제 문장이 와서 아래 줄이 밀림").toBe(before.y);
+    expect(await end(), "문제 문장이 와서 페이지 끝이 움직임").toBe(endBefore);
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `문제 문장이 와서 흔들림 (${moved})`).toBe(0);
   });
@@ -144,6 +167,25 @@ test("가운데 줄은 두 줄을 잡아 두어, 글이 줄바꿈되어도 첫 �
   await page.waitForTimeout(600);
   const { all, moved } = await shiftsSince(page, mark);
   expect(all, `줄바꿈으로 흔들림 (${moved})`).toBe(0);
+});
+
+// #2274 review (a7 /stats @360 in CI): a filter the 휘장 answer does not use (딜러) adds the notice's last sentence. Its
+// room is held at every width, so the notice keeps its height and the box under it stays put (CI's text wrapped at
+// 360 where this machine's did not: several phone widths, by position, so the leg fails wherever a line would be added).
+test("휘장 탭에서 딜러를 눌러도 안내 줄 수가 같아 아래 상자가 그대로 @regression", async ({ page }) => {
+  for (const width of [320, 340, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoReady(page, "/stats?tab=emblems");
+    await expect(list(page).getByRole("listitem")).toHaveCount(5);
+    const notice = page.getByText(/^LOAKraken이 확인한 캐릭터 중 그 휘장을/);
+    const box = page.locator("[class*=emblemBox]");
+    const before = { notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y };
+    await page.getByRole("radiogroup", { name: "역할" }).getByRole("radio", { name: "딜러" }).click();
+    await expect(page.getByText("휘장은 서버와 기간 조건만 써요.", { exact: false })).toBeVisible();
+    await page.waitForTimeout(300);
+    const after = { notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y };
+    expect(after, `${width}: 딜러를 누른 뒤 안내 높이 · 상자 위치`).toEqual(before);
+  }
 });
 
 test("진짜 실패(502)는 기존 문제 문장과 다시 시도 @regression", async ({ page }) => {

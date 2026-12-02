@@ -1370,6 +1370,10 @@
   margin-top: 10px;
   line-height: 1.5;
 }
+/* The basis note's room after a failed answer: held, unseen (nothing at the tab's end moves, #2274 review). */
+.unseen {
+  visibility: hidden;
+}
 @media (max-width: 480px) {
   .emblemSummary {
     min-height: 3em;

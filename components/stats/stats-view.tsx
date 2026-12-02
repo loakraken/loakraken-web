@@ -1032,6 +1032,18 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
   const hidden = data && data.hidden.characters > 0 ? data.hidden : null;
   const otherFilters = !!(query.role || query.itemLevelMin != null || query.representativeOnly);
   const pct = (value: number) => `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
+  // What the 휘장 answer is asked for (server and days only), in the note's words: its line is held for these.
+  const asked = {
+    activeDays: emblemQuery.activeDays ?? 30,
+    server: emblemQuery.server ?? null,
+    itemLevelMin: 0,
+    itemLevelMax: null,
+    role: null,
+    className: null,
+    combatPowerMin: null,
+    combatPowerMax: null,
+    representativeOnly: false,
+  };
   // The foot line under the box (reserved in every state): the hidden 휘장, then a short sample's note.
   const foot = data
     ? [
@@ -1061,7 +1073,9 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       <p className={`${styles.notice} ${styles.rankingNotice}`}>
         LOAKraken이 확인한 캐릭터 중 그 휘장을 장착한 캐릭터의 비율이에요. 공식 정보에는 휘장 이름이 없어 아이콘으로만 보여
         드려요. 한 캐릭터가 휘장을 여러 개 달 수 있어 비율을 더하면 100%가 넘을 수 있어요.
-        {otherFilters && " 휘장은 서버와 기간 조건만 써요."}
+        {/* Always in the line, unseen without another filter (#2274 review, a7 @360): pressing 딜러 adds no line and
+            moves nothing under it, whatever the width. */}
+        <span className={otherFilters ? undefined : styles.unseen}> 휘장은 서버와 기간 조건만 써요.</span>
       </p>
       <div className={styles.emblemBox}>
         {emblems.isError && !data ? (
@@ -1113,7 +1127,17 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       <p className={`${styles.muted} ${styles.emblemFoot}`}>
         {foot || " "}
       </p>
-      <StatsBasis query={query} above={emblems.dataUpdatedAt} />
+      {/* Walk 2 F6 (PM 총괄 12-02): one population on the tab — the note says the characters the shares are counted over
+          (this answer's meta), not the page sample. Drawn anew per answer like the note on every tab. Before the answer
+          its shape stands from the tap (#2274 review): the same lines with dashes and the query's own conditions, so a
+          late answer grows nothing at the tab's end; on a failure the room stays, unseen. */}
+      {data ? (
+        <BasisNote key={emblems.dataUpdatedAt} basis={data.meta} stale={emblems.isPlaceholderData} hold={asked} />
+      ) : (
+        <div className={emblems.isError ? styles.unseen : undefined} aria-hidden={emblems.isError || undefined}>
+          <BasisNote basis={{ population: null, aggregatedAt: null, minSample: null, conditions: asked }} hold={asked} />
+        </div>
+      )}
     </div>
   );
 }
@@ -1232,7 +1256,8 @@ export function StatsView({
                     and cards stay put or leave with the tab's content, so
                     nothing that stays moves (A7). */}
                 {filtered && <StatsFilters query={query} apply={(next) => apply(next)} />}
-                {filtered && <SummaryCards query={query} />}
+                {/* Not on 휘장 (walk 2 F6): the cards count the page sample, the tab another population (one number per tab). */}
+                {filtered && tab !== "emblems" && <SummaryCards query={query} />}
                 {tab === "classes" ? (
                   <ClassesTab query={query} />
                 ) : tab === "distribution" ? (
