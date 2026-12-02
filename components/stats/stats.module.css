@@ -1346,8 +1346,13 @@
 }
 /* An empty answer or a problem sits in the middle of the held box (PM 총괄 #2264): the box keeps its height. */
 .emblemBox > [data-centred] {
-  place-self: center;
+  /* Full width, centred text: loading → not-yet / empty reuse one line in one spot, its box never moves. */
+  align-self: center;
+  justify-self: stretch;
   text-align: center;
+}
+.emblemBox > [data-centred] > .problem {
+  justify-content: center;
 }
 .emblemFoot {
   min-height: 3em;
