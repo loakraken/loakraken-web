@@ -698,7 +698,8 @@ function BoardRows({
                 <small>
                   {item.bundleCount > 1 &&
                     `${item.bundleCount}개 · 개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))} · `}
-                  최근 거래 {goldText(item.recentPrice).replace("G", "")}
+                  {/* A price, so G like the price beside it (codex v0.3.9 #3: a bare number read like a count). */}
+                  최근 거래 {goldText(item.recentPrice)}
                 </small>
               </span>
               <span className={styles.rowPrice}>

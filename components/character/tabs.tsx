@@ -2795,6 +2795,29 @@ function QueryProblem({
 }
 
 /**
+ * A query's loading, problem and empty lines in one box held at the problem's height (#2243 review, the #2229
+ * pattern): the usual failure's shape (its title, sentence and '다시 시도') sits under them, invisible and out of
+ * reach, so a problem arriving after the loading line moves nothing below it.
+ */
+function ProblemRoom({ subject, children }: { subject: string; children: ReactNode }) {
+  const copy = queryProblemCopy(undefined, subject);
+  return (
+    <div className={styles.problemRoom}>
+      {children}
+      <div className={styles.problem} aria-hidden="true" inert>
+        <div>
+          <strong>{copy.title}</strong>
+          <p>{copy.text}</p>
+        </div>
+        <button type="button" className={styles.textButton} tabIndex={-1}>
+          {retryLabel(0)}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Roster titles (backend #123): what LOAKraken has seen equipped across the
  * same-server roster, in first-seen order. Never called acquisition order or
  * date; only equipped titles are recorded (PM wording).
@@ -2838,16 +2861,24 @@ function RosterTitlesPanel({ name }: { name: string }) {
         </span>
       </p>
       {query.isPending || (sharesOn && shares.isPending) ? (
-        <p className={styles.muted} role="status">
-          <InlineOrb /> 칭호 기록을 불러오고 있어요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted} role="status">
+            <InlineOrb /> 칭호 기록을 불러오고 있어요.
+          </p>
+        </ProblemRoom>
       ) : query.isError ? (
-        <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="칭호 기록을" />
+        <ProblemRoom subject="칭호 기록을">
+          <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="칭호 기록을" />
+        </ProblemRoom>
       ) : titles.length === 0 ? (
-        <p className={styles.muted}>
-          아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted}>
+            아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
+          </p>
+        </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <ol ref={fade} className={styles.titleList} aria-describedby={noteId}>
           {groups.map((group, i) =>
             group.titles.length === 1 ? (
@@ -2881,6 +2912,7 @@ function RosterTitlesPanel({ name }: { name: string }) {
             ),
           )}
         </ol>
+        </ProblemRoom>
       )}
     </Panel>
   );
@@ -2981,17 +3013,17 @@ function RosterCharacters({ data }: { data: Character }) {
     <>
       {query.isPending ? (
         <Panel title="원정대" wide>
-          <p className={styles.muted} role="status">
-            <InlineOrb /> 원정대를 불러오고 있어요.
-          </p>
+          <ProblemRoom subject="원정대를">
+            <p className={styles.muted} role="status">
+              <InlineOrb /> 원정대를 불러오고 있어요.
+            </p>
+          </ProblemRoom>
         </Panel>
       ) : query.isError ? (
         <Panel title="원정대" wide>
-          <QueryProblem
-            error={query.error}
-            onRetry={() => query.refetch()}
-            subject="원정대를"
-          />
+          <ProblemRoom subject="원정대를">
+            <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="원정대를" />
+          </ProblemRoom>
         </Panel>
       ) : result && result.siblings.length ? (
         <>
@@ -3011,7 +3043,9 @@ function RosterCharacters({ data }: { data: Character }) {
         </>
       ) : (
         <Panel title="원정대" wide>
-          <p className={styles.muted}>원정대 캐릭터가 없어요.</p>
+          <ProblemRoom subject="원정대를">
+            <p className={styles.muted}>원정대 캐릭터가 없어요.</p>
+          </ProblemRoom>
         </Panel>
       )}
     </>
@@ -3270,16 +3304,24 @@ function TitleRecordPanel({ name }: { name: string }) {
         </span>
       </p>
       {waiting ? (
-        <p className={styles.muted} role="status">
-          <InlineOrb /> 칭호 기록을 불러오고 있어요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted} role="status">
+            <InlineOrb /> 칭호 기록을 불러오고 있어요.
+          </p>
+        </ProblemRoom>
       ) : titles.isError ? (
-        <QueryProblem error={titles.error} onRetry={() => titles.refetch()} subject="칭호 기록을" />
+        <ProblemRoom subject="칭호 기록을">
+          <QueryProblem error={titles.error} onRetry={() => titles.refetch()} subject="칭호 기록을" />
+        </ProblemRoom>
       ) : rows.length === 0 ? (
-        <p className={styles.muted}>
-          아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted}>
+            아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
+          </p>
+        </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <div ref={fade}>
           {ratesFailed && <p className={styles.muted}>장착 기록 비율을 불러오지 못했어요. 칭호와 첫 기록만 보여요.</p>}
           <dl className={styles.titleSummary}>
@@ -3335,6 +3377,7 @@ function TitleRecordPanel({ name }: { name: string }) {
             </table>
           </div>
         </div>
+        </ProblemRoom>
       )}
     </Panel>
   );

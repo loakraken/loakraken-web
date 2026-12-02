@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, CloseCircle, Menu } from "@/components/ui/icons";
-import { NAV_SECTIONS, sectionOf, type NavFlags, type NavLink } from "./nav-data";
+import { NAV_SECTIONS, describedLink, sectionOf, type NavFlags, type NavLink } from "./nav-data";
 import { useNavFlags, visible } from "./nav-flags";
 import styles from "./site-nav.module.css";
 
@@ -22,7 +22,9 @@ function Entry({ link, onNavigate }: { link: NavLink & { href: string }; onNavig
 
 // The flyout is closed while the flags load (nav-flags.ts), so nothing shifts.
 const live = (links: NavLink[], flags: NavFlags) =>
-  links.filter((link): link is NavLink & { href: string } => !!link.href && visible(link, flags));
+  links
+    .filter((link): link is NavLink & { href: string } => !!link.href && visible(link, flags))
+    .map((link) => describedLink(link, flags));
 const planned = (links: NavLink[]) => links.filter((link) => !link.href).map((link) => link.label);
 
 const columns = (count: number) =>

@@ -18,6 +18,9 @@ for (const width of [320, 1280])
     await page.waitForLoadState("networkidle");
     expect(asked.join("\n")).not.toContain("실마엘 혈석");
     await expect(page.locator('meta[name="description"]')).not.toHaveAttribute("content", /길드 혈석/);
+    // The old cart is read against the shops on screen: its guild line is dropped from the address too, not kept
+    // and written back (codex P3 on #2178); the raid line stays.
+    await expect.poll(() => new URL(page.url()).searchParams.get("cart")).toBe("raid-01:1");
     await page.waitForTimeout(400);
     const { all, moved } = await shiftsSince(page, 0);
     expect(all, `흔들림 (${moved})`).toBe(0);
