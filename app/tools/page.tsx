@@ -8,13 +8,13 @@ import { TOOLS, visibleTools } from "@/lib/tools/catalog";
 import { isAccessorySearchEnabled, isBraceletSimEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "@/components/tools/tool-list.module.css";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "성장 도구",
-  description:
-    "재련 기대 비용·재료 견적·경매 입찰가·더보기 손익·레이드 보상표·숙제 체크 등 로스트아크 성장 도구 모음이에요.",
-  alternates: { canonical: "/tools" },
-};
+  description: "재련 기대 비용·재료 견적·경매 입찰가·더보기 손익·레이드 보상표·숙제 체크 등 로스트아크 성장 도구 모음이에요.",
+  path: "/tools",
+});
 
 const GROUPS = [...new Set(TOOLS.map((tool) => tool.group))];
 
