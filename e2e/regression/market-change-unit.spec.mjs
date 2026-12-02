@@ -3,8 +3,9 @@
 // not cut anywhere (A37), with large prices (각인서) too.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 
+// A screen reader's twin (.sr-only, a 1px box by design) is not drawn text, so it is never "cut".
 const cut = (els) =>
-  els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => `${el.textContent.trim()} ${el.clientWidth}<${el.scrollWidth}`);
+  els.filter((el) => !el.closest(".sr-only") && el.scrollWidth > el.clientWidth + 1).map((el) => `${el.textContent.trim()} ${el.clientWidth}<${el.scrollWidth}`);
 const CHANGE = /^(?:[▲▼][\d,.]+G \(\d+\.\d%\)|[\d,.]+G \(0\.0%\)|[▲▼]?\d+\.\d%|—)$/;
 
 for (const width of [1280, 360])

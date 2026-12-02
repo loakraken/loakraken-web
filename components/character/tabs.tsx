@@ -1837,12 +1837,12 @@ function SkillCooldown({ cooldown }: { cooldown: NonNullable<Skill["cooldown"]> 
           {/* Read as '24초에서 19.2초로' (a11y audit P3-8): the arrow is unseen by screen readers, words stand in. */}
           <span className={styles.skillCooldownFrom}>
             {seconds(cooldown.cooldownSec)}
-            <span className="sr-only">에서</span>
+            <span className="sr-only">{"에서 "}</span>
           </span>
           <span aria-hidden="true">→</span>
           <b>
             {seconds(cooldown.cooldownWithGemsSec)}
-            <span className="sr-only">로</span>
+            <span className="sr-only">{"로 "}</span>
           </b>
           <small>보석 {cooldown.gemCooldownReductionPct.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}% 감소</small>
         </>
