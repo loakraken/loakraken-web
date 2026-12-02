@@ -182,3 +182,23 @@ test("실패 문구의 오늘 점검 공지: 보상 공지는 세지 않음 (Wav
   // Another day's real notice: none today.
   assert.equal(maintenanceNoticeToday([notice("12월 3일 점검 안내", "2026-12-03")], now), null);
 });
+
+test("한 규칙: 홈 점검 띠와 실패 문구 모두 보상 공지를 점검일로 세지 않음 (PM 총괄 12-02)", async () => {
+  const { maintenanceNotices, upcomingMaintenance, maintenanceNoticeToday } = await import("../lib/home/model");
+  const now = Date.parse("2026-12-02T14:00:00+09:00");
+  const notice = (title: string, maintenanceDate: string | null) =>
+    ({ title, category: "NOTICE" as const, publishedAt: "2026-12-02T00:00:00Z", url: null, maintenanceDate, maintenanceDateText: null });
+  const compToday = notice("12월 2일 임시 점검 보상 안내", "2026-12-02");
+  const compTomorrow = notice("12월 3일 점검 연장 보상 안내", "2026-12-03");
+  const real = notice("12월 2일 임시 점검 안내", "2026-12-02");
+  assert.deepEqual(maintenanceNotices([compToday, real, compTomorrow]), [real]);
+  // A 보상-only day: no banner, no failure copy.
+  assert.equal(upcomingMaintenance([compToday], now), null);
+  assert.equal(maintenanceNoticeToday([compToday], now), null);
+  // A 보상 notice for tomorrow never reads '내일 점검' either.
+  assert.equal(upcomingMaintenance([compTomorrow], now), null);
+  // Real + 보상 the same day: the real one, both places.
+  assert.equal(upcomingMaintenance([compToday, real], now)?.notice.title, "12월 2일 임시 점검 안내");
+  assert.equal(upcomingMaintenance([compToday, real], now)?.when, "today");
+  assert.equal(maintenanceNoticeToday([compToday, real], now)?.title, "12월 2일 임시 점검 안내");
+});
