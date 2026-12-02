@@ -1142,7 +1142,10 @@ function PointField({
             const over = Number(next) > max;
             setClamped(over);
             setDraft(over ? String(max) : next);
-            onChange(Math.min(Number(next), max));
+            // Only a new value is a step (PM-프론트 P3 on #1736): another digit at 70 held to 70 adds no history step,
+            // so 이전 never undoes nothing.
+            const applied = Math.min(Number(next), max);
+            if (applied !== value) onChange(applied);
           }}
           onBlur={() => setDraft(null)}
         />
