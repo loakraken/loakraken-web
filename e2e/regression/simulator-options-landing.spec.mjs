@@ -1,6 +1,6 @@
 // 회귀(성능 점검 12-02, PM 총괄 (4)): 캐릭터 시뮬레이터 탭에서 선택지 답이 늦게 와도(800ms) 입력 칸이 그려질 때 흔들림 0.
 // 입력 칸은 낮은 우선순위로 나눠 그리고, 그동안은 준비 문장이 자리를 지킨다.
-import { test, expect, gotoReady, characterPath } from "../support/fixtures.mjs";
+import { test, expect, characterPath } from "../support/fixtures.mjs";
 import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 for (const width of [412, 1280])
