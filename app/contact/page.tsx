@@ -8,7 +8,7 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "문의",
-  description: "LOAKraken 문의 메일(contact@loakraken.gg)과 개인정보 요청 방법을 안내해요.",
+  description: "LOAKraken 문의 메일과 개인정보 요청 방법을 안내해요.",
   path: "/contact",
 });
 

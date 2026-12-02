@@ -27,7 +27,7 @@ for (const width of [320, 1280]) {
     // EQUIPMENT_QUALITY too (PM 총괄 12-02): no 품질 최소, and the description names neither.
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
-      "깨달음·힘민지 범위 조건으로 T4 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.",
+      "깨달음·힘민지 범위 조건으로 4티어 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.",
     );
     await expect(page.getByRole("combobox", { name: "품질 최소" })).toHaveCount(0);
     // No empty third track where 품질 최소 was: two at 1280, one at 320 (PM 총괄 P3).

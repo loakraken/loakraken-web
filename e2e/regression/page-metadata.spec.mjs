@@ -72,7 +72,7 @@ const COPY = [
   ["/tools/contribution", `로아 레이드 기여도 계산기${SUFFIX}`, null],
   ["/tools/raid-cheatsheet", `로아 레이드 컨닝페이퍼 (관문별 패턴)${SUFFIX}`, null],
   ["/tools/homework", `로아 숙제 체크 (주간 레이드 골드)${SUFFIX}`, "원정대를 불러와 캐릭터별 주간 레이드·더보기를 체크하고 이번 주 받은 골드와 받을 수 있는 골드를 계산해요. 로그인 없이 브라우저에 저장돼요."],
-  ["/contact", `문의${SUFFIX}`, "LOAKraken 문의 메일(contact@loakraken.gg)과 개인정보 요청 방법을 안내해요."],
+  ["/contact", `문의${SUFFIX}`, "LOAKraken 문의 메일과 개인정보 요청 방법을 안내해요."],
 ];
 
 const head = (page) =>

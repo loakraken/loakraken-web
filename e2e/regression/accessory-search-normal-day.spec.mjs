@@ -8,7 +8,7 @@ test("320 보통 날: 연마 효과 · 품질 최소 칸과 그 글이 그대로
   await expect(page.getByText("연마 효과·깨달음·힘민지 범위로 T4 장신구 매물을 찾아요.", { exact: true })).toBeVisible();
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
-    "연마 효과·깨달음·힘민지 범위·품질 조건으로 T4 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.",
+    "연마 효과·깨달음·힘민지 범위·품질 조건으로 4티어 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.",
   );
   await expect(
     page.getByText("즉시 구매가가 낮은 순서로 보여 드려요. 힘민지 범위는 부위와 연마 단계별 최솟값~최댓값 중 위치예요.", { exact: true }),
