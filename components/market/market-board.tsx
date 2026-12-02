@@ -666,11 +666,14 @@ function Detail({
  */
 const washOnly = (pulse: Pulse | undefined): Pulse | undefined => pulse && { ...pulse, dir: 0 };
 
-/** A row sub-line's parts, each unbreakable, ' · ' between them (the only place a narrow row wraps). */
+/**
+ * A row sub-line's parts, each unbreakable, ' · ' between them. On phones each part takes its own line and the ' · '
+ * is read, not shown (market.module.css): how long a value is never changes how many lines a row has.
+ */
 function SubParts({ parts }: { parts: readonly string[] }) {
   return parts.map((part, i) => (
     <Fragment key={i}>
-      {i > 0 && " · "}
+      {i > 0 && <span className={styles.sep}>{" · "}</span>}
       <span className={styles.part}>{part}</span>
     </Fragment>
   ));

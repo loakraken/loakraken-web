@@ -201,12 +201,12 @@ for (const width of [320, 390])
     expect(await boxes()).toEqual(before);
   });
 
-// PM-프론트 P2 on #2262: a 7-digit price and a 7-digit day change (a refresh from a short price) keep the row, the price
-// cell and the change's place at 320 / 390 — the phone row's room is held for the longest values, not the usual ones.
-// The second row: the first is also the detail above the board (860 and under), whose own facts are another matter.
-// Its 전일 평균 stays (a 7-digit average arriving on a refresh would lengthen the sub-line, which wraps at ' · ').
+// PM-프론트 P2 on #2262: a refresh from short values to 7-digit ones — the price, yesterday's average (so the change is
+// ▲123,456G) and the last trade — keeps every box of the row at 320 / 390: its height, the price cell, the change's
+// place and each sub-line part's place and height (on phones each part has its own line: a 7-digit 전일 평균 wrapped
+// the shared line and grew the row 17px). A non-first row: the first is also the detail above the board (≤860).
 for (const width of [320, 390])
-  test(`${width}: 1분 갱신으로 7자리 가격 · 7자리 등락이 와도 줄 높이 · 가격 칸 · 등락 자리는 그대로 @regression`, async ({ page }) => {
+  test(`${width}: 1분 갱신으로 가격 · 전일 평균 · 최근 거래가 7자리가 돼도 줄의 모든 상자는 그대로 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.clock.install();
     await page.route("**/api/markets/board?*", async (route) => {
@@ -214,8 +214,9 @@ for (const width of [320, 390])
       const body = await response.json();
       if (new URL(route.request().url()).searchParams.get("tab") === "ENGRAVING_BOOK" && body.ok) {
         const second = body.envelope.data.items[1];
-        // The change line's amount is price − yesterday's average (seven digits here), its percent from changeDay.
         second.currentMinPrice = 9_999_999;
+        second.yesterdayAvgPrice = 9_876_543;
+        second.recentPrice = 9_999_000;
         second.changeDay = 1.25;
       }
       await route.fulfill({ response, json: body });
@@ -229,23 +230,28 @@ for (const width of [320, 390])
     const boxes = () =>
       row.evaluate((button) => {
         const [price, change] = [...button.querySelectorAll('[data-slot="change-mark"]')].map((c) => c.getBoundingClientRect());
-        return { row: button.getBoundingClientRect().height, price: price.toJSON(), change: { x: change.x, y: change.y } };
+        const parts = [...button.querySelectorAll("small > span:not([class*='sep'])")].map((p) => {
+          const r = p.getBoundingClientRect();
+          return { x: r.x, y: r.y, h: r.height };
+        });
+        return { row: button.getBoundingClientRect().height, price: price.toJSON(), change: { x: change.x, y: change.y }, parts };
       });
     const before = await boxes();
     await page.clock.fastForward(61_000);
     await expect(cells.first().locator("b")).toHaveText("9,999,999G");
-    await expect(cells.nth(1)).toContainText(/▲\d,\d{3},\d{3}G/);
+    await expect(cells.nth(1)).toContainText("▲123,456G");
+    await expect(row).toContainText("전일 평균 9,876,543G");
     expect(await boxes()).toEqual(before);
-    // Each number on one line (never broken in the middle).
-    const lines = await cells.evaluateAll((list) =>
-      list.map((cell) => {
+    // Each number and each part on one line (never broken in the middle).
+    const lines = await row.evaluate((button) =>
+      [...button.querySelectorAll('[data-slot="change-mark"] b, small > span:not([class*="sep"])')].map((el) => {
         const range = document.createRange();
-        range.selectNodeContents(cell.querySelector("b"));
+        range.selectNodeContents(el);
         return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
       }),
     );
-    expect(lines).toEqual([1, 1]);
-    // The after-screen PM 총괄 asked for (#2262 A, 320 with a 7-digit price).
+    expect(lines.every((n) => n === 1), `줄 수 ${lines.join(",")}`).toBe(true);
+    // The after-screen PM 총괄 asked for (#2262 A, 320 with 7-digit values).
     if (width === 320 && process.env.SHOTS_DIR)
       await row.screenshot({ path: `${process.env.SHOTS_DIR}/market-row-7digit-320.png` });
   });

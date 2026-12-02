@@ -232,8 +232,30 @@
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 4px;
     align-items: start;
-    /* padding + gap, the name's three lines and the price · change two lines (PM 총괄 #2262 A). */
-    min-height: calc(24px + 68px * var(--leading-body));
+    /* padding + gap, the name block (name, 최근 거래, 전일 평균, 거래량 — four lines, below) and the price · change two
+       lines (PM 총괄 #2262 A). */
+    min-height: calc(24px + 80px * var(--leading-body));
+  }
+  /* Each sub-line part on its own line here, the ' · ' read but not shown (PM-프론트 #2262): a value that grows on a
+     refresh (전일 평균 9,876,543G) wrapped the line and grew the row. Now a row's lines follow its item only (a
+     bundle's 개당 line), never a value's length. */
+  .rows .rowName .part {
+    display: block;
+  }
+  .rows .rowName .sep {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rows .rowName {
+    min-height: calc(50px * var(--leading-body));
+  }
+  /* 전일 평균 and 거래량: their two lines held even when one or both are not known. */
+  .rows .rowDay {
+    min-height: calc(24px * var(--leading-body));
   }
   .rows button > :first-child {
     grid-row: 1 / span 2;
@@ -266,7 +288,7 @@
   }
   /* The loading rows the same height (scoped: .skeletonRow is defined further down). */
   .rows .skeletonRow {
-    height: calc(24px + 68px * var(--leading-body));
+    height: calc(24px + 80px * var(--leading-body));
   }
 }
 /* The starred mark: a filled star before the name, in the favourites' gold
