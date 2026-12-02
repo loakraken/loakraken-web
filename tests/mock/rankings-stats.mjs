@@ -350,7 +350,8 @@ export async function rankingsStats({ url, send }) {
           const cores = (a, b, c, d, e, f) => [a, b, c, d, e, f].map((name, i) => (name == null ? null : `${i < 3 ? "질서" : "혼돈"}의 ${["해", "달", "별"][i % 3]} 코어 : ${name}`));
           const combo = (list, share) => ({ cores: list, count: Math.round((read * share) / 100), share });
           return {
-            detailedSamples: ready ? read : 12,
+            // Every saved v2 sample, 40 of them with no core read yet: more than the combinations' known (the note says known).
+            detailedSamples: ready ? read + 40 : 12,
             coverage: ready ? 60 : 2.73,
             status,
             arkGridCores: ready

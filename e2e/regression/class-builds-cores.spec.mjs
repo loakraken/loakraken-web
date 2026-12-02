@@ -18,7 +18,9 @@ for (const width of [1280, 320])
     await expect(combos.getByRole("listitem").nth(1)).toContainText("질서 일격 · 웨이브 · 없음 / 혼돈 공격 · 없음 · 없음");
     await expect(combos.getByRole("listitem").nth(2)).toContainText("코어 없음");
     // Counted on the characters whose core names were read: said once, with the share of the sample.
-    await expect(combos).toContainText("코어 이름을 읽은 캐릭터 528명(표본의 60%)으로 셌어요.");
+    // N is the combinations' own known (the mock: 528 of 880 read), the number the counts are out of; no share.
+    await expect(combos).toContainText("코어 이름을 읽은 캐릭터 528명으로 셌어요.");
+    await expect(combos).not.toContainText("표본의");
     await expect(combos).toContainText("표본이 적은 항목 11명은 숨김");
     for (const title of SLOTS) {
       const slot = page.getByRole("region", { name: title, exact: true });

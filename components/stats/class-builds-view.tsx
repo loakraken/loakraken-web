@@ -361,9 +361,10 @@ function CoreSections({ details }: { details: ClassBuildDetails | undefined }) {
     );
   // An api before #1283 sends no combinations: the slots alone (the note moves to the first of them).
   const combos = details.arkGridCoreCombos as ClassBuildDetails["arkGridCoreCombos"] | undefined;
-  // The share as the api sends it (no web division, no rounding past its own 2 decimals); none sent, none said.
-  const share = details.coverage != null ? `(표본의 ${details.coverage.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%)` : "";
-  const read = `코어 이름을 읽은 캐릭터 ${whole(details.detailedSamples)}명${share}으로 셌어요.`;
+  // The card's own denominator (#2237 review P2, PM 총괄 (a)): the characters it was counted over — the combinations'
+  // known, or the slot's own known on an api without them. Not detailedSamples (every saved sample, some with no core
+  // read) and no share: one number, the one the counts are out of.
+  const read = (known: number) => `코어 이름을 읽은 캐릭터 ${whole(known)}명으로 셌어요.`;
   return (
     <>
       {combos && (
@@ -373,7 +374,7 @@ function CoreSections({ details }: { details: ClassBuildDetails | undefined }) {
           hidden={combos.hidden}
           people
           wrap
-          note={read}
+          note={read(combos.known)}
         />
       )}
       {details.arkGridCores.map((slot, i) => (
@@ -384,7 +385,7 @@ function CoreSections({ details }: { details: ClassBuildDetails | undefined }) {
           hidden={slot.hidden}
           people
           wrap
-          note={!combos && i === 0 ? read : null}
+          note={!combos && i === 0 ? read(slot.known) : null}
         />
       ))}
     </>
