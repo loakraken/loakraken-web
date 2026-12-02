@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { ClassBuildsView } from "@/components/stats/class-builds-view";
 import { webRemovedKinds } from "@/lib/tools/flags";
-import { classBuildCellsKey, classBuildsKey, classBuildTopKey, parseClassBuildsQuery } from "@/lib/stats/class-builds";
+import { classBuildCellsKey, classBuildsKey, classBuildTopKey, parseClassBuildsQuery, parseSkillParam } from "@/lib/stats/class-builds";
 import { getClassBuildCells, getClassBuilds, getClassBuildTop } from "@/lib/stats/server";
 import { parseCompareCharacter } from "@/lib/stats/build-compare";
 
@@ -51,7 +51,13 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
   const compareMissing = !!cells && !cells.ok && cells.error.code === "CHARACTER_NOT_CACHED";
   return (
     <HydrationBoundary state={dehydrate(client)}>
-      <ClassBuildsView initial={query} compare={compare} compareMissing={compareMissing} removed={removed} />
+      <ClassBuildsView
+        initial={query}
+        initialSkill={parseSkillParam(search.get("skill"))}
+        compare={compare}
+        compareMissing={compareMissing}
+        removed={removed}
+      />
     </HydrationBoundary>
   );
 }

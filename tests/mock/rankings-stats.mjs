@@ -277,6 +277,13 @@ export async function rankingsStats({ url, send }) {
       const cell = (name, n, known) => ({ name, count: n, share: Math.round((n / known) * 10000) / 100 });
       const value = (v, n, known) => ({ value: v, count: n, share: Math.round((n / known) * 10000) / 100 });
       const hidden = (count, known) => ({ count, share: count ? Math.round((count / known) * 10000) / 100 : null });
+      // One skill's details: tripods [tier|null, name, share of users], runes [name, share of users] (no-rune users only in known).
+      const skillDetail = (skill, users, tripods, runes, runesHidden) => ({
+        skill,
+        users,
+        tripods: { known: users, hidden: hidden(3, users), cells: tripods.map(([tier, name, s]) => ({ tier, ...cell(name, Math.round(users * s), users) })) },
+        runes: { known: users, hidden: hidden(runesHidden, users), cells: runes.map(([name, s]) => cell(name, Math.round(users * s), users)) },
+      });
       const empty = { known: 0, hidden: hidden(0, 1), cells: [] };
       const known = sample;
       const data = {
@@ -375,8 +382,25 @@ export async function rankingsStats({ url, send }) {
                   ],
                 }
               : { known: 0, hidden: hidden(0, 1), cells: [] },
-            skills: { known: 0, hidden: hidden(0, 1), cells: [] },
-            skillDetails: [],
+            // 스킬 (PM 총괄 12-02 (c); made-up names): skills raised to level 2+, and per skill its tripods by tier and
+            // runes. The second skill is the tallest (more tiers' rows, a tier the api could not read, three runes); the
+            // third has no rune at all. skills.known differs from detailedSamples (the note says known).
+            skills: ready
+              ? { known: read - 6, hidden: hidden(9, read - 6), cells: [cell("회오리 베기", Math.round(read * 0.92), read - 6), cell("그림자 찌르기", Math.round(read * 0.81), read - 6), cell("폭풍 질주", Math.round(read * 0.4), read - 6)] }
+              : { known: 0, hidden: hidden(0, 1), cells: [] },
+            skillDetails: ready
+              ? [
+                  skillDetail("회오리 베기", Math.round(read * 0.92), [[1, "빠른 준비", 0.7], [1, "넓은 타격", 0.3], [2, "강화된 일격", 0.95], [3, "회전 폭발", 0.6]], [["질풍", 0.55], ["출혈", 0.2]], 6),
+                  skillDetail(
+                    "그림자 찌르기",
+                    Math.round(read * 0.81),
+                    [[1, "재빠른 손놀림", 0.6], [1, "약점 포착", 0.4], [2, "연속 찌르기", 0.5], [2, "깊은 상처", 0.45], [3, "그림자 폭발", 0.7], [3, "마무리 일격", 0.3], [null, "알 수 없는 효과", 0.05]],
+                    [["질풍", 0.3], ["집중", 0.25], ["출혈", 0.1]],
+                    0,
+                  ),
+                  skillDetail("폭풍 질주", Math.round(read * 0.4), [[2, "가속", 0.8]], [], 0),
+                ]
+              : [],
           };
         })(),
       };

@@ -10,11 +10,11 @@ const ALL = "EQUIPMENT_QUALITY,POLISH,ABILITY_STONE,KARMA_LEVEL,BRACELET_EFFECT,
 test("one web list: the api's names (#1252) and the web-only ones; the simulator takes its part only", () => {
   assert.deepEqual(
     [...WEB_REMOVABLE],
-    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "EQUIPMENT_ADVANCED_REFINE", "BRACELET_EFFECT", "EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"],
+    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "EQUIPMENT_ADVANCED_REFINE", "BRACELET_EFFECT", "EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP", "SKILL_RUNE"],
   );
   assert.deepEqual(parseWebRemovedKinds("CUBE, EVOLUTION ,LEAP,BLOODSTONE_SHOP"), ["EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"]);
   // Other pages' names are known (no warning); the simulator takes its own (EVOLUTION / LEAP: the 진화 / 도약 points).
-  assert.deepEqual(unknownWebRemovedKinds("EVOLUTION,LEAP,CUBE,BLOODSTONE_SHOP"), []);
+  assert.deepEqual(unknownWebRemovedKinds("EVOLUTION,LEAP,CUBE,BLOODSTONE_SHOP,SKILL_RUNE"), []);
   assert.deepEqual(simRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, POLISH" }), ["POLISH", "EVOLUTION", "LEAP"]);
   assert.deepEqual(webRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, POLISH" }), ["POLISH", "EVOLUTION"]);
 });
@@ -53,7 +53,7 @@ test("unknown names are warned about once, with the accepted list", () => {
     console.warn = warn;
   }
   assert.equal(warned.length, 1);
-  assert.match(warned[0], /^WEB_REMOVED_KINDS: ignored unknown names QUALITY; accepted: EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE, BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP$/);
+  assert.match(warned[0], /^WEB_REMOVED_KINDS: ignored unknown names QUALITY; accepted: EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE, BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE$/);
 });
 
 test("깨달음 can never be removed: no name reaches it, and KARMA_LEVEL takes the karma level only", () => {
