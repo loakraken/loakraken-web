@@ -21,3 +21,19 @@ test("시뮬레이터 요청 본문이 64KB를 넘으면 413, api는 불리지 �
   const atCap = await request.post("/api/combat-power/simulate", { headers: sameSite, data: bodyOf(CAP) });
   expect(atCap.status()).not.toBe(413);
 });
+
+// PM-프론트 P2 on #2241: the price-alert routes are capped too, and adding a condition checks the token before the body —
+// a bad token with an oversized body is the token's 400, never the body's 413 (the body was not read).
+test("시세 알림: 구독 본문도 64KB 넘으면 413, 조건 추가는 토큰이 틀리면 본문을 읽지 않고 400 @regression", async ({ request }) => {
+  const subscribe = await request.post("/api/alerts/subscriptions", { headers: sameSite, data: bodyOf(CAP + 4096) });
+  expect(subscribe.status()).toBe(413);
+  expect((await subscribe.json()).error.code).toBe("REQUEST_TOO_LARGE");
+
+  const id = "0".repeat(26);
+  const badToken = await request.post(`/api/alerts/subscriptions/${id}/conditions`, {
+    headers: { ...sameSite, "x-alert-token": "not-a-token" },
+    data: bodyOf(CAP + 4096),
+  });
+  expect(badToken.status()).toBe(400);
+  expect((await badToken.json()).error.code).toBe("INVALID_REQUEST");
+});

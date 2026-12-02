@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_BODY_BYTES, readBoundedJson } from "../lib/api/body-cap";
+import { MAX_BODY_BYTES, bodyRefused, readBoundedJson } from "../lib/api/body-cap";
 import { MAX_CHANGES } from "../lib/combat-power/model";
 
 // Wave A #12 (보안 12-02): the web's POST bodies are capped at the api's 64 KB — refused on Content-Length before the
@@ -61,6 +61,24 @@ test("exactly the cap passes, and the JSON is the body's", async () => {
   const read = await readBoundedJson(post(body, MAX_BODY_BYTES));
   assert.equal(read.ok, true);
   assert.equal(read.ok && (read.body as string).length, MAX_BODY_BYTES - 2);
+});
+
+test("the client aborts mid-body: a quiet close (499, no body), never a thrown 500 (PM-프론트 P3 on #2241)", async () => {
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (sent++ === 0) controller.enqueue(encode('{"a":'));
+        else controller.error(new DOMException("aborted", "AbortError"));
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const read = await readBoundedJson(post(body));
+  assert.deepEqual(read, { ok: false, status: 499 });
+  const response = bodyRefused(499);
+  assert.equal(response.status, 499);
+  assert.equal(await response.text(), "");
 });
 
 test("not JSON: 400", async () => {

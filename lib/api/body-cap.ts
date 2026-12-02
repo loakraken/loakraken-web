@@ -12,7 +12,15 @@ export const tooLarge = () => {
   return response;
 };
 
-export type BoundedBody = { ok: true; body: unknown } | { ok: false; status: 400 | 413 };
+/** 499: the client went away while its body was read — nothing to answer, nothing to log as a failure. */
+export type BoundedBody = { ok: true; body: unknown } | { ok: false; status: 400 | 413 | 499 };
+
+/** The answer for a body that was refused: 413 as above, a quiet close for an aborted client, else 400. */
+export function bodyRefused(status: 400 | 413 | 499) {
+  if (status === 413) return tooLarge();
+  if (status === 499) return new Response(null, { status: 499, headers: { Connection: "close" } });
+  return toResponse({ ok: false, error: { code: "INVALID_REQUEST", status: 400 } });
+}
 
 /**
  * The request's JSON, read no further than `max` bytes: a Content-Length over it is refused before the body is
@@ -26,15 +34,20 @@ export async function readBoundedJson(request: Request, max = MAX_BODY_BYTES): P
   const chunks: Uint8Array[] = [];
   let total = 0;
   if (reader)
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > max) {
-        await reader.cancel().catch(() => {});
-        return { ok: false, status: 413 };
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > max) {
+          await reader.cancel().catch(() => {});
+          return { ok: false, status: 413 };
+        }
+        chunks.push(value);
       }
-      chunks.push(value);
+    } catch {
+      // The client aborted (or the connection broke) mid-body: a quiet close, not a thrown 500 (PM-프론트 P3 on #2241).
+      return { ok: false, status: 499 };
     }
   const bytes = new Uint8Array(total);
   let at = 0;

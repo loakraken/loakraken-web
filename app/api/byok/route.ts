@@ -1,5 +1,5 @@
 import { isSameSite } from "@/lib/api/same-site";
-import { readBoundedJson } from "@/lib/api/body-cap";
+import { bodyRefused, readBoundedJson } from "@/lib/api/body-cap";
 import { normalizeUserKey } from "@/lib/byok/key";
 import { byokEnabled, clearUserKey, storeUserKey, userKeyStatus } from "@/lib/byok/server";
 
@@ -22,7 +22,12 @@ export async function POST(request: Request) {
   if (!isSameSite(request)) return fail("INVALID_REQUEST", 403);
   // A key is short: a body over 4 KB is not one — read no further than that (보안 12-02), as before answered 'malformed'.
   const read = await readBoundedJson(request, 4096);
-  if (!read.ok) return read.status === 413 ? fail("USER_KEY_MALFORMED", 400) : fail("INVALID_REQUEST", 400);
+  if (!read.ok)
+    return read.status === 499
+      ? bodyRefused(499)
+      : read.status === 413
+        ? fail("USER_KEY_MALFORMED", 400)
+        : fail("INVALID_REQUEST", 400);
   const body = read.body;
   const { key, remember } = (body ?? {}) as { key?: unknown; remember?: unknown };
   const normalized = normalizeUserKey(key);
