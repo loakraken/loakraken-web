@@ -2,6 +2,7 @@ import Ajv2020 from "ajv/dist/2020";
 import type {
   BoardEnvelope,
   ItemHistoryEnvelope,
+  ItemPricesEnvelope,
   TabsEnvelope,
 } from "./board";
 import contract from "../../contracts/market.openapi.json";
@@ -33,6 +34,7 @@ const board = compile<BoardEnvelope>("ApiResponseMarketBoardResponse");
 const itemHistory = compile<ItemHistoryEnvelope>(
   "ApiResponseMarketItemHistoryResponse",
 );
+const itemPrices = compile<ItemPricesEnvelope>("ApiResponseMarketItemPricesResponse");
 
 const time = (value: string) => Number.isFinite(Date.parse(value));
 
@@ -77,6 +79,15 @@ export function isBoardEnvelope(value: unknown): value is BoardEnvelope {
     board(value) &&
     value.code === "MARKET_BOARD_SUCCESS" &&
     time(value.data.observedAt)
+  );
+}
+
+/** 즐겨찾기 묶음 시세 (api #857): a PENDING row has no scan time; the others carry a valid one. */
+export function isItemPricesEnvelope(value: unknown): value is ItemPricesEnvelope {
+  return (
+    itemPrices(value) &&
+    value.code === "MARKET_ITEM_PRICES_SUCCESS" &&
+    value.data.items.every((item) => item.observedAt == null || time(item.observedAt))
   );
 }
 
