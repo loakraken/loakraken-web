@@ -49,10 +49,18 @@ for (const width of [860, 390, 320])
         .flatMap((dd) => [...dd.childNodes, ...dd.querySelectorAll("b, small")])
         .filter((n) => (n.nodeType === 3 ? n.textContent.trim() : n.nodeType === 1 && n.matches("b, small")))
         .flatMap((node) => {
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
-          return lines > 1 ? [node.textContent] : [];
+          // The drawn text only: a screen reader's twin (.sr-only, '상승 …', a11y audit P3-9) is a 1px box, not a line.
+          const texts = [];
+          if (node.nodeType === 3) texts.push(node);
+          else
+            for (const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); walk.nextNode(); )
+              if (!walk.currentNode.parentElement.closest(".sr-only")) texts.push(walk.currentNode);
+          const tops = texts.flatMap((text) => {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top));
+          });
+          return new Set(tops).size > 1 ? [node.textContent] : [];
         }),
     );
     expect(broken, "꺾인 값").toEqual([]);

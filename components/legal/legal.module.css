@@ -54,6 +54,20 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* '본문으로 건너뛰기' (a11y audit P3-1): the first Tab stop, as on every other page; out of sight until focused. */
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -60px;
+  z-index: 60;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--foreground);
+  color: var(--background);
+}
+.skip:focus {
+  top: 12px;
+}
 .tableWrap {
   overflow-x: auto;
   margin: 8px 0 14px;

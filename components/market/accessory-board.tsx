@@ -36,7 +36,7 @@ import {
   type Slot,
   withoutDropped,
 } from "@/lib/market/auction-accessories";
-import { goldText } from "@/lib/market/board";
+import { goldText, spokenChange } from "@/lib/market/board";
 import { boardRefresh } from "@/lib/market/refresh";
 import { ChangeMark, UpdateAnnouncer, useChangedCells, type Pulse } from "@/components/ui/changed-cells";
 import quote from "@/components/tools/material-quote.module.css";
@@ -52,13 +52,18 @@ const count = (n: number | null | undefined) => (n == null ? "-" : n.toLocaleStr
 const CELL_ROOM = 6;
 const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
+const changeText = (rate: number) =>
+  `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""}${Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`;
+
 function Change({ rate }: { rate: number | null | undefined }) {
   if (rate == null) return <small className={gems.flat}>-</small>;
   const direction = rate > 0 ? "up" : rate < 0 ? "down" : undefined;
   return (
     <small className={gems.change} data-direction={direction}>
-      {/* One text node: arrow, number and % as three drew the arrow alone first (A7). */}
-      {`${rate > 0 ? "▲" : rate < 0 ? "▼" : ""}${Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`}
+      {/* One text node: arrow, number and % as three drew the arrow alone first (A7). Read as '상승 4.7%' (a11y
+          audit P3-9): the words are for screen readers only, the drawn text is hidden from them. */}
+      <span className="sr-only">{spokenChange(changeText(rate))}</span>
+      <span aria-hidden="true">{changeText(rate)}</span>
     </small>
   );
 }

@@ -799,7 +799,8 @@
   justify-content: space-between;
   margin-top: 18px;
 }
-.trendHead h3 {
+/* h2 too: the gem and accessory boards' 최저가 추이 is a section of the page (a11y audit P3-6, heading-order). */
+.trendHead :is(h2, h3) {
   font-size: 15px;
   font-weight: 700;
 }
@@ -904,7 +905,7 @@
   grid-template-rows: 21px 16px;
   align-content: start;
 }
-.countedTitle h3 {
+.countedTitle :is(h2, h3) {
   line-height: 21px;
 }
 /* …and with the period change line between them (the market item head): 21, 16, 16. */

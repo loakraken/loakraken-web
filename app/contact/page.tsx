@@ -18,8 +18,11 @@ const mail = (address: string, subject?: string) => <EmailLink address={address}
 export default function ContactPage() {
   return (
     <div className={styles.page}>
+      <a className={styles.skip} href="#legal-main">
+        본문으로 건너뛰기
+      </a>
       <SiteHeader />
-      <main className={styles.main}>
+      <main id="legal-main" className={styles.main}>
         <h1>문의</h1>
         <p className={styles.lead}>
           LOAKraken은 로스트아크 비공식 팬 프로젝트이며, 스마일게이트와 관계가 없습니다. 문의와 요청은 메일로 받아요.
