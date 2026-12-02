@@ -1104,7 +1104,8 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
             const src = safeGameImage(row.iconUrl);
             return (
               <li key={i}>
-                <b>{whole(i + 1)}</b>
+                {/* The icon's name says the rank ('1위 휘장'): the number is for the eye only (a11y audit 12-02). */}
+                <b aria-hidden="true">{whole(i + 1)}</b>
                 <span className={styles.emblemIcon}>
                   {src ? (
                     // eslint-disable-next-line @next/next/no-img-element -- official CDN icon at a fixed size (as the character page)

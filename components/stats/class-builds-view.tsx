@@ -137,7 +137,9 @@ function Section({
                   className={own.fixRow}
                   aria-pressed={fixed}
                   aria-disabled={blocked || undefined}
-                  aria-label={`${row.label} 고정${blocked ? " — 고정은 3개까지예요" : ""}`}
+                  // The row's numbers in its name too (a11y audit 12-02, P2): the name replaces the content, so a
+                  // name of the action alone left the share and count unread. The action first, then what is seen.
+                  aria-label={`${row.label} 고정${row.share != null ? `, ${percent(row.share)}` : ""}, ${whole(row.count)}${unit}${blocked ? " — 고정은 3개까지예요" : ""}`}
                   title={blocked ? "고정은 3개까지예요" : fixed ? "누르면 고정을 풀어요" : "이 세팅을 쓰는 캐릭터만 남겨 다시 세요"}
                   onClick={() => !blocked && fixing.onFix(item)}
                 >
@@ -638,7 +640,9 @@ function TopCharacters({ query }: { query: ClassBuildsQuery }) {
             이 조건의 캐릭터가 {whole(data.meta.minSample)}명보다 적어 목록을 보여 드리지 않아요.
           </p>
         ) : (
-          <DataTable label="이 세팅을 쓰는 상위 30명" className={own.topTable}>
+          // Its own name (a11y audit 12-02): the section around it is already '이 세팅을 쓰는 상위 30명', and two
+          // landmarks of one name read the same place twice.
+          <DataTable label="이 세팅을 쓰는 상위 30명 표" className={own.topTable}>
             <colgroup>
               {/* Room for each header and value whole, padding included (A37):
                   only the name column may cut, with its full name on hover. */}
