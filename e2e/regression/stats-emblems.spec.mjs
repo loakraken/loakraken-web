@@ -2,7 +2,7 @@
 // 이름이 없어 공식 아이콘으로만, 5명 미만 휘장은 숨김 줄 하나(합 비율), 표본이 짧으면 참고값, 서버와 기간 조건만 쓴다.
 // 첫 HTML에 들어 있어 첫 로드 흔들림 0. 스위치(EMBLEM_STATS)가 꺼진 서버는 armor-off/emblems-off.spec.
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
-import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftsDuring, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const list = (page) => page.getByRole("list", { name: "휘장 장착 비율" });
 
@@ -26,6 +26,27 @@ for (const width of [320, 1280])
     const { all, moved } = await shiftsSince(page);
     expect(all, `첫 로드 흔들림 (${moved})`).toBe(0);
     if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
+// PM-프론트 #2264 P3: a switch to the tab must not draw a loading line that the list then grows from. The answer is
+// fetched before the tab opens (a moment after the page settles, and on intent), so with the answer held 800 ms the
+// switch still draws the list at once: no loading line, shift 0 (text nodes included).
+for (const width of [320, 1280])
+  test(`${width}: 탭을 눌러 휘장으로 와도(답 800ms 지연) 불러오는 줄 없이 목록, 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/emblems/equipped**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.continue();
+    });
+    await watchShifts(page);
+    const answered = page.waitForResponse((r) => r.url().includes("/api/emblems/equipped"));
+    await gotoReady(page, "/stats");
+    // The page's own early fetch (held 800 ms) has landed before the user switches.
+    await answered;
+    const moved = await shiftsDuring(page, () => page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click(), 1500);
+    await expect(list(page).getByRole("listitem")).toHaveCount(5);
+    await expect(page.getByText("휘장 통계를 불러오고 있어요…")).toHaveCount(0);
+    expect(moved.all, `휘장으로 바꿔 흔들림 (${moved.moved})`).toBe(0);
   });
 
 test("짧은 표본은 참고값, 휘장이 없으면 빈 문장, 다른 조건은 쓰지 않는다고 말한다 @regression", async ({ page }) => {

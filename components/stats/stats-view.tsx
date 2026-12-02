@@ -2,11 +2,11 @@
 
 import { FpEnd } from "@/components/ui/fp-end";
 import Link from "next/link";
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useTallest } from "@/components/ui/use-tallest";
 import { classBuildsPath } from "@/lib/stats/class-builds";
 import { useSearchParams } from "next/navigation";
-import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
 import { PillTab, PillTabs, PillTabsPanel } from "@/components/ui/pill-tabs";
@@ -30,7 +30,7 @@ import gemStyles from "./gem-levels.module.css";
 import { LevelCombatPowerChart } from "./level-combat-power-chart";
 import { equipShare, groupTitles, shareChange, titleEquipQuery, type EquippedTitle } from "@/lib/stats/title-equip";
 import { gradeKey, safeGameImage } from "@/lib/character/model";
-import { emblemEquipQuery } from "@/lib/stats/emblem-equip";
+import { EMBLEM_MIN_CELL, emblemEquipQuery, shownEmblems } from "@/lib/stats/emblem-equip";
 import { Select } from "@/components/ui/select";
 import {
   DISTRIBUTION_WIDTH,
@@ -1021,7 +1021,9 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
   if (emblems.isError && !emblems.data) return <Problem error={emblems.error} onRetry={() => emblems.refetch()} />;
   if (!emblems.data) return <p className={styles.muted}>휘장 통계를 불러오고 있어요…</p>;
   const data = emblems.data.data;
-  const { meta, emblems: rows } = data;
+  const { meta } = data;
+  // An api before #1291 still lists 휘장 worn by 1–4: those rows are dropped here (no sum of our own).
+  const { rows, droppedHere } = shownEmblems(data);
   const ready = meta.sampleStatus === "READY";
   const hidden = data.hidden && data.hidden.characters > 0 ? data.hidden : null;
   const otherFilters = !!(query.role || query.itemLevelMin != null || query.representativeOnly);
@@ -1063,10 +1065,10 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
           })}
         </ol>
       )}
-      {hidden && (
+      {(hidden || droppedHere) && (
         <p key={`hidden-${emblems.dataUpdatedAt}`} className={styles.muted}>
-          장착 캐릭터가 {whole(data.minCell ?? 5)}명 미만인 휘장은 숨겼어요
-          {hidden.percent != null && ` · 숨긴 휘장 비율 합 ${pct(hidden.percent)}`}.
+          장착 캐릭터가 {whole(data.minCell ?? EMBLEM_MIN_CELL)}명 미만인 휘장은 숨겼어요
+          {hidden?.percent != null && ` · 숨긴 휘장 비율 합 ${pct(hidden.percent)}`}.
         </p>
       )}
       <StatsBasis query={query} above={emblems.dataUpdatedAt} />
@@ -1123,6 +1125,23 @@ export function StatsView({
     }
   }
   const [panelRef, tallest] = useTallest();
+  // 휘장 (#2264 review): its answer is fetched before the tab is opened — a moment after the page settles and again on
+  // intent (pointer over, focus, press) — so a switch draws the list at once instead of a loading line growing into it.
+  const client = useQueryClient();
+  const prefetchEmblems = useCallback(() => {
+    if (!emblems) return;
+    const asked = emblemEquipQuery(query);
+    void client.prefetchQuery({
+      queryKey: ["emblem-equip", asked],
+      queryFn: ({ signal }) => fetchEmblemEquip(asked, signal),
+      staleTime: 5 * 60_000,
+    });
+  }, [client, emblems, query]);
+  useEffect(() => {
+    if (!emblems || tab === "emblems") return;
+    const timer = setTimeout(prefetchEmblems, 1200);
+    return () => clearTimeout(timer);
+  }, [emblems, tab, prefetchEmblems]);
 
   function apply(next: StatsQuery, nextTab = tab) {
     setQuery(next);
@@ -1190,7 +1209,11 @@ export function StatsView({
           }
         >
           {TABS.filter((t) => shown(t.id)).map((t) => (
-            <PillTab key={t.id} value={t.id}>
+            <PillTab
+              key={t.id}
+              value={t.id}
+              {...(t.id === "emblems" && { onPointerEnter: prefetchEmblems, onFocus: prefetchEmblems, onPointerDown: prefetchEmblems })}
+            >
               {t.label}
             </PillTab>
           ))}

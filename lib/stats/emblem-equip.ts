@@ -33,12 +33,16 @@ export function emblemEquipSearch(query: EmblemEquipQuery) {
   return out;
 }
 
-/** The 휘장 listed (the api's kinds over the minimum, up to its limit) and the hidden ones' share, as one line's numbers. */
-export function emblemSummary(data: EmblemEquip) {
-  return {
-    kinds: data.emblems.length,
-    population: data.meta.population,
-    without: data.withoutEmblem,
-    hidden: data.hidden?.characters ? data.hidden : null,
-  };
+/** The 5-wearer minimum of a shown 휘장 (api #1291's minCell, the class builds' rule). */
+export const EMBLEM_MIN_CELL = 5;
+
+/**
+ * The rows to show. An api with #1291 already hides 휘장 worn by fewer than 5 (minCell present): its list as sent. An
+ * api before it (prod until that release) lists them all, so the web drops those rows itself (PM-프론트 #2264 guard,
+ * defence in depth) and says only that some were hidden: no sum or share of its own (the web counts nothing).
+ */
+export function shownEmblems(data: EmblemEquip): { rows: EquippedEmblem[]; droppedHere: boolean } {
+  if ((data as Partial<EmblemEquip>).minCell != null) return { rows: data.emblems, droppedHere: false };
+  const rows = data.emblems.filter((row) => row.characters >= EMBLEM_MIN_CELL);
+  return { rows, droppedHere: rows.length < data.emblems.length };
 }
