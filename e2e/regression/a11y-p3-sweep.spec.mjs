@@ -1,8 +1,8 @@
 // 회귀(접근성 점검 12-02, 프론트2 P3 아홉 가지, PM 총괄): 고친 것이 다시 깨지지 않게, 고친 화면에서 axe를 다시.
 // ① 약관 화면의 첫 Tab은 '본문으로 건너뛰기'. ② /about 탭 판에 초점 테두리, 칸 그림(8개 중 6개)은 role img로 이름이 읽힘.
 // ③ 통계 요약 카드 · 아크 패시브 포인트 · 내실 성향의 <dl>이 올바름(axe definition-list 0). ④ 맨 아래 상표 · 디스코드 줄이
-// 이름 있는 영역 안. ⑤ 보석 시세: 제목 순서(h1 → h2), 영역 이름이 겹치지 않음. ⑥ 생활 도구 900 이하: 결과가 페이지 순서로도
-// 먼저(키보드 순서 = 보이는 순서), 넓은 화면은 조건이 왼쪽 그대로. ⑦ 스킬 쿨타임은 '24초에서 19.2초로'로 읽힘.
+// 이름 있는 영역 안. ⑤ 보석 시세: 제목 순서(h1 → h2), 영역 이름이 겹치지 않음. (⑥ 생활 도구의 초점 순서는 그대로 두기로
+// 함 — PM 총괄: 넓은 화면의 순서를 지키고, 900 이하에서 결과가 먼저 보이는 것은 설계(#886).) ⑦ 스킬 쿨타임은 '24초에서 19.2초로'로 읽힘.
 // ⑧ 시세 ▲/▼는 '상승'/'하락'으로 읽힘(차액 · 품목 정보 · 보석 칸; market-change-unit도 같은 것을 봄).
 import { createRequire } from "node:module";
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
@@ -80,30 +80,6 @@ test("⑤ /market/gems: 제목 순서와 영역 이름(axe heading-order · land
   await expect(page.getByRole("heading", { level: 2, name: "최저가 추이" })).toBeVisible();
   expect(await axe(page, ["heading-order", "landmark-unique"])).toEqual([]);
 });
-
-for (const path of ["/tools/abidos-craft", "/tools/life-energy"]) {
-  test(`⑥ 390 ${path}: 결과가 페이지 순서로도 먼저(키보드 = 보이는 순서) @regression`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoReady(page, path);
-    const order = await page.evaluate(() => {
-      const [results, settings] = ["[class*='list']", "[class*='settings']"].map((s) => document.querySelector(`[class*='workspace'] > section${s}`));
-      return {
-        domFirst: !!(results.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING),
-        drawnFirst: results.getBoundingClientRect().top < settings.getBoundingClientRect().top,
-      };
-    });
-    expect(order).toEqual({ domFirst: true, drawnFirst: true });
-  });
-  test(`⑥ 1280 ${path}: 넓은 화면은 조건이 왼쪽, 결과가 오른쪽(한 줄) 그대로 @regression`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await gotoReady(page, path);
-    const place = await page.evaluate(() => {
-      const [results, settings] = ["[class*='list']", "[class*='settings']"].map((s) => document.querySelector(`[class*='workspace'] > section${s}`).getBoundingClientRect());
-      return { settingsLeft: settings.right <= results.left, sameTop: Math.round(settings.top) === Math.round(results.top) };
-    });
-    expect(place).toEqual({ settingsLeft: true, sameTop: true });
-  });
-}
 
 test("⑦ 스킬 카드 쿨타임은 '24초에서 19.2초로'로 읽힘 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

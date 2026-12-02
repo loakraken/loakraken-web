@@ -155,10 +155,86 @@ export function LifeEnergyTool() {
         </section>
 
         <div className={quote.band}>
-          {/* The results come first in the page (a11y audit P3-7): at 900px and under they show above the conditions,
-             so that is also the reading and focus order (a CSS order kept the conditions first for the keyboard);
-             wide screens place the conditions on the left by grid. Drawn once whole (data-fp-whole, A7). */}
+          {/* Drawn once whole (data-fp-whole): at 900px and under the results show above the conditions (CSS order)
+             but come after them in the page, so results that came later pushed the conditions already drawn
+             down (A7, craft tools sweep). The page order stays: it is also the reading and focus order. */}
           <div className={craft.workspace} data-fp-whole="">
+            <section className={craft.settings} aria-labelledby="life-settings">
+              <h2 id="life-settings" className={craft.sectionTitle}>
+                계산 조건
+              </h2>
+              <div className={craft.field}>
+                <label htmlFor={energyId}>쓸 생명의 기운</label>
+                <div className={craft.percent}>
+                  <input
+                    id={energyId}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={DEFAULT_ENERGY.toLocaleString("ko-KR")}
+                    aria-describedby={energyHintId}
+                    aria-invalid={energyInvalid || undefined}
+                    value={energyText}
+                    onChange={(event) => setEnergyText(event.target.value.replace(/\D/g, "").slice(0, 7))}
+                  />
+                </div>
+                <p id={energyHintId} className={craft.small} data-error={energyInvalid || undefined}>
+                  {energyInvalid
+                    ? `1~${MAX_ENERGY.toLocaleString("ko-KR")} 사이 정수로 넣어 주세요.`
+                    : `비우면 ${DEFAULT_ENERGY.toLocaleString("ko-KR")}으로 계산해요.`}
+                </p>
+              </div>
+              <SwitchRow
+                label="베아트리스의 축복"
+                hint={`하루 회복 ${daily.toLocaleString("ko-KR")} (10분마다 ${blessed ? LIFE_DATA.recovery.blessedPerTick : LIFE_DATA.recovery.perTick})`}
+                checked={blessed}
+                onChange={setBlessed}
+              />
+              <PercentField
+                label="제작 수수료 감소"
+                hint={`1회 제작 골드 ${CRAFT_DATA.outputs.map((o) => `${o.name.replace(" 융화 재료", "")} ${count(craftGoldAfterCut(o.gold, feeCut))}`).join(" · ")}`}
+                value={feeCutText}
+                onChange={setFeeCutText}
+              />
+              <PercentField
+                label="대성공 확률 증가"
+                hint="기본 5%에 (1 + 증가)를 곱해요."
+                value={increaseText}
+                onChange={setIncreaseText}
+              />
+              <SwitchRow
+                label="교환 상인"
+                hint="모자란 재료를 캔 재료로 바꿔 채워요. 사서 채우지는 않아요."
+                checked={exchange}
+                onChange={setExchange}
+              />
+              <div className={craft.field}>
+                <span className={styles.fieldLabel} id={`${energyId}-purpose`}>
+                  융화 재료
+                </span>
+                <SegmentedControl aria-labelledby={`${energyId}-purpose`} value={purpose} onValueChange={(v) => setPurpose(v as Purpose)}>
+                  <SegmentedItem value="sell">팔기</SegmentedItem>
+                  <SegmentedItem value="use">직접 쓰기</SegmentedItem>
+                </SegmentedControl>
+              </div>
+              {failure && (
+                <div className={quote.notice}>
+                  <div role="alert">
+                    <strong>시세를 불러오지 못했어요</strong>
+                    <p>{marketFailureCopy(failure).text}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className={quote.outlinePill}
+                    aria-disabled={prices.isFetching || limit.seconds > 0 || undefined}
+                    onClick={() => !prices.isFetching && limit.seconds === 0 && prices.refetch()}
+                  >
+                    {retryLabel(limit.seconds, "시세 다시 불러오기")}
+                  </button>
+                </div>
+              )}
+            </section>
+
             <section className={craft.list} aria-labelledby="life-results" aria-busy={prices.isPlaceholderData || undefined}>
               <h2 id="life-results" className={craft.sectionTitle}>
                 <Figure text={`생명의 기운 ${energy.toLocaleString("ko-KR")}으로 벌면`} />
@@ -239,82 +315,6 @@ export function LifeEnergyTool() {
                 생활 도구·부적·생활 스킬 레벨 효과와 채집 1회 소모량은 확인된 수치가 없어 넣지 않았어요. 시세가 없는 재료는 0이
                 아니라 {UNKNOWN}으로 둬요. 확인 {LIFE_DATA.checkedAt}.
               </MoreDetail>
-            </section>
-
-            <section className={craft.settings} aria-labelledby="life-settings">
-              <h2 id="life-settings" className={craft.sectionTitle}>
-                계산 조건
-              </h2>
-              <div className={craft.field}>
-                <label htmlFor={energyId}>쓸 생명의 기운</label>
-                <div className={craft.percent}>
-                  <input
-                    id={energyId}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder={DEFAULT_ENERGY.toLocaleString("ko-KR")}
-                    aria-describedby={energyHintId}
-                    aria-invalid={energyInvalid || undefined}
-                    value={energyText}
-                    onChange={(event) => setEnergyText(event.target.value.replace(/\D/g, "").slice(0, 7))}
-                  />
-                </div>
-                <p id={energyHintId} className={craft.small} data-error={energyInvalid || undefined}>
-                  {energyInvalid
-                    ? `1~${MAX_ENERGY.toLocaleString("ko-KR")} 사이 정수로 넣어 주세요.`
-                    : `비우면 ${DEFAULT_ENERGY.toLocaleString("ko-KR")}으로 계산해요.`}
-                </p>
-              </div>
-              <SwitchRow
-                label="베아트리스의 축복"
-                hint={`하루 회복 ${daily.toLocaleString("ko-KR")} (10분마다 ${blessed ? LIFE_DATA.recovery.blessedPerTick : LIFE_DATA.recovery.perTick})`}
-                checked={blessed}
-                onChange={setBlessed}
-              />
-              <PercentField
-                label="제작 수수료 감소"
-                hint={`1회 제작 골드 ${CRAFT_DATA.outputs.map((o) => `${o.name.replace(" 융화 재료", "")} ${count(craftGoldAfterCut(o.gold, feeCut))}`).join(" · ")}`}
-                value={feeCutText}
-                onChange={setFeeCutText}
-              />
-              <PercentField
-                label="대성공 확률 증가"
-                hint="기본 5%에 (1 + 증가)를 곱해요."
-                value={increaseText}
-                onChange={setIncreaseText}
-              />
-              <SwitchRow
-                label="교환 상인"
-                hint="모자란 재료를 캔 재료로 바꿔 채워요. 사서 채우지는 않아요."
-                checked={exchange}
-                onChange={setExchange}
-              />
-              <div className={craft.field}>
-                <span className={styles.fieldLabel} id={`${energyId}-purpose`}>
-                  융화 재료
-                </span>
-                <SegmentedControl aria-labelledby={`${energyId}-purpose`} value={purpose} onValueChange={(v) => setPurpose(v as Purpose)}>
-                  <SegmentedItem value="sell">팔기</SegmentedItem>
-                  <SegmentedItem value="use">직접 쓰기</SegmentedItem>
-                </SegmentedControl>
-              </div>
-              {failure && (
-                <div className={quote.notice}>
-                  <div role="alert">
-                    <strong>시세를 불러오지 못했어요</strong>
-                    <p>{marketFailureCopy(failure).text}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className={quote.outlinePill}
-                    aria-disabled={prices.isFetching || limit.seconds > 0 || undefined}
-                    onClick={() => !prices.isFetching && limit.seconds === 0 && prices.refetch()}
-                  >
-                    {retryLabel(limit.seconds, "시세 다시 불러오기")}
-                  </button>
-                </div>
-              )}
             </section>
             <FpEnd />
           </div>
