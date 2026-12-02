@@ -235,4 +235,16 @@ for (const width of [320, 390])
     await expect(cells.first().locator("b")).toHaveText("9,999,999G");
     await expect(cells.nth(1)).toContainText("▲123,456G");
     expect(await boxes()).toEqual(before);
+    // Each number on one line (never broken in the middle).
+    const lines = await cells.evaluateAll((list) =>
+      list.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell.querySelector("b"));
+        return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+      }),
+    );
+    expect(lines).toEqual([1, 1]);
+    // The after-screen PM 총괄 asked for (#2262 A, 320 with a 7-digit price).
+    if (width === 320 && process.env.SHOTS_DIR)
+      await row.screenshot({ path: `${process.env.SHOTS_DIR}/market-row-7digit-320.png` });
   });
