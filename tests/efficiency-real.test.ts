@@ -217,12 +217,12 @@ test("2부 막기: 팔찌 · 아크 그리드 효율이 막히면 held, 다른 �
   );
 });
 // PM-프론트 P2 on #2251 (PM 총괄 12-02): no bracelet item — the guard and unreadable data first (missing data never
-// reads as 0%), then only the api's no-bracelet answer (not OK, UNAVAILABLE) is 'none': a dealer's '0% · 팔찌 없음', a
+// reads as 0%), then only the api's no-bracelet answer (not OK, UNAVAILABLE) is 'none': '팔찌 없음' with no % for any role (계산 검증 12-02), a
 // supporter's without the %. An OK value or a pending read shows as it would with the item.
-test("팔찌 없음: 못 읽음 · 업데이트 보류가 먼저, api의 팔찌 없음 답만 none(서포터는 % 없이), OK 값은 그대로", () => {
+test("팔찌 없음: 못 읽음 · 업데이트 보류가 먼저, api의 팔찌 없음 답만 none(역할과 상관없이 % 없이), OK 값은 그대로", () => {
   const noBracelet = { status: "UNSUPPORTED" as const, reasonCode: "UNAVAILABLE", reason: "팔찌 옵션이 없어 계산하지 않았어요.", role: "DEALER" as const, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" };
-  assert.deepEqual(braceletRealView(noBracelet, false), { state: "none", supporter: false });
-  assert.deepEqual(braceletRealView({ ...noBracelet, role: "SUPPORT" }, false), { state: "none", supporter: true });
+  assert.deepEqual(braceletRealView(noBracelet, false), { state: "none" });
+  assert.deepEqual(braceletRealView({ ...noBracelet, role: "SUPPORT" }, false), { state: "none" });
   // A partly read character whose bracelet was lost in the reading: the unreadable line, not 0%.
   assert.deepEqual(braceletRealView({ ...noBracelet, reasonCode: "CHARACTER_DATA_UNREADABLE" }, false), { state: "unreadable" });
   assert.deepEqual(braceletRealView({ ...noBracelet, reasonCode: "GAME_UPDATE_UNSUPPORTED", role: null }, false), { state: "held" });

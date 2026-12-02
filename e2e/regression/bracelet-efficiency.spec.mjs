@@ -52,16 +52,16 @@ for (const width of [320, 1280])
     await expect(head).not.toContainText("로그용 문장");
   });
 
-// PM 총괄 12-02 (10-18 reopened): no bracelet worn — the row is there, '0% · 팔찌 없음' as '0% · 아크 그리드 없음' (never
+// PM 총괄 12-02 (10-18 reopened): no bracelet worn — the row is there, '팔찌 없음' with no % for any role (계산 검증 12-02: never a '0%' that reads as a value; never
 // '준비 중', never the api's sentence). An unreadable character keeps its reason sentence; a worn bracelet its value.
 // Nothing moves on load, nothing sideways (320 · 1280).
 for (const width of [320, 1280])
-  test(`팔찌가 없으면 '0% · 팔찌 없음' 줄, 못 읽으면 이유, 있으면 값 ${width} @regression`, async ({ page }) => {
+  test(`팔찌가 없으면 '팔찌 없음' 줄(% 없음), 못 읽으면 이유, 있으면 값 ${width} @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
     await gotoReady(page, characterPath("팔찌없음"));
     const head = term(page).locator("xpath=ancestor::p[1]");
-    await expect(head).toContainText("0% · 팔찌 없음");
+    await expect(head).toContainText("팔찌 없음");
     await expect(head).not.toContainText("준비 중");
     await expect(head).not.toContainText("팔찌 옵션이 없어");
     await expect(head.getByRole("button", { name: "악마 피해" })).toHaveCount(0);
@@ -69,14 +69,14 @@ for (const width of [320, 1280])
     expect((await shiftsSince(page)).all, "첫 로드 흔들림").toBe(0);
     await expectNoHorizontalOverflow(page);
 
-    // No bracelet item AND unreadable data (PM-프론트 P2 on #2251): the unreadable line, never '0% · 팔찌 없음'.
+    // No bracelet item AND unreadable data (PM-프론트 P2 on #2251): the unreadable line, never '팔찌 없음'.
     await gotoReady(page, characterPath("팔찌없음못읽음"));
     const unreadNone = term(page).locator("xpath=ancestor::p[1]");
     await expect(unreadNone).toContainText("캐릭터 정보를 읽지 못해 계산하지 않았어요");
     await expect(unreadNone).not.toContainText("팔찌 없음");
     await expect(unreadNone).not.toContainText("%");
 
-    // A supporter with no bracelet: '팔찌 없음' without the % (the supporter rule, PM 총괄 12-02).
+    // A supporter with no bracelet: the same '팔찌 없음' line, no %.
     await gotoReady(page, characterPath("팔찌없음서폿"));
     const supporter = term(page).locator("xpath=ancestor::p[1]");
     await expect(supporter).toContainText("팔찌 없음");

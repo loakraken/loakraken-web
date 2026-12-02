@@ -118,10 +118,10 @@ export const CHARACTER_UNREADABLE_TEXT = "캐릭터 정보를 읽지 못해 계�
 export type BraceletRealView =
   | { state: "hidden" }
   /**
-   * No bracelet worn, and the api's no-bracelet answer (UNAVAILABLE): '0% · 팔찌 없음' for a dealer, the line of
-   * '0% · 아크 그리드 없음' (PM 총괄 12-02); a supporter's has no % ('팔찌 없음', the supporter rule).
+   * No bracelet worn, and the api's no-bracelet answer (UNAVAILABLE): '팔찌 없음' with no %, dealer and supporter alike
+   * (계산 검증 12-02: the reference formula gives a no-bracelet dealer 2.09%, so a '0%' would read as a value).
    */
-  | { state: "none"; supporter: boolean }
+  | { state: "none" }
   /** A supporter: the bracelet shows its grades only, no % (PM-프론트). */
   | { state: "grades" }
   | { state: "pending" }
@@ -150,7 +150,7 @@ export function braceletRealView(real: BraceletReal | null | undefined, hasBrace
   if (!hasBracelet) {
     if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
     if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable" };
-    if (real.status !== "OK" && real.reasonCode === "UNAVAILABLE") return { state: "none", supporter: real.role === "SUPPORT" };
+    if (real.status !== "OK" && real.reasonCode === "UNAVAILABLE") return { state: "none" };
   }
   if (real.role === "SUPPORT") return { state: "grades" };
   // UNSUPPORTED + the guard code only, as the 크라켄 helper (another status keeps its own state).

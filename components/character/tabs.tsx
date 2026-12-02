@@ -887,14 +887,14 @@ function EquipmentPanel({ data }: { data: Character }) {
           </div>
         </div>
       )}
-      {/* No bracelet worn: the same row, '0% · 팔찌 없음' (PM 총괄 12-02, as '0% · 아크 그리드 없음'), not a missing row.
+      {/* No bracelet worn: the same row, '팔찌 없음' with no % (PM 총괄 · 계산 검증 12-02), not a missing row.
           Only when the efficiency is shown here (off: nothing, as before). */}
       {!groups.bracelet && <NoBraceletRow efficiency={data.braceletEfficiency} />}
     </Panel>
   );
 }
 
-/** The bracelet row for a character wearing none: an empty slot, '팔찌', and '0% · 팔찌 없음'. */
+/** The bracelet row for a character wearing none: an empty slot, '팔찌', and '팔찌 없음'. */
 function NoBraceletRow({ efficiency }: { efficiency: Character["braceletEfficiency"] }) {
   const enabled = useContext(CharacterEfficiencyEnabled);
   // Every state with a line of its own: none, and the guard / unreadable / pending lines a bracelet would show.
@@ -930,7 +930,7 @@ function BraceletBody({
   name: string;
   effects: { text: string; grade: unknown }[];
   efficiency: Character["braceletEfficiency"];
-  /** false: no bracelet worn (the row says '0% · 팔찌 없음'). */
+  /** false: no bracelet worn (the row says '팔찌 없음'). */
   worn?: boolean;
 }) {
   // Off on this deployment: as if there were no efficiency (nothing drawn).
@@ -980,7 +980,7 @@ function BraceletBody({
             <b>{devil && real.devil ? real.devil : real.percent}</b>
           ) : real.state === "none" ? (
             // A supporter's line has no % (the supporter rule, PM 총괄 12-02).
-            <span className={styles.braceletEffReason}>{real.supporter ? "팔찌 없음" : "0% · 팔찌 없음"}</span>
+            <span className={styles.braceletEffReason}>팔찌 없음</span>
           ) : real.state === "unavailable" ? (
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
