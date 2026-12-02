@@ -28,8 +28,7 @@ const brokenPieces = (page) =>
     const lines = (range) => new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
     const out = [];
     for (const button of buttons) {
-      // The name's own text (in its span since the phone two-line cap, #2262).
-      const name = button.querySelector("strong > span") ?? button.querySelector("strong");
+      const name = button.querySelector("strong");
       const text = [...name.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
       if (!text) out.push("이름 글자 없음");
       if (text) {
@@ -284,6 +283,10 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
     if (body.ok)
       for (const [i, item] of body.envelope.data.items.entries()) {
         // Two lines at 320; the first one past three (cut at two, the full name still read).
+        item.name =
+          i === 0
+            ? "아주 아주 긴 이름을 가진 합성 재련 재료 묶음, 세 줄을 넘게 이어지는 이름 1"
+            : `아주 긴 이름의 합성 재련 재료 묶음 ${i + 1}`;
         item.bundleCount = 1_000;
         item.currentMinPrice = 9_999_999_900;
         item.recentPrice = 9_999_999_900;
@@ -314,7 +317,7 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
         return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
       };
       const bundle = [...button.querySelectorAll("small > span")].find((s) => s.textContent.includes("개당"));
-      const name = button.querySelector("strong > span");
+      const name = button.querySelector("strong");
     }),
   );
   expect(lines.every((l) => l.name === 2 && l.bundle === 1), JSON.stringify(lines)).toBe(true);
@@ -334,7 +337,17 @@ test("320: '즐겨찾기만'의 빈 줄 → 줄(묶음 · 낱개 섞임)에도 �
     (url) => url.pathname === "/api/markets/items/prices",
     async (route) => {
       await held;
-      await route.continue();
+      // One of the two sold in bundles (the mock's answer has none): '100개 · 개당 …' on that row only.
+      const response = await route.fetch();
+      const body = await response.json();
+      const priced = (function find(node) {
+        if (Array.isArray(node) && node.some((x) => x && typeof x === "object" && "itemId" in x)) return node;
+        if (node && typeof node === "object") for (const v of Object.values(node)) { const f = find(v); if (f) return f; }
+        return null;
+      })(body);
+      const fusion = priced?.find((x) => x.itemId === 6861012);
+      if (fusion) fusion.bundleCount = 100;
+      await route.fulfill({ response, json: body });
     },
   );
   await gotoReady(page, "/market");

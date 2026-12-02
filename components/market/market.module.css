@@ -256,18 +256,26 @@
   .rows .rowName {
     min-height: calc(76px * var(--leading-body));
   }
+  /* The name's two lines held, and a name past two cut at two (…): the board lists whatever the market sends, so no
+     name length is known ahead; the full name is still read and the detail shows it when the row is picked. The star
+     and the tier badge flow with the name here (a clamped box is not a flex row). */
   .rows .rowName strong {
-    min-height: calc(28px * var(--leading-body));
-  }
-  /* A name past two lines is cut at two (…): the board lists whatever the market sends, so no name length is known
-     ahead; the full name is still read and the detail shows it when the row is picked. */
-  .rows .rowNameText {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    min-width: 0;
+    height: calc(28px * var(--leading-body));
+    line-height: var(--leading-body);
+  }
+  .rows .rowName strong > svg {
+    margin-inline-end: 6px;
+    vertical-align: -2px;
+  }
+  .rows .rowName strong i {
+    display: inline-grid;
+    margin-inline-start: 6px;
+    vertical-align: 1px;
   }
   .rows .rowName > small:first-of-type {
     min-height: calc(24px * var(--leading-body));

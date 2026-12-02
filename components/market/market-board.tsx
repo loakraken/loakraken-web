@@ -751,9 +751,7 @@ function BoardRows({
                     data-starred={starred.has(item.itemId) || undefined}
                     aria-hidden="true"
                   />
-                  {/* On phones at most two lines (PM-프론트 #2262): the full name is still read, and shown in the detail
-                      when the row is picked. */}
-                  <span className={styles.rowNameText}>{item.name}</span>
+                  {item.name}
                   {/* One string, sized from the start tag (data-fp-label): a badge drawn
                       before its text was a 2px sliver that grew and moved (A7). */}
                   {tier != null && <i data-fp-label={`T${tier}`}><span>{`T${tier}`}</span></i>}
