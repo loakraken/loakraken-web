@@ -115,9 +115,17 @@ test("가운데 줄은 두 줄을 잡아 두어, 글이 줄바꿈되어도 첫 �
   });
   await watchShifts(page);
   await gotoReady(page, `/stats?server=${encodeURIComponent("카단")}`);
-  await page.addStyleTag({ content: "[class*=emblemBox] > p[data-centred] { font-size: 18px; }" });
   await page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click();
   const line = page.locator("[class*=emblemBox] > p[data-centred]");
+  // The forced wrap: the line just as wide as the loading sentence (a larger font or a narrower phone does the same),
+  // so the longer '아직 …' sentence must take a second line.
+  await expect(line).toHaveText("휘장 통계를 불러오고 있어요…");
+  const fit = await line.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return Math.ceil(range.getBoundingClientRect().width) + 2;
+  });
+  await page.addStyleTag({ content: `[class*=emblemBox] > p[data-centred] { width: ${fit}px; }` });
   const glyph = () =>
     line.evaluate((el) => {
       const range = document.createRange();
