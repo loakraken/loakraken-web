@@ -57,9 +57,19 @@ for (const width of [320, 390, 1280])
     await watchShifts(page);
     await gotoReady(page, "/market");
     await expect(rows(page).first()).toBeVisible();
-    const texts = await rows(page).allInnerTexts();
+    // The text as read (on phones the ' · ' is read, not shown: each part has its own line, below).
+    const texts = await rows(page).allTextContents();
     const fusion = texts.find((t) => t.includes("아비도스 융화 재료") && !t.includes("상급"));
     expect(fusion, "융화 재료 줄").toMatch(/전일 평균 [\d,.]+G · 거래량 [\d,.]+(만|억)?/);
+    if (width < 421) {
+      const fusionRow = rows(page).filter({ hasText: "아비도스 융화 재료" }).filter({ hasNotText: "상급" }).first();
+      const [avg, volume] = await Promise.all([
+        fusionRow.getByText(/^전일 평균 /).boundingBox(),
+        fusionRow.getByText(/^거래량 /).boundingBox(),
+      ]);
+      expect(volume.y, "거래량은 전일 평균 아래 줄").toBeGreaterThanOrEqual(avg.y + avg.height - 1);
+      expect(volume.x, "같은 왼쪽").toBe(avg.x);
+    }
     // No volume yet (운명의 돌파석): the line keeps 전일 평균, never '거래량 0'.
     const breakthrough = texts.find((t) => t.includes("운명의 돌파석") && !t.includes("위대한"));
     expect(breakthrough).toMatch(/전일 평균 [\d,.]+G/);
