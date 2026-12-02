@@ -13,9 +13,9 @@ const conditions = (removed: readonly string[]) =>
     .join("·");
 
 const metadata = (): Metadata => pageMetadata({
-  title: "장신구 매물 검색",
+  title: "로아 장신구 경매장 검색 (연마 효과·깨달음)",
   // 2부 day (WEB_REMOVED_KINDS POLISH, EQUIPMENT_QUALITY): the description names only the conditions still there.
-  description: `${conditions(webRemovedKinds())} 조건으로 T4 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.`,
+  description: `${conditions(webRemovedKinds())} 조건으로 4티어 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.`,
   path: "/market/accessories/search",
 });
 

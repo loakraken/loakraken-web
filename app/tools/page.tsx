@@ -11,7 +11,7 @@ import styles from "@/components/tools/tool-list.module.css";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
-  title: "성장 도구",
+  title: "로아 계산기·성장 도구 모음",
   description: "재련 기대 비용·재료 견적·경매 입찰가·더보기 손익·레이드 보상표·숙제 체크 등 로스트아크 성장 도구 모음이에요.",
   path: "/tools",
 });

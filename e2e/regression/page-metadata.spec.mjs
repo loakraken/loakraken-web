@@ -43,6 +43,38 @@ const ROUTES = [
   "/news/dev-notes/2026-10-19-test-release",
 ];
 
+// Wave C #11: the titles and the changed descriptions PM 총괄 approved (12-02), exactly. null = description unchanged.
+const SUFFIX = " | LOAKraken";
+const COPY = [
+  ["/about", "LOAKraken 소개 · 로스트아크 비공식 팬 사이트", "LOAKraken은 로스트아크 공식 Open API의 공개 정보로 캐릭터·시세·통계·성장 도구를 보여 주는 비공식 팬 사이트예요."],
+  ["/market", `로스트아크 거래소 시세${SUFFIX}`, null],
+  ["/market/accessories", `로아 장신구 경매장 시세${SUFFIX}`, null],
+  ["/market/accessories/search", `로아 장신구 경매장 검색 (연마 효과·깨달음)${SUFFIX}`, null],
+  ["/market/gems", `로아 보석 시세 (겁화·작열)${SUFFIX}`, null],
+  ["/market/quote", `로아 재료 구매 견적 계산기${SUFFIX}`, null],
+  ["/multi-search", `로아 멀티서치 (캐릭터 여러 명 비교)${SUFFIX}`, null],
+  ["/news", `로스트아크 공지·이벤트·업데이트${SUFFIX}`, "로스트아크 공식 공지(점검·이벤트·상점)와 업데이트 이력, 진행 중인 이벤트의 남은 기간, LOAKraken 개발자 노트를 한곳에서 확인하세요."],
+  ["/rankings", `로스트아크 전투력 랭킹${SUFFIX}`, null],
+  ["/schedule", `로아 모험섬·필드보스 일정${SUFFIX}`, "로스트아크 모험 섬·카오스게이트·필드 보스·섬·항해·로웬 일정을 요일별로 보고, 이번 주 골드 섬과 주간 초기화까지 남은 시간을 확인하세요."],
+  ["/schedule/adventure-island", `로아 모험섬 일정${SUFFIX}`, null],
+  ["/schedule/field-boss", `로아 필드보스 일정${SUFFIX}`, null],
+  ["/schedule/island", `로아 섬 일정 (골드 섬)${SUFFIX}`, null],
+  ["/schedule/sailing", `로아 항해 일정${SUFFIX}`, null],
+  ["/stats", `로스트아크 직업별 통계 (전투력·아이템 레벨)${SUFFIX}`, null],
+  ["/tools", `로아 계산기·성장 도구 모음${SUFFIX}`, null],
+  ["/tools/refining", `로아 재련 계산기 (기대 비용·장인의 기운)${SUFFIX}`, null],
+  ["/tools/auction", `로아 경매 입찰가 계산기 (분배금·손익 분기)${SUFFIX}`, null],
+  ["/tools/loa-shop", `로아샵 패키지 효율 계산${SUFFIX}`, "로아샵 패키지의 구성품을 지금 거래소 시세로 매기고, 공식 크리스탈 경로로 판매가와 비교해요."],
+  ["/tools/abidos-craft", `로아 아비도스 융화 재료 제작 손익${SUFFIX}`, null],
+  ["/tools/life-energy", `로아 생활 효율 계산 (생명의 기운)${SUFFIX}`, "생명의 기운으로 생활 스킬마다 버는 골드를 지금 거래소 시세로 계산해요. 재료 판매와 융화 재료 제작 중 더 나은 쪽을 보여 줘요."],
+  ["/tools/raid-rewards", `로아 레이드 보상표 (클리어 골드·더보기)${SUFFIX}`, null],
+  ["/tools/more-reward", `로아 더보기 효율 (관문별 손익)${SUFFIX}`, null],
+  ["/tools/contribution", `로아 레이드 기여도 계산기${SUFFIX}`, null],
+  ["/tools/raid-cheatsheet", `로아 레이드 컨닝페이퍼 (관문별 패턴)${SUFFIX}`, null],
+  ["/tools/homework", `로아 숙제 체크 (주간 레이드 골드)${SUFFIX}`, "원정대를 불러와 캐릭터별 주간 레이드·더보기를 체크하고 이번 주 받은 골드와 받을 수 있는 골드를 계산해요. 로그인 없이 브라우저에 저장돼요."],
+  ["/contact", `문의${SUFFIX}`, "LOAKraken 문의 메일과 개인정보 요청 방법을 안내해요."],
+];
+
 const head = (page) =>
   page.evaluate(() => {
     const meta = (key) =>
@@ -74,6 +106,24 @@ test("홈: 사용자가 정한 제목 · 설명이 탭 · 공유 카드에 글�
   expect(h.robots).toBeNull();
 });
 
+test("정한 문구: 화면 제목 · 바꾼 설명이 정한 글자 그대로(탭 · 공유 카드) @regression", async ({ page }) => {
+  test.slow();
+  const wrong = [];
+  for (const [route, title, description] of COPY) {
+    const response = await page.goto(route);
+    if (response?.status() !== 200) {
+      wrong.push(`${route}: ${response?.status()}`);
+      continue;
+    }
+    const h = await head(page);
+    if (h.title !== title) wrong.push(`${route} title: ${h.title}`);
+    if (h.ogTitle !== title || h.twitterTitle !== title) wrong.push(`${route} card title: ${h.ogTitle} / ${h.twitterTitle}`);
+    if (description !== null && (h.description !== description || h.ogDescription !== description || h.twitterDescription !== description))
+      wrong.push(`${route} description: ${h.description} / ${h.ogDescription} / ${h.twitterDescription}`);
+  }
+  expect(wrong).toEqual([]);
+});
+
 test("모든 화면: 공유 카드는 그 화면의 제목 · 설명, 정식 주소는 자기 경로(조건 없이), robots 없음 @regression", async ({ page }) => {
   test.slow();
   const wrong = [];
@@ -82,7 +132,7 @@ test("모든 화면: 공유 카드는 그 화면의 제목 · 설명, 정식 주
     expect(response?.status(), route).toBe(200);
     const h = await head(page);
     const path = new URL(route, "http://x").pathname;
-    // A dev note is an article: its card carries the note's own title (the tab adds ' · 개발자 노트 | LOAKraken').
+    // A dev note is an article: its card carries the note's own title (the tab adds ' · 개발자 노트').
     const article = path.startsWith("/news/dev-notes/");
     if (article && !(h.ogTitle && h.title.startsWith(h.ogTitle))) wrong.push(`${route} og:title (글): ${h.ogTitle}`);
     const want = {

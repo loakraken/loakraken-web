@@ -32,6 +32,13 @@ test("no description: none in the page or the cards (the site's stays as the pag
   assert.equal("description" in (meta.twitter as object), false);
 });
 
+test("absolute: the title as it is in the tab and the cards, no ' | LOAKraken' (Wave C #11)", () => {
+  const meta = pageMetadata({ title: "LOAKraken 소개 · 로스트아크 비공식 팬 사이트", absolute: true, path: "/about" });
+  assert.deepEqual(meta.title, { absolute: "LOAKraken 소개 · 로스트아크 비공식 팬 사이트" });
+  assert.equal((meta.openGraph as { title?: string }).title, "LOAKraken 소개 · 로스트아크 비공식 팬 사이트");
+  assert.equal((meta.twitter as { title?: string }).title, "LOAKraken 소개 · 로스트아크 비공식 팬 사이트");
+});
+
 test("the canonical is a path only: a query or a hash is refused", () => {
   assert.throws(() => pageMetadata({ title: "x", path: "/market?tab=FOOD" }));
   assert.throws(() => pageMetadata({ title: "x", path: "/market#a" }));
