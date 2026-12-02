@@ -87,7 +87,7 @@ export function evidenceAt(
  * give the date only, so the copy never says the maintenance is on right now.
  */
 export const MAINTENANCE_DAY_COPY = {
-  title: "오늘은 로스트아크 정기 점검일이에요",
+  title: "오늘은 로스트아크 점검일이에요",
   text: "점검 중에는 공식 전투정보실 정보를 받을 수 없어요. 점검이 끝났다면 잠시 뒤 다시 조회해 주세요.",
 } as const;
 

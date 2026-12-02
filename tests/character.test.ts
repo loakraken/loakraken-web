@@ -351,7 +351,7 @@ test("공식 API 오류는 '연결을 확인' 기본 문구가 아니라 공식 
     text: "잠시 뒤 다시 시도해 주세요.",
   });
   assert.doesNotMatch(failureCopy({ code: "LOST_ARK_API_ERROR", status: 502 }).text, /연결을 확인/);
-  assert.equal(MAINTENANCE_DAY_COPY.title, "오늘은 로스트아크 정기 점검일이에요");
+  assert.equal(MAINTENANCE_DAY_COPY.title, "오늘은 로스트아크 점검일이에요");
   // The notices give the date only: never 'now in maintenance'.
   assert.doesNotMatch(`${MAINTENANCE_DAY_COPY.title} ${MAINTENANCE_DAY_COPY.text}`, /점검 중이에요/);
 });

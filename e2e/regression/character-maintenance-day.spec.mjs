@@ -1,5 +1,5 @@
 // 회귀(Wave C #20, PM 총괄 12-02): 공식 API가 오류(LOST_ARK_API_ERROR, 502)로 답한 날이 공식 공지가 말한 점검일이면 '오늘은
-// 로스트아크 정기 점검일이에요' + 점검 공지 링크(새 창), 다른 날이면 '로스트아크 공식 서버가 응답하지 않았어요'(예전 '연결을 확인'
+// 로스트아크 점검일이에요' + 점검 공지 링크(새 창), 다른 날이면 '로스트아크 공식 서버가 응답하지 않았어요'(예전 '연결을 확인'
 // 문구가 아님). 공지는 이 페이지가 이미 가진 것(홈 · 공지에서 왔을 때)만 읽고 따로 묻지 않는다 — 처음 바로 열면 일반 문구.
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
@@ -20,12 +20,13 @@ async function searchFromHome(page) {
 }
 
 for (const width of [360, 1280]) {
-  test(`${width}: 점검일의 공식 서버 오류는 점검일 문구와 공지 링크 @regression`, async ({ page }) => {
+  // Today the mock has the real 점검 notice and a 보상 one: the copy, and the link is the real notice's, not the 보상's.
+  test(`${width}: 점검일(보상 공지와 함께)의 공식 서버 오류는 점검일 문구와 그 점검 공지 링크 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await onDay(page, 0);
     await searchFromHome(page);
-    const alert = page.getByRole("alert").filter({ hasText: "정기 점검일" });
-    await expect(alert.getByRole("heading", { name: "오늘은 로스트아크 정기 점검일이에요" })).toBeVisible();
+    const alert = page.getByRole("alert").filter({ hasText: "점검일이에요" });
+    await expect(alert.getByRole("heading", { name: "오늘은 로스트아크 점검일이에요" })).toBeVisible();
     await expect(alert).toContainText("점검이 끝났다면 잠시 뒤 다시 조회해 주세요.");
     const link = page.getByRole("link", { name: "점검 공지 보기 (새 창)" });
     await expect(link).toHaveAttribute("href", NOTICE_URL);
@@ -39,6 +40,16 @@ for (const width of [360, 1280]) {
     await searchFromHome(page);
     await expect(page.getByRole("heading", { name: "로스트아크 공식 서버가 응답하지 않았어요" })).toBeVisible();
     await expect(page.getByText("잠시 뒤 다시 시도해 주세요.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /점검 공지 보기/ })).toHaveCount(0);
+  });
+
+  // A day whose only dated notice is a 보상 one (the mock's tomorrow): the official-server copy, no notice link.
+  test(`${width}: 보상 공지만 있는 날의 공식 서버 오류는 공식 서버 문구 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await onDay(page, 1);
+    await searchFromHome(page);
+    await expect(page.getByRole("heading", { name: "로스트아크 공식 서버가 응답하지 않았어요" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "오늘은 로스트아크 점검일이에요" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /점검 공지 보기/ })).toHaveCount(0);
   });
 }

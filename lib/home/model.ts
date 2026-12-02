@@ -120,6 +120,17 @@ export function maintenanceToday(notices: Notice[], now = Date.now()) {
   return notices.find((notice) => notice.maintenanceDate === today) ?? null;
 }
 
+/**
+ * Today's maintenance notice for a failure message (Wave C #20): a 보상 (compensation) notice dated today is about a
+ * past maintenance, not one under way, so it never counts (PM 총괄 12-02).
+ */
+export function maintenanceNoticeToday(notices: Notice[], now = Date.now()) {
+  return maintenanceToday(
+    notices.filter((notice) => !notice.title.includes("보상")),
+    now,
+  );
+}
+
 /** Earliest upcoming time across a section (for the section countdown). */
 export function nextOf(items: { nextAt: string | null }[], now = Date.now()) {
   return (
