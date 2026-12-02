@@ -119,11 +119,11 @@ test("홈 인기 검색 기간·소개 바닥글·소식 분류 누르는 영역
 });
 
 // QA v0.3.11: the shared segmented control's face is 32–36px on a phone; its items take 44 to press (hit-44, A36),
-// stacked rows 12px apart. Checked on the 성장 도구 pages at 320 and 360.
+// stacked rows 12px apart. Checked at 320 and 360 on the 성장 도구 page that has them (재련) and the 경매 입찰가 party row.
 for (const width of [320, 360])
   test(`${width} 성장 도구 선택 줄(segmented) 누르는 영역 44 @regression @A36`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/tools/refining", "/tools/crit-speed"]) {
+    for (const path of ["/tools/refining", "/tools/auction"]) {
       await gotoReady(page, path);
       const items = page.locator('[data-slot="segmented-control"] [data-slot="segmented-item"]');
       const count = await items.count();
