@@ -19,6 +19,7 @@ for (const width of [860, 390, 320])
         const first = body.envelope.data.items[0];
         first.currentMinPrice = 9_999_999;
         // At the value column's edge at 320 (PM-프론트 nit on #2272): a 7-digit price with two decimals.
+        first.yesterdayAvgPrice = 9_876_543.21;
         first.recentPrice = 9_999_000;
         first.changeDay = 1.25;
       }
