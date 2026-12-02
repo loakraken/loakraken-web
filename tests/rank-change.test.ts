@@ -2,7 +2,7 @@
 // 또는 서버 하나만 · 직업 하나만 다름. 요청에서 정하므로 칸이 답보다 먼저 정해진다. 변동 = previousRank − rank(오르면 +).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparesWithYesterday, rankChange } from "../lib/stats/rankings";
+import { compareDayText, comparesWithYesterday, rankChange } from "../lib/stats/rankings";
 
 const base = { metric: "COMBAT_POWER" as const, page: 1 };
 
@@ -37,4 +37,9 @@ test("change = previousRank − rank; 'new' without a previous rank; nothing whe
   assert.equal(rankChange({ rank: 5 }, "2026-12-01"), "new");
   assert.equal(rankChange({ rank: 5, previousRank: 8 }, null), null);
   assert.equal(rankChange({ rank: 5, previousRank: 8 }, undefined), null);
+});
+
+test("the compared day as said under the table: M월 D일, no leading zeros", () => {
+  assert.equal(compareDayText("2026-12-01"), "12월 1일");
+  assert.equal(compareDayText("2027-01-09"), "1월 9일");
 });

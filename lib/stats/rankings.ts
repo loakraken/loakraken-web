@@ -112,6 +112,12 @@ export function rankChange(
   return row.previousRank == null ? "new" : row.previousRank - row.rank;
 }
 
+/** "12월 1일": the day a ranking was compared with (meta.previousSnapshotDate, a KST yyyy-MM-dd), as said under the table. */
+export function compareDayText(day: string): string {
+  const [, month, date] = day.split("-").map(Number);
+  return `${month}월 ${date}일`;
+}
+
 /** 팔찌 효율 · 젬 효율 랭킹 (api #444, checklist L38·L39). */
 export const EFFICIENCY_KINDS = {
   bracelets: { path: "/api/v1/rankings/bracelets", label: "팔찌", value: "팔찌 효율" },

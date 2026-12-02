@@ -412,3 +412,28 @@
     transform: rotate(200deg);
   }
 }
+
+/* The change since yesterday (api #1287): a held line under the rank number, inside the row's own height. */
+.change {
+  display: block;
+  min-height: 1.15em;
+  font-size: var(--text-meta);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.change[data-direction="up"] {
+  color: var(--gain, var(--foreground));
+}
+.change[data-direction="new"] {
+  color: var(--link);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
