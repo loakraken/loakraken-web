@@ -317,3 +317,31 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
   );
   expect(lines.every((l) => l.name === 2 && l.bundle === 1), JSON.stringify(lines)).toBe(true);
 });
+// PM-프론트 P2 on #2262: a skeleton row is a real phone row's height, bundles or not — 즐겨찾기만's loading rows → its
+// rows (a bundle item among items sold one by one) keep the list's height at 320.
+test("320: '즐겨찾기만'의 빈 줄 → 줄(묶음 · 낱개 섞임)에도 목록 높이 그대로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const favorites = [
+    { itemId: 6861012, name: "아비도스 융화 재료", tab: "REFINING", tier: 4, icon: null, grade: "희귀" },
+    { itemId: 66102007, name: "운명의 파괴석 결정", tab: "REFINING", tier: 4, icon: null, grade: "영웅" },
+  ];
+  await page.addInitScript((list) => localStorage.setItem("loakraken:market-favorites", JSON.stringify(list)), favorites);
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname === "/api/markets/items/prices",
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  await gotoReady(page, "/market");
+  await page.getByRole("list", { name: "즐겨찾기 품목" }).getByRole("button", { name: "즐겨찾기만" }).click();
+  const list = board(page).locator("ul").first();
+  await expect(list).toHaveAttribute("aria-busy", "true");
+  const skeleton = (await list.boundingBox()).height;
+  release();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).filter({ hasText: "개당" })).toHaveCount(1);
+  expect((await list.boundingBox()).height).toBe(skeleton);
+});
