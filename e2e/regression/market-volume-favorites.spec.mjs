@@ -3,7 +3,6 @@
 // (그때 값을 못 구한 품목은 '집계 중'). 첫 로드 흔들림 0(320 · 1280).
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
-import { cutEverywhere } from "../support/first-paint.mjs";
 
 const board = (page) => page.locator('section[aria-labelledby="board-heading"]');
 const rows = (page) => board(page).locator("li button[aria-pressed]");
@@ -429,9 +428,10 @@ for (const width of [320, 390])
   });
 // #2282 review (PM-프론트 P3): the badge slot comes from the name's start tag, not from the badge, which arrives after
 // the name text: a first HTML cut between them drew the name wider and it rewrapped when the badge came. At 320 on a
-// tier tab, names that wrap one way with the slot and another without it, cut after every tag and text: nothing moves.
-test("320: 티어 탭 이름이 배지보다 먼저 와도(첫 HTML이 그 사이에서 끊겨도) 이름 · 줄이 움직이지 않음 @regression", async ({ page }) => {
-  test.setTimeout(120_000);
+// tier tab, names that wrap one way with the slot and another without it: each row as such a cut leaves it (the badge
+// not there yet) wraps its name exactly as the finished row. (A rewrap keeps the text's start, so the layout-shift
+// probe of cutEverywhere does not see it: the line boxes are compared instead.)
+test("320: 티어 탭 이름이 배지보다 먼저 와도(첫 HTML이 그 사이에서 끊겨도) 이름의 줄바꿈이 그대로 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   const WORDS = ["합성", "재련", "재료", "묶음", "상자", "선택", "결정", "강화", "업화", "전율"];
   await page.route("**/api/markets/board?*", async (route) => {
@@ -452,8 +452,30 @@ test("320: 티어 탭 이름이 배지보다 먼저 와도(첫 HTML이 그 사�
   await board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click();
   await expect(rows(page).first()).toContainText("합성 재련 재료");
   await page.evaluate(() => document.fonts.ready);
-  // The rows are the browser's (after the sort), so every node counts, not only the server HTML's.
-  const cut = await cutEverywhere(page, 'section[aria-labelledby="board-heading"]|시세', "li", { serverHtml: false });
-  expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(20);
-  expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
+  const rewrapped = await rows(page).evaluateAll((buttons) => {
+    const lines = (strong) => {
+      const text = [...strong.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return [...range.getClientRects()].filter((r) => r.width > 0).map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}`).join(" ");
+    };
+    const out = [];
+    for (const button of buttons) {
+      const strong = button.querySelector("strong");
+      const badge = strong.querySelector(":scope > i");
+      if (!badge) {
+        out.push("배지 없음");
+        continue;
+      }
+      const whole = lines(strong);
+      // The cut: the name came, its badge not yet.
+      const next = badge.nextSibling;
+      badge.remove();
+      const cut = lines(strong);
+      strong.insertBefore(badge, next);
+      if (cut !== whole) out.push(`${strong.textContent.trim().slice(0, 20)}: ${cut} → ${whole}`);
+    }
+    return out;
+  });
+  expect(rewrapped, "배지가 오기 전과 뒤의 이름 줄").toEqual([]);
 });
