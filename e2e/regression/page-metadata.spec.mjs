@@ -101,22 +101,29 @@ test("모든 화면: 공유 카드는 그 화면의 제목 · 설명, 정식 주
   expect(wrong).toEqual([]);
 });
 
-test("검색에서 빼 둔 화면: robots 그대로, 정식 주소 · og:url 없음 @regression", async ({ page }) => {
+async function noindexLeg(page, route, robots) {
+  const response = await page.goto(route);
+  const h = await head(page);
+  expect(h.robots, route).toBe(robots);
+  // A switched-off page answers the not-found page (noindex, no canonical too); its card text is the root's.
+  if (response?.status() === 404) return;
+  expect(h.canonical, `${route} canonical`).toBeNull();
+  expect(h.ogUrl, `${route} og:url`).toBeNull();
+  expect(h.ogTitle, `${route} og:title`).toBe(h.title);
+}
+
+test("검색에서 빼 둔 화면(캐릭터): robots 그대로, 정식 주소 · og:url 없음 @regression", async ({ page }) => {
   // e2e turns CHARACTER_INDEXING on (playwright.config): a character without an indexable summary stays
   // noindex, nofollow — the same answer every character gets with the switch off (the default).
-  for (const [route, robots] of [
-    [characterPath("발견만사람"), "noindex, nofollow"],
-    ["/settings/api-key", "noindex"],
-  ]) {
-    const response = await page.goto(route);
-    const h = await head(page);
-    expect(h.robots, route).toBe(robots);
-    // A switched-off page answers the not-found page (noindex, no canonical too); its card text is the root's.
-    if (response?.status() === 404) continue;
-    expect(h.canonical, `${route} canonical`).toBeNull();
-    expect(h.ogUrl, `${route} og:url`).toBeNull();
-    expect(h.ogTitle, `${route} og:title`).toBe(h.title);
-  }
+  await noindexLeg(page, characterPath("발견만사람"), "noindex, nofollow");
+});
+
+test.describe("API 키 설정", () => {
+  // With its switch off the page answers 404, which the browser logs as a console error (that is the page's answer).
+  test.use({ allowConsoleErrors: true });
+  test("검색에서 빼 둔 화면(API 키 설정): robots 그대로, 정식 주소 · og:url 없음 @regression", async ({ page }) => {
+    await noindexLeg(page, "/settings/api-key", "noindex");
+  });
 });
 
 test("색인하는 캐릭터: robots 그대로(index), 정식 주소 · og:url은 자기 경로 @regression", async ({ page }) => {
