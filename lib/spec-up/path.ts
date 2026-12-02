@@ -183,21 +183,30 @@ const FILL_RULE = "spec-up-path-v8";
  * Only an answer on that rule and one of those orders gets the per-step sentence (PM-프론트 #1793 P3): an answer
  * from another rule version or an order the web does not know says only what a step cost means.
  */
-export function pathCostNote(path: Pick<SpecUpPath, "sort" | "ruleVersion" | "steps">): string {
+export function pathCostNote(path: Pick<SpecUpPath, "sort" | "ruleVersion" | "steps">, removed: readonly string[] = []): string {
   const plain = "비용은 그 단계에서 더 드는 골드예요.";
   if (!PATH_COST_RULES.has(path.ruleVersion)) return plain;
+  // 2부 day (WEB_REMOVED_KINDS ABILITY_STONE, walk 2 F3): the stone is not named, as in the lead (pathScopeLead).
+  const stone = !removed.includes("ABILITY_STONE");
   // 전투력 우선 raises one level per step on every rule (api #1019 leaves DELTA at +1).
   if (path.sort === "DELTA") {
     const polish = path.steps.some((step) => step.kind === "POLISH");
-    return `비용은 그 단계에서 더 드는 골드이고, 보석·어빌리티 ${polish ? "스톤·장신구는" : "스톤은"} 같은 칸의 앞 단계 비용을 빼고 셌어요.`;
+    return `비용은 그 단계에서 더 드는 골드이고, ${topic(["보석", stone && "어빌리티 스톤", polish && "장신구"])} 같은 칸의 앞 단계 비용을 빼고 셌어요.`;
   }
   if (path.sort === "EFFICIENCY" || path.sort === "KRAKEN") {
     const jumps = JUMPS_RULES.has(path.ruleVersion) ? " 한 단계에 여러 레벨을 올리면 그 레벨까지 드는 비용을 한 번에 셌어요." : "";
     if (path.ruleVersion === FILL_RULE)
-      return `${plain} 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, 귀속 보석·거래할 수 없는 장신구·어빌리티 스톤은 단계마다 새 값을 다 셌어요. 빈 칸에 처음 넣는 보석은 새 값을 다 세고, 그 칸의 다음 단계부터는 앞 단계 값을 뺐어요.${jumps}`;
-    return `${plain} 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, 귀속 보석·빈 칸 보석·거래할 수 없는 장신구·어빌리티 스톤은 단계마다 새 값을 다 셌어요.${jumps}`;
+      return `${plain} 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, ${topic(["귀속 보석", "거래할 수 없는 장신구", stone && "어빌리티 스톤"])} 단계마다 새 값을 다 셌어요. 빈 칸에 처음 넣는 보석은 새 값을 다 세고, 그 칸의 다음 단계부터는 앞 단계 값을 뺐어요.${jumps}`;
+    return `${plain} 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, ${topic(["귀속 보석", "빈 칸 보석", "거래할 수 없는 장신구", stone && "어빌리티 스톤"])} 단계마다 새 값을 다 셌어요.${jumps}`;
   }
   return plain;
+}
+
+/** 'A·B·C' with the topic particle its last word takes: 은 after a final consonant (스톤은), 는 after a vowel (장신구는). */
+function topic(names: readonly (string | false)[]): string {
+  const list = names.filter((name): name is string => !!name).join("·");
+  const code = list.charCodeAt(list.length - 1) - 0xac00;
+  return `${list}${code >= 0 && code < 11172 && code % 28 !== 0 ? "은" : "는"}`;
 }
 
 /**

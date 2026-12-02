@@ -23,6 +23,10 @@ for (const width of [320, 1280])
     await expect(page.getByText(/공식 정보에는 휘장 이름이 없어 아이콘으로만 보여 드려요\. 한 캐릭터가 휘장을 여러 개 달 수 있어/)).toBeVisible();
     await expect(page.getByText("장착 캐릭터가 5명 미만인 휘장은 숨겼어요 · 숨긴 휘장 비율 합 0.58%.")).toBeVisible();
     await expect(page.getByText(/표본 30명 미만이라 참고값/)).toHaveCount(0);
+    // Walk 2 F6: one population on the tab — the basis note counts the same 1,200 as the summary, and the page sample's
+    // cards (another population) are not on this tab.
+    await expect(page.getByRole("region", { name: "집계 기준 안내" })).toContainText("집계 대상 1,200명");
+    await expect(page.getByText("최근 30일 안에 확인한 캐릭터", { exact: true })).toHaveCount(0);
     await page.waitForTimeout(600);
     const { all, moved } = await shiftsSince(page);
     expect(all, `첫 로드 흔들림 (${moved})`).toBe(0);

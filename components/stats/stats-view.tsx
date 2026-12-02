@@ -48,6 +48,7 @@ import {
   writeDistributionView,
   type QuantileRow,
   type Metric,
+  type StatsMeta,
   type StatsQuery,
 } from "@/lib/stats/model";
 import { PopulationTab } from "./population-tab";
@@ -1106,7 +1107,9 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       <p className={`${styles.muted} ${styles.emblemFoot}`}>
         {foot || " "}
       </p>
-      <StatsBasis query={query} above={emblems.dataUpdatedAt} />
+      {/* Walk 2 F6 (PM 총괄 12-02): one population on the tab — the note says the characters the shares are counted over
+          (this answer's meta), not the page sample. Drawn anew per answer like the note on every tab. */}
+      {data && <BasisNote key={emblems.dataUpdatedAt} basis={data.meta as StatsMeta} stale={emblems.isPlaceholderData} />}
     </div>
   );
 }
@@ -1225,7 +1228,8 @@ export function StatsView({
                     and cards stay put or leave with the tab's content, so
                     nothing that stays moves (A7). */}
                 {filtered && <StatsFilters query={query} apply={(next) => apply(next)} />}
-                {filtered && <SummaryCards query={query} />}
+                {/* Not on 휘장 (walk 2 F6): the cards count the page sample, the tab another population (one number per tab). */}
+                {filtered && tab !== "emblems" && <SummaryCards query={query} />}
                 {tab === "classes" ? (
                   <ClassesTab query={query} />
                 ) : tab === "distribution" ? (

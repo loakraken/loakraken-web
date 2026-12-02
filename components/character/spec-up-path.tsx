@@ -230,7 +230,8 @@ function PathAnswer({
   const { start, final } = figures;
   const total = pathTotal(path);
   const cpStop = pathCpStopNote(path);
-  const scope = pathScopeNote(path, useContext(SimRemovedKinds));
+  const removed = useContext(SimRemovedKinds);
+  const scope = pathScopeNote(path, removed);
   const sim = simulatorPath(steps, gearTypeOf(data), useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
   const simulator = useContext(SimulatorEnabled);
   // One list row per step, numbered by its order (user 11-08): a target's later
@@ -359,7 +360,7 @@ function PathAnswer({
       )}
       <p className={styles.note}>
         {/* How the costs were counted depends on the order (api #993, PM 총괄 11-20 P1): see pathCostNote. */}
-        {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path)}`}
+        {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path, removed)}`}
       </p>
       {/* Whether this answer takes 장신구 연마 · 깨달음 카르마 steps (api switches, both off on production). */}
       {scope && <p className={styles.note}>{scope}</p>}
