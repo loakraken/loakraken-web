@@ -175,7 +175,7 @@ function PillTab({
         "transition-[color,scale] duration-(--duration-fast) ease-(--ease-out)",
         "pointer-fine:not-data-active:hover:text-foreground active:scale-[0.96]",
         "data-active:text-foreground",
-        "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)",
+        "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)",
         "data-disabled:cursor-not-allowed data-disabled:opacity-40",
         "[&_svg]:size-4 [&_svg]:shrink-0",
         className

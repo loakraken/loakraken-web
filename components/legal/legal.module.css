@@ -74,6 +74,11 @@
   border-radius: 14px;
   border: 1px solid var(--border);
 }
+/* The table's box takes keyboard focus (it scrolls sideways at 320): the site's ring shows where focus is. */
+.tableWrap:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 .main table {
   width: 100%;
   border-collapse: collapse;
