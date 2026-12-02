@@ -1,8 +1,7 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { startTransition, useId, useOptimistic, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { useTallest } from "@/components/ui/use-tallest";
@@ -692,6 +691,55 @@ function TopCharacters({ query }: { query: ClassBuildsQuery }) {
 }
 
 /**
+ * The condition buttons (직업 각인 · 최근 확인). A press shows its button pressed at once — this small form is all the
+ * press's own frame draws — and the page's new conditions render in a transition after it, so the sections' redraw
+ * never holds the press (perf pass 12-02: '7일' was 232–248 ms to the next paint on a slow phone).
+ */
+function BuildFilters({
+  query,
+  engravings,
+  onApply,
+}: {
+  query: ClassBuildsQuery;
+  engravings: string[];
+  onApply: (patch: Partial<ClassBuildsQuery>) => void;
+}) {
+  type Shown = Pick<ClassBuildsQuery, "activeDays" | "classEngraving">;
+  const [shown, show] = useOptimistic<Shown, Partial<Shown>>(
+    { activeDays: query.activeDays, classEngraving: query.classEngraving },
+    (current, patch) => ({ ...current, ...patch }),
+  );
+  const press = (patch: Partial<Shown>) =>
+    startTransition(() => {
+      show(patch);
+      onApply(patch);
+    });
+  return (
+    // Drawn once whole (data-fp-whole, A7 rest sweep): the segments size the row together, and each later button grew it.
+    <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="직업 통계 조건" data-fp-whole="">
+      <span className={styles.segment} role="group" aria-label="직업 각인">
+        <button type="button" aria-pressed={!shown.classEngraving} onClick={() => press({ classEngraving: undefined })}>
+          전체
+        </button>
+        {engravings.map((name) => (
+          <button key={name} type="button" aria-pressed={shown.classEngraving === name} onClick={() => press({ classEngraving: name })}>
+            {name}
+          </button>
+        ))}
+      </span>
+      <span className={styles.segment} role="group" aria-label="최근 확인">
+        {BUILD_DAYS.map((days) => (
+          <button key={days} type="button" aria-pressed={shown.activeDays === days} onClick={() => press({ activeDays: days })}>
+            {`${days}일`}
+          </button>
+        ))}
+      </span>
+      <FpEnd />
+    </form>
+  );
+}
+
+/**
  * 직업 상세 (api #468, checklist M12): one class's builds over LOAKraken's
  * sample — class engravings, engraving sets, engravings, ark passive points,
  * gems, card sets, the main stat and bracelet stats. Every number says its
@@ -715,7 +763,6 @@ export function ClassBuildsView({
   /** The server already found no record of that character (not asked again). */
   compareMissing?: boolean;
 }) {
-  const router = useRouter();
   const [query, setQuery] = useState<ClassBuildsQuery>(initial);
   const latest = useRef(initial);
   const builds = useQuery({
@@ -761,7 +808,11 @@ export function ClassBuildsView({
     // So does the chosen skill (shown again when the new answer has it).
     if (skill) params.set("skill", skill);
     const search = params.toString();
-    router.replace(search ? `?${search}` : "?", { scroll: false });
+    // Written in place (perf pass 12-02, as the stats screen #1135): router.replace re-rendered this dynamic page on the
+    // server — the api asked again and the whole tree reconciled — for an address nothing here reads back.
+    const url = new URL(window.location.href);
+    url.search = search;
+    window.history.replaceState(window.history.state, "", url);
   }
   // The class engravings come from the whole class sample, the same under any filter.
   const engravings = (data?.classEngravings?.cells ?? []).map((cell) => cell.name);
@@ -791,37 +842,7 @@ export function ClassBuildsView({
           <p>LOAKraken이 확인한 {query.className} 캐릭터가 마지막으로 보인 장비로 센 빌드 통계예요.</p>
         </section>
 
-        {/* Drawn once whole (data-fp-whole, A7 rest sweep): the segments size the row together, and each later button grew it. */}
-        <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="직업 통계 조건" data-fp-whole="">
-          <span className={styles.segment} role="group" aria-label="직업 각인">
-            <button type="button" aria-pressed={!query.classEngraving} onClick={() => apply({ classEngraving: undefined })}>
-              전체
-            </button>
-            {engravings.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={query.classEngraving === name}
-                onClick={() => apply({ classEngraving: name })}
-              >
-                {name}
-              </button>
-            ))}
-          </span>
-          <span className={styles.segment} role="group" aria-label="최근 확인">
-            {BUILD_DAYS.map((days) => (
-              <button
-                key={days}
-                type="button"
-                aria-pressed={query.activeDays === days}
-                onClick={() => apply({ activeDays: days })}
-              >
-                {`${days}일`}
-              </button>
-            ))}
-          </span>
-          <FpEnd />
-        </form>
+        <BuildFilters query={query} engravings={engravings} onApply={apply} />
 
         {meta && data && (
           // Held at its tallest: another fix's sample count (more or fewer
