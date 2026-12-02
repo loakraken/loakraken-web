@@ -15,8 +15,8 @@ test("길드 랭킹: 탭·열·기준 전환·서버·안내 @regression", async
   await expect(page).not.toHaveURL(/sort=/);
   await expect(page.getByRole("group", { name: "기준" }).getByRole("button", { name: "전투력 평균" })).toHaveAttribute("aria-pressed", "true");
   await expect(table.locator("tbody tr").first()).toContainText("3,402.18");
-  await expect(table.locator("tbody tr").first()).toContainText("1750 이상 15명");
-  await expect(table.locator("tbody tr").nth(2)).toContainText("1750 이상 없음");
+  await expect(table.locator("tbody tr").first()).toContainText("1,750 이상 15명");
+  await expect(table.locator("tbody tr").nth(2)).toContainText("1,750 이상 없음");
   await expect(table.locator("tbody tr").nth(2).locator("td").first()).toHaveText("-");
   await expect(table.locator("tbody tr").nth(1).locator("td").first()).toHaveText("2");
   // The counting rules are folded under '자세히' (feedback #20), never removed.

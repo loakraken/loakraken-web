@@ -42,7 +42,7 @@ import type { WebRemovable } from "@/lib/removed-kinds";
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly WebRemovable[] = [];
 
-const number =(value: number, digits = 2) => value.toLocaleString("ko-KR", { maximumFractionDigits: digits });
+const number = (value: number, digits = 2) => value.toLocaleString("ko-KR", { maximumFractionDigits: digits });
 const characterHref = (name: string) => `/character/${encodeURIComponent(name)}`;
 
 type Entry = {

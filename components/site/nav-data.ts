@@ -7,9 +7,14 @@ export type NavLink = {
   href?: string;
   /** Shown only when this runtime flag is on (lib/tools/flags.ts, /api/flags). */
   flag?: NavFlag;
+  /** A fuller description, used while that flag is on (a hub that holds a flagged tab names it only then). */
+  flagged?: { flag: NavFlag; description: string };
 };
 export type NavFlag = "critSpeed" | "combatPower" | "accessorySearch" | "priceAlerts" | "hellReward" | "braceletSim";
 export type NavFlags = Partial<Record<NavFlag, boolean>>;
+/** The entry's description under these flags: its fuller one while that flag is on. */
+export const describedLink = <L extends NavLink>(link: L, flags: NavFlags): L =>
+  link.flagged && flags[link.flagged.flag] === true ? { ...link, description: link.flagged.description } : link;
 export type NavSection = {
   id: string;
   label: string;
@@ -103,7 +108,13 @@ export const NAV_SECTIONS: NavSection[] = [
         title: "도구 묶음",
         links: [
           { label: "캐릭터 성장", description: "재련 기대 비용과 성장 계산", href: "/tools/refining" },
-          { label: "레이드", description: "보상표·더보기 손익·경매 입찰가·기여도·컨닝페이퍼", href: "/tools/raid-rewards" },
+          {
+            label: "레이드",
+            description: "보상표·더보기 손익·경매 입찰가·기여도·컨닝페이퍼",
+            href: "/tools/raid-rewards",
+            // QA v0.3.11: the hub's 지옥 · 나락 tab named too, while it is on ('과', PM 총괄: in a '·' list '지옥 · 나락' read as two).
+            flagged: { flag: "hellReward", description: "보상표·더보기 손익·지옥과 나락 보상·경매 입찰가·기여도·컨닝페이퍼" },
+          },
           { label: "골드 효율", description: "로아샵·아비도스 제작·생명의 기운·상점 교환", href: "/tools/loa-shop" },
         ],
       },

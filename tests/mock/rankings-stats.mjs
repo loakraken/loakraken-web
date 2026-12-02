@@ -786,6 +786,8 @@ export async function guildsRankings({ url, send }) {
       ["합성원정대", "루페온", "바드", 8, 0],
       ["상세", "루페온", "블래스터", 7, -40],
       ["작은원정대", "아만", "블레이드", 4, -90],
+      // A big roster last (QA 10-17, A37): '6 / 30명' is the widest 인원 a top-6 aggregate shows.
+      ["큰원정대", "카단", "소서리스", 30, -120],
     ];
     const rows = rosters.map(([name, server, cls, count, delta], i) => {
       const members = Array.from({ length: count }, (_, k) => ({
