@@ -34,6 +34,9 @@ export async function home({ url, send }) {
       message: "성공",
       data: {
         ruleVersion: "home-schedule-v1", date, timezone: "Asia/Seoul", fetchedAt: new Date().toISOString(), coveredFrom: from, coveredTo: to,
+        // api #645: the week's marks, by the same rule as the day lists below (chaos gates on even dates, field bosses on
+        // odd), so the strip needs no per-day request.
+        weekKinds: days.map((d) => ({ date: d, chaosGate: Number(d.slice(8, 10)) % 2 === 0, fieldBoss: Number(d.slice(8, 10)) % 2 === 1 })),
         adventureIslands: [
           { ...timed("메데이아", `${cdn}/island_icon/island_icon_147.png`, 250, islandTimes, island(goldToday ? rw("골드", "일반", true) : rw("전설 ~ 고급 카드 팩 III", "전설", true))), rewardKinds: goldToday ? ["GOLD"] : ["CARD_PACK"] },
           { ...timed("라일라이 아일랜드", `${cdn}/island_icon/island_icon_43.png`, 635, islandTimes, island(rw("해적 주화", "일반", true))), rewardKinds: ["PIRATE_COIN"] },
