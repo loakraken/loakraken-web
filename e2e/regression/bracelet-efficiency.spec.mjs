@@ -69,18 +69,18 @@ for (const width of [320, 1280])
     expect((await shiftsSince(page)).all, "첫 로드 흔들림").toBe(0);
     await expectNoHorizontalOverflow(page);
 
-    // A supporter with no bracelet: '팔찌 없음' without the % (the supporter rule, PM 총괄 12-02).
-    await gotoReady(page, characterPath("팔찌없음서폿"));
-    const supporter = term(page).locator("xpath=ancestor::p[1]");
-    await expect(supporter).toContainText("팔찌 없음");
-    await expect(supporter).not.toContainText("%");
-
     // No bracelet item AND unreadable data (PM-프론트 P2 on #2251): the unreadable line, never '0% · 팔찌 없음'.
     await gotoReady(page, characterPath("팔찌없음못읽음"));
     const unreadNone = term(page).locator("xpath=ancestor::p[1]");
     await expect(unreadNone).toContainText("캐릭터 정보를 읽지 못해 계산하지 않았어요");
     await expect(unreadNone).not.toContainText("팔찌 없음");
     await expect(unreadNone).not.toContainText("%");
+
+    // A supporter with no bracelet: '팔찌 없음' without the % (the supporter rule, PM 총괄 12-02).
+    await gotoReady(page, characterPath("팔찌없음서폿"));
+    const supporter = term(page).locator("xpath=ancestor::p[1]");
+    await expect(supporter).toContainText("팔찌 없음");
+    await expect(supporter).not.toContainText("%");
 
     await gotoReady(page, characterPath("아크효율못읽음"));
     await expect(term(page).locator("xpath=ancestor::p[1]")).toContainText("캐릭터 정보를 읽지 못해 계산하지 않았어요");
