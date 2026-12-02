@@ -102,9 +102,10 @@ test("모든 화면: 공유 카드는 그 화면의 제목 · 설명, 정식 주
 });
 
 test("검색에서 빼 둔 화면: robots 그대로, 정식 주소 · og:url 없음 @regression", async ({ page }) => {
-  // CHARACTER_INDEXING is off here: every character page stays noindex, nofollow, as before.
+  // e2e turns CHARACTER_INDEXING on (playwright.config): a character without an indexable summary stays
+  // noindex, nofollow — the same answer every character gets with the switch off (the default).
   for (const [route, robots] of [
-    [characterPath("상세"), "noindex, nofollow"],
+    [characterPath("발견만사람"), "noindex, nofollow"],
     ["/settings/api-key", "noindex"],
   ]) {
     const response = await page.goto(route);
@@ -116,4 +117,16 @@ test("검색에서 빼 둔 화면: robots 그대로, 정식 주소 · og:url 없
     expect(h.ogUrl, `${route} og:url`).toBeNull();
     expect(h.ogTitle, `${route} og:title`).toBe(h.title);
   }
+});
+
+test("색인하는 캐릭터: robots 그대로(index), 정식 주소 · og:url은 자기 경로 @regression", async ({ page }) => {
+  const route = characterPath("공개요약사람");
+  await page.goto(route);
+  const h = await head(page);
+  expect(h.robots).toBe("index, follow");
+  const path = new URL(route, "http://x").pathname;
+  expect(new URL(h.canonical).pathname).toBe(path);
+  expect(new URL(h.canonical).search).toBe("");
+  expect(new URL(h.ogUrl).pathname).toBe(path);
+  expect(h.ogTitle).toBe(h.title);
 });
