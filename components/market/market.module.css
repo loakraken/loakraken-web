@@ -1064,8 +1064,10 @@
     line-height: var(--leading-body);
     height: calc(51px * var(--leading-body));
   }
-  /* The title's column (three title lines and the small line) held from its start tag: the icon is centred against
-     it, and a first HTML cut before its lines moved the icon down 25px as they came (A7 market sweep, 320). */
+  /* The head and its title column (three title lines and the small line) held from their start tags: the icon is
+     centred against them, and a first HTML cut before the column or its lines moved the icon down 23–25px as they
+     came (A7 market sweep, 320). */
+  .detailHead,
   .detailHead > div {
     min-height: calc(63px * var(--leading-body));
   }
