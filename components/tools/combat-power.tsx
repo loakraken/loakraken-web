@@ -27,10 +27,9 @@ import {
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import {
   CombatPowerQueryError,
-  fetchOptions,
+  fetchOptionsWithin,
   isTransient,
   postSimulation,
-  withTimeout,
 } from "@/lib/combat-power/client";
 import {
   GEM_MAX,
@@ -1387,7 +1386,7 @@ export function CombatPowerSimulator({
   // more, and a failure that stays shows the failure line, whose button asks again.
   const options = useQuery({
     queryKey: ["combat-power-options"],
-    queryFn: ({ signal }) => fetchOptions(withTimeout(signal, OPTIONS_TIMEOUT_MS)),
+    queryFn: ({ signal }) => fetchOptionsWithin(signal, OPTIONS_TIMEOUT_MS),
     staleTime: Infinity,
     retry: (count, error) => count < 2 && isTransient(error),
     retryDelay: (attempt) => 1_000 * (attempt + 1),
@@ -1465,7 +1464,8 @@ export function CombatPowerSimulator({
           : character.error || simulation.error || options.error
             ? { code: "LOST_ARK_API_ERROR", status: 502 }
             : null;
-  const limit = useRateLimit(character.error ?? simulation.error);
+  // An options 429 waits out its time too (the button counts down), like the character's and the answer's.
+  const limit = useRateLimit(character.error ?? simulation.error ?? options.error);
   const waiting = limit.seconds > 0;
 
   function reload() {
@@ -1477,8 +1477,9 @@ export function CombatPowerSimulator({
   // or the answer, keeping the edits (a 적용해 보기 change stays). Before, it only re-read the character, which on the
   // character tab never brought failed options back.
   function retry() {
-    if (character.error) return reload();
+    // Options first: when the character failed too, one click brings both back (PM-프론트 P3 on #2270).
     if (options.error) void options.refetch();
+    if (character.error) return reload();
     if (simulation.error) void simulation.refetch();
   }
   const retrying = character.isFetching || options.isFetching || simulation.isFetching;
@@ -1521,7 +1522,7 @@ export function CombatPowerSimulator({
             aria-disabled={retrying || waiting || undefined}
             onClick={() => !retrying && !waiting && retry()}
           >
-            다시 불러오기
+            {retryLabel(limit.seconds, "다시 불러오기")}
           </button>
         </div>
       ) : data && current && options.data ? (

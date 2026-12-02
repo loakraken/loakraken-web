@@ -39,9 +39,9 @@ export const fetchOptions = (signal?: AbortSignal) =>
 
 /**
  * The query's signal, also aborted after `ms`: a call that never answers ends as a failure (and is retried or
- * shown) instead of leaving the screen waiting for good.
+ * shown) instead of leaving the screen waiting for good. `clear` drops the timer once the call is done.
  */
-export function withTimeout(signal: AbortSignal | undefined, ms: number): AbortSignal {
+export function withTimeout(signal: AbortSignal | undefined, ms: number): { signal: AbortSignal; clear: () => void } {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new DOMException("timed out", "TimeoutError")), ms);
   const stop = () => {
@@ -50,7 +50,23 @@ export function withTimeout(signal: AbortSignal | undefined, ms: number): AbortS
   };
   if (signal?.aborted) stop();
   else signal?.addEventListener("abort", stop, { once: true });
-  return controller.signal;
+  return {
+    signal: controller.signal,
+    clear: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
+    },
+  };
+}
+
+/** The options, each try ending by `ms` (the timer cleared however it ends). */
+export async function fetchOptionsWithin(signal: AbortSignal | undefined, ms: number) {
+  const timed = withTimeout(signal, ms);
+  try {
+    return await fetchOptions(timed.signal);
+  } finally {
+    timed.clear();
+  }
 }
 
 /** Worth asking again: no answer, a timeout or a server-side failure (5xx). A 4xx (429 included) is not retried. */

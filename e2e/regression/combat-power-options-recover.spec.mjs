@@ -56,3 +56,56 @@ for (const width of [320, 1280])
     expect(calls.n).toBe(4);
     await expect(page.getByRole("combobox", { name: "투구 상급 재련 단계" })).toHaveText("11");
   });
+
+// PM-프론트 P3 (a) on #2270: the character and the options both failed (the tool page reads the character itself):
+// ONE click brings both back.
+test("320: 캐릭터와 선택지가 둘 다 실패해도 단추 한 번으로 둘 다 돌아온다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  let down = true;
+  const options = await optionsFailing(page, () => down);
+  const character = { n: 0 };
+  await page.route("**/api/characters?*", async (route) => {
+    character.n += 1;
+    if (down) await route.fulfill({ status: 502, json: FAILED });
+    else await route.continue();
+  });
+  await page.goto(`/tools/combat-power?character=${encodeURIComponent(OPEN)}`);
+  const line = page.getByRole("alert").filter({ hasText: "계산하지 못했어요" });
+  await expect(line).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => options.n, { timeout: 10_000 }).toBe(3);
+  down = false;
+  await page.getByRole("button", { name: "다시 불러오기" }).click();
+  await expect(page.getByRole("combobox", { name: "투구 재련 단계" })).toBeVisible();
+  await expect(line).toHaveCount(0);
+  expect(options.n).toBe(4);
+});
+
+// PM-프론트 P3 (b) on #2270: an options 429 is not asked again by itself and the button counts its time down, then
+// asks again (it showed no countdown: the rate limit read only the character's and the answer's errors).
+test("320: 선택지가 429면 다시 묻지 않고 단추가 남은 시간을 세다가 다시 묻는다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  let limited = true;
+  const calls = { n: 0 };
+  await page.route("**/api/combat-power/options", async (route) => {
+    calls.n += 1;
+    if (limited)
+      await route.fulfill({
+        status: 429,
+        json: { ok: false, error: { code: "LOST_ARK_RATE_LIMITED", status: 429, retryAt: Date.now() + 4_000 } },
+      });
+    else await route.continue();
+  });
+  await page.goto(tab);
+  const button = page.getByRole("button", { name: /다시 불러오기$/ });
+  await expect(button).toHaveText(/^\d+초 뒤 다시 불러오기$/, { timeout: 15_000 });
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(calls.n).toBe(1);
+  await expect(button).toHaveText("다시 불러오기", { timeout: 8_000 });
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  expect(calls.n).toBe(1);
+  limited = false;
+  const asked = simulateRequest(page);
+  await button.click();
+  expect((await asked).postDataJSON()).toEqual({ characterName: OPEN, changes: [CHANGE] });
+  expect(calls.n).toBe(2);
+});
