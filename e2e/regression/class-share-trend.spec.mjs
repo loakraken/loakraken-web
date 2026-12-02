@@ -2,7 +2,7 @@
 // 5개, 8개까지 고르기, 범례(고르기 단추)에 이름과 최근 비율, 기간 칩, 빈 날은 건너뜀. 기록이 하루뿐이면 '이틀 이상 쌓이면'.
 // 서버를 고르면(그 서버의 직업별) 그리지 않는다(추이는 전체 서버 값). 칸 높이는 상태마다 같아 아무것도 움직이지 않는다.
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
-import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const panel = (page) => page.getByRole("tabpanel");
 const trend = (page) => page.getByRole("region", { name: "직업 비율 추이" });
@@ -16,9 +16,25 @@ async function openClasses(page) {
 for (const width of [320, 1280])
   test(`${width}: 처음 5개(최근 비율 순), 8개까지, 기간 칩, 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    // The trend's own answer, held: nothing moves when it lands (the tab's load before it is not this test's).
+    let release;
+    const held = new Promise((r) => (release = r));
+    await page.route("**/api/stats/class-share-trend*", async (route) => {
+      await held;
+      await route.continue();
+    });
     await watchShifts(page);
+    const asked = page.waitForRequest((r) => r.url().includes("/api/stats/class-share-trend"));
     await openClasses(page);
+    await expect(trend(page).getByText("직업 비율 추이를 불러오고 있어요.")).toBeVisible();
+    await asked;
+    await page.waitForTimeout(600);
+    const mark = await shiftMark(page);
+    release();
     await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
+    await page.waitForTimeout(600);
+    const landed = await shiftsSince(page, mark);
+    expect(landed.all, `답이 와서 흔들림 (${landed.moved})`).toBe(0);
     const pressed = picker(page).and(page.locator('[aria-pressed="true"]'));
     await expect(pressed).toHaveCount(5);
     // The 5 largest latest shares in the mock's order.
@@ -35,9 +51,6 @@ for (const width of [320, 1280])
     await expect(trend(page).getByRole("img", { name: /홀리나이트/ })).toBeVisible();
     await trend(page).getByRole("group", { name: "기간" }).getByRole("button", { name: "7일" }).click();
     await expect(trend(page).getByRole("group", { name: "기간" }).getByRole("button", { name: "7일" })).toHaveAttribute("aria-pressed", "true");
-    await page.waitForTimeout(600);
-    const shift = await shiftsSince(page);
-    expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 

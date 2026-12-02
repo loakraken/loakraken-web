@@ -113,7 +113,7 @@
 .picker small {
   /* A fixed slot: blank before the answer, the share after it, so no button changes width. */
   display: inline-block;
-  min-width: 5.5ch;
+  min-width: 6.5ch; /* "14.21%": two decimals as the api sends them */
   text-align: right;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
