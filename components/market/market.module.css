@@ -896,8 +896,29 @@
        The anchor stays in the board, as before the detail came first. */
     overflow-anchor: none;
   }
+  /* One fact per line, its label in a fixed column and its value from the left, never wrapped (PM 총괄 #2271): in
+     two columns a value that gained digits on a refresh (20G → 9,999,999G) wrapped, the facts grew and the board
+     below moved ~51px. Each fact's height now follows the item (a value's own small line, 개당 · the rate), not how
+     long a value is. Wider screens keep their row of facts. */
   .facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .facts div {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    column-gap: 8px;
+    /* From the top, the label on a line as tall as the value's: lined up by baseline, a label drawn before its value
+       (a first HTML cut) moved 7px down when the larger value came (A7). */
+    align-items: start;
+    padding: 8px 12px;
+  }
+  .facts dt {
+    line-height: calc(18px * var(--leading-body));
+  }
+  .facts dd {
+    margin-top: 0;
+    white-space: nowrap;
   }
 }
 @media (max-width: 700px) {
