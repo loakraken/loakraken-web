@@ -81,7 +81,7 @@ function EmptyState({
                 className={cn(
                   "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-(length:--text-caption) font-medium text-foreground",
                   "shadow-[inset_0_0_0_1px_var(--border)] pointer-fine:hover:bg-hover-surface",
-                  "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                  "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                 )}
               >
                 <RotateLeft size={14} aria-hidden />

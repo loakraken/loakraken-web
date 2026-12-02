@@ -420,6 +420,14 @@
   font-size: 12px;
   white-space: nowrap;
 }
+/* The hint alone (nothing fixed) wraps inside the bar's 44px instead of running past a phone's edge: the empty bar never
+   scrolls, so no text sits where a keyboard cannot scroll to it (a11y audit 12-02, axe scrollable-region-focusable). */
+.fixHint {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.4;
+}
 
 /* 이 세팅을 쓰는 상위 30명: fixed column widths so another list never moves the columns. */
 .top {

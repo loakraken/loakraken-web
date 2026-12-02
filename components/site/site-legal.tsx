@@ -11,7 +11,9 @@ import styles from "./site-legal.module.css";
  */
 export function SiteLegal() {
   return (
-    <div className={styles.legal}>
+    // A named region (a11y audit P3-5, axe region): the notice and the Discord line were outside every landmark.
+    // Not a <footer>: most pages close with their own <footer>, and a second contentinfo would repeat that landmark.
+    <section className={styles.legal} aria-label="사이트 정보">
       <p className={styles.notice}>
         Lost Ark는 Smilegate RPG의 상표입니다. LOAKraken(로아크라켄)은 Smilegate RPG와 무관한 비공식 팬 사이트로, 공식 Open API
         데이터를 씁니다.
@@ -34,6 +36,6 @@ export function SiteLegal() {
           </>
         )}
       </nav>
-    </div>
+    </section>
   );
 }

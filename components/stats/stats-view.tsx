@@ -137,44 +137,56 @@ function SummaryCards({ query }: { query: StatsQuery }) {
     // Drawn anew per answer: numbers and the 참고값 tag rewritten in place
     // moved the cards' text on a server change (0.001~0.0016, A7).
     <dl key={summary.dataUpdatedAt} className={styles.cards} data-reference={reference || undefined} {...pendingProps(summary)}>
+      {/* Each card's note is inside its <dd> (a11y audit P3-4, axe definition-list: a <dl> group holds only <dt>
+          and <dd>); the <dd> stacks the figure and the note as the card did before. */}
       <div>
         <dt>표본</dt>
         <dd>
-          <span>{whole(s.meta.population)}</span>
-          <span className={styles.unit}>명</span>
+          <span>
+            <span>{whole(s.meta.population)}</span>
+            <span className={styles.unit}>명</span>
+          </span>
+          <small>최근 {s.meta.conditions.activeDays}일 안에 확인한 캐릭터</small>
         </dd>
-        <small>최근 {s.meta.conditions.activeDays}일 안에 확인한 캐릭터</small>
       </div>
       <div>
         <dt>평균 아이템 레벨{reference && <span className={styles.refTag}>참고값</span>}</dt>
-        <dd>{fixed(s.itemLevelMean)}</dd>
-        <small>중앙값 {fixed(s.itemLevelMedian)}</small>
+        <dd>
+          <span>{fixed(s.itemLevelMean)}</span>
+          <small>중앙값 {fixed(s.itemLevelMedian)}</small>
+        </dd>
       </div>
       <div>
         <dt>전투력 중앙값{reference && <span className={styles.refTag}>참고값</span>}</dt>
-        <dd>{fixed(s.combatPowerMedian)}</dd>
-        <small>상위 10% {fixed(s.combatPowerP90)} 이상</small>
+        <dd>
+          <span>{fixed(s.combatPowerMedian)}</span>
+          <small>상위 10% {fixed(s.combatPowerP90)} 이상</small>
+        </dd>
       </div>
       <div>
         <dt>딜러 : 서포터</dt>
-        <dd>{roles ? `${share(dealerShare)} : ${share(100 - dealerShare)}` : "-"}</dd>
-        {/* Two shares of one bar; the counts are the legend under it. */}
-        <span className={styles.roleBar} aria-hidden="true">
-          <i style={{ width: `${dealerShare}%` }} />
-        </span>
-        {/* Drawn once whole (data-fp-whole): on a phone the second count wraps to
-            its own line, and a count that came later moved the line it joined. */}
-        <small className={styles.roleLegend} data-fp-whole="">
-          <span data-role="dealer">{`딜러 ${whole(s.dealers)}`}</span>
-          <span data-role="support">{`서포터 ${whole(s.supports)}`}</span>
-          {s.unknownRole > 0 && <span>{`미확인 ${whole(s.unknownRole)}`}</span>}
-          <FpEnd />
-        </small>
+        <dd>
+          <span>{roles ? `${share(dealerShare)} : ${share(100 - dealerShare)}` : "-"}</span>
+          {/* Two shares of one bar; the counts are the legend under it. */}
+          <span className={styles.roleBar} aria-hidden="true">
+            <i style={{ width: `${dealerShare}%` }} />
+          </span>
+          {/* Drawn once whole (data-fp-whole): on a phone the second count wraps to
+              its own line, and a count that came later moved the line it joined. */}
+          <small className={styles.roleLegend} data-fp-whole="">
+            <span data-role="dealer">{`딜러 ${whole(s.dealers)}`}</span>
+            <span data-role="support">{`서포터 ${whole(s.supports)}`}</span>
+            {s.unknownRole > 0 && <span>{`미확인 ${whole(s.unknownRole)}`}</span>}
+            <FpEnd />
+          </small>
+        </dd>
       </div>
       <div>
         <dt>보석 평균 레벨{reference && <span className={styles.refTag}>참고값</span>}</dt>
-        <dd>{fixed(s.gemMeanLevel, 2)}</dd>
-        <small>4티어 보석, 캐릭터별 평균</small>
+        <dd>
+          <span>{fixed(s.gemMeanLevel, 2)}</span>
+          <small>4티어 보석, 캐릭터별 평균</small>
+        </dd>
       </div>
     </dl>
   );
@@ -1104,7 +1116,8 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
             const src = safeGameImage(row.iconUrl);
             return (
               <li key={i}>
-                <b>{whole(i + 1)}</b>
+                {/* The icon's name says the rank ('1위 휘장'): the number is for the eye only (a11y audit 12-02). */}
+                <b aria-hidden="true">{whole(i + 1)}</b>
                 <span className={styles.emblemIcon}>
                   {src ? (
                     // eslint-disable-next-line @next/next/no-img-element -- official CDN icon at a fixed size (as the character page)

@@ -3,8 +3,9 @@
 // not cut anywhere (A37), with large prices (각인서) too.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 
+// A screen reader's twin (.sr-only, a 1px box by design) is not drawn text, so it is never "cut".
 const cut = (els) =>
-  els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => `${el.textContent.trim()} ${el.clientWidth}<${el.scrollWidth}`);
+  els.filter((el) => !el.closest(".sr-only") && el.scrollWidth > el.clientWidth + 1).map((el) => `${el.textContent.trim()} ${el.clientWidth}<${el.scrollWidth}`);
 const CHANGE = /^(?:[▲▼][\d,.]+G \(\d+\.\d%\)|[\d,.]+G \(0\.0%\)|[▲▼]?\d+\.\d%|—)$/;
 
 for (const width of [1280, 360])
@@ -16,9 +17,16 @@ for (const width of [1280, 360])
       const board = page.getByRole("region", { name: new RegExp(`${tab} 시세`) });
       const changes = board.locator('[class*="change"][data-direction]');
       await expect(changes.first()).toBeVisible();
-      const texts = await changes.allTextContents();
+      // The drawn text (the words beside it are for screen readers: '상승 8.8G (4.7%)', a11y audit P3-9).
+      const drawn = (els) => els.map((el) => (el.querySelector('[aria-hidden="true"]') ?? el).textContent);
+      const texts = await changes.evaluateAll(drawn);
       for (const text of texts) expect(text.trim(), text).toMatch(CHANGE);
       expect(texts.some((text) => /G \(/.test(text)), "차액이 있는 줄").toBe(true);
+      // Said with the direction's word, not the triangle's name.
+      const spoken = await changes.evaluateAll((els) => els.map((el) => [el.dataset.direction, el.querySelector(".sr-only")?.textContent ?? null]));
+      for (const [direction, words] of spoken)
+        if (direction === "up" || direction === "down")
+          expect(words, `${direction} 읽기`).toMatch(direction === "up" ? /^상승 / : /^하락 /);
       expect(await changes.evaluateAll(cut)).toEqual([]);
 
       // Codex v0.3.9 #3: the row's '최근 거래' is a price, with G like the price beside it ('최근 거래 195' read like a count).
@@ -33,6 +41,6 @@ for (const width of [1280, 360])
       const facts = page.locator("dl").filter({ hasText: "전일 평균 대비" });
       const fact = facts.locator("div").filter({ hasText: "전일 평균 대비" }).locator("dd");
       await expect(fact).toBeVisible();
-      expect(await fact.locator("b").innerText()).toMatch(/^(?:[▲▼]?[\d,.]+G|[▲▼]?\d+\.\d%|—)$/);
+      expect(await fact.locator('b [aria-hidden="true"]').innerText()).toMatch(/^(?:[▲▼]?[\d,.]+G|[▲▼]?\d+\.\d%|—)$/);
       expect(await facts.locator("dd, dd *").evaluateAll(cut)).toEqual([]);
     });

@@ -1617,8 +1617,11 @@ function ArkPassiveSummary({
           <div key={tree} data-tree={tree}>
             <dt>{tree}</dt>
             <dd>{point?.value ?? "—"}</dd>
+            {/* The note in a <dd> of its own (a11y audit P3-4: a <dl> group holds only <dt> and <dd>). */}
             {detailed && point?.description && (
-              <small>{point.description}</small>
+              <dd className={styles.pointNote}>
+                <small>{point.description}</small>
+              </dd>
             )}
           </div>
         ))}
@@ -1831,9 +1834,16 @@ function SkillCooldown({ cooldown }: { cooldown: NonNullable<Skill["cooldown"]> 
       </Tooltip>
       {reduced ? (
         <>
-          <span className={styles.skillCooldownFrom}>{seconds(cooldown.cooldownSec)}</span>
+          {/* Read as '24초에서 19.2초로' (a11y audit P3-8): the arrow is unseen by screen readers, words stand in. */}
+          <span className={styles.skillCooldownFrom}>
+            {seconds(cooldown.cooldownSec)}
+            <span className="sr-only">{"에서 "}</span>
+          </span>
           <span aria-hidden="true">→</span>
-          <b>{seconds(cooldown.cooldownWithGemsSec)}</b>
+          <b>
+            {seconds(cooldown.cooldownWithGemsSec)}
+            <span className="sr-only">{"로 "}</span>
+          </b>
           <small>보석 {cooldown.gemCooldownReductionPct.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}% 감소</small>
         </>
       ) : (

@@ -256,9 +256,15 @@ for (const width of [320, 390])
     // Each number and each part on one line (never broken in the middle).
     const lines = await row.evaluate((button) =>
       [...button.querySelectorAll('[data-slot="change-mark"] b, small > span:not([class*="sep"])')].map((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+        // The drawn text only: a screen reader's twin (.sr-only, '상승 …', a11y audit P3-9) is a 1px box, not a line.
+        const tops = [];
+        for (const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); walk.nextNode(); ) {
+          if (walk.currentNode.parentElement.closest(".sr-only")) continue;
+          const range = document.createRange();
+          range.selectNodeContents(walk.currentNode);
+          for (const r of range.getClientRects()) if (r.width > 0) tops.push(Math.round(r.top));
+        }
+        return new Set(tops).size;
       }),
     );
     expect(lines.every((n) => n === 1), `줄 수 ${lines.join(",")}`).toBe(true);
