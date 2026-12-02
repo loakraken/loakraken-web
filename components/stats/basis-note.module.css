@@ -5,6 +5,8 @@
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1.6;
+  /* Every digit one width: the held line's twin ('8,888,888명') is then truly the widest a count can be (#2274). */
+  font-variant-numeric: tabular-nums;
 }
 .note ul {
   display: grid;
