@@ -1066,7 +1066,9 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       <p className={`${styles.notice} ${styles.rankingNotice}`}>
         LOAKraken이 확인한 캐릭터 중 그 휘장을 장착한 캐릭터의 비율이에요. 공식 정보에는 휘장 이름이 없어 아이콘으로만 보여
         드려요. 한 캐릭터가 휘장을 여러 개 달 수 있어 비율을 더하면 100%가 넘을 수 있어요.
-        {otherFilters && " 휘장은 서버와 기간 조건만 써요."}
+        {/* Always in the line, unseen without another filter (#2274 review, a7 @360): pressing 딜러 adds no line and
+            moves nothing under it, whatever the width. */}
+        <span className={otherFilters ? undefined : styles.unseen}> 휘장은 서버와 기간 조건만 써요.</span>
       </p>
       <div className={styles.emblemBox}>
         {emblems.isError && !data ? (

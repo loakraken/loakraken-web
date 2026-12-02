@@ -169,6 +169,25 @@ test("가운데 줄은 두 줄을 잡아 두어, 글이 줄바꿈되어도 첫 �
   expect(all, `줄바꿈으로 흔들림 (${moved})`).toBe(0);
 });
 
+// #2274 review (a7 /stats @360 in CI): a filter the 휘장 answer does not use (딜러) adds the notice's last sentence. Its
+// room is held at every width, so the notice keeps its height and the box under it stays put (CI's text wrapped at
+// 360 where this machine's did not: several phone widths, by position, so the leg fails wherever a line would be added).
+test("휘장 탭에서 딜러를 눌러도 안내 줄 수가 같아 아래 상자가 그대로 @regression", async ({ page }) => {
+  for (const width of [320, 340, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoReady(page, "/stats?tab=emblems");
+    await expect(list(page).getByRole("listitem")).toHaveCount(5);
+    const notice = page.getByText(/^LOAKraken이 확인한 캐릭터 중 그 휘장을/);
+    const box = page.locator("[class*=emblemBox]");
+    const before = { notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y };
+    await page.getByRole("radiogroup", { name: "역할" }).getByRole("radio", { name: "딜러" }).click();
+    await expect(page.getByText("휘장은 서버와 기간 조건만 써요.", { exact: false })).toBeVisible();
+    await page.waitForTimeout(300);
+    const after = { notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y };
+    expect(after, `${width}: 딜러를 누른 뒤 안내 높이 · 상자 위치`).toEqual(before);
+  }
+});
+
 test("진짜 실패(502)는 기존 문제 문장과 다시 시도 @regression", async ({ page }) => {
   await page.route("**/api/emblems/equipped**", (route) =>
     route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "LOST_ARK_API_ERROR", status: 502 } }) }),
