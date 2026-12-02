@@ -482,7 +482,9 @@ function Detail({
           <dt>현재 최저가</dt>
           <dd>
             {goldText(item.currentMinPrice)}
-            {unit != null && <small className={styles.unit}>개당 {goldText(unit)}</small>}
+            {/* For every bundle, '개당 —' while the price is unknown: shown only with a price, the line came and went
+                as a refresh lost or found it, and the board below moved (#2272 review). */}
+            {item.bundleCount > 1 && <small className={styles.unit}>개당 {goldText(unit)}</small>}
           </dd>
         </div>
         <div>

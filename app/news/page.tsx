@@ -5,13 +5,13 @@ import { readNewsQuery } from "@/lib/home/news";
 import { NEWS_PAGE_LIMIT, newsPageKey, patchNotesKey } from "@/lib/home/client";
 import { getNews, getPatchNotes } from "@/lib/home/server";
 import { getDevNoteList } from "@/lib/dev-notes/server";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "공지·이벤트",
-  description:
-    "로스트아크 공식 공지사항(점검·이벤트·상점), 업데이트·밸런스·클라이언트 패치 이력, 진행 중인 이벤트와 남은 기간, LOAKraken 개발자 노트를 한곳에서 확인하세요.",
-  alternates: { canonical: "/news" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "로스트아크 공지·이벤트·업데이트",
+  description: "로스트아크 공식 공지(점검·이벤트·상점)와 업데이트 이력, 진행 중인 이벤트의 남은 기간, LOAKraken 개발자 노트를 한곳에서 확인하세요.",
+  path: "/news",
+});
 
 // Notices change through the day: render per request so the first HTML
 // carries the list (the backend caches news 10 minutes).
