@@ -66,9 +66,28 @@
 .freshness .note {
   margin-top: 0;
 }
-/* stays at the end, also when it wraps under the note on a phone */
+/* stays at the end, also when it wraps under the note on a phone. The note is centred against this 44px control,
+   so a first HTML cut between them drew the note 13px higher until the control arrived (bot-notes:22 CI, 12-02).
+   The control's place is held from the row's start tag: a placeholder of its size (15em caption words + 6px gap +
+   44px button, data-refresh-state.tsx) wraps as it does and gives way the moment the control's start tag lands;
+   the control holds the same size from its own start tag, before its words and button. */
 .freshness > [data-slot="data-refresh-state"] {
   margin-left: auto;
+  min-width: calc(15 * var(--text-caption) + 6px + 44px);
+  min-height: 44px;
+}
+/* Only where :has can take the placeholder away again (#2292 review: without it, Firefox 111–120 among Next's
+   targets, it would stay as an extra empty box beside the control). */
+@supports selector(:has(*)) {
+  .freshness::after {
+    content: "";
+    margin-left: auto;
+    min-width: calc(15 * var(--text-caption) + 6px + 44px);
+    min-height: 44px;
+  }
+  .freshness:has(> [data-slot="data-refresh-state"])::after {
+    display: none;
+  }
 }
 .boardHead h2 small {
   margin-left: 4px;
