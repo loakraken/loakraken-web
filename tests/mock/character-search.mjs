@@ -649,15 +649,18 @@ export async function search({ url, send }) {
   if (name === "팔찌없음" || name === "팔찌없음서폿" || name === "팔찌없음못읽음") {
     envelope.data.loadout.equipment = envelope.data.loadout.equipment.filter((item) => item.type !== "팔찌");
     const unread = name === "팔찌없음못읽음";
+    const real = {
+      status: "UNSUPPORTED",
+      reasonCode: unread ? "CHARACTER_DATA_UNREADABLE" : "UNAVAILABLE",
+      reason: unread ? "팔찌 정보를 읽지 못해 계산하지 않았어요." : "팔찌 옵션이 없어 계산하지 않았어요.",
+      role: name === "팔찌없음서폿" ? "SUPPORT" : "DEALER",
+      percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1",
+    };
+    // api #1293 (CharacterResponse): with no bracelet item the outer block is built from `real` — percent null,
+    // UNSUPPORTED, real's reasonCode and reason, no lines, the simulator's rule version.
     envelope.data.braceletEfficiency = {
-      percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
-      real: {
-        status: "UNSUPPORTED",
-        reasonCode: unread ? "CHARACTER_DATA_UNREADABLE" : "UNAVAILABLE",
-        reason: unread ? "팔찌 정보를 읽지 못해 계산하지 않았어요." : "팔찌 옵션이 없어 계산하지 않았어요.",
-        role: name === "팔찌없음서폿" ? "SUPPORT" : "DEALER",
-        percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1",
-      },
+      percent: null, status: "UNSUPPORTED", reasonCode: real.reasonCode, reason: real.reason, lines: [], ruleVersion: "combat-power-sim-v8",
+      real,
     };
   }
   send(envelope);
