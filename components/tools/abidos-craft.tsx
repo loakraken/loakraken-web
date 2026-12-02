@@ -275,10 +275,52 @@ export function AbidosCraftTool() {
         </section>
 
         <div className={quote.band}>
-          {/* Drawn once whole (data-fp-whole): at 900px and under the results show above the conditions (CSS order)
-             but come after them in the page, so results that came later pushed the conditions already drawn
-             down (A7, craft tools sweep). The page order stays: it is also the reading and focus order. */}
+          {/* The results come first in the page (a11y audit P3-7): at 900px and under they show above the conditions,
+             so that is also the reading and focus order (a CSS order kept the conditions first for the keyboard);
+             wide screens place the conditions on the left by grid. Drawn once whole (data-fp-whole, A7). */}
           <div className={styles.workspace} data-fp-whole="">
+            <section className={styles.list} aria-labelledby="craft-results" aria-busy={prices.isPlaceholderData || undefined}>
+              <h2 id="craft-results" className={styles.sectionTitle}>
+                1회 제작 손익
+              </h2>
+              <div className={styles.basis}>
+                <SegmentedControl aria-label="시세 기준" value={basis} onValueChange={(value) => setBasis(value as PriceBasis)}>
+                  {priceBases.map((item) => (
+                    <SegmentedItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SegmentedItem>
+                  ))}
+                </SegmentedControl>
+                <p className={styles.small}>
+                  거래소 {priceBases.find((b) => b.value === basis)?.label} 기준, 1분마다 새로 불러와요.
+                  <span className={styles.agoLine}>{observedAt && now != null ? agoText(now, observedAt) : ""}</span>
+                </p>
+              </div>
+              <div className={styles.cards}>
+                {OUTPUTS.map((output) => (
+                  <OutputTable
+                    key={output.id}
+                    priced={priced}
+                    results={CRAFT_DATA.skills.map((skill) => craftResult(output.id, skill.id, unit, increase, feeCut, energyCut, exchange, gathered))}
+                    exchange={exchange}
+                  />
+                ))}
+              </div>
+              {/* One line on the page, the calc basis folded (#1112): nothing removed. */}
+              <p className={styles.small}>1회 제작에 결과물 10개, 대성공이면 20개가 나와요.</p>
+              <MoreDetail className={styles.small}>
+                대성공 확률은 기본 5%에 (1 + 증가)를 곱해요. 비용 = 재료 수량 ×
+                거래소 1개 가격 + 제작 골드(수수료 감소 반영, 1골드 미만은 올림). 판매 시 = 1개 가격에서 판매 수수료{" "}
+                {MARKET_FEE_PERCENT}%(1골드 미만 올림)를 뗀 값 × 평균 개수, 직접 사용 시 = 평균 개수 × 1개 가격.
+                직접 채집으로 고른 재료는 재료비를 0골드로 세요(팔면 받을 값은 빼지 않아요). 고르지 않은 재료는 직접 캤어도
+                거래소 가격으로 매겨요. 교환 상인을 켜면 같은 생활 스킬 재료끼리 바꾸는 값(예: 목재 → 가루 →
+                아비도스 목재)이 거래소보다 0.5% 넘게 싸면 그 값으로 재료비를 계산해요. 가루는 거래소에서 사지 않아요.
+                거래소에 가격이 없는 재료가 있으면 0이 아니라 {UNKNOWN}으로 두고 손익을 계산하지 않아요. 100 활동력당 이익은
+                1회 활동력(기본 아비도스 288·상급 360에서 전체·특수 제작 감소를 더해 빼고 내림)으로 나눠요. 니나브의 축복은 제작 시간·슬롯·활동력 회복량을 바꿔
+                1회 손익에는 영향이 없어요. 손익 계산에는 넣지 않아요. 확인 {CRAFT_DATA.checkedAt}.
+              </MoreDetail>
+            </section>
+
             <section className={styles.settings} aria-labelledby="craft-settings">
               <h2 id="craft-settings" className={`${styles.sectionTitle} ${styles.conditionsTitle}`}>
                 계산 조건
@@ -345,48 +387,6 @@ export function AbidosCraftTool() {
                   </button>
                 </div>
               )}
-            </section>
-
-            <section className={styles.list} aria-labelledby="craft-results" aria-busy={prices.isPlaceholderData || undefined}>
-              <h2 id="craft-results" className={styles.sectionTitle}>
-                1회 제작 손익
-              </h2>
-              <div className={styles.basis}>
-                <SegmentedControl aria-label="시세 기준" value={basis} onValueChange={(value) => setBasis(value as PriceBasis)}>
-                  {priceBases.map((item) => (
-                    <SegmentedItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SegmentedItem>
-                  ))}
-                </SegmentedControl>
-                <p className={styles.small}>
-                  거래소 {priceBases.find((b) => b.value === basis)?.label} 기준, 1분마다 새로 불러와요.
-                  <span className={styles.agoLine}>{observedAt && now != null ? agoText(now, observedAt) : ""}</span>
-                </p>
-              </div>
-              <div className={styles.cards}>
-                {OUTPUTS.map((output) => (
-                  <OutputTable
-                    key={output.id}
-                    priced={priced}
-                    results={CRAFT_DATA.skills.map((skill) => craftResult(output.id, skill.id, unit, increase, feeCut, energyCut, exchange, gathered))}
-                    exchange={exchange}
-                  />
-                ))}
-              </div>
-              {/* One line on the page, the calc basis folded (#1112): nothing removed. */}
-              <p className={styles.small}>1회 제작에 결과물 10개, 대성공이면 20개가 나와요.</p>
-              <MoreDetail className={styles.small}>
-                대성공 확률은 기본 5%에 (1 + 증가)를 곱해요. 비용 = 재료 수량 ×
-                거래소 1개 가격 + 제작 골드(수수료 감소 반영, 1골드 미만은 올림). 판매 시 = 1개 가격에서 판매 수수료{" "}
-                {MARKET_FEE_PERCENT}%(1골드 미만 올림)를 뗀 값 × 평균 개수, 직접 사용 시 = 평균 개수 × 1개 가격.
-                직접 채집으로 고른 재료는 재료비를 0골드로 세요(팔면 받을 값은 빼지 않아요). 고르지 않은 재료는 직접 캤어도
-                거래소 가격으로 매겨요. 교환 상인을 켜면 같은 생활 스킬 재료끼리 바꾸는 값(예: 목재 → 가루 →
-                아비도스 목재)이 거래소보다 0.5% 넘게 싸면 그 값으로 재료비를 계산해요. 가루는 거래소에서 사지 않아요.
-                거래소에 가격이 없는 재료가 있으면 0이 아니라 {UNKNOWN}으로 두고 손익을 계산하지 않아요. 100 활동력당 이익은
-                1회 활동력(기본 아비도스 288·상급 360에서 전체·특수 제작 감소를 더해 빼고 내림)으로 나눠요. 니나브의 축복은 제작 시간·슬롯·활동력 회복량을 바꿔
-                1회 손익에는 영향이 없어요. 손익 계산에는 넣지 않아요. 확인 {CRAFT_DATA.checkedAt}.
-              </MoreDetail>
             </section>
             <FpEnd />
           </div>

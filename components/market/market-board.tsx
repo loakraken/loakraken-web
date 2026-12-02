@@ -20,6 +20,7 @@ import {
   readBoardQuery,
   changeLabel,
   changeWithAmount,
+  spokenChange,
   completedDays,
   openingVariant,
   termsKey,
@@ -135,7 +136,9 @@ function Change({
   const label = item ? changeWithAmount(item) : changeLabel(value);
   return (
     <b className={styles.change} data-direction={label.direction}>
-      {label.text}
+      {/* Read as '상승 8.8G (4.7%)', drawn as one text node (A7): the words are for screen readers only. */}
+      <span className="sr-only">{spokenChange(label.text)}</span>
+      <span aria-hidden="true">{label.text}</span>
     </b>
   );
 }
@@ -155,7 +158,8 @@ function FactChange({ item }: { item: Pick<BoardItem, "currentMinPrice" | "yeste
   return (
     <>
       <b className={styles.change} data-direction={label.direction}>
-        {main}
+        <span className="sr-only">{spokenChange(main)}</span>
+        <span aria-hidden="true">{main}</span>
       </b>
       <small className={styles.unit}>{rate || "\u00a0"}</small>
     </>

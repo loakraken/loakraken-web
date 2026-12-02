@@ -59,8 +59,11 @@ const mail = (address: string) => <EmailLink address={address} />;
 export default function PrivacyPage() {
   return (
     <div className={styles.page}>
+      <a className={styles.skip} href="#legal-main">
+        본문으로 건너뛰기
+      </a>
       <SiteHeader />
-      <main className={styles.main}>
+      <main id="legal-main" className={styles.main}>
         <h1>개인정보 처리방침</h1>
         <p className={styles.lead}>
           LOAKraken(이하 &quot;서비스&quot;)은 「개인정보 보호법」에 따라 이용자의 개인정보를 보호합니다. 관련 고충을 신속하게

@@ -288,11 +288,14 @@ export function CollectiblesTab({ data }: { data: Character }) {
                       {item.maxPoint != null && <small> / {number(item.maxPoint)}</small>}
                       <FpEnd />
                     </dd>
-                    <Bar
-                      value={ratio(item.point, item.maxPoint)}
-                      label={`${text(item.type)} 성향`}
-                      index={i}
-                    />
+                    {/* The bar in a <dd> of its own (a11y audit P3-4: a <dl> group holds only <dt> and <dd>). */}
+                    <dd className={styles.tendencyBar}>
+                      <Bar
+                        value={ratio(item.point, item.maxPoint)}
+                        label={`${text(item.type)} 성향`}
+                        index={i}
+                      />
+                    </dd>
                   </div>
                 ))}
               </dl>
