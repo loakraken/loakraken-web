@@ -69,7 +69,10 @@ test("320: 캐릭터와 선택지가 둘 다 실패해도 단추 한 번으로 �
     if (down) await route.fulfill({ status: 502, json: FAILED });
     else await route.continue();
   });
-  await page.goto(`/tools/combat-power?character=${encodeURIComponent(OPEN)}`);
+  // A name typed in (not in the address): the page reads an address name on the server, this one in the browser.
+  await gotoReady(page, "/tools/combat-power");
+  await page.getByRole("textbox", { name: "캐릭터 이름" }).fill(OPEN);
+  await page.getByRole("button", { name: "불러오기", exact: true }).click();
   const line = page.getByRole("alert").filter({ hasText: "계산하지 못했어요" });
   await expect(line).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => options.n, { timeout: 10_000 }).toBe(3);
@@ -78,6 +81,7 @@ test("320: 캐릭터와 선택지가 둘 다 실패해도 단추 한 번으로 �
   await expect(page.getByRole("combobox", { name: "투구 재련 단계" })).toBeVisible();
   await expect(line).toHaveCount(0);
   expect(options.n).toBe(4);
+  expect(character.n).toBe(2);
 });
 
 // PM-프론트 P3 (b) on #2270: an options 429 is not asked again by itself and the button counts its time down, then
