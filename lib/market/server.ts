@@ -5,6 +5,7 @@ import {
   requestTabs,
   requestItems,
   requestOptions,
+  requestItemPrices,
   requestPrices,
   requestQuote,
 } from "./upstream";
@@ -27,6 +28,8 @@ export const quoteMaterials = (body: unknown, signal?: AbortSignal) =>
 
 export const priceMaterials = (body: unknown, signal?: AbortSignal) =>
   requestPrices(body, origin(), { signal });
+export const priceFavoriteItems = (body: unknown, signal?: AbortSignal) =>
+  requestItemPrices(body, origin(), { signal });
 
 export const getMarketTabs = (signal?: AbortSignal, timeoutMs?: number) =>
   requestTabs(origin(), { signal, timeoutMs });

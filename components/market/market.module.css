@@ -151,7 +151,9 @@
      came. The column keeps the price's 8rem floor (see .rowPrice) and the row
      its two price lines (15px at the body line height) + padding. */
   grid-template-columns: auto minmax(0, 1fr) minmax(8rem, auto);
-  min-height: calc(20px + 30px * var(--leading-body));
+  /* Since Wave C #22 the name's three lines (38px, .rowName) are the taller: held from the start tag too, or the
+     centred icon moved down when the name came after it (home sweep / market first-paint, 1280). */
+  min-height: calc(20px + 38px * var(--leading-body));
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -176,9 +178,9 @@
 .rowName {
   display: grid;
   min-width: 0;
-  /* Its two lines (14px name, 12px trades) from the start tag: centred in the
-     row, a name drawn before its second line moved when it came (A7). */
-  min-height: calc(26px * var(--leading-body));
+  /* Its three lines (14px name, 12px trades, 12px 전일 평균 · 거래량) from the start tag: centred in the
+     row, a name drawn before its later lines moved when they came (A7). */
+  min-height: calc(38px * var(--leading-body));
   /* Its lines from the top: centred, the first line sat lower until the second came. */
   align-content: start;
 }
@@ -213,6 +215,115 @@
   color: var(--slate);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+/* 전일 평균 · 거래량: one line's room even when neither is known (every row the same height). */
+.rowDay {
+  min-height: calc(12px * var(--leading-body));
+}
+/* A sub-line part ('최근 거래 195G', '거래량 1.2만') is never split: a narrow row wraps at ' · ' only (PM 총괄 #22). */
+.part {
+  white-space: nowrap;
+}
+/* Phones (PM 총괄 #22): the name block takes the row's width and the price + change go under it, so names and
+   sub-lines are not squeezed into a 56px column (320: the name broke letter by letter). The icon stays left across
+   both. Each part held from the start tag: the row's height is the name's three lines + the price line. */
+@media (max-width: 420px) {
+  .rows button {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 4px;
+    align-items: start;
+    /* padding + gap, the name block (below: the name's two lines, the bundle line, 최근 거래, 전일 평균, 거래량) and
+       the price · change two lines (PM 총괄 #2262 A). Every phone row the same: the board keeps the last rows while
+       the next answer comes, so a sort, page or tab swaps one set of rows for another of the same height. */
+    min-height: calc(24px + 106px * var(--leading-body));
+  }
+  /* Each sub-line part on its own line here, the ' · ' read but not shown (PM-프론트 #2262): a value that grows on a
+     refresh (전일 평균 9,876,543G) wrapped the line and grew the row. Now a row's lines follow its item only (a
+     bundle's 개당 line), never a value's length. */
+  .rows .rowName .part {
+    display: block;
+  }
+  .rows .rowName .sep {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Held for every row (PM-프론트 #2262): the name's two lines (a long name takes two at 320), the bundle line
+     ('100개 · 개당 1.71G', one part; blank for an item sold one by one), 최근 거래, 전일 평균 and 거래량. */
+  .rows .rowName {
+    min-height: calc(76px * var(--leading-body));
+  }
+  /* The name's two lines held, and a name past two cut at two (…): the board lists whatever the market sends, so no
+     name length is known ahead; the full name is still read and the detail shows it when the row is picked. The star
+     and the tier badge flow with the name here (a clamped box is not a flex row). */
+  .rows .rowName strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    height: calc(28px * var(--leading-body));
+    line-height: var(--leading-body);
+  }
+  /* The star in its own slot before the name (15px + 6px), so a second line starts after it too, as in the flex row
+     (in the flow a wrapped name went back under the star). */
+  .rows .rowName strong {
+    position: relative;
+    padding-inline-start: 21px;
+  }
+  .rows .rowName strong > svg {
+    position: absolute;
+    inset-inline-start: 0;
+    top: calc((14px * var(--leading-body) - 15px) / 2);
+  }
+  .rows .rowName strong i {
+    display: inline-grid;
+    margin-inline-start: 6px;
+    vertical-align: 1px;
+  }
+  .rows .rowName > small:first-of-type {
+    min-height: calc(24px * var(--leading-body));
+  }
+  /* 전일 평균 and 거래량: their two lines held even when one or both are not known. */
+  .rows .rowDay {
+    min-height: calc(24px * var(--leading-body));
+  }
+  .rows button > :first-child {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .rows .rowName {
+    grid-column: 2;
+  }
+  .rows .rowName strong {
+    /* Korean names break between words only (keep-all); a lone word longer than the row still wraps. */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  /* Price and day change on two fixed lines under the name, both from the same left x (PM 총괄 #2262 A): the two
+     lines are held from the start (the wider .rowPrice rule's 30px), so no price or change length moves the row or
+     the other line. (One line side by side moved the change whenever the price grew: CI #2262.) */
+  .rows .rowPrice {
+    grid-column: 2;
+    min-width: 0;
+  }
+  /* Each cell spans the column with its text from the left; a number is never broken. */
+  .rows .rowPrice > [data-slot="change-mark"] {
+    justify-content: flex-start;
+    white-space: nowrap;
+  }
+  /* A refresh's ▲ after the number here (in the flow): the text starts at the same x and the cell's box is the
+     column's, so nothing moves (before the number it pushed the price right; out of the flow it set the baseline). */
+  .rows .rowPrice [data-slot="change-mark"] :global(.chg-dir) {
+    order: 1;
+  }
+  /* The loading rows the same height (scoped: .skeletonRow is defined further down). */
+  .rows .skeletonRow {
+    height: calc(24px + 106px * var(--leading-body));
+  }
 }
 /* The starred mark: a filled star before the name, in the favourites' gold
    (the bookmark chips and the detail star use it too). Every row keeps its
@@ -481,6 +592,16 @@
 .favorites button[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
+/* 즐겨찾기만 (Wave C #22): a switch, not an item — filled while on. */
+.favorites .favOnly {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.favorites .favOnly[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--background);
+  box-shadow: none;
+}
 .star {
   display: grid;
   place-items: center;
@@ -622,7 +743,8 @@
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Five facts since 전일 거래량 (Wave C #22): three and two, not four and one alone. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 14px;
 }
@@ -948,7 +1070,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 63px;
+  /* A real row's height (.rows button): padding + the name's three lines. */
+  height: calc(20px + 38px * var(--leading-body));
   padding: 0 10px;
 }
 .skeletonRow i,
