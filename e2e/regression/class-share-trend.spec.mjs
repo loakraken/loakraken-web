@@ -1,0 +1,65 @@
+// 회귀(api #1287, PM 총괄 12-02): 통계 '전체 인구' 직업별의 직업 비율 추이 — 처음에는 최근 비율(null 아닌 마지막 값)이 큰
+// 5개, 8개까지 고르기, 범례(고르기 단추)에 이름과 최근 비율, 기간 칩, 빈 날은 건너뜀. 기록이 하루뿐이면 '이틀 이상 쌓이면'.
+// 서버를 고르면(그 서버의 직업별) 그리지 않는다(추이는 전체 서버 값). 칸 높이는 상태마다 같아 아무것도 움직이지 않는다.
+import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const panel = (page) => page.getByRole("tabpanel");
+const trend = (page) => page.getByRole("region", { name: "직업 비율 추이" });
+const picker = (page) => trend(page).getByRole("list", { name: /그릴 직업/ }).getByRole("button");
+
+async function openClasses(page) {
+  await gotoReady(page, "/stats?tab=population");
+  await panel(page).getByRole("group", { name: "전체 인구 보기" }).getByRole("button", { name: "직업별" }).click();
+}
+
+for (const width of [320, 1280])
+  test(`${width}: 처음 5개(최근 비율 순), 8개까지, 기간 칩, 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await openClasses(page);
+    await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
+    const pressed = picker(page).and(page.locator('[aria-pressed="true"]'));
+    await expect(pressed).toHaveCount(5);
+    // The 5 largest latest shares in the mock's order.
+    await expect(pressed).toContainText(["바드", "블래스터", "소울이터", "기상술사", "슬레이어"]);
+    // Up to 8: three more, then the rest cannot be pressed and say why.
+    for (const name of ["도화가", "버서커", "홀리나이트"]) await picker(page).filter({ hasText: name }).click();
+    await expect(pressed).toHaveCount(8);
+    const ninth = picker(page).filter({ hasText: "환수사" });
+    await expect(ninth).toHaveAttribute("aria-disabled", "true");
+    await ninth.click({ force: true });
+    await expect(pressed).toHaveCount(8);
+    // The chart names its classes (not colour alone).
+    await expect(trend(page).getByRole("img", { name: /홀리나이트/ })).toBeVisible();
+    await trend(page).getByRole("group", { name: "기간" }).getByRole("button", { name: "7일" }).click();
+    await expect(trend(page).getByRole("group", { name: "기간" }).getByRole("button", { name: "7일" })).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(600);
+    expect((await shiftsSince(page)).all, "흔들림").toBe(0);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
+test("기록이 하루뿐이면 '이틀 이상 쌓이면 보여 드려요', 고르기 없음 @regression", async ({ page }) => {
+  await page.route("**/api/stats/class-share-trend*", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        envelope: {
+          code: "STATS_CLASS_SHARE_TREND_SUCCESS",
+          message: "",
+          data: { days: 30, dates: [{ date: "2026-12-02", population: 10, classes: [{ className: "바드", characters: 10, dealers: null, supports: null, share: 100 }] }] },
+        },
+      },
+    }),
+  );
+  await openClasses(page);
+  await expect(trend(page)).toContainText("기록이 이틀 이상 쌓이면 보여 드려요.");
+  await expect(trend(page).getByRole("list", { name: /그릴 직업/ })).toHaveCount(0);
+});
+
+test("서버를 고른 직업별에는 추이를 그리지 않는다(전체 서버 값) @regression", async ({ page }) => {
+  await gotoReady(page, `/stats?tab=population&server=${encodeURIComponent("루페온")}`);
+  await panel(page).getByRole("group", { name: "전체 인구 보기" }).getByRole("button", { name: "직업별" }).click();
+  await expect(panel(page).getByText("바드").first()).toBeVisible();
+  await expect(trend(page)).toHaveCount(0);
+});

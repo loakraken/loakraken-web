@@ -25,7 +25,7 @@ export function RankChange({ change }: { change: number | "new" | null }) {
             ? [`▼${whole(-change)}`, `어제보다 ${whole(-change)}계단 내려감`, "down"]
             : ["–", "어제와 같음", "same"];
   return (
-    <span className={styles.change} data-direction={direction}>
+    <span className={styles.change} data-direction={direction} data-rank-change="">
       <span aria-hidden="true">{mark}</span>
       {words && <span className={styles.srOnly}>{words}</span>}
     </span>
