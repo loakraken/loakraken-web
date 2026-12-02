@@ -12,13 +12,13 @@ import {
   withoutDistributionView,
   type StatsQuery,
 } from "@/lib/stats/model";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "통계",
-  description:
-    "LOAKraken이 확인한 로스트아크 캐릭터의 직업별 인원과 전투력 분포, 아이템 레벨·전투력 분포와 백분위, 서버별 중앙값을 보여 줘요.",
-  alternates: { canonical: "/stats" },
-};
+  description: "LOAKraken이 확인한 로스트아크 캐릭터의 직업별 인원과 전투력 분포, 아이템 레벨·전투력 분포와 백분위, 서버별 중앙값을 보여 줘요.",
+  path: "/stats",
+});
 
 const TABS = ["classes", "distribution", "servers", "population", "titles"] as const;
 
