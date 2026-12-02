@@ -27,6 +27,8 @@ import {
   coreComboLabel,
   coreOwnName,
   coreSlotTitle,
+  pickSkill,
+  tripodTiers,
   type ClassBuilds,
   type ClassBuildDetails,
   type ClassBuildHidden,
@@ -44,6 +46,7 @@ import { BasisNote } from "./basis-note";
 import { BuildCompare } from "./build-compare";
 import { FpEnd } from "@/components/ui/fp-end";
 import { OverflowRow } from "@/components/ui/overflow-row";
+import { Select } from "@/components/ui/select";
 import type { WebRemovable } from "@/lib/removed-kinds";
 
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
@@ -61,6 +64,25 @@ const percent = (value: number | null | undefined) =>
   value == null ? "-" : `${value.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 type Row = { label: string; count: number; share: number | null; fix?: FixItem };
+
+/** A bar row's columns: name, bar, share, count (a fixed row marked, an engraving row with its icon). */
+const rowCells = (row: Row, unit: string, fixed = false, icons = false) => (
+  <>
+    <span className={own.label}>
+      {fixed && <TickCircle size={14} className={own.fixMark} aria-hidden="true" />}
+      {icons && <EngravingIcon name={row.label} size={18} className={own.engravingIcon} />}
+      {row.label}
+    </span>
+    <span className={own.track} aria-hidden="true">
+      <i style={{ transform: `scaleX(${Math.min(100, row.share ?? 0) / 100})` }} />
+    </span>
+    <b>{percent(row.share)}</b>
+    <small>
+      {whole(row.count)}
+      {unit}
+    </small>
+  </>
+);
 
 /** 고정 (M26 stage 2): what is fixed now and how to change it, shared by every section. */
 type Fixing = { fix: BuildFix | undefined; onFix: (item: FixItem) => void };
@@ -95,23 +117,7 @@ function Section({
   const hide = hiddenText(hidden, people);
   const headingId = useId();
   const full = fixCount(fixing?.fix) >= MAX_FIXES;
-  const cells = (row: Row) => (
-    <>
-      <span className={own.label}>
-        {row.fix && hasFix(fixing?.fix, row.fix) && <TickCircle size={14} className={own.fixMark} aria-hidden="true" />}
-        {icons && <EngravingIcon name={row.label} size={18} className={own.engravingIcon} />}
-        {row.label}
-      </span>
-      <span className={own.track} aria-hidden="true">
-        <i style={{ transform: `scaleX(${Math.min(100, row.share ?? 0) / 100})` }} />
-      </span>
-      <b>{percent(row.share)}</b>
-      <small>
-        {whole(row.count)}
-        {unit}
-      </small>
-    </>
-  );
+  const cells = (row: Row) => rowCells(row, unit, !!row.fix && hasFix(fixing?.fix, row.fix), icons);
   return (
     <section className={own.section} aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
@@ -175,6 +181,10 @@ function ClassEngravings({ data }: { data: ClassBuilds }) {
   );
 }
 
+/** The skill cards' name in the list below; 2부 day (SKILL_RUNE) without '룬'. */
+const SKILLS_UPCOMING = "스킬 · 트라이포드 · 룬";
+const skillsUpcoming = (runes: boolean) => (runes ? SKILLS_UPCOMING : "스킬 · 트라이포드");
+
 /** The sections a filter with enough sample shows, by name (Sections below, after 직업 각인). */
 const SECTION_NAMES = [
   "각인 조합",
@@ -188,6 +198,7 @@ const SECTION_NAMES = [
   "재사용 대기시간 감소 보석",
   "팔찌 전투 특성",
   "아크 그리드 코어",
+  SKILLS_UPCOMING,
 ] as const;
 
 /** The ark passive trees 2부 removes (WEB_REMOVED_KINDS EVOLUTION / LEAP): their sections are not drawn. 깨달음 stays. */
@@ -208,9 +219,10 @@ const pointsDefinition = (text: string | undefined, gone: ReturnType<typeof gone
  */
 function UpcomingSections({ removed }: { removed: readonly WebRemovable[] }) {
   const gone = goneTrees(removed);
+  const runes = !removed.includes("SKILL_RUNE");
   const names = SECTION_NAMES.filter(
     (name) => !(gone.evolution && name === "아크 패시브 진화") && !(gone.leap && name === "아크 패시브 도약"),
-  );
+  ).map((name) => (name === SKILLS_UPCOMING ? skillsUpcoming(runes) : name));
   return (
     <ul className={own.upcoming} aria-label="표본이 모이면 보여 드릴 항목">
       {names.map((name) => (
@@ -225,7 +237,20 @@ function UpcomingSections({ removed }: { removed: readonly WebRemovable[] }) {
   );
 }
 
-function Sections({ data, fixing, removed }: { data: ClassBuilds; fixing: Fixing; removed: readonly WebRemovable[] }) {
+/** The skill the detail card shows (`?skill=`), held by the page: the sections are drawn anew per answer. */
+type SkillPick = { skill: string | undefined; onSkill: (skill: string) => void };
+
+function Sections({
+  data,
+  fixing,
+  removed,
+  picking,
+}: {
+  data: ClassBuilds;
+  fixing: Fixing;
+  removed: readonly WebRemovable[];
+  picking: SkillPick;
+}) {
   const d = data.definitions ?? {};
   const ap = data.arkPassivePoints;
   // 2부 day: a removed tree's section is not drawn; the points' definition goes with the first tree shown.
@@ -336,6 +361,132 @@ function Sections({ data, fixing, removed }: { data: ClassBuilds; fixing: Fixing
           .join(" · ")}
       />
       <CoreSections details={data.details} />
+      <SkillSections details={data.details} runes={!removed.includes("SKILL_RUNE")} picking={picking} />
+    </div>
+  );
+}
+
+/**
+ * 스킬 (PM 총괄 12-02 (c)): which skills are raised to level 2 or more, and for one skill at a time its tripods by tier
+ * and its runes — from details, so on the same filters and item-level band as every card above, and only the api's
+ * cells (its 5-person minimum, the rest on the hidden line). While details is short (COLLECTING) both cards say the
+ * sample is coming, never zeros. 2부 day (WEB_REMOVED_KINDS SKILL_RUNE, notice 13608): no 룬 part; the tripods stay.
+ */
+function SkillSections({ details, runes, picking }: { details: ClassBuildDetails | undefined; runes: boolean; picking: SkillPick }) {
+  if (!details) return null;
+  const detailTitle = runes ? "스킬별 트라이포드 · 룬" : "스킬별 트라이포드";
+  if (details.status !== "READY")
+    return (
+      <>
+        {["스킬 채용", detailTitle].map((title) => (
+          <section key={title} className={own.section} aria-label={title}>
+            <h2>{title}</h2>
+            <p className={styles.muted}>표본이 모이면 보여요</p>
+          </section>
+        ))}
+      </>
+    );
+  return (
+    <>
+      <Section
+        title="스킬 채용"
+        definition="스킬 레벨을 2 이상 올린 캐릭터 비율이에요. 한 캐릭터가 여러 스킬에 들어요."
+        rows={names(details.skills.cells)}
+        hidden={details.skills.hidden}
+        people={false}
+        note={`스킬 정보를 읽은 캐릭터 ${whole(details.skills.known)}명으로 셌어요.`}
+      />
+      <SkillDetailSection title={detailTitle} list={details.skillDetails} runes={runes} picking={picking} />
+    </>
+  );
+}
+
+/**
+ * One skill's tripods and runes, the skill chosen in a list (the skills' order). Every skill's panel is drawn in one
+ * grid cell and only the chosen one is visible, so the card is as tall as the tallest skill whatever is chosen:
+ * choosing another moves nothing below.
+ */
+function SkillDetailSection({
+  title,
+  list,
+  runes,
+  picking,
+}: {
+  title: string;
+  list: ClassBuildDetails["skillDetails"];
+  runes: boolean;
+  picking: SkillPick;
+}) {
+  const headingId = useId();
+  const selectId = useId();
+  const shown = pickSkill(list, picking.skill);
+  return (
+    <section className={own.section} aria-labelledby={headingId}>
+      <h2 id={headingId}>{title}</h2>
+      {shown ? (
+        <>
+          <span className={own.skillPick}>
+            <label htmlFor={selectId}>스킬</label>
+            <Select
+              id={selectId}
+              value={shown.skill}
+              onValueChange={(skill) => picking.onSkill(skill)}
+              items={list.map((detail) => ({ value: detail.skill, label: detail.skill }))}
+            />
+          </span>
+          <div className={own.skillPanels}>
+            {list.map((detail) => (
+              <SkillPanel key={detail.skill} detail={detail} runes={runes} shown={detail === shown} />
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className={styles.muted}>보여 드릴 칸이 아직 없어요.</p>
+      )}
+    </section>
+  );
+}
+
+function SkillPanel({ detail, runes, shown }: { detail: ClassBuildDetails["skillDetails"][number]; runes: boolean; shown: boolean }) {
+  const tiers = tripodTiers(detail.tripods.cells);
+  const bars = (rows: Row[]) =>
+    rows.length ? (
+      <ol className={own.bars}>
+        {rows.map((row) => (
+          <li key={row.label}>{rowCells(row, "명")}</li>
+        ))}
+      </ol>
+    ) : (
+      <p className={styles.muted}>보여 드릴 칸이 아직 없어요.</p>
+    );
+  const tripodsHidden = hiddenText(detail.tripods.hidden, false);
+  const runesHidden = hiddenText(detail.runes.hidden, true);
+  return (
+    <div data-shown={shown || undefined} inert={!shown}>
+      {tiers.length ? (
+        tiers.map((tier) => (
+          <div key={tier.title}>
+            <h3 className={own.sub}>{tier.title}</h3>
+            {bars(names(tier.cells))}
+          </div>
+        ))
+      ) : (
+        <>
+          <h3 className={own.sub}>트라이포드</h3>
+          {bars([])}
+        </>
+      )}
+      {tripodsHidden && <p className={own.foot}>{tripodsHidden}</p>}
+      {runes && (
+        <>
+          <h3 className={own.sub}>룬</h3>
+          {bars(names(detail.runes.cells))}
+          {runesHidden && <p className={own.foot}>{runesHidden}</p>}
+        </>
+      )}
+      <p className={own.foot}>
+        이 스킬을 2레벨 이상 올린 캐릭터 {whole(detail.users)}명으로 셌어요.{runes && " 룬을 끼지 않은 캐릭터도 이 수에 들어요."}
+      </p>
     </div>
   );
 }
@@ -548,8 +699,11 @@ export function ClassBuildsView({
   compare,
   compareMissing = false,
   removed = NO_REMOVED,
+  initialSkill,
 }: {
   initial: ClassBuildsQuery;
+  /** The skill the address names (`?skill=`) for the tripods · runes card; not part of the api request. */
+  initialSkill?: string;
   /** WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop those trees' sections; 깨달음 stays. */
   removed?: readonly WebRemovable[];
   /** 대세 빌드 비교 (M26): this character's setting beside the most chosen ones. */
@@ -582,6 +736,17 @@ export function ClassBuildsView({
   const [compareRef, compareHeight] = useTallest();
   const [noticeRef, noticeHeight] = useTallest();
 
+  // The tripods · runes card's skill: in the address so it links, written in place (no navigation, no refetch).
+  const [skill, setSkill] = useState(initialSkill);
+  const picking: SkillPick = {
+    skill,
+    onSkill: (next) => {
+      setSkill(next);
+      const url = new URL(window.location.href);
+      url.searchParams.set("skill", next);
+      window.history.replaceState(window.history.state, "", url);
+    },
+  };
   function apply(patch: Partial<ClassBuildsQuery>) {
     const next = { ...latest.current, ...patch };
     latest.current = next;
@@ -589,6 +754,8 @@ export function ClassBuildsView({
     const params = classBuildsSearch(next);
     // The comparison stays on while the filters change.
     if (compare) params.set("character", compare);
+    // So does the chosen skill (shown again when the new answer has it).
+    if (skill) params.set("skill", skill);
     const search = params.toString();
     router.replace(search ? `?${search}` : "?", { scroll: false });
   }
@@ -757,7 +924,7 @@ export function ClassBuildsView({
           ) : (
             // Drawn anew when an answer lands: counts rewritten in place (right
             // aligned) start elsewhere and count as moving (A7).
-            <Sections key={builds.dataUpdatedAt} data={data} fixing={fixing} removed={removed} />
+            <Sections key={builds.dataUpdatedAt} data={data} fixing={fixing} removed={removed} picking={picking} />
           )}
         </div>
         {!unknownFix && <TopCharacters query={query} />}
