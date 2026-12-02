@@ -1316,14 +1316,14 @@
 }
 .emblemList [data-strong] {
   font-weight: 600;
-  text-align: right;
 }
 .emblemList small {
   color: var(--muted-foreground);
   font-size: 12px;
-  text-align: right;
   white-space: nowrap;
 }
+/* Share and count start at their columns' left edge: another answer's number of another width starts in the same
+   place (right-aligned, it would start elsewhere and count as moved; #2264 review, no remount). */
 @media (max-width: 480px) {
   .emblemList li {
     grid-template-columns: 2em 32px minmax(0, 1fr) 4.5em 4em;
@@ -1356,6 +1356,8 @@
 .emblemBox > p[data-centred] {
   justify-self: center;
   width: min(100%, 22em);
+  /* Two lines held (#2264 P3): a sentence that wraps at a larger font does not grow the line and lift its first glyph. */
+  min-height: 2lh;
   text-align: left;
 }
 .emblemBox > [data-centred] > .problem {

@@ -1,8 +1,8 @@
 // 회귀(Wave C #19, api #697 · #1291, PM 총괄 12-02): 통계 '휘장' 탭 — 확인한 캐릭터 중 그 휘장을 장착한 캐릭터의 비율.
 // 이름이 없어 공식 아이콘으로만, 5명 미만 휘장은 숨김 줄 하나(합 비율), 표본이 짧으면 참고값, 서버와 기간 조건만 쓴다.
 // 첫 HTML에 들어 있어 첫 로드 흔들림 0. 스위치(EMBLEM_STATS)가 꺼진 서버는 armor-off/emblems-off.spec.
-import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
-import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { test, expect, gotoReady, chooseOption, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { shiftMark, shiftsDuring, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const list = (page) => page.getByRole("list", { name: "휘장 장착 비율" });
 
@@ -84,6 +84,59 @@ for (const width of [320, 1280])
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `문제 문장이 와서 흔들림 (${moved})`).toBe(0);
   });
+
+// #2264 review (no remount): another answer on the same tab (the server changed, the answer held 800 ms) changes the
+// rows in place — row n stays row n, numbers are one text node from the left, the summary is one text node — so
+// nothing is drawn anew to hide a move, and nothing moves.
+for (const width of [320, 1280])
+  test(`${width}: 서버를 바꿔 다른 답이 와도(800ms) 줄은 자리 그대로 글만 바뀜, 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, "/stats?tab=emblems");
+    await expect(list(page).getByRole("listitem")).toHaveCount(5);
+    await page.route("**/api/emblems/equipped**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.continue();
+    });
+    const moved = await shiftsDuring(page, () => chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만"), 2000);
+    await expect(list(page).getByRole("listitem")).toHaveCount(2);
+    await expect(list(page).getByRole("listitem").first()).toContainText("9명");
+    await expect(page.getByText("확인한 캐릭터 24명 · 휘장 없음 5명", { exact: true })).toBeVisible();
+    expect(moved.all, `다른 답이 와서 흔들림 (${moved.moved})`).toBe(0);
+  });
+
+// #2264 P3: the line in the middle of the box holds two lines, so a sentence that wraps (a larger font: forced here)
+// does not grow it and lift its first glyph. Loading fits one line, '아직 …' wraps to two; the first glyph stays put.
+test("가운데 줄은 두 줄을 잡아 두어, 글이 줄바꿈되어도 첫 글자가 올라가지 않음 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.route("**/api/emblems/equipped**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await watchShifts(page);
+  await gotoReady(page, `/stats?server=${encodeURIComponent("카단")}`);
+  await page.addStyleTag({ content: "[class*=emblemBox] > p[data-centred] { font-size: 18px; }" });
+  await page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click();
+  const line = page.locator("[class*=emblemBox] > p[data-centred]");
+  const glyph = () =>
+    line.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()];
+      return { top: Math.round(rects[0].top), lines: new Set(rects.map((r) => Math.round(r.top))).size };
+    });
+  await expect(line).toHaveText("휘장 통계를 불러오고 있어요…");
+  const before = await glyph();
+  const mark = await shiftMark(page);
+  await expect(line).toHaveText("휘장 통계는 아직 보여 드릴 수 없어요.");
+  const after = await glyph();
+  expect(before.lines, "불러오는 줄은 한 줄").toBe(1);
+  expect(after.lines, "아직 문장은 두 줄로 줄바꿈").toBe(2);
+  expect(after.top, "첫 글자가 올라감").toBe(before.top);
+  await page.waitForTimeout(600);
+  const { all, moved } = await shiftsSince(page, mark);
+  expect(all, `줄바꿈으로 흔들림 (${moved})`).toBe(0);
+});
 
 test("진짜 실패(502)는 기존 문제 문장과 다시 시도 @regression", async ({ page }) => {
   await page.route("**/api/emblems/equipped**", (route) =>

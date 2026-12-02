@@ -1041,8 +1041,9 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
   return (
     <div {...pendingProps(emblems)}>
       {data ? (
-        <p key={`summary-${emblems.dataUpdatedAt}`} className={`${styles.titleSummary} ${styles.emblemSummary}`}>
-          확인한 캐릭터 {whole(data.meta.population)}명 · 휘장 없음 {whole(data.withoutEmblem)}명
+        // One text node from the left: another answer's numbers change it in place, its start never moves (no remount).
+        <p className={`${styles.titleSummary} ${styles.emblemSummary}`}>
+          {`확인한 캐릭터 ${whole(data.meta.population)}명 · 휘장 없음 ${whole(data.withoutEmblem)}명`}
         </p>
       ) : (
         // The answer's shape only: the box's status line says it is loading (no dashes read aloud).
@@ -1075,11 +1076,13 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
             아직 확인한 휘장이 없어요.
           </p>
         ) : (
-        <ol key={`list-${emblems.dataUpdatedAt}`} className={styles.emblemList} aria-label="휘장 장착 비율">
+        // Rows by place (#2264 review, no remount): row n stays row n on another answer and only its contents change —
+        // fixed columns, numbers as one text node each from the left, the bar by transform — so nothing moves.
+        <ol className={styles.emblemList} aria-label="휘장 장착 비율">
           {rows.map((row, i) => {
             const src = safeGameImage(row.iconUrl);
             return (
-              <li key={row.iconUrl}>
+              <li key={i}>
                 <b>{whole(i + 1)}</b>
                 <span className={styles.emblemIcon}>
                   {src ? (
@@ -1093,14 +1096,14 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
                   <i style={{ transform: `scaleX(${Math.min(100, row.percent ?? 0) / 100})` }} />
                 </span>
                 <span data-strong>{row.percent == null ? "-" : pct(row.percent)}</span>
-                <small>{whole(row.characters)}명</small>
+                <small>{`${whole(row.characters)}명`}</small>
               </li>
             );
           })}
         </ol>
         )}
       </div>
-      <p key={`foot-${emblems.dataUpdatedAt}`} className={`${styles.muted} ${styles.emblemFoot}`}>
+      <p className={`${styles.muted} ${styles.emblemFoot}`}>
         {foot || " "}
       </p>
       <StatsBasis query={query} above={emblems.dataUpdatedAt} />
