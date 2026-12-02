@@ -298,8 +298,9 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
   const list = board(page).locator("ul").first();
   const pager = board(page).getByRole("navigation", { name: "페이지" });
   await expect(rows(page).first()).toBeVisible();
-  // The pager from the list's top: the rows' own room. (A page button scrolls the page; and the detail above the
-  // board at 860 and under follows the new first row, whose long name wraps more lines there — its own matter.)
+  // The pager from the list's top: the rows' own room, this PR's claim. The page-level place is tracked apart: a page
+  // button scrolls the page, and at 860 and under the detail above the board follows the new first row, whose title
+  // takes as many lines as its name (develop too) — web #2279.
   const read = async () => ({
     list: (await list.boundingBox()).height,
     pager: await pager.evaluate((nav, ul) => nav.getBoundingClientRect().top - ul.getBoundingClientRect().top, await list.elementHandle()),
