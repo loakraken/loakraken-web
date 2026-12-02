@@ -15,6 +15,12 @@ type Envelope<T> = { code: string; message: string; data: T };
 export type TabsEnvelope = Envelope<MarketTabs>;
 export type BoardEnvelope = Envelope<MarketBoard>;
 export type ItemHistoryEnvelope = Envelope<ItemHistory>;
+/** 즐겨찾기만 (Wave C #22, api #857): one request prices every starred item. */
+export type ItemPricesRequest = Schemas["MarketItemPricesRequest"];
+export type ItemPrice = Schemas["MarketItemPriceResponse"];
+export type ItemPricesEnvelope = Envelope<Schemas["MarketItemPricesResponse"]>;
+/** The api takes at most this many items a request. */
+export const ITEM_PRICES_MAX = 50;
 
 export const TAB_IDS: readonly TabId[] = [
   "REFINING",
@@ -136,6 +142,27 @@ export function boardSearchParams(input: URLSearchParams): URLSearchParams | nul
 }
 
 /** Positive integer item id (path parameter), or null. */
+/**
+ * The favourites price request as the web route passes it on (server side, before any backend call): 1~50 items,
+ * each a positive item id (≤ 9 digits), a board tab and, for a tiered tab, tier 1~4. Anything else: null (400).
+ */
+export function parseItemPricesRequest(value: unknown): ItemPricesRequest | null {
+  if (!value || typeof value !== "object") return null;
+  const items = (value as { items?: unknown }).items;
+  if (!Array.isArray(items) || items.length < 1 || items.length > ITEM_PRICES_MAX) return null;
+  const out: ItemPricesRequest["items"] = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object") return null;
+    const { itemId, tab, tier } = item as { itemId?: unknown; tab?: unknown; tier?: unknown };
+    if (typeof itemId !== "number" || !Number.isInteger(itemId) || itemId < 1 || itemId > 999_999_999) return null;
+    if (typeof tab !== "string" || !isTabId(tab)) return null;
+    if (tier !== undefined && tier !== null && !(typeof tier === "number" && Number.isInteger(tier) && tier >= 1 && tier <= 4))
+      return null;
+    out.push(typeof tier === "number" ? { itemId, tab, tier } : { itemId, tab });
+  }
+  return { items: out };
+}
+
 export function parseItemId(value: string): number | null {
   if (!/^\d{1,9}$/.test(value)) return null;
   const id = Number(value);

@@ -4,6 +4,8 @@ import type {
   BoardQuery,
   HistoryRange,
   ItemHistoryEnvelope,
+  ItemPricesEnvelope,
+  ItemPricesRequest,
   TabsEnvelope,
 } from "./board";
 import { boardQueryString } from "./board";
@@ -82,6 +84,15 @@ export const postMaterialQuote = (body: QuoteRequest, signal?: AbortSignal) =>
 
 export const postMaterialPrices = (body: PriceRequest, signal?: AbortSignal) =>
   call<PricesEnvelope>("/api/markets/material-prices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+/** 즐겨찾기만 (Wave C #22): the starred items' prices, one call (≤ 50 items). */
+export const postItemPrices = (body: ItemPricesRequest, signal?: AbortSignal) =>
+  call<ItemPricesEnvelope>("/api/markets/items/prices", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
