@@ -1025,6 +1025,18 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
   const hidden = data && data.hidden.characters > 0 ? data.hidden : null;
   const otherFilters = !!(query.role || query.itemLevelMin != null || query.representativeOnly);
   const pct = (value: number) => `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
+  // What the 휘장 answer is asked for (server and days only), in the note's words: its line is held for these.
+  const asked = {
+    activeDays: emblemQuery.activeDays ?? 30,
+    server: emblemQuery.server ?? null,
+    itemLevelMin: 0,
+    itemLevelMax: null,
+    role: null,
+    className: null,
+    combatPowerMin: null,
+    combatPowerMax: null,
+    representativeOnly: false,
+  };
   // The foot line under the box (reserved in every state): the hidden 휘장, then a short sample's note.
   const foot = data
     ? [
@@ -1111,27 +1123,10 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
           its shape stands from the tap (#2274 review): the same lines with dashes and the query's own conditions, so a
           late answer grows nothing at the tab's end; on a failure the room stays, unseen. */}
       {data ? (
-        <BasisNote key={emblems.dataUpdatedAt} basis={data.meta} stale={emblems.isPlaceholderData} />
+        <BasisNote key={emblems.dataUpdatedAt} basis={data.meta} stale={emblems.isPlaceholderData} hold={asked} />
       ) : (
         <div className={emblems.isError ? styles.unseen : undefined} aria-hidden={emblems.isError || undefined}>
-          <BasisNote
-            basis={{
-              population: null,
-              aggregatedAt: null,
-              minSample: null,
-              conditions: {
-                activeDays: emblemQuery.activeDays ?? 30,
-                server: emblemQuery.server ?? null,
-                itemLevelMin: 0,
-                itemLevelMax: null,
-                role: null,
-                className: null,
-                combatPowerMin: null,
-                combatPowerMax: null,
-                representativeOnly: false,
-              },
-            }}
-          />
+          <BasisNote basis={{ population: null, aggregatedAt: null, minSample: null, conditions: asked }} hold={asked} />
         </div>
       )}
     </div>

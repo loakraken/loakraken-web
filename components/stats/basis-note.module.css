@@ -12,6 +12,16 @@
   margin: 4px 0 0;
   padding-left: 16px;
 }
+/* A held count line (#2274 review): the text and its unseen widest-value twin share one cell; the taller sets it. */
+.held {
+  display: grid;
+}
+.held > * {
+  grid-area: 1 / 1;
+}
+.sizer {
+  visibility: hidden;
+}
 .title {
   margin: 0;
   color: var(--foreground);

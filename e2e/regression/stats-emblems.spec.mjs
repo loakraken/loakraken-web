@@ -55,6 +55,8 @@ for (const width of [320, 1280])
     // checked by position (below the fold a move is not counted as a shift).
     const note = page.getByRole("region", { name: "집계 기준 안내" });
     const end = () => page.evaluate(() => document.documentElement.scrollHeight);
+    // Now, while the box still says it is loading (no waiting: a note that comes with the answer must fail here).
+    expect(await note.count(), "답이 오기 전에 집계 기준 안내 자리가 없음").toBe(1);
     const noteBefore = await note.boundingBox();
     const endBefore = await end();
     const mark = await shiftMark(page);
