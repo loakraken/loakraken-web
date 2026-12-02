@@ -24,7 +24,11 @@ import {
   hiddenText,
   toggleFix,
   type BuildFix,
+  coreComboLabel,
+  coreOwnName,
+  coreSlotTitle,
   type ClassBuilds,
+  type ClassBuildDetails,
   type ClassBuildHidden,
   type ClassBuildsQuery,
   type FixItem,
@@ -183,6 +187,7 @@ const SECTION_NAMES = [
   "피해 증가 보석",
   "재사용 대기시간 감소 보석",
   "팔찌 전투 특성",
+  "아크 그리드 코어",
 ] as const;
 
 /** The ark passive trees 2부 removes (WEB_REMOVED_KINDS EVOLUTION / LEAP): their sections are not drawn. 깨달음 stays. */
@@ -330,9 +335,65 @@ function Sections({ data, fixing, removed }: { data: ClassBuilds; fixing: Fixing
           .filter(Boolean)
           .join(" · ")}
       />
+      <CoreSections details={data.details} />
     </div>
   );
 }
+
+/**
+ * 아크 그리드 코어 (api #1283, PM 총괄 12-02 (b)): the combinations and each of the 6 slots, from details (counted only
+ * on the characters whose core names were read; the same filters and item-level band as every section above). While
+ * details is short (COLLECTING) each card says the sample is coming, never zeros. An api without details: nothing.
+ */
+function CoreSections({ details }: { details: ClassBuildDetails | undefined }) {
+  if (!details) return null;
+  const titles = ["아크 그리드 코어 조합", ...details.arkGridCores.map(coreSlotTitle)];
+  if (details.status !== "READY")
+    return (
+      <>
+        {(details.arkGridCores.length ? titles : ["아크 그리드 코어 조합", ...CORE_SLOTS]).map((title) => (
+          <section key={title} className={own.section} aria-label={title}>
+            <h2>{title}</h2>
+            <p className={styles.muted}>표본이 모이면 보여요</p>
+          </section>
+        ))}
+      </>
+    );
+  // An api before #1283 sends no combinations: the slots alone (the note moves to the first of them).
+  const combos = details.arkGridCoreCombos as ClassBuildDetails["arkGridCoreCombos"] | undefined;
+  // The card's own denominator (#2237 review P2, PM 총괄 (a)): the characters it was counted over — the combinations'
+  // known, or the slot's own known on an api without them. Not detailedSamples (every saved sample, some with no core
+  // read) and no share: one number, the one the counts are out of.
+  const read = (known: number) => `코어 이름을 읽은 캐릭터 ${whole(known)}명으로 셌어요.`;
+  return (
+    <>
+      {combos && (
+        <Section
+          title="아크 그리드 코어 조합"
+          rows={combos.cells.map((cell) => ({ label: coreComboLabel(cell.cores), count: cell.count, share: cell.share ?? null }))}
+          hidden={combos.hidden}
+          people
+          wrap
+          note={read(combos.known)}
+        />
+      )}
+      {details.arkGridCores.map((slot, i) => (
+        <Section
+          key={`${slot.kind}-${slot.position}`}
+          title={coreSlotTitle(slot)}
+          rows={slot.cells.map((cell) => ({ label: coreOwnName(cell.name), count: cell.count, share: cell.share ?? null }))}
+          hidden={slot.hidden}
+          people
+          wrap
+          note={!combos && i === 0 ? read(slot.known) : null}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The six slot titles in the api's order, for a short details answer that sends no slots yet. */
+const CORE_SLOTS = ["질서", "혼돈"].flatMap((kind) => ["해", "달", "별"].map((position) => coreSlotTitle({ kind, position })));
 
 /**
  * What is fixed, each freed on its own, or all at once. One line high from the

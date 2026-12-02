@@ -334,6 +334,51 @@ export async function rankingsStats({ url, send }) {
           : empty,
         topStats: full ? { known, ties: 4, hidden: hidden(6, known), cells: [cell("특화", Math.round(known * 0.62), known), cell("치명", Math.round(known * 0.37), known)] } : { known: 0, ties: 0, hidden: hidden(0, 1), cells: [] },
         braceletStats: full ? { known, unread: 7, hidden: hidden(15, known), cells: [cell("특화", Math.round(known * 0.6), known), cell("치명", Math.round(known * 0.5), known)] } : { known: 0, unread: 0, hidden: hidden(0, 1), cells: [] },
+        // 아크 그리드 코어 (api #1283; synthetic names): counted on the characters whose core names were read (60% here).
+        // A week back (activeDays 7) the read sample is short (COLLECTING): no lists, the cards say the sample is coming.
+        details: (() => {
+          const read = Math.round(known * 0.6);
+          const status = full && days !== 7 ? "READY" : "COLLECTING";
+          const ready = status === "READY";
+          const slot = (kind, position, names) => ({
+            kind,
+            position,
+            known: ready ? read : 0,
+            hidden: hidden(ready ? 4 : 0, ready ? read : 1),
+            cells: ready ? names.map((name, i) => cell(`${kind}의 ${position} 코어 : ${name}`, Math.round(read * (i ? 0.3 : 0.6)), read)) : [],
+          });
+          const cores = (a, b, c, d, e, f) => [a, b, c, d, e, f].map((name, i) => (name == null ? null : `${i < 3 ? "질서" : "혼돈"}의 ${["해", "달", "별"][i % 3]} 코어 : ${name}`));
+          const combo = (list, share) => ({ cores: list, count: Math.round((read * share) / 100), share });
+          return {
+            // Every saved v2 sample, 40 of them with no core read yet: more than the combinations' known (the note says known).
+            detailedSamples: ready ? read + 40 : 12,
+            coverage: ready ? 60 : 2.73,
+            status,
+            arkGridCores: ready
+              ? [
+                  slot("질서", "해", ["현란한 공격", "일격"]),
+                  slot("질서", "달", ["불타는 일격", "웨이브"]),
+                  slot("질서", "별", ["검기", "공격"]),
+                  slot("혼돈", "해", ["공격", "일섬"]),
+                  slot("혼돈", "달", ["일섬", "검기"]),
+                  slot("혼돈", "별", ["웨이브", "불타는 일격"]),
+                ]
+              : [],
+            arkGridCoreCombos: ready
+              ? {
+                  known: read,
+                  hidden: hidden(11, read),
+                  cells: [
+                    combo(cores("현란한 공격", "불타는 일격", "검기", "공격", "일섬", "웨이브"), 38.5),
+                    combo(cores("일격", "웨이브", null, "공격", null, null), 12.25),
+                    combo(cores(null, null, null, null, null, null), 6),
+                  ],
+                }
+              : { known: 0, hidden: hidden(0, 1), cells: [] },
+            skills: { known: 0, hidden: hidden(0, 1), cells: [] },
+            skillDetails: [],
+          };
+        })(),
       };
       return send({ code: "STATS_CLASS_BUILDS_SUCCESS", message: "ok", data });
     }
