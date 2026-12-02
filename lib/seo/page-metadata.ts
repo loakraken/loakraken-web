@@ -12,6 +12,8 @@ type Robots = { index: boolean; follow?: boolean };
  * - `path`: the route's own path only (never a query string): the canonical and og:url.
  * - `robots` with index false: a page kept out of search keeps its robots rule and gets NO canonical and NO og:url,
  *   so nothing makes it look like an address to index (PM 총괄 12-02).
+ * - `absolute`: the title is used as it is, without the layout's ' | LOAKraken' (a title that already names the site or
+ *   says what it is, Wave C #11), in the tab and the share cards alike.
  * - `description` left out: the layout's (the site's) stays, and Next fills the share cards' description from it
  *   (the e2e checks og/twitter description = the meta description on every route).
  */
@@ -21,8 +23,10 @@ export function pageMetadata({
   path,
   robots,
   images,
+  absolute = false,
 }: {
   title: string;
+  absolute?: boolean;
   description?: string;
   path?: string;
   robots?: Robots;
@@ -30,10 +34,10 @@ export function pageMetadata({
 }): Metadata {
   if (path !== undefined && !/^\/[^?#]*$/.test(path)) throw new Error(`pageMetadata: a path only, no query or hash: ${path}`);
   const indexable = robots?.index !== false;
-  const shared = `${title} | ${SITE_NAME}`;
+  const shared = absolute ? title : `${title} | ${SITE_NAME}`;
   const url = indexable && path ? path : undefined;
   return {
-    title,
+    title: absolute ? { absolute: title } : title,
     ...(description !== undefined && { description }),
     ...(url && { alternates: { canonical: url } }),
     ...(robots && { robots }),

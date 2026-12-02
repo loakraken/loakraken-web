@@ -20,8 +20,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const note = getDevNote((await params).slug);
   if (!note) return NOT_FOUND_METADATA;
   const path = `/news/dev-notes/${note.slug}`;
-  // "%s | LOAKraken" from the root layout completes the tab title; the share card keeps the note's own title (an article).
-  const base = pageMetadata({ title: `${note.title} · 개발자 노트`, ...(note.summary && { description: note.summary }), path });
+  // The tab title as it is (absolute): a note's title often names the site already, so no ' | LOAKraken' (Wave C #11).
+  // The share card keeps the note's own title (an article).
+  const base = pageMetadata({
+    title: `${note.title} · 개발자 노트`,
+    absolute: true,
+    ...(note.summary && { description: note.summary }),
+    path,
+  });
   return {
     ...base,
     openGraph: {

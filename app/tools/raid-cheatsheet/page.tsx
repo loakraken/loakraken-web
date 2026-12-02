@@ -4,7 +4,7 @@ import { RaidCheatSheet } from "@/components/tools/raid-cheatsheet";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
-  title: "레이드 컨닝페이퍼",
+  title: "로아 레이드 컨닝페이퍼 (관문별 패턴)",
   description: "레이드 관문마다 주요 패턴의 동작과 대응, 나오는 HP 줄 구간을 한 장으로 보여 줘요.",
   path: "/tools/raid-cheatsheet",
 });

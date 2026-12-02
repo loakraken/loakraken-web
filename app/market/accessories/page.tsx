@@ -8,7 +8,7 @@ import { isAccessoryBoardEnabled, isAccessorySearchEnabled } from "@/lib/tools/f
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 const metadata: Metadata = pageMetadata({
-  title: "장신구 시세",
+  title: "로아 장신구 경매장 시세",
   description:
     "로스트아크 경매장 4티어 장신구를 부위별 핵심 연마 효과의 등급 조합으로 나눈 즉시 구매 최저가, 전일 대비, 매물 수와 싼 매물 목록이에요.",
   path: "/market/accessories",

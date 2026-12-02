@@ -3,8 +3,8 @@ import { LoaShopTool } from "@/components/tools/loa-shop";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
-  title: "로아샵 효율",
-  description: "게임 안 상점 패키지의 구성품을 지금 거래소 시세로 매기고, 공식 크리스탈 경로로 판매가와 비교해요.",
+  title: "로아샵 패키지 효율 계산",
+  description: "로아샵 패키지의 구성품을 지금 거래소 시세로 매기고, 공식 크리스탈 경로로 판매가와 비교해요.",
   path: "/tools/loa-shop",
 });
 

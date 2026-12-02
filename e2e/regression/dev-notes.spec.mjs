@@ -75,7 +75,8 @@ for (const width of [1280, 360])
 
 test("@개발자노트 글 메타·canonical, 없는 글 404, 사이트맵 @regression", async ({ page, request }) => {
   await gotoReady(page, "/news/dev-notes/2026-10-19-test-release");
-  await expect(page).toHaveTitle(`${NEWEST} · 개발자 노트 | LOAKraken`);
+  // As it is, no ' | LOAKraken' (a note's title often names the site already, Wave C #11).
+  await expect(page).toHaveTitle(`${NEWEST} · 개발자 노트`);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
     "원정대 랭킹 식스맨 규칙을 바꾸고 시세 차트에 기간 등락을 더했어요.",
