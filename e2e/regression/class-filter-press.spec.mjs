@@ -7,8 +7,10 @@ const BLADE = `/stats/classes/${encodeURIComponent("블레이드")}`;
 test("직업 통계: '7일'을 누르면 단추는 바로, 주소는 제자리에(RSC 요청 없음), 안내는 7일 @regression", async ({ page }) => {
   await gotoReady(page, BLADE);
   const rsc = [];
+  // This page's own server render only (a link prefetch elsewhere, e.g. '직업 통계' → /stats, is not the press).
   page.on("request", (r) => {
-    if (r.headers()["rsc"] || r.url().includes("_rsc=")) rsc.push(r.url());
+    const url = new URL(r.url());
+    if ((r.headers()["rsc"] || url.searchParams.has("_rsc")) && url.pathname.startsWith("/stats/classes/")) rsc.push(r.url());
   });
   const days = page.getByRole("group", { name: "최근 확인" });
   await days.getByRole("button", { name: "7일", exact: true }).click();
