@@ -129,9 +129,10 @@ test("@일정카게 주간 점은 주간 답의 weekKinds로(요일마다 묻지
   await expect(days.nth(others[0].i)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[class*=kindDots] [data-kind]")).toHaveCount(6);
   await page.waitForTimeout(500);
-  // Six other days (the picked one's own answer is the same query), the failing one tried twice.
+  // Six other days (the picked one's own answer is the same query), the failing one tried twice (its retry comes after
+  // the query's retry delay).
   expect(new Set(asked).size, asked.join(",")).toBe(6);
-  expect(asked.filter((date) => date.endsWith(`-${failDay}`)).length).toBe(2);
+  await expect.poll(() => asked.filter((date) => date.endsWith(`-${failDay}`)).length).toBe(2);
   expect(asked.length, asked.join(",")).toBe(7);
   // No error shown for the failing day (the board's own failure line stays away).
   await expect(page.getByText("일정을 불러오지 못했어요.")).toHaveCount(0);

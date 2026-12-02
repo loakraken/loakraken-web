@@ -30,7 +30,8 @@ for (const width of [320, 390])
       await page.waitForURL(/\/character\//, { timeout: 20_000 });
       // While the answer is held, the wait reads as loading.
       if (held) await expect(page.getByText("캐릭터 정보를 조회하고 있어요.", { exact: true })).toBeVisible();
-      await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 });
+      // The page's own alert (Next's route announcer is an alert too).
+      await expect(page.getByRole("alert").filter({ hasText: "쉬어 가요" })).toBeVisible({ timeout: 20_000 });
       await page.waitForTimeout(800);
       const { all, moved } = await shiftsSince(page, mark);
       expect(all, `흔들림 (${moved})`).toBe(0);
