@@ -109,7 +109,8 @@ test("'즐겨찾기만'은 즐겨찾기 품목만, 묶음 시세 요청 한 번,
   const favorites = [
     { itemId: 6861012, name: "아비도스 융화 재료", tab: "REFINING", tier: 4, icon: null, grade: "희귀" },
     { itemId: 66102007, name: "운명의 파괴석 결정", tab: "REFINING", tier: 4, icon: null, grade: "영웅" },
-    { itemId: 7000004, name: "합성 LIFE 품목 1", tab: "LIFE", tier: null, icon: null, grade: "일반" },
+    // A stale save: a tier on a tab without tiers (PM-프론트 P3 on #2262) — the api would refuse the whole batch for it.
+    { itemId: 7000004, name: "합성 LIFE 품목 1", tab: "LIFE", tier: 4, icon: null, grade: "일반" },
   ];
   await page.addInitScript((list) => localStorage.setItem("loakraken:market-favorites", JSON.stringify(list)), favorites);
   const batches = [];
@@ -130,8 +131,36 @@ test("'즐겨찾기만'은 즐겨찾기 품목만, 묶음 시세 요청 한 번,
   await page.waitForTimeout(400);
   expect(batches.length, "묶음 요청").toBe(1);
   expect(batches[0].items.map((i) => i.itemId)).toEqual([6861012, 66102007, 7000004]);
+  // The stale tier is not sent: the batch answers, and the good favourites with it.
+  expect(batches[0].items[2]).toEqual({ itemId: 7000004, tab: "LIFE" });
+  expect(batches[0].items[0]).toEqual({ itemId: 6861012, tab: "REFINING", tier: 4 });
   // Off again: the board as before.
   await toggle.click();
   await expect(page.getByRole("heading", { name: /재련 재료 시세/ })).toBeVisible();
   await expect(rows(page)).toHaveCount(10);
+});
+
+// PM-프론트 P3 on #2262: after a failure other than a rate limit the minute refresh stops (each read may rescan tabs);
+// '다시 시도' still asks.
+test("'즐겨찾기만'은 실패하면 1분 새로 고침을 멈춤 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.install();
+  await page.addInitScript(
+    (list) => localStorage.setItem("loakraken:market-favorites", JSON.stringify(list)),
+    [{ itemId: 6861012, name: "아비도스 융화 재료", tab: "REFINING", tier: 4, icon: null, grade: "희귀" }],
+  );
+  let asked = 0;
+  await page.route(
+    (url) => url.pathname === "/api/markets/items/prices",
+    (route) => {
+      asked++;
+      return route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "LOST_ARK_API_ERROR", status: 502 } }) });
+    },
+  );
+  await page.goto("/market");
+  await page.getByRole("list", { name: "즐겨찾기 품목" }).getByRole("button", { name: "즐겨찾기만" }).click();
+  await expect.poll(() => asked).toBe(1);
+  await page.clock.runFor(190_000);
+  await page.waitForTimeout(300);
+  expect(asked, "실패 뒤 저절로 다시 묻지 않음").toBe(1);
 });

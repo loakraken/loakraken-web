@@ -75,6 +75,8 @@ export async function market(url, req, send) {
     for await (const chunk of req) body += chunk;
     const request = JSON.parse(body);
     if (!Array.isArray(request.items) || !request.items.length || request.items.length > 50) return send({ code: "INVALID_REQUEST" }, 400);
+    // As the api (Item.isTierAllowed): a tier on a tab without tiers refuses the WHOLE batch.
+    if (request.items.some((item) => item.tier != null && !["REFINING", "REFINING_EXTRA"].includes(item.tab))) return send({ code: "INVALID_REQUEST", message: "tier" }, 400);
     const seen = new Set();
     const observedAt = new Date(Date.now() - 60000).toISOString();
     const items = request.items

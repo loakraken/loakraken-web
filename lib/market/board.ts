@@ -21,6 +21,9 @@ export type ItemPrice = Schemas["MarketItemPriceResponse"];
 export type ItemPricesEnvelope = Envelope<Schemas["MarketItemPricesResponse"]>;
 /** The api takes at most this many items a request. */
 export const ITEM_PRICES_MAX = 50;
+/** One favourite as the batch asks for it: its tier only where its tab has tiers. */
+export const favoritePriceItem = (f: { itemId: number; tab: TabId; tier: number | null }) =>
+  f.tier != null && isTieredTab(f.tab) ? { itemId: f.itemId, tab: f.tab, tier: f.tier } : { itemId: f.itemId, tab: f.tab };
 
 export const TAB_IDS: readonly TabId[] = [
   "REFINING",
@@ -59,6 +62,12 @@ export const TAB_FALLBACK: readonly { tab: TabId; label: string; tiered: boolean
 ];
 
 export const isTabId = (value: string): value is TabId => (TAB_IDS as readonly string[]).includes(value);
+
+/**
+ * Whether a tab takes a tier (재련 재료 · 재련 추가 재료). The api refuses a tier on any other tab — for the favourites
+ * batch that is a 400 for the whole request, so one stale favourite would fail them all (PM-프론트 P3 on #2262).
+ */
+export const isTieredTab = (tab: TabId) => TAB_FALLBACK.some((t) => t.tab === tab && t.tiered);
 
 export const SORTS = [
   { id: "default", label: "기본" },
@@ -158,7 +167,8 @@ export function parseItemPricesRequest(value: unknown): ItemPricesRequest | null
     if (typeof tab !== "string" || !isTabId(tab)) return null;
     if (tier !== undefined && tier !== null && !(typeof tier === "number" && Number.isInteger(tier) && tier >= 1 && tier <= 4))
       return null;
-    out.push(typeof tier === "number" ? { itemId, tab, tier } : { itemId, tab });
+    // A tier on a tab without tiers is dropped, not passed on: the api 400s the whole batch for it.
+    out.push(typeof tier === "number" && isTieredTab(tab) ? { itemId, tab, tier } : { itemId, tab });
   }
   return { items: out };
 }

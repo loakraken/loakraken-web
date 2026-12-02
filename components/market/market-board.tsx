@@ -29,6 +29,7 @@ import {
   goldText,
   rowDayParts,
   ITEM_PRICES_MAX,
+  favoritePriceItem,
   type ItemPrice,
   volumeDay,
   historyKey,
@@ -864,14 +865,17 @@ function MarketContent({
     queryKey: ["market", "favorite-prices", favPicked.map((f) => [f.itemId, f.tab, f.tier])],
     queryFn: ({ signal }) =>
       postItemPrices(
-        { items: favPicked.map((f) => (f.tier != null ? { itemId: f.itemId, tab: f.tab, tier: f.tier } : { itemId: f.itemId, tab: f.tab })) },
+        { items: favPicked.map(favoritePriceItem) },
         signal,
       ),
     enabled: favOnly && favPicked.length > 0,
     staleTime: 30_000,
+    // Each read may rescan tabs (bounded, on the visitor's own limit): after a rate limit, once its retryAt has
+    // passed; after any other failure, not again on its own — '다시 시도' asks (PM-프론트 P3 on #2262).
     refetchInterval: (q) => {
       const retryAt = failureOf(q.state.error)?.retryAt;
-      return retryAt ? Math.max(60_000, retryAt - Date.now()) : 60_000;
+      if (retryAt) return Math.max(60_000, retryAt - Date.now());
+      return q.state.error ? false : 60_000;
     },
     placeholderData: keepPreviousData,
     ...quiet,

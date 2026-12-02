@@ -57,3 +57,18 @@ test("즐겨찾기만's answer: READY with a scan time, PENDING without one; ano
   assert.equal(isItemPricesEnvelope(envelope([row("READY", "not a time")])), false);
   assert.equal(isItemPricesEnvelope(envelope([], "MARKET_BOARD_SUCCESS")), false);
 });
+
+test("a tier only where the tab has tiers: dropped from the batch and from a stale favourite (PM-프론트 P3 on #2262)", async () => {
+  const { favoritePriceItem, isTieredTab } = await import("../lib/market/board");
+  const { parseFavorites } = await import("../lib/market/favorites");
+  assert.equal(isTieredTab("REFINING"), true);
+  assert.equal(isTieredTab("LIFE"), false);
+  assert.deepEqual(favoritePriceItem({ itemId: 1, tab: "LIFE", tier: 4 }), { itemId: 1, tab: "LIFE" });
+  assert.deepEqual(favoritePriceItem({ itemId: 2, tab: "REFINING", tier: 4 }), { itemId: 2, tab: "REFINING", tier: 4 });
+  // The web route drops it too (a request built elsewhere): never a 400 for the whole batch.
+  assert.deepEqual(parseItemPricesRequest({ items: [{ itemId: 3, tab: "FOOD", tier: 3 }, { itemId: 4, tab: "REFINING_EXTRA", tier: 4 }] }), {
+    items: [{ itemId: 3, tab: "FOOD" }, { itemId: 4, tab: "REFINING_EXTRA", tier: 4 }],
+  });
+  const stored = JSON.stringify([{ itemId: 5, name: "a", tab: "LIFE", tier: 4, icon: null, grade: null }]);
+  assert.equal(parseFavorites(stored)[0].tier, null);
+});
