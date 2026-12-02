@@ -454,7 +454,10 @@ function Detail({
         <div data-fp-whole="">
           {/* The title a pick on the board moves focus to (#1357). */}
           <h2 ref={titleRef} tabIndex={-1} className={styles.detailTitle}>
-            <strong data-grade={item.grade ?? undefined}>{item.name}</strong>
+            {/* At 860 and under three lines are held, a longer name cut there (#2279): the title shows it whole. */}
+            <strong data-grade={item.grade ?? undefined} title={item.name}>
+              {item.name}
+            </strong>
           </h2>
           <small>
             {[tier != null && `T${tier}`, item.grade].filter(Boolean).join(" · ")}
@@ -484,7 +487,15 @@ function Detail({
             {goldText(item.currentMinPrice)}
             {/* For every bundle, '개당 —' while the price is unknown: shown only with a price, the line came and went
                 as a refresh lost or found it, and the board below moved (#2272 review). */}
-            {item.bundleCount > 1 && <small className={styles.unit}>개당 {goldText(unit)}</small>}
+            {item.bundleCount > 1 ? (
+              <small className={styles.unit}>개당 {goldText(unit)}</small>
+            ) : (
+              // Its line held for an item sold one by one at 860 and under (unseen; hidden wider): a bundle ↔ single
+              // first row swapped by a sort or a page moved the board a line (#2280 review).
+              <small className={styles.unit} data-held="" aria-hidden="true">
+                {" "}
+              </small>
+            )}
           </dd>
         </div>
         <div>
@@ -506,8 +517,13 @@ function Detail({
           <dt>전일 거래량</dt>
           <dd>
             {item.tradesYesterday != null ? `${item.tradesYesterday.toLocaleString("ko-KR")}개` : "—"}
-            {item.tradesYesterday != null && volumeDay(item.volumeDate) && (
+            {item.tradesYesterday != null && volumeDay(item.volumeDate) ? (
               <small className={styles.unit}>{volumeDay(item.volumeDate)}</small>
+            ) : (
+              // The day's line held when there is no volume yet, as the 개당 line above (#2280 review).
+              <small className={styles.unit} data-held="" aria-hidden="true">
+                {" "}
+              </small>
             )}
           </dd>
         </div>
