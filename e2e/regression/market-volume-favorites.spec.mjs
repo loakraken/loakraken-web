@@ -272,8 +272,16 @@ for (const width of [320, 390])
 test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이름 · 1,000개 묶음 · 7자리 줄로 바뀌어도 목록 높이 · 쪽 자리 그대로 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.route("**/api/markets/board?*", async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
+    // A request the board cancelled (the next press replaced it) has nothing to answer: its response is already
+    // disposed (a run threw 'Response has been disposed' here).
+    let response;
+    let body;
+    try {
+      response = await route.fetch();
+      body = await response.json();
+    } catch {
+      return;
+    }
     // The first page comes from the server: a browser request here is the new sort or page. A full page each time
     // (page 2 of this tab has one item: padded to ten, so the swap is ten rows for ten).
     if (body.ok) {
