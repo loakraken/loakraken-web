@@ -37,6 +37,25 @@ export const postSimulation = (body: SimulateRequest, signal?: AbortSignal) =>
 export const fetchOptions = (signal?: AbortSignal) =>
   call<OptionsEnvelope>("/api/combat-power/options", {}, signal);
 
+/**
+ * The query's signal, also aborted after `ms`: a call that never answers ends as a failure (and is retried or
+ * shown) instead of leaving the screen waiting for good.
+ */
+export function withTimeout(signal: AbortSignal | undefined, ms: number): AbortSignal {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException("timed out", "TimeoutError")), ms);
+  const stop = () => {
+    clearTimeout(timer);
+    controller.abort(signal?.reason);
+  };
+  if (signal?.aborted) stop();
+  else signal?.addEventListener("abort", stop, { once: true });
+  return controller.signal;
+}
+
+/** Worth asking again: no answer, a timeout or a server-side failure (5xx). A 4xx (429 included) is not retried. */
+export const isTransient = (error: unknown) => !(error instanceof CombatPowerQueryError) || error.info.status >= 500;
+
 /** 젬 가공 순위 (web #1969). */
 export const postGemRanking = (body: GemRankingRequest, signal?: AbortSignal) =>
   call<GemRankingEnvelope>(

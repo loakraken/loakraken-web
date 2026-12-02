@@ -28,7 +28,9 @@ import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import {
   CombatPowerQueryError,
   fetchOptions,
+  isTransient,
   postSimulation,
+  withTimeout,
 } from "@/lib/combat-power/client";
 import {
   GEM_MAX,
@@ -1380,11 +1382,15 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // Nothing is asked until the options are here (the refine range, below), so a lost options call must not leave the
+  // simulator waiting for good (armor-cp-gate CI, 12-02): each try ends by 15 s, a no-answer / 5xx is asked twice
+  // more, and a failure that stays shows the failure line, whose button asks again.
   const options = useQuery({
     queryKey: ["combat-power-options"],
-    queryFn: ({ signal }) => fetchOptions(signal),
+    queryFn: ({ signal }) => fetchOptions(withTimeout(signal, OPTIONS_TIMEOUT_MS)),
     staleTime: Infinity,
-    retry: false,
+    retry: (count, error) => count < 2 && isTransient(error),
+    retryDelay: (attempt) => 1_000 * (attempt + 1),
   });
   const data = character.data?.data ?? initial ?? null;
   const optionData = options.data?.data ?? null;
@@ -1467,6 +1473,16 @@ export function CombatPowerSimulator({
     void character.refetch();
   }
 
+  // The failure line's button asks again for what failed: the character (a fresh start, as before), else the options
+  // or the answer, keeping the edits (a 적용해 보기 change stays). Before, it only re-read the character, which on the
+  // character tab never brought failed options back.
+  function retry() {
+    if (character.error) return reload();
+    if (options.error) void options.refetch();
+    if (simulation.error) void simulation.refetch();
+  }
+  const retrying = character.isFetching || options.isFetching || simulation.isFetching;
+
   function save() {
     const at = new Date();
     try {
@@ -1502,8 +1518,8 @@ export function CombatPowerSimulator({
           <button
             type="button"
             className={quote.outlinePill}
-            aria-disabled={character.isFetching || waiting || undefined}
-            onClick={() => !character.isFetching && !waiting && reload()}
+            aria-disabled={retrying || waiting || undefined}
+            onClick={() => !retrying && !waiting && retry()}
           >
             다시 불러오기
           </button>
@@ -1637,6 +1653,9 @@ export function CombatPowerSimulator({
 /* Saved inputs: per browser, per character (L6). Read through the store
    so a save in another tab shows the load button here too. */
 const SAVED_EVENT = "loakraken:combat-power:saved";
+/** One options try ends by then (it is small and cached by the api); a stalled call is retried, not waited on. */
+const OPTIONS_TIMEOUT_MS = 15_000;
+
 const subscribeSaved = (callback: () => void) => {
   window.addEventListener(SAVED_EVENT, callback);
   window.addEventListener("storage", callback);
