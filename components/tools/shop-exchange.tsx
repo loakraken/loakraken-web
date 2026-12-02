@@ -49,13 +49,16 @@ const ROW_SHOP = new Map(
 );
 const per = (value: number) => value.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 
-/** The cart in the address: 'raid-03:2,single-02:1' (unknown rows and bad counts dropped, counts clamped). */
-const cartCodec: UrlCodec<Record<string, number>> = {
+/**
+ * The cart in the address: 'raid-03:2,single-02:1' (unknown rows and bad counts dropped, counts clamped). Read against
+ * the rows on screen: an old cart's 길드 혈석 lines are dropped on a 2부 day, not kept and written back (codex P3, #2178).
+ */
+const cartCodecFor = (rows: ReadonlyMap<string, (typeof SHOP_DATA.shops)[number]["rows"][number]>): UrlCodec<Record<string, number>> => ({
   parse: (raw) => {
     const cart: Record<string, number> = {};
     for (const part of raw.split(",")) {
       const [id, n] = part.split(":");
-      const row = ALL_ROWS.get(id);
+      const row = rows.get(id);
       const count = Number(n);
       if (row && Number.isInteger(count) && count > 0) cart[id] = Math.min(count, cartMax(row));
     }
@@ -65,7 +68,8 @@ const cartCodec: UrlCodec<Record<string, number>> = {
     Object.entries(cart)
       .map(([id, n]) => `${id}:${n}`)
       .join(","),
-};
+});
+const ALL_ROWS_CART = cartCodecFor(ALL_ROWS);
 const EMPTY_CART: Record<string, number> = {};
 
 /** The user's own values (gold for 1 of each item), in this browser only; read on the client after the first paint. */
@@ -253,6 +257,7 @@ export function ShopExchangeTool({ removed = NO_REMOVED }: { removed?: readonly 
   // Every input lives in the address (back and reload keep it), the typed values in this browser.
   const [shopId, setShopId] = useUrlState("shop", shopIds[0], oneOfCodec(shopIds));
   const [basis, setBasis] = useUrlState<PriceBasis>("price", "CURRENT_MIN_PRICE", oneOfCodec(priceBases.map((b) => b.value)));
+  const cartCodec = useMemo(() => (rowsById === ALL_ROWS ? ALL_ROWS_CART : cartCodecFor(rowsById)), [rowsById]);
   const [cart, setCart] = useUrlState("cart", EMPTY_CART, cartCodec);
   const [values, setValue] = useShopValues();
   const listId = useId();

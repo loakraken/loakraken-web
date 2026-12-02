@@ -250,6 +250,7 @@ export function NewsPage({ renderedAt, devNotes }: { renderedAt?: number; devNot
               {/* Drawn once whole (data-fp-whole, A7 rest sweep): the link sits at the right end, so its words arriving moved it left. */}
               <a href={OFFICIAL_NOTICES} target="_blank" rel="noreferrer" className={home.more} data-fp-whole="">
                 공식 공지 <ExportCircle size={14} aria-hidden="true" />
+                <span className="sr-only"> (새 창)</span>
                 <FpEnd />
               </a>
             </div>

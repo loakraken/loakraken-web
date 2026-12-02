@@ -814,6 +814,7 @@ function TitlesTab({ query }: { query: StatsQuery }) {
   const [grade, setGrade] = useState<string | null>(null);
   const dateId = useId();
   const compareId = useId();
+  const dayHintId = useId();
   const titleQuery = titleEquipQuery({ ...query, date });
   const titles = useQuery({
     queryKey: ["title-equip", titleQuery],
@@ -896,6 +897,7 @@ function TitlesTab({ query }: { query: StatsQuery }) {
           <Select
             id={dateId}
             disabled={days.length === 0}
+            aria-describedby={dayHintId}
             value={date ?? ""}
             onValueChange={(value) => {
               setDate(value || null);
@@ -910,6 +912,7 @@ function TitlesTab({ query }: { query: StatsQuery }) {
           <Select
             id={compareId}
             disabled={days.length < 2}
+            aria-describedby={dayHintId}
             value={compare ?? ""}
             onValueChange={(value) => setCompare(value || null)}
             items={[
@@ -932,10 +935,15 @@ function TitlesTab({ query }: { query: StatsQuery }) {
           </span>
         )}
       </div>
+      {/* Why 기준일 / 비교 may not open yet (PM 총괄 11-09): the first sentence always, the second while 비교 is off.
+          The days come by their own request, so the line is always there and holds its room (no move, 320 · 360). */}
+      <p id={dayHintId} className={styles.titleDayHint}>
+        {`날짜 기록은 하루에 한 번 쌓여요.${days.length < 2 && dates.data ? " 비교는 이틀째부터 할 수 있어요." : ""}`}
+      </p>
       {/* Fixed columns and a note of fixed height, drawn anew per answer: a
           server change moves nothing (A7, same as the ranking tables). */}
       <p key={`notice-${titles.dataUpdatedAt}`} className={`${styles.notice} ${styles.rankingNotice}`}>
-        {sampleText(meta, "roster")} 중 그 칭호를 장착한 캐릭터가 있는 원정대의 비율이에요. 장착하지 않은 칭호는 알 수
+        {sampleText(meta, "roster", "")} 중 그 칭호를 장착한 캐릭터가 있는 원정대의 비율이에요. 장착하지 않은 칭호는 알 수
         없어 세지 않아요{!ready && ` · 표본 ${meta.minSample}개 원정대 미만이라 참고값`}.
         {date
           ? " 기준일 기록은 최근 30일 기준이라 기간 조건을 쓰지 않아요."
