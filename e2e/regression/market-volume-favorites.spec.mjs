@@ -201,30 +201,31 @@ for (const width of [320, 390])
     expect(await boxes()).toEqual(before);
   });
 
-// PM-프론트 P2 on #2262: a 7-digit price and a 6-digit day change (refresh from 20G) keep the row, the price cell and
-// the change's place at 320 / 390 — the phone row's room is held for the longest values, not the usual ones.
+// PM-프론트 P2 on #2262: a 7-digit price and a 7-digit day change (a refresh from a short price) keep the row, the price
+// cell and the change's place at 320 / 390 — the phone row's room is held for the longest values, not the usual ones.
+// The second row: the first is also the detail above the board (860 and under), whose own facts are another matter.
+// Its 전일 평균 stays (a 7-digit average arriving on a refresh would lengthen the sub-line, which wraps at ' · ').
 for (const width of [320, 390])
-  test(`${width}: 1분 갱신으로 7자리 가격 · 6자리 등락이 와도 줄 높이 · 가격 칸 · 등락 자리는 그대로 @regression`, async ({ page }) => {
+  test(`${width}: 1분 갱신으로 7자리 가격 · 7자리 등락이 와도 줄 높이 · 가격 칸 · 등락 자리는 그대로 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.clock.install();
     await page.route("**/api/markets/board?*", async (route) => {
       const response = await route.fetch();
       const body = await response.json();
       if (new URL(route.request().url()).searchParams.get("tab") === "ENGRAVING_BOOK" && body.ok) {
-        const first = body.envelope.data.items[0];
-        // The change line's amount is price − yesterday's average: ▲123,456G, its percent from changeDay.
-        first.currentMinPrice = 9_999_999;
-        first.yesterdayAvgPrice = 9_876_543;
-        first.changeDay = 1.25;
+        const second = body.envelope.data.items[1];
+        // The change line's amount is price − yesterday's average (seven digits here), its percent from changeDay.
+        second.currentMinPrice = 9_999_999;
+        second.changeDay = 1.25;
       }
       await route.fulfill({ response, json: body });
     });
     await page.goto("/market?tab=ENGRAVING_BOOK");
     await page.waitForLoadState("load");
-    const row = rows(page).first();
+    const row = rows(page).nth(1);
     const cells = row.locator('[data-slot="change-mark"]');
     await expect(cells).toHaveCount(2);
-    await expect(cells.first().locator("b")).toHaveText("20G");
+    await expect(cells.first().locator("b")).toHaveText(/^\d{1,3}G$/);
     const boxes = () =>
       row.evaluate((button) => {
         const [price, change] = [...button.querySelectorAll('[data-slot="change-mark"]')].map((c) => c.getBoundingClientRect());
@@ -233,7 +234,7 @@ for (const width of [320, 390])
     const before = await boxes();
     await page.clock.fastForward(61_000);
     await expect(cells.first().locator("b")).toHaveText("9,999,999G");
-    await expect(cells.nth(1)).toContainText("▲123,456G");
+    await expect(cells.nth(1)).toContainText(/▲\d,\d{3},\d{3}G/);
     expect(await boxes()).toEqual(before);
     // Each number on one line (never broken in the middle).
     const lines = await cells.evaluateAll((list) =>
