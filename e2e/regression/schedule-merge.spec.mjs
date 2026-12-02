@@ -92,29 +92,48 @@ for (const scheme of ["light", "dark"])
       await expectNoHorizontalOverflow(page);
     });
 
-test("@일정카게 주간 점은 다른 요일마다 우리 일정 API 한 번씩(오늘은 서버 렌더), 실패한 날은 점 없이 @regression", async ({ page }) => {
+test("@일정카게 주간 점은 주간 답의 weekKinds로(요일마다 묻지 않음), 그것이 없는 api면 다른 요일마다 한 번씩, 실패한 날은 점 없이 @regression", async ({ page }) => {
   const asked = [];
   page.on("request", (r) => {
     const url = new URL(r.url());
     if (url.pathname === "/api/home/schedule") asked.push(url.searchParams.get("date") ?? "today");
   });
-  // One day keeps failing: that day just has no dot, nothing else changes.
-  let failed = null;
-  await page.route("**/api/home/schedule?date=*", (route) => {
+  // An api before #645 for every answer the browser asks (today's came with the page, with weekKinds); one other day
+  // keeps failing: that day just has no dot, nothing else changes.
+  let failDay = null;
+  await page.route("**/api/home/schedule?date=*", async (route) => {
     const date = new URL(route.request().url()).searchParams.get("date");
-    failed ??= date;
-    if (date === failed) return route.fulfill({ status: 503, json: { code: "LOST_ARK_UNAVAILABLE", message: "x", data: null } });
-    return route.continue();
+    if (failDay && date?.endsWith(`-${failDay}`))
+      return route.fulfill({ status: 503, json: { code: "LOST_ARK_UNAVAILABLE", message: "x", data: null } });
+    const response = await route.fetch();
+    const json = await response.json();
+    const answer = (json.envelope ?? json).data;
+    if (answer) delete answer.weekKinds;
+    return route.fulfill({ response, json });
   });
   await gotoReady(page, "/schedule");
-  await expect(page.getByRole("group", { name: "요일 선택" }).getByRole("button")).toHaveCount(7);
+  const days = page.getByRole("group", { name: "요일 선택" }).getByRole("button");
+  await expect(days).toHaveCount(7);
+  // api #645: the page's own week answer carries the marks — every day dotted, not one request per day.
+  await expect(page.locator("[class*=kindDots] [data-kind]")).toHaveCount(7);
+  await page.waitForTimeout(500);
+  expect(asked, asked.join(",")).toEqual([]);
+
+  // Another day's answer without weekKinds (the older api): each other day is asked once (the failing one retried once).
+  const info = await days.evaluateAll((els) =>
+    els.map((el) => ({ day: (el.querySelector("b")?.textContent ?? "").trim().padStart(2, "0"), today: el.hasAttribute("data-today") })),
+  );
+  const others = info.map((d, i) => ({ ...d, i })).filter((d) => !d.today);
+  failDay = others.at(-1).day;
+  await days.nth(others[0].i).click();
+  await expect(days.nth(others[0].i)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[class*=kindDots] [data-kind]")).toHaveCount(6);
   await page.waitForTimeout(500);
-  // Today came with the page; each other day asked once (the failing one retried once).
-  expect(asked.includes("today"), asked.join(",")).toBe(false);
+  // Six other days (the picked one's own answer is the same query), the failing one tried twice (its retry comes after
+  // the query's retry delay).
   expect(new Set(asked).size, asked.join(",")).toBe(6);
-  expect(asked.filter((date) => date === failed).length).toBe(2);
-  expect(asked.length).toBe(7);
+  await expect.poll(() => asked.filter((date) => date.endsWith(`-${failDay}`)).length).toBe(2);
+  expect(asked.length, asked.join(",")).toBe(7);
   // No error shown for the failing day (the board's own failure line stays away).
   await expect(page.getByText("일정을 불러오지 못했어요.")).toHaveCount(0);
 });
