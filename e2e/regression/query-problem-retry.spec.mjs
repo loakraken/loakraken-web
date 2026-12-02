@@ -1,6 +1,6 @@
 // 회귀(#2229 리뷰 P3): 캐릭터 화면의 '불러오지 못했어요' 칸(QueryProblem)은 다시 눌러도 소용없는 경우 '다시 시도'를 두지
 // 않는다 — 기록 기능이 꺼짐(CHARACTER_HISTORY_DISABLED), 연결 설정 전(LOST_ARK_NOT_CONFIGURED · FRONTEND_API_NOT_CONFIGURED).
-// 다시 해 볼 만한 실패(일시 오류)에는 그대로 있다. 이 칸을 쓰는 화면마다 한 판: 통계 탭 기록 · 칭호 기록, 원정대 탭.
+// 다시 해 볼 만한 실패(일시 오류)에는 그대로 있다. 이 칸을 쓰는 화면마다 한 판: 통계 탭 기록 · 칭호 기록, 원정대 탭 칭호.
 import { test, expect, characterPath } from "../support/fixtures.mjs";
 
 const RETRY = { name: "다시 시도" };
@@ -34,17 +34,21 @@ test("통계 탭 칭호 기록: 연결 설정 전이면 '다시 시도' 없음 @
   await expect(titles.getByRole("button", RETRY)).toHaveCount(0);
 });
 
-test("원정대 탭: 연결 설정 전이면 '다시 시도' 없음, 일시 오류면 있음 @regression", async ({ page }) => {
-  await page.route("**/api/characters/siblings**", failWith("LOST_ARK_NOT_CONFIGURED", 503));
+// 원정대 탭: the 칭호 view's titles come from the browser (the 캐릭터 view's roster comes inside the character answer,
+// so its own failure path is not one a browser test can reach; it is the same QueryProblem).
+test("원정대 탭 칭호: 연결 설정 전이면 '다시 시도' 없음, 일시 오류면 있음 @regression", async ({ page }) => {
+  await page.route("**/api/characters/titles**", failWith("LOST_ARK_NOT_CONFIGURED", 503));
   await page.goto(characterPath("상세", "siblings"));
-  const roster = page.getByRole("region", { name: "원정대", exact: true });
-  await expect(roster.getByRole("alert")).toContainText("조회 서비스 연결을 준비하고 있어요");
-  await expect(roster.getByRole("button", RETRY)).toHaveCount(0);
+  await page.getByRole("tab", { name: "칭호", exact: true }).click();
+  const titles = page.getByRole("region", { name: "원정대 칭호", exact: true });
+  await expect(titles.getByRole("alert")).toContainText("조회 서비스 연결을 준비하고 있어요");
+  await expect(titles.getByRole("button", RETRY)).toHaveCount(0);
 
-  await page.unroute("**/api/characters/siblings**");
-  await page.route("**/api/characters/siblings**", failWith("LOST_ARK_API_ERROR", 502));
+  await page.unroute("**/api/characters/titles**");
+  await page.route("**/api/characters/titles**", failWith("LOST_ARK_API_ERROR", 502));
   await page.goto(characterPath("상세", "siblings"));
-  const failed = page.getByRole("region", { name: "원정대", exact: true });
-  await expect(failed.getByRole("alert")).toContainText("원정대를 불러오지 못했어요");
+  await page.getByRole("tab", { name: "칭호", exact: true }).click();
+  const failed = page.getByRole("region", { name: "원정대 칭호", exact: true });
+  await expect(failed.getByRole("alert")).toContainText("칭호 기록을 불러오지 못했어요");
   await expect(failed.getByRole("button", RETRY)).toBeVisible();
 });
