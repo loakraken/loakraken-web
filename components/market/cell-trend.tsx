@@ -76,7 +76,8 @@ export function CellTrend({
     <section className={market.cellTrend} aria-label={name ? `${name} 최저가 추이` : "최저가 추이"}>
       <div className={market.trendHead}>
         <div className={`${market.trendTitle} ${market.countedTitle}`}>
-          <h3>최저가 추이</h3>
+          {/* h2: a section right under the board's h1 (a11y audit P3-6, heading-order: h1 → h3 skipped a level). */}
+          <h2>최저가 추이</h2>
           <small className={`${market.periodChange} ${market.recordCount}`}>
             {short != null ? `${CELL_RANGE_LABEL[range]} 중 ${short}일치 기록` : " "}
           </small>

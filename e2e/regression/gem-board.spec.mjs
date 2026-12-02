@@ -133,7 +133,8 @@ test("보석 시세: 공유 주소로 바로 매물 @regression", async ({ page 
 // 막대는 표가 스스로 옆으로 넘는 상자(DataTable의 region)에 생겼다. 머리 없는 브라우저는 막대를 그리지 않아(자리도 흔들림도
 // 없음) 문서 넘침만으로는 못 잡는다 — 그래서 상자마다(시세 · 매물) 넘침(scrollWidth − clientWidth)을 매 프레임 재서,
 // 1280은 한 번도 넘지 않고, 360(매물 표는 원래 상자 안에서 옆으로 넘김)은 처음 잰 값에서 바뀌지 않는지 본다.
-const REGIONS = ["보석 시세", "보석 매물"];
+// The board's region is named by its caption since a11y audit P3-6 ('보석 시세' was the hero's name too).
+const REGIONS = ["4티어 보석 레벨별 즉시 구매 최저가", "보석 매물"];
 /** Samples each named DataTable region's sideways overflow on every frame: per element, its first, lowest and highest value. */
 const recordRegionOverflow = (page) =>
   page.evaluate((labels) => {

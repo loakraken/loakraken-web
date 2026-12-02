@@ -245,6 +245,12 @@ export function goldText(value: number | null | undefined) {
 }
 
 /**
+ * A change as said aloud (a11y audit P3-9): screen readers named the triangle ('위쪽 삼각형'), not the direction.
+ * '▲8.8G (4.7%)' → '상승 8.8G (4.7%)', '▼4.7%' → '하락 4.7%'; anything else as it is.
+ */
+export const spokenChange = (text: string) => text.replace(/^[▲▼]/, (arrow) => (arrow === "▲" ? "상승 " : "하락 "));
+
+/**
  * A day's volume in the row's short form (Wave C #22): 9,876 · 1.2만 · 3.4억 (one decimal, a whole number without
  * '.0'). null when there is none yet — the row then shows nothing, never 0.
  */

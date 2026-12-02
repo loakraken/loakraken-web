@@ -189,7 +189,18 @@ function PillTab({
 }
 
 function PillTabsPanel({ className, ...props }: TabsPrimitive.Panel.Props) {
-  return <TabsPrimitive.Panel data-slot="pill-tabs-panel" className={cn("outline-none", className)} {...props} />
+  // The panel takes keyboard focus (Base UI, the stop after the tabs): its ring shows where focus is (a11y audit
+  // P3-2, /about). outline-solid with the width: Tailwind v4's outline-none would leave the style none.
+  return (
+    <TabsPrimitive.Panel
+      data-slot="pill-tabs-panel"
+      className={cn(
+        "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--ring)",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
 export { PillTabs, PillTab, PillTabsPanel }

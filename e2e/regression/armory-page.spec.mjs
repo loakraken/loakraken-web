@@ -14,7 +14,7 @@ test("skills·skillCode 없는 응답(api #545)이면 트라이포드 레벨과 
   await gotoReady(page, characterPath("상세서포터", "skills"));
   // Accepted, not rejected as a contract mismatch.
   expect((await answer).status()).toBe(200);
-  await expect(page.getByRole("region", { name: "정보" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "정보", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "스킬 코드 복사" })).toHaveCount(0);
   await expect(page.locator("[class*=tripodIcon] b")).toHaveCount(0);
 });
