@@ -2853,6 +2853,8 @@ function RosterTitlesPanel({ name }: { name: string }) {
           </p>
         </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <ol ref={fade} className={styles.titleList} aria-describedby={noteId}>
           {groups.map((group, i) =>
             group.titles.length === 1 ? (
@@ -2886,6 +2888,7 @@ function RosterTitlesPanel({ name }: { name: string }) {
             ),
           )}
         </ol>
+        </ProblemRoom>
       )}
     </Panel>
   );
@@ -3293,6 +3296,8 @@ function TitleRecordPanel({ name }: { name: string }) {
           </p>
         </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <div ref={fade}>
           {ratesFailed && <p className={styles.muted}>장착 기록 비율을 불러오지 못했어요. 칭호와 첫 기록만 보여요.</p>}
           <dl className={styles.titleSummary}>
@@ -3348,6 +3353,7 @@ function TitleRecordPanel({ name }: { name: string }) {
             </table>
           </div>
         </div>
+        </ProblemRoom>
       )}
     </Panel>
   );
