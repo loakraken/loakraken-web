@@ -61,6 +61,9 @@ for (const width of [320, 1280])
     expect(look.dash, "점선").not.toBe("none");
     expect(look.width, "선보다 가늘다").toBeLessThan(look.lineWidth);
     expect(look.stroke, "선 색이 아니다").not.toBe(look.lineStroke);
+    // The pointer goes where a person would: onto the chart on screen. At 320 the detail's facts take three rows
+    // (five facts, two columns), so the hole lies below a 900px screen until scrolled (mouse.move never scrolls).
+    await figure.scrollIntoViewIfNeeded();
     // The count sits in the head with the period buttons, above the chart.
     const count = await countOf(detail).boundingBox();
     const chart = await figure.boundingBox();
