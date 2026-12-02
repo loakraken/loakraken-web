@@ -45,6 +45,8 @@ for (const width of [320, 1280])
     });
     await watchShifts(page);
     await gotoReady(page, "/stats");
+    // PM 총괄 (walk 2 F6): the cards above leave on the tap itself, so nothing moves outside the input window.
+    const tap = await shiftMark(page);
     await page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click();
     await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
     const foot = page.locator("[class*=emblemFoot]");
@@ -57,6 +59,8 @@ for (const width of [320, 1280])
     expect(after.height, "아래 줄 높이가 바뀜").toBe(before.height);
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `답이 와서 흔들림 (${moved})`).toBe(0);
+    const fromTap = await shiftsSince(page, tap);
+    expect(fromTap.quiet, `누른 뒤 입력 창 밖 흔들림 (${fromTap.moved})`).toBe(0);
   });
 // PM 총괄 #2264: an api before #1291 (every 휘장, one worn by 2, no minimum fields; the mock's 카단) fails closed —
 // no rows at all, '휘장 통계는 아직 보여 드릴 수 없어요.' (no retry: pressing again cannot help, #2243) in the middle of the
