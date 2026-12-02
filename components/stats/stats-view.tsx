@@ -48,7 +48,6 @@ import {
   writeDistributionView,
   type QuantileRow,
   type Metric,
-  type StatsMeta,
   type StatsQuery,
 } from "@/lib/stats/model";
 import { PopulationTab } from "./population-tab";
@@ -1108,8 +1107,33 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
         {foot || " "}
       </p>
       {/* Walk 2 F6 (PM 총괄 12-02): one population on the tab — the note says the characters the shares are counted over
-          (this answer's meta), not the page sample. Drawn anew per answer like the note on every tab. */}
-      {data && <BasisNote key={emblems.dataUpdatedAt} basis={data.meta as StatsMeta} stale={emblems.isPlaceholderData} />}
+          (this answer's meta), not the page sample. Drawn anew per answer like the note on every tab. Before the answer
+          its shape stands from the tap (#2274 review): the same lines with dashes and the query's own conditions, so a
+          late answer grows nothing at the tab's end; on a failure the room stays, unseen. */}
+      {data ? (
+        <BasisNote key={emblems.dataUpdatedAt} basis={data.meta} stale={emblems.isPlaceholderData} />
+      ) : (
+        <div className={emblems.isError ? styles.unseen : undefined} aria-hidden={emblems.isError || undefined}>
+          <BasisNote
+            basis={{
+              population: null,
+              aggregatedAt: null,
+              minSample: null,
+              conditions: {
+                activeDays: emblemQuery.activeDays ?? 30,
+                server: emblemQuery.server ?? null,
+                itemLevelMin: 0,
+                itemLevelMax: null,
+                role: null,
+                className: null,
+                combatPowerMin: null,
+                combatPowerMax: null,
+                representativeOnly: false,
+              },
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

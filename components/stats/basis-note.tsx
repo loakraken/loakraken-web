@@ -19,8 +19,9 @@ export type Basis = {
   /** Characters the numbers are over; null when the response does not say. */
   population: number | null;
   conditions: StatsMeta["conditions"];
-  aggregatedAt: string;
-  minSample: number;
+  /** null while the answer is on its way: the line keeps its shape with dashes (the box is held from the tap, A7). */
+  aggregatedAt: string | null;
+  minSample: number | null;
   /** What is counted after the number: "명" (default), "개 원정대", "개 길드". */
   unit?: string;
   /** What happens under the sample minimum when it is not "shown as reference values" (class builds hide them). */
@@ -45,11 +46,19 @@ function NoteBody({ basis }: { basis: Basis }) {
         <li>그래서 게임 전체 인구나 공식 순위가 아니라, LOAKraken이 확인한 캐릭터 안에서의 순위예요.</li>
         {/* Keyed by what it says: new numbers draw a new line, so the text
             after them does not count as moving (A7). */}
-        <li key={`${basis.population}-${conditionsText(basis.conditions)}-${basis.aggregatedAt}`}>
-          집계 대상 {basis.population != null ? `${whole(basis.population)}${basis.unit ?? "명"} · ` : ""}
-          {conditionsText(basis.conditions)} · {kst.format(new Date(basis.aggregatedAt))} 기준.{" "}
-          {basis.belowMin ?? `표본이 ${basis.minSample}${basis.unit ?? "명"} 미만인 항목은 참고값으로 보여요.`}
-        </li>
+        {basis.aggregatedAt == null ? (
+          // The answer's shape only (no dashes read aloud): the same words, so the line wraps as the answer's will.
+          <li key="pending" aria-hidden="true">
+            집계 대상 -{basis.unit ?? "명"} · {conditionsText(basis.conditions)} · -월 -일 --:-- 기준.{" "}
+            {basis.belowMin ?? `표본이 -${basis.unit ?? "명"} 미만인 항목은 참고값으로 보여요.`}
+          </li>
+        ) : (
+          <li key={`${basis.population}-${conditionsText(basis.conditions)}-${basis.aggregatedAt}`}>
+            집계 대상 {basis.population != null ? `${whole(basis.population)}${basis.unit ?? "명"} · ` : ""}
+            {conditionsText(basis.conditions)} · {kst.format(new Date(basis.aggregatedAt))} 기준.{" "}
+            {basis.belowMin ?? `표본이 ${basis.minSample}${basis.unit ?? "명"} 미만인 항목은 참고값으로 보여요.`}
+          </li>
+        )}
         <li>검색되는 캐릭터가 늘수록 집계 대상도 늘어나요.</li>
       </ul>
     </>

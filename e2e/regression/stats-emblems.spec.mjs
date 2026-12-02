@@ -51,12 +51,21 @@ for (const width of [320, 1280])
     await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
     const foot = page.locator("[class*=emblemFoot]");
     const before = await foot.boundingBox();
+    // #2274 review: the basis note stands from the tap in the answer's shape, so the tab's end does not grow late —
+    // checked by position (below the fold a move is not counted as a shift).
+    const note = page.getByRole("region", { name: "집계 기준 안내" });
+    const end = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const noteBefore = await note.boundingBox();
+    const endBefore = await end();
     const mark = await shiftMark(page);
     await expect(list(page).getByRole("listitem")).toHaveCount(5);
+    await expect(note).toContainText("집계 대상 1,200명");
     await page.waitForTimeout(600);
     const after = await foot.boundingBox();
     expect(after.y, "목록이 와서 아래 줄이 밀림").toBe(before.y);
     expect(after.height, "아래 줄 높이가 바뀜").toBe(before.height);
+    expect(await note.boundingBox(), "답이 와서 집계 기준 안내가 움직이거나 늘어남").toEqual(noteBefore);
+    expect(await end(), "답이 와서 페이지 끝이 움직임").toBe(endBefore);
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `답이 와서 흔들림 (${moved})`).toBe(0);
     const fromTap = await shiftsSince(page, tap);
@@ -79,6 +88,9 @@ for (const width of [320, 1280])
     await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
     const foot = page.locator("[class*=emblemFoot]");
     const before = await foot.boundingBox();
+    // The note's room stays (unseen) after the failure: the page end holds.
+    const end = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const endBefore = await end();
     const mark = await shiftMark(page);
     const box = page.locator("[class*=emblemBox]");
     await expect(box.getByText("휘장 통계는 아직 보여 드릴 수 없어요.", { exact: true })).toBeVisible();
@@ -89,6 +101,7 @@ for (const width of [320, 1280])
     await page.waitForTimeout(600);
     const after = await foot.boundingBox();
     expect(after.y, "문제 문장이 와서 아래 줄이 밀림").toBe(before.y);
+    expect(await end(), "문제 문장이 와서 페이지 끝이 움직임").toBe(endBefore);
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `문제 문장이 와서 흔들림 (${moved})`).toBe(0);
   });
