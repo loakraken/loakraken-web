@@ -80,10 +80,9 @@ export function RankingsView({
   const limit = useRateLimit(list.error);
   const data = list.data?.data;
   // 어제 순위 비교 (api #1287): whether this view compares is the request's (the rank line is held from input time, PM
-  // 총괄 12-02); the day it compares with is the answer's (absent when yesterday's snapshot is not built). Not in the
-  // web's contract until #1287 lands: read narrowly.
+  // 총괄 12-02); the day it compares with is the answer's (absent when yesterday's snapshot is not built).
   const compares = comparesWithYesterday(query);
-  const previousDay = (data?.meta as { previousSnapshotDate?: string | null } | undefined)?.previousSnapshotDate ?? null;
+  const previousDay = data?.meta.previousSnapshotDate ?? null;
   const pages = data ? Math.max(1, Math.min(MAX_PAGE, Math.ceil(data.meta.population / PAGE_SIZE))) : 1;
 
   function apply(next: RankingQuery) {
@@ -336,7 +335,7 @@ export function RankingsView({
                   <tr key={`${row.serverName}-${row.characterName}`}>
                     <td>
                       <RankNumber rank={row.rank} />
-                      {compares && <RankChange change={rankChange(row as { rank: number; previousRank?: number | null }, previousDay)} />}
+                      {compares && <RankChange change={rankChange(row, previousDay)} />}
                     </td>
                     <th scope="row" title={row.characterName}>
                       <Link href={`/character/${encodeURIComponent(row.characterName)}`} className={`${styles.charLink} hit-44`}>
