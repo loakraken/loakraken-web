@@ -1,0 +1,99 @@
+// 회귀(Wave C #22, PM 총괄 12-02): 시세판 — '거래량 순' 정렬, 줄마다 '전일 평균 190G · 거래량 1.2만'(모르면 빼고 0이라 쓰지
+// 않음, 모든 폭에서 둘째 줄), 품목 정보 '전일 거래량 12,345개'와 그날, '즐겨찾기만'은 즐겨찾기 품목을 묶음 시세 요청 한 번으로
+// (그때 값을 못 구한 품목은 '집계 중'). 첫 로드 흔들림 0(320 · 1280).
+import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const board = (page) => page.locator('section[aria-labelledby="board-heading"]');
+const rows = (page) => board(page).locator("li button[aria-pressed]");
+/** '1.2만' → 12000, '9,876' → 9876 (the row's short form, for ordering). */
+const volumeOf = (text) => {
+  const m = /거래량 ([\d,.]+)(만|억)?/.exec(text);
+  if (!m) return null;
+  const n = Number(m[1].replace(/,/g, ""));
+  return m[2] === "억" ? n * 1e8 : m[2] === "만" ? n * 1e4 : n;
+};
+/** Yesterday in KST as the fact shows it ('12월 1일'). */
+const yesterdayKst = () => {
+  const d = new Date(Date.now() + 9 * 3600_000 - 86_400_000);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+};
+
+for (const width of [320, 1280])
+  test(`${width}: 줄의 둘째 줄 '전일 평균 · 거래량', 거래량 없으면 빼고, 첫 로드 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, "/market");
+    await expect(rows(page).first()).toBeVisible();
+    const texts = await rows(page).allInnerTexts();
+    const fusion = texts.find((t) => t.includes("아비도스 융화 재료") && !t.includes("상급"));
+    expect(fusion, "융화 재료 줄").toMatch(/전일 평균 [\d,.]+G · 거래량 [\d,.]+(만|억)?/);
+    // No volume yet (운명의 돌파석): the line keeps 전일 평균, never '거래량 0'.
+    const breakthrough = texts.find((t) => t.includes("운명의 돌파석") && !t.includes("위대한"));
+    expect(breakthrough).toMatch(/전일 평균 [\d,.]+G/);
+    expect(breakthrough).not.toMatch(/거래량/);
+    // Every row the same height (the second sub-line held even when empty).
+    const heights = await rows(page).evaluateAll((els) => [...new Set(els.map((el) => Math.round(el.getBoundingClientRect().height)))]);
+    expect(heights.length, `줄 높이 ${heights.join(", ")}`).toBeLessThanOrEqual(2);
+    if (width === 320 && process.env.SHOTS_DIR) await board(page).screenshot({ path: `${process.env.SHOTS_DIR}/market-row-320.png` });
+    await page.waitForTimeout(600);
+    const { all, moved } = await shiftsSince(page);
+    expect(all, `첫 로드 흔들림 (${moved})`).toBe(0);
+  });
+
+test("'거래량 순'은 거래량 많은 순, 거래량 없는 품목은 뒤 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoReady(page, "/market");
+  await board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "거래량 순" }).click();
+  await expect(page).toHaveURL(/sort=volume/);
+  await expect(board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "거래량 순" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await rows(page).allInnerTexts()).map(volumeOf).every((v) => v != null)).toBe(true);
+  const volumes = (await rows(page).allInnerTexts()).map(volumeOf);
+  for (let i = 1; i < volumes.length; i++) expect(volumes[i], `거래량 순 ${volumes.join(", ")}`).toBeLessThanOrEqual(volumes[i - 1]);
+  // The one without volume is last: the 11th item, on page 2.
+  await board(page).getByRole("navigation", { name: "페이지" }).getByRole("button", { name: "2" }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText("운명의 돌파석");
+});
+
+test("품목 정보의 '전일 거래량 N개'와 그날, 없으면 '—' @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoReady(page, "/market");
+  const fact = page.locator("dl").filter({ hasText: "전일 거래량" }).locator("div").filter({ hasText: "전일 거래량" }).locator("dd");
+  await rows(page).filter({ hasText: "아비도스 융화 재료" }).first().click();
+  await expect(fact).toHaveText(new RegExp(`^[\\d,]+개${yesterdayKst()}$`));
+  await rows(page).filter({ hasText: "운명의 돌파석" }).filter({ hasNotText: "위대한" }).click();
+  await expect(fact).toHaveText("—");
+});
+
+test("'즐겨찾기만'은 즐겨찾기 품목만, 묶음 시세 요청 한 번, 못 구한 품목은 '집계 중' @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const favorites = [
+    { itemId: 6861012, name: "아비도스 융화 재료", tab: "REFINING", tier: 4, icon: null, grade: "희귀" },
+    { itemId: 66102007, name: "운명의 파괴석 결정", tab: "REFINING", tier: 4, icon: null, grade: "영웅" },
+    { itemId: 7000004, name: "합성 LIFE 품목 1", tab: "LIFE", tier: null, icon: null, grade: "일반" },
+  ];
+  await page.addInitScript((list) => localStorage.setItem("loakraken:market-favorites", JSON.stringify(list)), favorites);
+  const batches = [];
+  page.on("request", (r) => new URL(r.url()).pathname === "/api/markets/items/prices" && batches.push(r.postDataJSON()));
+  await gotoReady(page, "/market");
+  const toggle = page.getByRole("list", { name: "즐겨찾기 품목" }).getByRole("button", { name: "즐겨찾기만" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  expect(batches, "켜기 전에는 묻지 않음").toEqual([]);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: /즐겨찾기 시세/ })).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).nth(0)).toContainText("아비도스 융화 재료");
+  await expect(rows(page).nth(2)).toContainText("합성 LIFE 품목 1");
+  // Not priced this time (PENDING): '집계 중', not a price.
+  await expect(rows(page).nth(1)).toContainText("집계 중");
+  await expect(board(page).getByRole("group", { name: "정렬" })).toBeHidden();
+  await page.waitForTimeout(400);
+  expect(batches.length, "묶음 요청").toBe(1);
+  expect(batches[0].items.map((i) => i.itemId)).toEqual([6861012, 66102007, 7000004]);
+  // Off again: the board as before.
+  await toggle.click();
+  await expect(page.getByRole("heading", { name: /재련 재료 시세/ })).toBeVisible();
+  await expect(rows(page)).toHaveCount(10);
+});

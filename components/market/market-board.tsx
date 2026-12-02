@@ -4,7 +4,7 @@ import { HubTabs } from "@/components/site/hub-tabs";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Bookmark, BookmarkBold, StarBold, TrendUp } from "@/components/ui/icons";
 import { GameIcon } from "@/components/character/imagery";
 import { LandingMotion } from "@/components/landing/motion";
@@ -28,6 +28,8 @@ import {
   windowStart,
   goldText,
   rowDayText,
+  ITEM_PRICES_MAX,
+  type ItemPrice,
   volumeDay,
   historyKey,
   chartRange,
@@ -50,6 +52,7 @@ import {
   fetchItemHistory,
   fetchItemMinutes,
   fetchMarketBoard,
+  postItemPrices,
   fetchMarketTabs,
 } from "@/lib/market/client";
 import { marketFailureCopy, type MarketFailure } from "@/lib/market/model";
@@ -625,6 +628,36 @@ function Detail({
  */
 const washOnly = (pulse: Pulse | undefined): Pulse | undefined => pulse && { ...pulse, dir: 0 };
 
+/**
+ * 즐겨찾기만's rows: each starred item (in the bar's order) with the batch's price where it has one. The batch has no
+ * volume or week change, so those parts are left out (null). null until the first answer.
+ */
+function favoriteRows(favorites: readonly FavoriteItem[], prices: readonly ItemPrice[] | undefined): BoardItem[] | null {
+  if (!prices) return null;
+  const byId = new Map(prices.map((p) => [p.itemId, p]));
+  return favorites.map((f) => {
+    const p = byId.get(f.itemId);
+    return {
+      itemId: f.itemId,
+      name: p?.name ?? f.name,
+      icon: p?.icon ?? f.icon,
+      grade: p?.grade ?? f.grade,
+      bundleCount: p?.bundleCount ?? 1,
+      tradeRemainCount: p?.tradeRemainCount ?? null,
+      currentMinPrice: p?.currentMinPrice ?? null,
+      recentPrice: p?.recentPrice ?? null,
+      yesterdayAvgPrice: p?.yesterdayAvgPrice ?? null,
+      changeDay: p?.changeDay ?? null,
+      changeWeek: null,
+      spark7: [],
+      historyAvailable: false,
+      tradesYesterday: null,
+      trades7d: null,
+      volumeDate: null,
+    } satisfies BoardItem;
+  });
+}
+
 function BoardRows({
   items,
   tier,
@@ -633,6 +666,7 @@ function BoardRows({
   onChoose,
   listRef,
   pending,
+  gathering,
 }: {
   items: BoardItem[];
   tier: number | null;
@@ -641,6 +675,8 @@ function BoardRows({
   onChoose: (item: BoardItem) => void;
   listRef: ReturnType<typeof useCrossfade>;
   pending: ReturnType<typeof pendingProps>;
+  /** 즐겨찾기만: items the batch could not price this time (PENDING) read '집계 중', not a price. */
+  gathering?: ReadonlySet<number>;
 }) {
   const { pulse, summary } = useChangedCells(items, (item) => String(item.itemId), {
     price: (item) => item.currentMinPrice,
@@ -682,7 +718,7 @@ function BoardRows({
               </span>
               <span className={styles.rowPrice}>
                 <ChangeMark pulse={pulse(String(item.itemId), "price")}>
-                  <b>{goldText(item.currentMinPrice)}</b>
+                  <b>{gathering?.has(item.itemId) ? <PendingText /> : goldText(item.currentMinPrice)}</b>
                 </ChangeMark>
                 {/* The day change carries its own ▲/▼: mark it with the wash only. */}
                 <ChangeMark pulse={washOnly(pulse(String(item.itemId), "change"))}>
@@ -802,8 +838,37 @@ function MarketContent({
   const [gradeReady, setGradeReady] = useState(false);
   if (!gradeReady && data && "grade" in data) setGradeReady(true);
   const fade = useCrossfade(!data);
+  // 즐겨찾기만 (Wave C #22, api #857): the starred items in place of the board, priced by ONE batch request
+  // (≤ 50), read again with the board's minute; an item the batch could not price this time reads '집계 중'.
+  const [favOnly, setFavOnly] = useState(false);
+  const favPicked = useMemo(() => favorites.slice(0, ITEM_PRICES_MAX), [favorites]);
+  const favPrices = useQuery({
+    queryKey: ["market", "favorite-prices", favPicked.map((f) => [f.itemId, f.tab, f.tier])],
+    queryFn: ({ signal }) =>
+      postItemPrices(
+        { items: favPicked.map((f) => (f.tier != null ? { itemId: f.itemId, tab: f.tab, tier: f.tier } : { itemId: f.itemId, tab: f.tab })) },
+        signal,
+      ),
+    enabled: favOnly && favPicked.length > 0,
+    staleTime: 30_000,
+    refetchInterval: (q) => {
+      const retryAt = failureOf(q.state.error)?.retryAt;
+      return retryAt ? Math.max(60_000, retryAt - Date.now()) : 60_000;
+    },
+    placeholderData: keepPreviousData,
+    ...quiet,
+  });
+  const favRows = useMemo(() => favoriteRows(favPicked, favPrices.data?.data.items), [favPicked, favPrices.data]);
+  const gathering = useMemo(
+    () => new Set((favPrices.data?.data.items ?? []).filter((p) => p.status === "PENDING").map((p) => p.itemId)),
+    [favPrices.data],
+  );
+  const showFavorites = favOnly && favorites.length > 0;
   const items = data?.items ?? [];
-  const listed = items.find((item) => item.itemId === selected);
+  const shownItems = showFavorites ? (favRows ?? []) : items;
+  const listed = shownItems.find((item) => item.itemId === selected);
+  // The picked row's own tab and tier in 즐겨찾기만 (its rows come from every tab).
+  const activeFavorite = favorites.find((f) => f.itemId === (listed ?? shownItems[0])?.itemId);
   const favorite = !listed ? favorites.find((f) => f.itemId === selected) : undefined;
   // A starred item outside the current page still opens its history.
   const active: BoardItem | undefined =
@@ -822,7 +887,7 @@ function MarketContent({
           changeDay: null,
           changeWeek: null,
         } as BoardItem)
-      : items[0]);
+      : shownItems[0]);
   const chartRange: ChartRange =
     active && chart && (chart.item == null || chart.item === active.itemId) ? chart.range : 30;
   const pages = data ? Math.min(10, Math.ceil(data.totalItems / data.pageSize)) : 1;
@@ -893,6 +958,12 @@ function MarketContent({
             // the shown item's favourite in view (no first-paint script: storage, browser only).
             <OverflowRow reveal="[aria-pressed=true]" revealKey={active?.itemId} revealScript={false}>
               <ul className={styles.favorites} aria-label="즐겨찾기 품목">
+                {/* 즐겨찾기만 (Wave C #22): the board shows only these items, priced in one request. */}
+                <li>
+                  <button type="button" className={styles.favOnly} aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>
+                    즐겨찾기만
+                  </button>
+                </li>
                 {favorites.map((f) => (
                   <li key={f.itemId}>
                     <button
@@ -920,8 +991,8 @@ function MarketContent({
                 <Detail
                   key={active.itemId}
                   item={active}
-                  tier={favorite ? favorite.tier : tier}
-                  tab={favorite ? favorite.tab : query.tab}
+                  tier={favorite ? favorite.tier : showFavorites ? (activeFavorite?.tier ?? null) : tier}
+                  tab={favorite ? favorite.tab : showFavorites ? (activeFavorite?.tab ?? query.tab) : query.tab}
                   outside={!!favorite}
                   picked={chartRange}
                   onRange={(range) => show(active.itemId, range)}
@@ -940,11 +1011,18 @@ function MarketContent({
               <div className={styles.boardHead} data-fp-whole="">
                 {/* Drawn anew per kind: its text changes in place otherwise and
                     counts as moving (A7). */}
+                {showFavorites ? (
+                  <h2 id="board-heading" tabIndex={-1} key={`favorites-${favPicked.length}`}>
+                    {"즐겨찾기 시세 "}
+                    <small>{`${favPicked.length}종`}</small>
+                  </h2>
+                ) : (
                 <h2 id="board-heading" key={`${data?.tabLabel ?? currentTab?.label}-${data?.totalItems}`}>
                   {`${data?.tabLabel ?? currentTab?.label ?? "시세"} 시세 `}
                   {data && <small>{`${data.totalItems}종`}</small>}
                 </h2>
-                <div className={styles.sorts} role="group" aria-label="정렬">
+                )}
+                <div className={styles.sorts} role="group" aria-label="정렬" hidden={showFavorites}>
                   {SORTS.map((s) => (
                     <button
                       key={s.id}
@@ -960,6 +1038,7 @@ function MarketContent({
               </div>
               {/* Searches the open tab; tab, tier and sort stay and apply to
                   the results, a new search starts at page 1 (#1115). */}
+              {!showFavorites && (
               <BoardSearch
                 key={searchKey}
                 value={query.q}
@@ -970,7 +1049,8 @@ function MarketContent({
                     : null
                 }
               />
-              {(currentTab
+              )}
+              {!showFavorites && (currentTab
                 ? currentTab.defaultTier != null
                 : TAB_FALLBACK.some((t) => t.tab === query.tab && t.tiered)) && (
                 <div className={styles.tiers} role="group" aria-label="티어">
@@ -988,7 +1068,7 @@ function MarketContent({
               )}
               {/* 각인서 by grade (user 11-12): only when the api answers the filter (it echoes
                   `grade`); an older api never shows a filter it would ignore. */}
-              {query.tab === "ENGRAVING_BOOK" && gradeReady && (
+              {!showFavorites && query.tab === "ENGRAVING_BOOK" && gradeReady && (
                 <div className={styles.tiers} role="group" aria-label="등급">
                   {([null, ...BOOK_GRADES] as const).map((g) => (
                     <button
@@ -1002,7 +1082,7 @@ function MarketContent({
                   ))}
                 </div>
               )}
-              {(query.sort === "rise" || query.sort === "fall") && data && (
+              {!showFavorites && (query.sort === "rise" || query.sort === "fall") && data && (
                 <p className={styles.note}>
                   분류 전체를 스캔해 정렬해요(최대 3분 지연)
                   {!data.complete && " · 품목이 많아 일부 품목만 정렬했어요"}
@@ -1016,8 +1096,37 @@ function MarketContent({
                   board, as the rows are: a note or the tier row coming and
                   going above it then adds a new box instead of moving this one
                   (a7-controls, 정렬/상승 and tab presses). */}
-              <div key={JSON.stringify(query)} ref={heldRef} style={held ? { minHeight: held } : undefined}>
-              {failure && !data ? (
+              <div key={showFavorites ? "favorites" : JSON.stringify(query)} ref={heldRef} style={held ? { minHeight: held } : undefined}>
+              {showFavorites ? (
+                // 즐겨찾기만: the starred items from one batch request (no pages: at most 50).
+                favPrices.error && !favRows ? (
+                  <Problem failure={failureOf(favPrices.error) ?? { code: "LOST_ARK_API_ERROR", status: 502 }} onRetry={() => void favPrices.refetch()} />
+                ) : !favRows ? (
+                  <ul className={styles.rows} aria-busy="true">
+                    <li className={styles.srOnly} role="status">
+                      시세를 불러오고 있어요
+                    </li>
+                    {Array.from({ length: Math.min(favPicked.length, 10) }, (_, i) => (
+                      <li key={i} className={styles.skeletonRow} aria-hidden="true">
+                        <i />
+                        <span />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <BoardRows
+                    key="favorites"
+                    listRef={fade}
+                    items={favRows}
+                    tier={null}
+                    activeId={active?.itemId}
+                    starred={starred}
+                    onChoose={choose}
+                    pending={pendingProps(favPrices)}
+                    gathering={gathering}
+                  />
+                )
+              ) : failure && !data ? (
                 <Problem
                   failure={failure}
                   onRetry={() => {
@@ -1060,7 +1169,7 @@ function MarketContent({
                   pending={pendingProps(board)}
                 />
               )}
-              {pages > 1 && (
+              {!showFavorites && pages > 1 && (
                 <nav className={styles.pages} aria-label="페이지">
                   {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
                     <button

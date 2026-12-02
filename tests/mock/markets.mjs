@@ -60,9 +60,35 @@ export async function market(url, req, send) {
       const yesterday = base * (1 - wobble / 2);
       const current = Math.round(base * 10) / 10;
       const days = Array.from({ length: 7 }, (_, d) => ({ date: new Date(Date.now() - (7 - d) * 86400000).toISOString().slice(0, 10), averagePrice: Math.round(base * (1 + Math.sin(itemId + d) * 0.05) * 10) / 10 }));
-      return { itemId, name, icon: null, grade, bundleCount, tradeRemainCount: null, currentMinPrice: current, recentPrice: current, yesterdayAvgPrice: Math.round(yesterday * 10) / 10, changeDay: Math.round((current / yesterday - 1) * 1000) / 10, changeWeek: Math.round(wobble * 700) / 10, spark7: days, historyAvailable: true };
+      // Volume (Wave C #22): the last completed day and its 7 days, deterministic per item; 운명의 돌파석 has none yet.
+      const noVolume = itemId === 66110225;
+      const trades7d = noVolume ? null : ((itemId % 97) + 3) * 2_100 + base * 13;
+      const tradesYesterday = trades7d == null ? null : Math.round(trades7d / 7);
+      const volumeDate = trades7d == null ? null : new Date(Date.now() + 9 * 3600_000 - 86_400_000).toISOString().slice(0, 10);
+      return { itemId, name, icon: null, grade, bundleCount, tradeRemainCount: null, currentMinPrice: current, recentPrice: current, yesterdayAvgPrice: Math.round(yesterday * 10) / 10, changeDay: Math.round((current / yesterday - 1) * 1000) / 10, changeWeek: Math.round(wobble * 700) / 10, spark7: days, historyAvailable: true, tradesYesterday, trades7d, volumeDate };
     });
   };
+  // 즐겨찾기 묶음 시세 (api #857): READY from the tab's board, 운명의 파괴석 결정 PENDING (its tab not scanned
+  // this time), anything else NOT_FOUND; in the request's order, the first of a repeated id only.
+  if (url.pathname === "/api/v1/markets/items/prices" && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const request = JSON.parse(body);
+    if (!Array.isArray(request.items) || !request.items.length || request.items.length > 50) return send({ code: "INVALID_REQUEST" }, 400);
+    const seen = new Set();
+    const observedAt = new Date(Date.now() - 60000).toISOString();
+    const items = request.items
+      .filter((item) => !seen.has(item.itemId) && seen.add(item.itemId))
+      .map(({ itemId, tab }) => {
+        const found = boardItems(tab).find((item) => item.itemId === itemId);
+        const empty = { itemId, name: null, icon: null, grade: null, bundleCount: null, tradeRemainCount: null, currentMinPrice: null, recentPrice: null, yesterdayAvgPrice: null, changeDay: null };
+        if (itemId === 66102007) return { ...empty, status: "PENDING", observedAt: null };
+        if (!found) return { ...empty, status: "NOT_FOUND", observedAt };
+        const { name, icon, grade, bundleCount, tradeRemainCount, currentMinPrice, recentPrice, yesterdayAvgPrice, changeDay } = found;
+        return { itemId, status: "READY", name, icon, grade, bundleCount, tradeRemainCount, currentMinPrice, recentPrice, yesterdayAvgPrice, changeDay, observedAt };
+      });
+    return send({ code: "MARKET_ITEM_PRICES_SUCCESS", message: "성공", data: { items } });
+  }
   if (url.pathname === "/api/v1/markets/board") {
     const tab = url.searchParams.get("tab");
     const tabs = marketRead("market-tabs.json").data.tabs;
@@ -97,6 +123,9 @@ export async function market(url, req, send) {
     if (sort === "low") items.sort((a, b) => a.currentMinPrice - b.currentMinPrice);
     if (sort === "rise") items.sort((a, b) => b.changeDay - a.changeDay);
     if (sort === "fall") items.sort((a, b) => a.changeDay - b.changeDay);
+    // 거래량 순 (api): 7 days' volume, ties by the day's; no volume yet goes last, in the default order.
+    if (sort === "volume")
+      items.sort((a, b) => (b.trades7d ?? -1) - (a.trades7d ?? -1) || (b.tradesYesterday ?? -1) - (a.tradesYesterday ?? -1));
     const tier = url.searchParams.get("tier") ? Number(url.searchParams.get("tier")) : def.defaultTier;
     return send({ code: "MARKET_BOARD_SUCCESS", message: "성공", data: { ruleVersion: "market-board-v1", changeBasis: "changeDay = 현재 최저가 ÷ 전일 평균가 − 1 (합성 목 데이터)", tab, tabLabel: def.label, tier, sort, page, ...(!beforeGrade && { grade: grade || null }), pageSize: 10, observedAt: new Date(Date.now() - 60000).toISOString(), totalItems: items.length, scannedItems: items.length, complete: true, items: items.slice((page - 1) * 10, page * 10) } });
   }
