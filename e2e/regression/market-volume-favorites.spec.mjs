@@ -323,9 +323,13 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
       };
       const bundle = [...button.querySelectorAll("small > span")].find((s) => s.textContent.includes("개당"));
       const name = button.querySelector("strong");
+      const nameLines = name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight);
+      return { name: Math.round(nameLines * 100) / 100, bundle: bundle ? count(bundle) : 0 };
     }),
   );
   expect(lines.every((l) => l.name === 2 && l.bundle === 1), JSON.stringify(lines)).toBe(true);
+  // The cut name is whole for a screen reader.
+  await expect(rows(page).first()).toContainText("세 줄을 넘게 이어지는 이름 1");
 });
 // PM-프론트 P2 on #2262: a skeleton row is a real phone row's height, bundles or not — 즐겨찾기만's loading rows → its
 // rows (a bundle item among items sold one by one) keep the list's height at 320.
