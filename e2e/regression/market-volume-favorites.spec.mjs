@@ -165,9 +165,10 @@ test("'즐겨찾기만'은 실패하면 1분 새로 고침을 멈춤 @regression
   expect(asked, "실패 뒤 저절로 다시 묻지 않음").toBe(1);
 });
 // #2262 CI (mobile-390 smoke): on phones the price and the day change sit left-aligned on one line; a refresh's ▲ in
-// the flow widened the price (the change slid 15px right) and became the price cell's baseline (0.9px down).
+// the flow widened the price (the change slid 15px right) and became the price cell's baseline (0.9px down). And a
+// wider price (20G → 1,000G, two more digits) widened the content-sized price cell (the change slid 1px, CI 2nd run).
 for (const width of [320, 390])
-  test(`${width}: 1분 갱신의 ▲가 나와도 줄의 가격 · 등락 칸은 그대로 @regression`, async ({ page }) => {
+  test(`${width}: 1분 갱신의 ▲가 나오고 가격 자릿수가 늘어도(20G → 1,000G) 가격 칸 · 등락 자리는 그대로 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.clock.install();
     await page.route("**/api/markets/board?*", async (route) => {
@@ -176,7 +177,7 @@ for (const width of [320, 390])
       // The first page comes from the server: every browser request is a minute refresh.
       if (new URL(route.request().url()).searchParams.get("tab") === "ENGRAVING_BOOK" && body.ok) {
         const first = body.envelope.data.items[0];
-        first.currentMinPrice += 10;
+        first.currentMinPrice = 1_000;
         first.changeDay = (first.changeDay ?? 0) + 5;
       }
       await route.fulfill({ response, json: body });
@@ -185,10 +186,17 @@ for (const width of [320, 390])
     await page.waitForLoadState("load");
     const cells = rows(page).first().locator('[data-slot="change-mark"]');
     await expect(cells).toHaveCount(2);
-    const boxes = () => cells.evaluateAll((list) => list.map((c) => c.getBoundingClientRect().toJSON()));
+    await expect(cells.first().locator("b")).toHaveText("20G");
+    // The price cell's whole box; the day change's place (its width is its own text).
+    const boxes = () =>
+      cells.evaluateAll((list) => {
+        const [price, change] = list.map((c) => c.getBoundingClientRect());
+        return { price: price.toJSON(), change: { x: change.x, y: change.y } };
+      });
     const before = await boxes();
     await page.clock.fastForward(61_000);
     await expect(cells.first()).toHaveAttribute("data-tone", "up");
+    await expect(cells.first().locator("b")).toHaveText("1,000G");
     await expect(cells.first().getByText("▲")).toBeAttached();
     expect(await boxes()).toEqual(before);
   });

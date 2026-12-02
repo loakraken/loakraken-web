@@ -262,6 +262,12 @@
   .rows .rowPrice {
     column-gap: 20px;
   }
+  /* The price's own width held (tabular digits, text from the left): a refresh to a wider price (20G → 1,000G) no
+     longer widens the cell and slides the day change (CI #2262, +1px). 7.5ch holds up to '123,456G' and leaves the
+     day change room on a 320 row; a price past that still grows the cell. */
+  .rows .rowPrice > [data-slot="change-mark"]:first-child > b {
+    min-width: 7.5ch;
+  }
   /* A refresh's ▲ stays out of the flow here, in the slot after the price: the cells sit left-aligned on one
      baseline, so in the flow it widened the price (the day change slid 15px right) and, first in the cell, became
      its baseline (the price moved 0.9px down) — mobile-390 smoke, #2262. */
