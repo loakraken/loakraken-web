@@ -31,6 +31,33 @@ export function coreComboLabel(cores: readonly (string | null)[]): string {
       .join(" · ");
   return `질서 ${part(0)} / 혼돈 ${part(3)}`;
 }
+// --- 스킬 (PM 총괄 12-02 (c)): details.skills · skillDetails -----------------------------------------
+
+export type ClassBuildSkillDetail = Schemas["ClassBuildSkillDetail"];
+type TripodCell = Schemas["ClassBuildTripodCell"];
+
+/** The skill named in the address (`?skill=`): only compared with the answer's skill names, never sent to the api. */
+export function parseSkillParam(value: string | null | undefined): string | undefined {
+  const skill = value?.trim();
+  return skill && skill.length <= 40 ? skill : undefined;
+}
+
+/** The skill to show: the address's when this answer has it, else the first (the most picked, skills.cells order). */
+export const pickSkill = (details: readonly ClassBuildSkillDetail[], wanted: string | undefined) =>
+  details.find((detail) => detail.skill === wanted) ?? details[0];
+
+/**
+ * A skill's tripods grouped by tier as the api sends them, in tier order ('1단계', '2단계', …; any tier number the api
+ * adds reads the same way), a cell with no tier last as '단계 정보 없음'. Each group keeps the api's cell order.
+ */
+export function tripodTiers(cells: readonly TripodCell[]): { title: string; cells: TripodCell[] }[] {
+  const tiers = [...new Set(cells.map((cell) => cell.tier))].sort((a, b) => (a == null ? 1 : b == null ? -1 : a - b));
+  return tiers.map((tier) => ({
+    title: tier == null ? "단계 정보 없음" : `${tier}단계`,
+    cells: cells.filter((cell) => cell.tier === tier),
+  }));
+}
+
 /** One character's cells in the statistics (api #498): the same item names and keys. */
 export type ClassBuildCellsEnvelope = Schemas["ApiResponseClassBuildCellsResponse"];
 export type ClassBuildCellsResult = Schemas["ClassBuildCellsResponse"];
