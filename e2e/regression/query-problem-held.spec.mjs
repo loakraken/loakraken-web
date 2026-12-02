@@ -50,6 +50,30 @@ for (const width of [320, 1280]) {
     await expectStill(page, region, before);
   });
 
+  // PM-프론트 #2249 gate: the room is problem-tall from the first paint, so a short list (one title) must keep it too,
+  // or the content below is pulled up when the list lands.
+  test(`${width} 원정대 탭 칭호: 한 줄 목록이 늦게 와도 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let release;
+    const held = new Promise((r) => (release = r));
+    await page.route("**/api/characters/titles**", async (route) => {
+      await held;
+      const response = await route.fetch();
+      const json = await response.json();
+      json.envelope.data.titles = json.envelope.data.titles.slice(0, 1);
+      await route.fulfill({ response, json });
+    });
+    await watchShifts(page);
+    await page.goto(characterPath("상세", "siblings"));
+    await page.getByRole("tab", { name: "칭호", exact: true }).click();
+    const region = page.getByRole("region", { name: "원정대 칭호", exact: true });
+    const before = await landsStill(page, region);
+    release();
+    await expect(region.getByRole("status")).toHaveCount(0);
+    await expect(region.getByRole("listitem")).toHaveCount(1);
+    await expectStill(page, region, before);
+  });
+
   test(`${width} 원정대 탭 칭호: 문제가 늦게 와도 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const release = await holdTitles(page);
