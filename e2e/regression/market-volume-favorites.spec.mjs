@@ -412,8 +412,10 @@ for (const width of [320, 390])
         const strong = button.querySelector("strong");
         const badge = strong.querySelector(":scope > i");
         if (!badge) return "배지 없음";
-        // On screen first: elementFromPoint sees only the viewport.
-        badge.scrollIntoView({ block: "center" });
+        // On screen first (elementFromPoint sees only the viewport) — the ROW, not the badge: the name box clips
+        // (overflow hidden) and so scrolls itself, and scrolling the badge into view brought a cut one back.
+        button.scrollIntoView({ block: "center" });
+        strong.scrollTop = 0;
         const s = strong.getBoundingClientRect();
         const b = badge.getBoundingClientRect();
         const inside = b.top >= s.top - 0.5 && b.bottom <= s.bottom + 0.5 && b.left >= s.left - 0.5 && b.right <= s.right + 0.5;
