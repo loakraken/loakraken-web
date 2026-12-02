@@ -18,7 +18,7 @@ for (const width of [860, 390, 320])
       if (new URL(route.request().url()).searchParams.get("tab") === "ENGRAVING_BOOK" && body.ok) {
         const first = body.envelope.data.items[0];
         first.currentMinPrice = 9_999_999;
-        first.yesterdayAvgPrice = 9_876_543;
+        // At the value column's edge at 320 (PM-프론트 nit on #2272): a 7-digit price with two decimals.
         first.recentPrice = 9_999_000;
         first.changeDay = 1.25;
       }
@@ -38,8 +38,8 @@ for (const width of [860, 390, 320])
     const logged = await page.evaluate(() => window.__shiftLog.length);
     await page.clock.fastForward(61_000);
     await expect(facts).toContainText("9,999,999G");
-    await expect(facts).toContainText("9,876,543G");
-    await expect(facts).toContainText("▲123,456G");
+    await expect(facts).toContainText("9,876,543.21G");
+    await expect(facts).toContainText("▲123,455.79G");
     expect(await boxes()).toEqual(before);
     // Every value (and its small line) on one line, never broken inside.
     // Each value text (the dd's own text, a b) and each small part, measured on its own: one line each.
@@ -57,4 +57,34 @@ for (const width of [860, 390, 320])
     expect(broken, "꺾인 값").toEqual([]);
     const shifts = await page.evaluate((from) => window.__shiftLog.slice(from), logged);
     expect(shifts, "갱신 흔들림").toEqual([]);
+  });
+
+// PM-프론트 P3 on #2272: a bundle's '개당' line is there whether the price is known or not ('개당 —'): when a refresh
+// lost the price, the line went and the board below moved.
+for (const width of [390, 320])
+  test(`${width}: 갱신으로 묶음 품목의 가격이 사라져도('개당 —') 품목 정보 · 시세판 자리 그대로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.clock.install();
+    await page.route("**/api/markets/board?*", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      if (new URL(route.request().url()).searchParams.get("tab") === "ENGRAVING_BOOK" && body.ok)
+        body.envelope.data.items[0].currentMinPrice = null;
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto("/market?tab=ENGRAVING_BOOK");
+    await page.waitForLoadState("load");
+    const facts = page.locator("dl").filter({ hasText: "전일 평균 대비" });
+    await expect(facts).toContainText(/개당 [\d,.]+G/);
+    const boxes = async () => ({
+      facts: await facts.evaluate((dl) => [...dl.children].map((d) => d.getBoundingClientRect().toJSON())),
+      board: (await board(page).boundingBox()).y,
+    });
+    const before = await boxes();
+    const logged = await page.evaluate(() => window.__shiftLog.length);
+    await page.clock.fastForward(61_000);
+    await expect(facts).toContainText("개당 —");
+    expect(await boxes()).toEqual(before);
+    expect(await page.evaluate((from) => window.__shiftLog.slice(from), logged), "갱신 흔들림").toEqual([]);
   });
