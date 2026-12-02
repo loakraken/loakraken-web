@@ -195,15 +195,15 @@ test("가장 희귀한 보유: lowest share among finished items, unknown shares
   assert.equal(rarestOwned([item("다", 0, 1)] as never, shareOf), null);
 });
 
-test("문장·심볼: official addresses become pictures, names stay text, other addresses are dropped", () => {
+test("휘장·문양 장식: official addresses become pictures, names stay text, other addresses are dropped", () => {
   const emblem = "https://cdn-lostark.game.onstove.com/efui_iconatlas/playerinfodecobrooch/playerinfodecobrooch_97.png";
   const symbol = "https://cdn-lostark.game.onstove.com/efui_iconatlas/playerinfodecoclassdeco_default/playerinfodecoclassdeco_default_3.png";
   assert.deepEqual(decorationParts({ emblems: [emblem, ` ${emblem} `], symbol }), {
     emblems: [
-      { kind: "image", url: emblem, alt: "문장 1" },
-      { kind: "image", url: emblem, alt: "문장 2" },
+      { kind: "image", url: emblem, alt: "휘장 1" },
+      { kind: "image", url: emblem, alt: "휘장 2" },
     ],
-    symbol: { kind: "image", url: symbol, alt: "심볼" },
+    symbol: { kind: "image", url: symbol, alt: "문양 장식" },
   });
   // A name (an older answer) is shown as it is.
   assert.deepEqual(decorationParts({ emblems: ["별빛 문장"], symbol: "새벽 심볼" }), {

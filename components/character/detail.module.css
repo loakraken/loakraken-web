@@ -1510,6 +1510,19 @@
   color: var(--muted-foreground);
   font-size: 14px;
 }
+/* A query's loading / problem / empty lines over the usual problem's invisible shape (#2243 review): the box is as
+   tall as the problem from the first paint, so a late problem moves nothing below. */
+.problemRoom {
+  display: grid;
+  align-items: start;
+}
+.problemRoom > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.problemRoom > [inert] {
+  visibility: hidden;
+}
 .tableWrap {
   margin-top: 12px;
   overflow-x: auto;
@@ -1622,10 +1635,14 @@
 }
 .filterRow {
   display: flex;
+  /* A narrow screen wraps whole chips: shrunk chips broke '겁화만 0' into '겁화 / 만 0' (codex v0.3.9 #1). */
+  flex-wrap: wrap;
   gap: 6px;
   margin: 10px 0 12px;
 }
 .filterRow button {
+  flex: none;
+  white-space: nowrap;
   min-height: 30px;
   padding: 0 12px;
   border: 1px solid var(--secondary);
@@ -3334,6 +3351,10 @@
      (32px buttons, 6px past) needs 12px. */
   .specUpSorts {
     row-gap: 10px;
+  }
+  /* Filter chips (30px, area 7px past each edge, a corner checked 6px out) wrap whole on a phone: rows 14px apart. */
+  .filterRow {
+    row-gap: 14px;
   }
   .specUpBar {
     row-gap: 12px;

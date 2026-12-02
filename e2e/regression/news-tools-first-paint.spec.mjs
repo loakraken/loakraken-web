@@ -7,7 +7,8 @@ import { cutEverywhere } from "../support/first-paint.mjs";
 
 const CASES = [
   ["/news", 320, "main|", (page) => page.getByRole("group", { name: "공지 분류" }).getByRole("button").first()],
-  ["/news", 1280, "main|", (page) => page.getByRole("link", { name: /공식 공지/ })],
+  // Its name says it opens a new tab, like the site's other outside links (codex P3 on #1680).
+  ["/news", 1280, "main|", (page) => page.getByRole("link", { name: "공식 공지 (새 창)", exact: true })],
   ["/tools/raid-rewards", 320, "main|", (page) => page.getByRole("group", { name: "레이드 분류" }).getByRole("button").last()],
   ["/tools/raid-rewards", 1280, "main|", (page) => page.getByText("공식", { exact: true }).first()],
   ["/market/alerts", 1280, 'section[aria-labelledby="alerts-add"]|', (page) => page.getByRole("button", { name: "알림 추가" })],
@@ -21,6 +22,8 @@ for (const [path, width, root, gated] of CASES)
     await page.evaluate(() => document.fonts.ready);
     // The gated part is drawn once its end mark is in (a lost mark would keep it hidden and pass the cut).
     await expect(gated(page)).toBeVisible();
+    // The 공지 종류 pill is gated the same way (codex P3 on #1680: a lost mark there passed unseen).
+    if (path === "/news") await expect(page.getByRole("group", { name: "공지 종류" })).toBeVisible();
     const cut = await cutEverywhere(page, root);
     expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(10);
     expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);

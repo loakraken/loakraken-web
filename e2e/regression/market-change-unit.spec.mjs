@@ -21,6 +21,13 @@ for (const width of [1280, 360])
       expect(texts.some((text) => /G \(/.test(text)), "차액이 있는 줄").toBe(true);
       expect(await changes.evaluateAll(cut)).toEqual([]);
 
+      // Codex v0.3.9 #3: the row's '최근 거래' is a price, with G like the price beside it ('최근 거래 195' read like a count).
+      const trades = board.getByRole("listitem").locator("small").filter({ hasText: "최근 거래" });
+      const tradeTexts = await trades.allTextContents();
+      expect(tradeTexts.length, "최근 거래 줄").toBeGreaterThan(0);
+      for (const text of tradeTexts) expect(text.trim(), text).toMatch(/최근 거래 (?:[\d,.]+G|—)$/);
+      expect(await trades.evaluateAll(cut)).toEqual([]);
+
       // The facts of the first item: the amount line with its unit, whole.
       await board.getByRole("listitem").first().getByRole("button").click();
       const facts = page.locator("dl").filter({ hasText: "전일 평균 대비" });

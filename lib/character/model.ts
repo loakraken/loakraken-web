@@ -82,6 +82,15 @@ export function evidenceAt(
   return { found: true, value };
 }
 
+/**
+ * LOST_ARK_API_ERROR on a day the official notices name as a maintenance day (Wave C #20, PM 총괄 12-02). The notices
+ * give the date only, so the copy never says the maintenance is on right now.
+ */
+export const MAINTENANCE_DAY_COPY = {
+  title: "오늘은 로스트아크 점검일이에요",
+  text: "점검 중에는 공식 전투정보실 정보를 받을 수 없어요. 점검이 끝났다면 잠시 뒤 다시 조회해 주세요.",
+} as const;
+
 export function failureCopy(error: QueryFailure) {
   switch (error.code) {
     case "INVALID_REQUEST":
@@ -129,6 +138,13 @@ export function failureCopy(error: QueryFailure) {
       return {
         title: "조회 서비스를 잠시 사용할 수 없어요",
         text: "잠시 문제가 생겼어요. 조금 뒤 다시 시도해 주세요.",
+      };
+    // The official API answered with an error (Wave C #20): its own words, not the default's '연결을 확인' (which
+    // reads as the user's network or our outage). An official maintenance day has its own copy (MAINTENANCE_DAY_COPY).
+    case "LOST_ARK_API_ERROR":
+      return {
+        title: "로스트아크 공식 서버가 응답하지 않았어요",
+        text: "잠시 뒤 다시 시도해 주세요.",
       };
     case "INVALID_API_RESPONSE":
       return {

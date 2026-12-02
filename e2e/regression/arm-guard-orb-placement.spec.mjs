@@ -75,7 +75,7 @@ for (const width of [320, 1280])
     await expect(special.getByText("완갑", { exact: true })).toHaveCount(0);
     await expect(special.getByText("보주", { exact: true })).toHaveCount(0);
     // The real special items (문장, 나침반, 부적) are still there.
-    await expect(special.getByText("문장", { exact: true })).toBeVisible();
+    await expect(special.getByText("휘장", { exact: true })).toBeVisible();
     await expect(special.getByText("나침반", { exact: true })).toBeVisible();
     await expect(special.getByText("부적", { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);

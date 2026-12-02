@@ -53,6 +53,9 @@ test("1750+ combat power fields (api #589): optional until that backend ships; a
 });
 test("guild sample is told in guilds, never as the whole game", () => {
   assert.match(sampleText(meta, "guild"), /LOAKraken이 확인한 캐릭터로 묶은 길드 · 아이템 레벨 1,640 이상 31개 길드 기준$/);
+  // Wave B #26: right after '…길드' the count drops its own noun ('길드 31개', never '길드 31개 길드').
+  const bare = { ...meta, conditions: { ...meta.conditions, itemLevelMin: 0, itemLevelMax: null, server: null, role: null, representativeOnly: false } };
+  assert.match(sampleText(bare, "guild"), /묶은 길드 31개 기준$/);
 });
 
 test("guild ranking tab: on unless turned off, hidden on the production host", () => {
