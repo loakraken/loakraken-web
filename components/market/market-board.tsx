@@ -433,7 +433,11 @@ function Detail({
         className={styles.toBoard}
         onClick={(event) => {
           event.preventDefault();
-          document.getElementById("board-heading")?.focus();
+          // Focus without the browser's own scroll (it ignores the heading's scroll-margin), then into view only if
+          // needed, clear of the sticky header.
+          const heading = document.getElementById("board-heading");
+          heading?.focus({ preventScroll: true });
+          heading?.scrollIntoView({ block: "nearest" });
         }}
       >
         시세판으로

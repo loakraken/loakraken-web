@@ -216,3 +216,22 @@ test("2부 막기: 팔찌 · 아크 그리드 효율이 막히면 held, 다른 �
     { state: "pending" },
   );
 });
+// PM-프론트 P2 on #2251 (PM 총괄 12-02): no bracelet item — the guard and unreadable data first (missing data never
+// reads as 0%), then only the api's no-bracelet answer (not OK, UNAVAILABLE) is 'none': a dealer's '0% · 팔찌 없음', a
+// supporter's without the %. An OK value or a pending read shows as it would with the item.
+test("팔찌 없음: 못 읽음 · 업데이트 보류가 먼저, api의 팔찌 없음 답만 none(서포터는 % 없이), OK 값은 그대로", () => {
+  const noBracelet = { status: "UNSUPPORTED" as const, reasonCode: "UNAVAILABLE", reason: "팔찌 옵션이 없어 계산하지 않았어요.", role: "DEALER" as const, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" };
+  assert.deepEqual(braceletRealView(noBracelet, false), { state: "none", supporter: false });
+  assert.deepEqual(braceletRealView({ ...noBracelet, role: "SUPPORT" }, false), { state: "none", supporter: true });
+  // A partly read character whose bracelet was lost in the reading: the unreadable line, not 0%.
+  assert.deepEqual(braceletRealView({ ...noBracelet, reasonCode: "CHARACTER_DATA_UNREADABLE" }, false), { state: "unreadable" });
+  assert.deepEqual(braceletRealView({ ...noBracelet, reasonCode: "GAME_UPDATE_UNSUPPORTED", role: null }, false), { state: "held" });
+  // The api worked it out (an OK value): shown, never overridden by the missing item.
+  assert.deepEqual(braceletRealView(braceletOk, false), { state: "ready", percent: "+11.30%", devil: "+14.08%" });
+  // Not the no-bracelet answer (an older read, the role not settled): '준비 중', no 0%.
+  assert.deepEqual(braceletRealView({ ...noBracelet, reasonCode: "INPUT_PENDING", role: null }, false), { state: "pending" });
+  assert.deepEqual(braceletRealView({ ...noBracelet, reasonCode: "ROLE_UNKNOWN", role: null }, false), { state: "pending" });
+  // Worn: the same answer is the existing reading (an unusable option list), never 'none'.
+  assert.notEqual(braceletRealView(noBracelet, true).state, "none");
+  assert.deepEqual(braceletRealView(null, false), { state: "hidden" });
+});

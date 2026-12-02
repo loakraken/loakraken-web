@@ -897,7 +897,9 @@ function EquipmentPanel({ data }: { data: Character }) {
 /** The bracelet row for a character wearing none: an empty slot, '팔찌', and '0% · 팔찌 없음'. */
 function NoBraceletRow({ efficiency }: { efficiency: Character["braceletEfficiency"] }) {
   const enabled = useContext(CharacterEfficiencyEnabled);
-  if (braceletRealView(enabled ? efficiency?.real : null, false).state !== "none") return null;
+  // Every state with a line of its own: none, and the guard / unreadable / pending lines a bracelet would show.
+  const state = braceletRealView(enabled ? efficiency?.real : null, false).state;
+  if (state === "hidden" || state === "grades") return null;
   return (
     <div className={styles.equipFoot}>
       <div className={styles.footItem} data-wide="">
@@ -977,7 +979,8 @@ function BraceletBody({
           {real.state === "ready" ? (
             <b>{devil && real.devil ? real.devil : real.percent}</b>
           ) : real.state === "none" ? (
-            <span className={styles.braceletEffReason}>0% · 팔찌 없음</span>
+            // A supporter's line has no % (the supporter rule, PM 총괄 12-02).
+            <span className={styles.braceletEffReason}>{real.supporter ? "팔찌 없음" : "0% · 팔찌 없음"}</span>
           ) : real.state === "unavailable" ? (
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.

@@ -50,6 +50,8 @@
 .boardHead h2 {
   font-size: 16px;
   font-weight: 700;
+  /* '시세판으로' focuses it: the browser brings it into view below the sticky header (52px), not behind it. */
+  scroll-margin-top: 64px;
 }
 /* the line under the list: when the prices were observed, then how fresh the
    shown board is and its refresh button, at the end */

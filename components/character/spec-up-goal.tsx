@@ -56,6 +56,10 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
   const [asked, setAsked] = useState<number | null>(null);
   const current = data.combatPower ?? null;
   const freeKey = freeParam(free);
+  // How many steps the held room shows (folded): measured before paint, one step fewer until the answer fits
+  // (its '단계 모두 보기' line counted), so it is never drawn cut or taller than the room. Per answer and width.
+  // Declared before the query: an expanded list is not read again by the minute refresh (below).
+  const [expanded, setExpanded] = useState(false);
 
   const goal = useQuery({
     // 재화 가치 (api #1162): the list's choice; another choice is another answer.
@@ -71,6 +75,9 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
     retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
     refetchInterval: (q) => {
+      // The list the user opened ('단계 모두 보기') has no held room: a new answer with other steps would resize it under
+      // the reader (PM-프론트 P3 on #2251). Read again once it is folded.
+      if (expanded) return false;
       const retryAt = failureOf(q.state.error)?.retryAt;
       if (retryAt) return Math.max(60_000, retryAt - Date.now());
       return q.state.error ? false : 60_000;
@@ -92,9 +99,6 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
   const busy = asking || limit.seconds > 0;
   const blockedId = `${inputId}-blocked`;
 
-  // How many steps the held room shows (folded): measured before paint, one step fewer until the answer fits
-  // (its '단계 모두 보기' line counted), so it is never drawn cut or taller than the room. Per answer and width.
-  const [expanded, setExpanded] = useState(false);
   // An action of the user's that will replace the answer folds the grown list on that action's own render, so the new
   // answer, coming later, lands in the held room and moves nothing (PM 총괄 P3 on #2211): another 재화 가치 choice (a
   // chip above), and 갱신 (the only reader of ['character', name]: its fetch starts on the press). A new target folds
