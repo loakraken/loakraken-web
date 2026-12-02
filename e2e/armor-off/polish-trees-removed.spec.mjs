@@ -29,6 +29,9 @@ for (const width of [320, 1280]) {
       "content",
       "깨달음·힘민지 범위 조건으로 4티어 장신구(악세) 경매 매물을 즉시 구매가 순으로 찾아요.",
     );
+    // The title drops 연마 효과 too (PM 총괄 walk-2 F1), in the tab and the share card.
+    await expect(page).toHaveTitle("로아 장신구 경매장 검색 (깨달음) | LOAKraken");
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "로아 장신구 경매장 검색 (깨달음) | LOAKraken");
     await expect(page.getByRole("combobox", { name: "품질 최소" })).toHaveCount(0);
     // No empty third track where 품질 최소 was: two at 1280, one at 320 (PM 총괄 P3).
     // The grid that holds 깨달음 최소 and 힘민지 범위 최소 (found by what it holds, not by a hook of this change).
