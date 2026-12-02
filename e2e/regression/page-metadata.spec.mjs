@@ -118,8 +118,8 @@ test("정한 문구: 화면 제목 · 바꾼 설명이 정한 글자 그대로(�
     const h = await head(page);
     if (h.title !== title) wrong.push(`${route} title: ${h.title}`);
     if (h.ogTitle !== title || h.twitterTitle !== title) wrong.push(`${route} card title: ${h.ogTitle} / ${h.twitterTitle}`);
-    if (description !== null && (h.description !== description || h.ogDescription !== description))
-      wrong.push(`${route} description: ${h.description} / ${h.ogDescription}`);
+    if (description !== null && (h.description !== description || h.ogDescription !== description || h.twitterDescription !== description))
+      wrong.push(`${route} description: ${h.description} / ${h.ogDescription} / ${h.twitterDescription}`);
   }
   expect(wrong).toEqual([]);
 });
