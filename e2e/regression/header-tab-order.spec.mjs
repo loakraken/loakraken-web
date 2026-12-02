@@ -32,6 +32,8 @@ for (const width of [900, 360])
     expect(stops.at(-1).name, `마지막은 메뉴 단추 (${seen})`).toBe("메뉴 열기");
     for (let i = 1; i < stops.length; i++) expect(stops[i].x, `왼쪽 → 오른쪽 (${seen})`).toBeGreaterThan(stops[i - 1].x);
 
+    // The walk above ended one Tab past the menu button (focus left the header): back to it by keyboard.
+    await page.keyboard.press("Shift+Tab");
     // Reached by Tab, the menu button shows its focus ring.
     const menu = page.getByRole("button", { name: "메뉴 열기" });
     await expect(menu).toBeFocused();
