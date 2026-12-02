@@ -86,6 +86,11 @@
 .search {
   grid-column: 8;
 }
+/* The phone menu (SiteMenu): above 900px the tabs do its work. */
+.menu {
+  display: none;
+  align-items: center;
+}
 /* Search sits just before the theme toggle, nearly touching it. */
 .theme {
   grid-column: 10;
@@ -150,7 +155,12 @@
     grid-template-columns: auto minmax(0, 1fr) 44px var(--search-w) 4px 44px 10px 40px;
     padding-inline: 16px;
   }
+  /* The tabs' nav has nothing to show here; the phone menu (its own nav, last in the page) takes column 8. */
   .nav {
+    display: none;
+  }
+  .menu {
+    display: flex;
     grid-column: 8;
   }
   .slot {
