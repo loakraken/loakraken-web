@@ -2,7 +2,7 @@
 // with #1291's hidden · limit · minCell, and without them (an api before #1291, the deploy window).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EMBLEM_MIN_CELL, emblemEquipQuery, emblemEquipSearch, shownEmblems } from "../lib/stats/emblem-equip";
+import { EMBLEM_LIMIT, EMBLEM_MIN_CELL, emblemEquipQuery, emblemEquipSearch, shownEmblems } from "../lib/stats/emblem-equip";
 import { isEmblemEquipEnvelope } from "../lib/stats/emblem-equip.backend";
 import { isEmblemStatsEnabled } from "../lib/tools/flags";
 import { guildsRankings } from "./mock/rankings-stats.mjs";
@@ -28,6 +28,11 @@ test("rows shown: an api with minCell as sent; one without it (before #1291) los
   assert.equal(EMBLEM_MIN_CELL, 5);
   // Nothing under 5: nothing dropped, no line.
   assert.equal(shownEmblems({ ...base, emblems: [row(9, 1)] } as never).droppedHere, false);
+  // Never more rows than the box is held for (the api's default limit): an uncapped old answer is cut at 20.
+  const many = Array.from({ length: 30 }, (_, i) => row(100 - i, i));
+  assert.equal(EMBLEM_LIMIT, 20);
+  assert.equal(shownEmblems({ ...base, emblems: many } as never).rows.length, 20);
+  assert.equal(shownEmblems({ ...base, emblems: many, hidden: { characters: 0, percent: null }, limit: 50, minCell: 5 }).rows.length, 20);
 });
 
 test("EMBLEM_STATS: on only when exactly 'on', on every host", () => {

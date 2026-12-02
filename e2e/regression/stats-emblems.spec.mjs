@@ -2,7 +2,7 @@
 // 이름이 없어 공식 아이콘으로만, 5명 미만 휘장은 숨김 줄 하나(합 비율), 표본이 짧으면 참고값, 서버와 기간 조건만 쓴다.
 // 첫 HTML에 들어 있어 첫 로드 흔들림 0. 스위치(EMBLEM_STATS)가 꺼진 서버는 armor-off/emblems-off.spec.
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
-import { shiftsDuring, shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const list = (page) => page.getByRole("list", { name: "휘장 장착 비율" });
 
@@ -28,31 +28,35 @@ for (const width of [320, 1280])
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
-// PM-프론트 #2264 P3: a switch to the tab must not draw a loading line that the list then grows from. The answer is
-// fetched before the tab opens (a moment after the page settles, and on intent), so with the answer held 800 ms the
-// switch still draws the list at once: no loading line, shift 0 (text nodes included).
+// PM-프론트 #2264 P3 (reserve, never dodge): a tap on the tab before any early fetch can land (every 휘장 answer held
+// 800 ms; the tap comes right after load, before the page's own prefetch) shows the loading line inside a box already
+// the answer's shape. When the list lands nothing grows: the foot line under the box keeps its place, shift 0.
 for (const width of [320, 1280])
-  test(`${width}: 탭을 눌러 휘장으로 와도(답 800ms 지연) 불러오는 줄 없이 목록, 흔들림 0 @regression`, async ({ page }) => {
+  test(`${width}: 답이 오기 전에 휘장 탭을 눌러도(답 800ms 지연) 자리가 잡혀 있어 늘지 않음, 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/emblems/equipped**", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 800));
       await route.continue();
     });
     await watchShifts(page);
-    const answered = page.waitForResponse((r) => r.url().includes("/api/emblems/equipped"));
     await gotoReady(page, "/stats");
-    // The page's own early fetch (held 800 ms) has landed before the user switches.
-    await answered;
-    const moved = await shiftsDuring(page, () => page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click(), 1500);
+    await page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
+    const foot = page.locator("[class*=emblemFoot]");
+    const before = await foot.boundingBox();
+    const mark = await shiftMark(page);
     await expect(list(page).getByRole("listitem")).toHaveCount(5);
-    await expect(page.getByText("휘장 통계를 불러오고 있어요…")).toHaveCount(0);
-    expect(moved.all, `휘장으로 바꿔 흔들림 (${moved.moved})`).toBe(0);
+    await page.waitForTimeout(600);
+    const after = await foot.boundingBox();
+    expect(after.y, "목록이 와서 아래 줄이 밀림").toBe(before.y);
+    expect(after.height, "아래 줄 높이가 바뀜").toBe(before.height);
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `답이 와서 흔들림 (${moved})`).toBe(0);
   });
-
 test("짧은 표본은 참고값, 휘장이 없으면 빈 문장, 다른 조건은 쓰지 않는다고 말한다 @regression", async ({ page }) => {
   await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("아만")}`);
   await expect(list(page).getByRole("listitem")).toHaveCount(2);
-  await expect(page.getByText(/표본 30명 미만이라 참고값\./)).toBeVisible();
+  await expect(page.getByText(/표본 30명 미만이라 참고값이에요\./)).toBeVisible();
   await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("니나브")}`);
   await expect(page.getByText("아직 확인한 휘장이 없어요.")).toBeVisible();
   await expect(page.getByText(/숨겼어요/)).toHaveCount(0);

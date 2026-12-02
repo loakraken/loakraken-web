@@ -47,7 +47,6 @@ import {
   writeDistributionView,
   type QuantileRow,
   type Metric,
-  type StatsMeta,
   type StatsQuery,
 } from "@/lib/stats/model";
 import { PopulationTab } from "./population-tab";
@@ -1018,29 +1017,53 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
     placeholderData: keepPreviousData,
     ...quiet,
   });
-  if (emblems.isError && !emblems.data) return <Problem error={emblems.error} onRetry={() => emblems.refetch()} />;
-  if (!emblems.data) return <p className={styles.muted}>휘장 통계를 불러오고 있어요…</p>;
-  const data = emblems.data.data;
-  const { meta } = data;
-  // An api before #1291 still lists 휘장 worn by 1–4: those rows are dropped here (no sum of our own).
-  const { rows, droppedHere } = shownEmblems(data);
-  const ready = meta.sampleStatus === "READY";
-  const hidden = data.hidden && data.hidden.characters > 0 ? data.hidden : null;
+  const data = emblems.data?.data;
+  // An api before #1291 still lists 휘장 worn by 1–4 (and uncapped): dropped and cut here, no sum of our own.
+  const shown = data ? shownEmblems(data) : null;
+  const rows = shown?.rows ?? [];
+  const hidden = data?.hidden && data.hidden.characters > 0 ? data.hidden : null;
   const otherFilters = !!(query.role || query.itemLevelMin != null || query.representativeOnly);
   const pct = (value: number) => `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
+  // The foot line under the box (reserved in every state): the hidden 휘장, then a short sample's note.
+  const foot = data
+    ? [
+        (hidden || shown?.droppedHere) &&
+          `장착 캐릭터가 ${whole(data.minCell ?? EMBLEM_MIN_CELL)}명 미만인 휘장은 숨겼어요${hidden?.percent != null ? ` · 숨긴 휘장 비율 합 ${pct(hidden.percent)}` : ""}.`,
+        data.meta.sampleStatus !== "READY" && `표본 ${whole(data.meta.minSample)}명 미만이라 참고값이에요.`,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  // #2264 review (reserve, never dodge): from the switch on, every block holds the answer's shape — the summary's line,
+  // a notice that reads the same before and after the answer, the box at the api limit's rows, the foot line — so the
+  // answer landing late (a cold tap, a slow network) grows nothing. The prefetch above only makes it come sooner.
   return (
     <div {...pendingProps(emblems)}>
-      <p key={`summary-${emblems.dataUpdatedAt}`} className={styles.titleSummary}>
-        <strong>휘장 {whole(rows.length)}종</strong> · 확인한 캐릭터 {whole(meta.population)}명 · 휘장 없음 {whole(data.withoutEmblem)}명
-      </p>
-      <p key={`notice-${emblems.dataUpdatedAt}`} className={`${styles.notice} ${styles.rankingNotice}`}>
-        {sampleText(meta as StatsMeta, "character", "")} 중 그 휘장을 장착한 캐릭터의 비율이에요. 공식 정보에는 휘장 이름이
-        없어 아이콘으로만 보여 드려요. 한 캐릭터가 휘장을 여러 개 달 수 있어 비율을 더하면 100%가 넘을 수 있어요
-        {!ready && ` · 표본 ${meta.minSample}명 미만이라 참고값`}.{otherFilters && " 휘장은 서버와 기간 조건만 써요."}
-      </p>
-      {rows.length === 0 ? (
-        <p className={styles.muted}>아직 확인한 휘장이 없어요.</p>
+      {data ? (
+        <p key={`summary-${emblems.dataUpdatedAt}`} className={`${styles.titleSummary} ${styles.emblemSummary}`}>
+          <strong>휘장 {whole(rows.length)}종</strong> · 확인한 캐릭터 {whole(data.meta.population)}명 · 휘장 없음 {whole(data.withoutEmblem)}명
+        </p>
       ) : (
+        // The answer's shape only: the box's status line says it is loading (no dashes read aloud).
+        <p className={`${styles.titleSummary} ${styles.emblemSummary}`} aria-hidden="true">
+          <strong>휘장 -종</strong> · 확인한 캐릭터 -명 · 휘장 없음 -명
+        </p>
+      )}
+      <p className={`${styles.notice} ${styles.rankingNotice}`}>
+        LOAKraken이 확인한 캐릭터 중 그 휘장을 장착한 캐릭터의 비율이에요. 공식 정보에는 휘장 이름이 없어 아이콘으로만 보여
+        드려요. 한 캐릭터가 휘장을 여러 개 달 수 있어 비율을 더하면 100%가 넘을 수 있어요.
+        {otherFilters && " 휘장은 서버와 기간 조건만 써요."}
+      </p>
+      <div className={styles.emblemBox}>
+        {emblems.isError && !data ? (
+          <Problem error={emblems.error} onRetry={() => emblems.refetch()} />
+        ) : !data ? (
+          <p className={styles.muted} role="status">
+            휘장 통계를 불러오고 있어요…
+          </p>
+        ) : rows.length === 0 ? (
+          <p className={styles.muted}>아직 확인한 휘장이 없어요.</p>
+        ) : (
         <ol key={`list-${emblems.dataUpdatedAt}`} className={styles.emblemList} aria-label="휘장 장착 비율">
           {rows.map((row, i) => {
             const src = safeGameImage(row.iconUrl);
@@ -1064,13 +1087,11 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
             );
           })}
         </ol>
-      )}
-      {(hidden || droppedHere) && (
-        <p key={`hidden-${emblems.dataUpdatedAt}`} className={styles.muted}>
-          장착 캐릭터가 {whole(data.minCell ?? EMBLEM_MIN_CELL)}명 미만인 휘장은 숨겼어요
-          {hidden?.percent != null && ` · 숨긴 휘장 비율 합 ${pct(hidden.percent)}`}.
-        </p>
-      )}
+        )}
+      </div>
+      <p key={`foot-${emblems.dataUpdatedAt}`} className={`${styles.muted} ${styles.emblemFoot}`}>
+        {foot || " "}
+      </p>
       <StatsBasis query={query} above={emblems.dataUpdatedAt} />
     </div>
   );

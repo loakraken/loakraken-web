@@ -1272,7 +1272,7 @@
 .emblemList {
   display: grid;
   gap: 6px;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -1281,7 +1281,7 @@
   grid-template-columns: 2.5em 32px minmax(48px, 1fr) 5em 5em;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  height: 40px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -1328,5 +1328,30 @@
   .emblemList li {
     grid-template-columns: 2em 32px minmax(0, 1fr) 4.5em 4em;
     gap: 8px;
+  }
+}
+
+/* #2264 review (reserve, never dodge): from the tab switch every block holds the answer's shape. The summary keeps its
+   line (two on a phone, where its numbers may wrap), the box is the api limit's rows (20 × 40px + 19 gaps of 6px) in
+   every state (loading, error, empty, list), and the foot line holds the hidden / short-sample sentences' lines. */
+.emblemSummary {
+  min-height: 1.5em;
+  line-height: 1.5;
+}
+.emblemBox {
+  min-height: calc(20 * 40px + 19 * 6px);
+  margin-top: 12px;
+}
+.emblemFoot {
+  min-height: 3em;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 480px) {
+  .emblemSummary {
+    min-height: 3em;
+  }
+  .emblemFoot {
+    min-height: 4.5em;
   }
 }
