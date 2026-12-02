@@ -2730,6 +2730,13 @@ function queryProblemCopy(error: unknown, subject: string): { title: string; tex
             };
 }
 
+/**
+ * Codes where pressing again cannot help (#2229 review P3): the service has the feature off, or the connection is not
+ * set up yet. Their sentence says so, and a '다시 시도' button would promise otherwise.
+ */
+const NO_RETRY = new Set(["CHARACTER_HISTORY_DISABLED", "LOST_ARK_NOT_CONFIGURED", "FRONTEND_API_NOT_CONFIGURED"]);
+const retryHelps = (error: unknown) => !(error instanceof CharacterQueryError && NO_RETRY.has(error.info.code));
+
 function QueryProblem({
   error,
   onRetry,
@@ -2749,14 +2756,16 @@ function QueryProblem({
         <p>{copy.text}</p>
       </div>
       {limit.limited && <RateLimitNote seconds={limit.seconds} buttonCounts />}
-      <button
-        type="button"
-        className={styles.textButton}
-        onClick={onRetry}
-        disabled={limit.seconds > 0}
-      >
-        {retryLabel(limit.seconds)}
-      </button>
+      {retryHelps(error) && (
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={onRetry}
+          disabled={limit.seconds > 0}
+        >
+          {retryLabel(limit.seconds)}
+        </button>
+      )}
     </div>
   );
 }
