@@ -64,7 +64,9 @@ for (const width of [320, 1280])
       await route.continue();
     });
     await watchShifts(page);
-    await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("카단")}`);
+    // Opened on another tab, then the tap (the problem arrives after the loading line, as on a slow network).
+    await gotoReady(page, `/stats?server=${encodeURIComponent("카단")}`);
+    await page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click();
     await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
     const foot = page.locator("[class*=emblemFoot]");
     const before = await foot.boundingBox();
