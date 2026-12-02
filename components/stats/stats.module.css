@@ -1271,6 +1271,8 @@
    share bar, the share and the count; fixed columns, so another answer's numbers never move the rest. */
 .emblemList {
   display: grid;
+  align-self: start;
+  align-content: start;
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -1339,8 +1341,8 @@
   line-height: 1.5;
 }
 .emblemBox {
+  /* One row that fills the held box: a message in it is centred both ways, the list keeps to the top. */
   display: grid;
-  align-content: start;
   min-height: calc(20 * 40px + 19 * 6px);
   margin-top: 12px;
 }
