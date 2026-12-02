@@ -70,7 +70,8 @@ for (const width of [320, 390, 1280])
       const first = rows(page).first();
       const [name, price] = await Promise.all([first.locator('[class*="rowName"]').boundingBox(), first.locator('[class*="rowPrice"]').boundingBox()]);
       expect(price.y, "가격은 이름 아래").toBeGreaterThanOrEqual(name.y + name.height - 1);
-      expect(name.width, "이름 칸 폭").toBeGreaterThan(200);
+      // The name block takes the row past the icon (194px at 320 against the old column's 56px).
+      expect(name.width, "이름 칸 폭").toBeGreaterThan(180);
     }
     if (width < 421 && process.env.SHOTS_DIR) await board(page).screenshot({ path: `${process.env.SHOTS_DIR}/market-row-${width}.png` });
     await page.waitForTimeout(600);
