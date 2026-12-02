@@ -1,9 +1,10 @@
 import { Landing } from "@/components/landing/landing";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: "LOAKraken 소개",
-  alternates: { canonical: "/about" },
-};
+  path: "/about",
+});
 
 export default function About() {
   return <Landing />;

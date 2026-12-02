@@ -6,6 +6,7 @@ import { webRemovedKinds } from "@/lib/tools/flags";
 import { classBuildCellsKey, classBuildsKey, classBuildTopKey, parseClassBuildsQuery, parseSkillParam } from "@/lib/stats/class-builds";
 import { getClassBuildCells, getClassBuilds, getClassBuildTop } from "@/lib/stats/server";
 import { parseCompareCharacter } from "@/lib/stats/build-compare";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 type Props = {
   params: Promise<{ className: string }>;
@@ -14,11 +15,11 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const className = decodeURIComponent((await params).className);
-  return {
+  return pageMetadata({
     title: `${className} 직업 통계`,
     description: `LOAKraken이 확인한 로스트아크 ${className} 캐릭터의 직업 각인, 각인 조합, 아크 패시브 포인트, 보석, 카드 세트, 주력 특성과 팔찌 특성 통계예요.`,
-    alternates: { canonical: `/stats/classes/${encodeURIComponent(className)}` },
-  };
+    path: `/stats/classes/${encodeURIComponent(className)}`,
+  });
 }
 
 export default async function ClassBuildsPage({ params, searchParams }: Props) {

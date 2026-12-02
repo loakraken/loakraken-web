@@ -14,12 +14,13 @@ import {
 } from "@/lib/legal";
 import { EmailLink } from "@/components/ui/email-link";
 import { FpEnd } from "@/components/ui/fp-end";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "개인정보 처리방침",
   description: "LOAKraken이 처리하는 개인정보와 보유 기간, 이용자의 권리와 요청 방법.",
-  alternates: { canonical: "/privacy" },
-};
+  path: "/privacy",
+});
 
 const Pending = ({ value }: { value: string | null }) =>
   value ?? <em className={styles.pending}>{PENDING_TEXT}</em>;

@@ -887,7 +887,25 @@ function EquipmentPanel({ data }: { data: Character }) {
           </div>
         </div>
       )}
+      {/* No bracelet worn: the same row, '팔찌 없음' with no % (PM 총괄 · 계산 검증 12-02), not a missing row.
+          Only when the efficiency is shown here (off: nothing, as before). */}
+      {!groups.bracelet && <NoBraceletRow efficiency={data.braceletEfficiency} />}
     </Panel>
+  );
+}
+
+/** The bracelet row for a character wearing none: an empty slot, '팔찌', and '팔찌 없음'. */
+function NoBraceletRow({ efficiency }: { efficiency: Character["braceletEfficiency"] }) {
+  const enabled = useContext(CharacterEfficiencyEnabled);
+  // Every state with a line of its own: none, and the guard / unreadable / pending lines a bracelet would show.
+  const state = braceletRealView(enabled ? efficiency?.real : null, false).state;
+  if (state === "hidden" || state === "grades") return null;
+  return (
+    <div className={styles.equipFoot}>
+      <div className={styles.footItem} data-wide="">
+        <BraceletBody icon={<GameIcon src={null} size={40} keep inactive />} tier={null} name="" effects={[]} efficiency={efficiency} worn={false} />
+      </div>
+    </div>
   );
 }
 
@@ -905,15 +923,18 @@ function BraceletBody({
   name,
   effects,
   efficiency: given,
+  worn = true,
 }: {
   icon: ReactNode;
   tier: number | null;
   name: string;
   effects: { text: string; grade: unknown }[];
   efficiency: Character["braceletEfficiency"];
+  /** false: no bracelet worn (the row says '팔찌 없음'). */
+  worn?: boolean;
 }) {
   // Off on this deployment: as if there were no efficiency (nothing drawn).
-  const real = braceletRealView(useContext(CharacterEfficiencyEnabled) ? given?.real : null);
+  const real = braceletRealView(useContext(CharacterEfficiencyEnabled) ? given?.real : null, worn);
   const [devil, setDevil] = useState(false);
   // One compact row (user 11-01): the item on the left, the effect lines in two
   // columns with each value at its line's end, 팔찌 효율 in its own cell on the right.
@@ -947,7 +968,7 @@ function BraceletBody({
       ) : (
         <small className={styles.braceletLines}>{name}</small>
       )}
-      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
+      {(real.state === "ready" || real.state === "none" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
         <p className={styles.braceletEffCell}>
           <Tooltip>
             <TooltipTrigger className={styles.braceletEffTerm} aria-label="팔찌 효율: 이 팔찌가 딜을 몇 % 올려 주는지예요.">
@@ -957,6 +978,9 @@ function BraceletBody({
           </Tooltip>
           {real.state === "ready" ? (
             <b>{devil && real.devil ? real.devil : real.percent}</b>
+          ) : real.state === "none" ? (
+            // A supporter's line has no % (the supporter rule, PM 총괄 12-02).
+            <span className={styles.braceletEffReason}>팔찌 없음</span>
           ) : real.state === "unavailable" ? (
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.

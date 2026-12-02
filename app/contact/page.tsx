@@ -4,12 +4,13 @@ import { SiteHeader } from "@/components/site/site-header";
 import styles from "@/components/legal/legal.module.css";
 import { CONTACT_EMAIL, OFFICIAL_API_URL, PRIVACY_EMAIL } from "@/lib/legal";
 import { EmailLink } from "@/components/ui/email-link";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "문의",
   description: "LOAKraken 문의 메일과 개인정보 요청 창구.",
-  alternates: { canonical: "/contact" },
-};
+  path: "/contact",
+});
 
 // Kept out of the edge's address rewriting (components/ui/email-link.tsx).
 const mail = (address: string, subject?: string) => <EmailLink address={address} subject={subject} />;
