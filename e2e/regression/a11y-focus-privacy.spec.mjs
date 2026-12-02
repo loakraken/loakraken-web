@@ -55,10 +55,11 @@ test("1280 /market: 분류 줄의 키보드 초점 테두리(같은 짝, 원래 
 test("320 /privacy: 옆으로 넘기는 표는 키보드로 들어가 넘길 수 있고, 표마다 다른 이름의 영역 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await gotoReady(page, "/privacy");
-  const regions = page.getByRole("region", { name: / 표$/ });
+  // Plain names, one per table (PM 총괄 12-02): distinct, so axe landmark-unique stays 0.
+  const NAMES = ["수집하는 항목과 목적", "항목별 보유 기간", "위탁과 국외 이전"];
+  const regions = page.locator("[role=region][tabindex='0']");
   await expect(regions).toHaveCount(3);
-  const names = await regions.evaluateAll((list) => list.map((el) => el.getAttribute("aria-label")));
-  expect(new Set(names).size, "표 이름이 서로 다름").toBe(3);
+  expect(await regions.evaluateAll((list) => list.map((el) => el.getAttribute("aria-label")))).toEqual(NAMES);
   // The one that overflows at 320: into it by keyboard, then sideways with the arrow key.
   const wide = await regions.evaluateAll((list) => list.findIndex((el) => el.scrollWidth > el.clientWidth));
   expect(wide, "320에서 넘치는 표").toBeGreaterThanOrEqual(0);
