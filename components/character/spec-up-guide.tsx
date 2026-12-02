@@ -49,6 +49,7 @@ import {
   DEFAULT_SORT,
   specUpQuery,
   groupStages,
+  hasRankKey,
   splitCandidates,
   armorHeldNotice,
   tryParam,
@@ -406,11 +407,16 @@ export default function SpecUpGuide({
     [guide, candidates, krakenShown],
   );
   const heldNotice = armorHeldNotice(folded);
-  // Under 크라켄 점수 the api ranks scored rows with and without combat power together (SpecUpService: ranked = OK or a
-  // Δ점수); how many shown have none, counted by the same test the 전투력 cell uses for its dash (noCombatPower). Not
-  // for a supporter, whose rows all have none (the role note says why).
+  // Under 크라켄 점수 the api ranks rows with and without combat power together (ranked = a 10만G당 점수, F1 12-02); how
+  // many shown have none, counted by the same test the 전투력 cell uses for its dash (noCombatPower). Not for a
+  // supporter, whose rows all have none (the role note says why). The cut note speaks of the top ranked rows ('위에서
+  // N개 … 그중'), so it counts those only: the tail after them is not in that N (F1 walk 12-02: 16 of the top 50, not
+  // the 31 shown in all).
   const noCp = krakenShown ? ok.filter(noCombatPower).length : 0;
   const noCpNote = noCp > 0 && noCp < ok.length;
+  const rankedOk = krakenShown ? ok.filter((c) => c.krakenScorePer100kGold != null) : [];
+  const noCpRanked = rankedOk.filter(noCombatPower).length;
+  const noCpRankedNote = noCpRanked > 0 && noCpRanked < rankedOk.length;
   // Cut by the limit: the answer's own numbers, nothing counted here. total is the ranked rows before the limit cut
   // (contract), limit the cut applied, so ranked rows shown = limit when cut. Rows the api adds after the ranked ones
   // (OK rows with no sort key, e.g. a core row whose cost is unknown, F1 12-02) are in neither, and an older api counts
@@ -445,9 +451,14 @@ export default function SpecUpGuide({
   // (the pressed chip), and while a new sort's answer is coming the list on screen is the same answer, so
   // its ~50 rows (each with its detail popover and query) are not drawn again before the first paint.
   const cooldownIncluded = guide?.cooldownGemsIncluded ?? null;
-  const rows = useMemo(
-    () =>
-      groups.flatMap((group, i) => {
+  const rows = useMemo(() => {
+    // 순위 = the place among the rows the api ranked under the answer's sort (hasRankKey, the api's own rule: every row
+    // under 전투력 증가, a 1만G당 figure under 효율, a 10만G당 점수 under 크라켄; F1 · #2231 P1, 12-02). The rows the api adds
+    // after them (no key: cost unknown, or no gain) get no number; a position number there would read as a rank. The
+    // cells beside say why, so the rank cell claims no reason.
+    let ranked = 0;
+    const ranks = groups.map((group) => (hasRankKey(guide?.sort, group.head) ? ++ranked : null));
+    return groups.flatMap((group, i) => {
         // One row per target (#26): its other stages open under it.
         const open = openGroups.has(group.head.id);
         // Closed stages stay in the table, collapsed: the columns keep
@@ -475,7 +486,18 @@ export default function SpecUpGuide({
             data-sub={sub || undefined}
             data-collapsed={collapsed || undefined}
           >
-            <td data-cell="rank">{sub ? <span className={styles.sr}>같은 대상</span> : i + 1}</td>
+            <td data-cell="rank">
+              {sub ? (
+                <span className={styles.sr}>같은 대상</span>
+              ) : ranks[i] != null ? (
+                ranks[i]
+              ) : (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className={styles.sr}>순위 없음</span>
+                </>
+              )}
+            </td>
             <td data-cell="kind">{candidateKindLabel(c)}</td>
             <th scope="row" data-cell="target">
               {/* The target opens the row's detail (시세·재련 재료·전후 능력치, #887). */}
@@ -564,9 +586,8 @@ export default function SpecUpGuide({
           </tr>
         );
         });
-      }),
-    [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, pulseOf, now],
-  );
+      });
+  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, guide?.sort, pulseOf, now]);
 
   return (
     <SpecUpExpired.Provider value={expiry}>
@@ -886,7 +907,7 @@ export default function SpecUpGuide({
             {cut && (
               <p className={styles.muted}>
                 계산된 후보 {guide.total}개 중 위에서 {guide.limit}개를 보여 드려요.
-                {noCpNote && ` 그중 ${noCp}개는 전투력을 아직 계산하지 않았어요.`}
+                {noCpRankedNote && ` 그중 ${noCpRanked}개는 전투력을 아직 계산하지 않았어요.`}
               </p>
             )}
             {!cut && noCpNote && (
