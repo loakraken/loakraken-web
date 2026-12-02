@@ -33,5 +33,11 @@ export function emblemEquipSearch(query: EmblemEquipQuery) {
   return out;
 }
 
+/**
+ * An answer the contract refuses (an api before #1291: no minimum fields) reads as 'not yet' — its own sentence, no
+ * retry (pressing again cannot help, #2243) — while a network or 5xx failure keeps the stats problem with 다시 시도.
+ */
+export const emblemsNotYet = (code: string | undefined) => code === "INVALID_API_RESPONSE";
+
 /** Rows the tab's box is held for: the api's default limit (the web never asks for another, and shows no more). */
 export const EMBLEM_LIMIT = 20;

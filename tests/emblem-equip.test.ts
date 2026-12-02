@@ -2,7 +2,7 @@
 // an answer without #1291's minimum (hidden · limit · minCell) fails closed (PM 총괄 #2264), never shown cut or filtered.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EMBLEM_LIMIT, emblemEquipQuery, emblemEquipSearch } from "../lib/stats/emblem-equip";
+import { EMBLEM_LIMIT, emblemEquipQuery, emblemEquipSearch, emblemsNotYet } from "../lib/stats/emblem-equip";
 import { isEmblemEquipEnvelope, requestEmblemEquip } from "../lib/stats/emblem-equip.backend";
 import { isEmblemStatsEnabled } from "../lib/tools/flags";
 import { guildsRankings } from "./mock/rankings-stats.mjs";
@@ -51,4 +51,11 @@ test("an api before #1291 (every 휘장, 1–4 wearers included, no minimum fiel
   const fetcher = (async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
   const result = await requestEmblemEquip({ server: "카단" }, "http://mock.test", { fetcher });
   assert.equal(result.ok, false);
+  // That failure (and only that kind) reads as 'not yet', with no retry; a network or 5xx failure keeps 다시 시도.
+  assert.equal(!result.ok && result.error.code, "INVALID_API_RESPONSE");
+  assert.equal(emblemsNotYet(!result.ok ? result.error.code : undefined), true);
+  const down = await requestEmblemEquip({}, "http://mock.test", { fetcher: (async () => new Response("", { status: 502 })) as typeof fetch });
+  assert.equal(down.ok, false);
+  assert.equal(emblemsNotYet(!down.ok ? down.error.code : undefined), false);
+  for (const code of ["LOST_ARK_API_ERROR", "LOST_ARK_API_TIMEOUT", "STATS_UNAVAILABLE", undefined]) assert.equal(emblemsNotYet(code), false, String(code));
 });

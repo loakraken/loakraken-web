@@ -55,9 +55,10 @@ for (const width of [320, 1280])
     expect(all, `답이 와서 흔들림 (${moved})`).toBe(0);
   });
 // PM 총괄 #2264: an api before #1291 (every 휘장, one worn by 2, no minimum fields; the mock's 카단) fails closed —
-// no rows at all, the stats problem in the middle of the same held box, nothing under it moves.
+// no rows at all, '휘장 통계는 아직 보여 드릴 수 없어요.' (no retry: pressing again cannot help, #2243) in the middle of the
+// same held box, nothing under it moves. A real failure (502) keeps the stats problem with 다시 시도 (below).
 for (const width of [320, 1280])
-  test(`${width}: 최소 칸 규칙이 없는 옛 답이면 목록 없이 같은 상자 안에 문제 문장, 흔들림 0 @regression`, async ({ page }) => {
+  test(`${width}: 최소 칸 규칙이 없는 옛 답이면 목록 없이 같은 상자 안에 '아직 보여 드릴 수 없어요', 다시 시도 없음, 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/emblems/equipped**", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 800));
@@ -71,7 +72,10 @@ for (const width of [320, 1280])
     const foot = page.locator("[class*=emblemFoot]");
     const before = await foot.boundingBox();
     const mark = await shiftMark(page);
-    await expect(page.locator("[class*=emblemBox]").getByText("통계를 불러오지 못했어요.")).toBeVisible();
+    const box = page.locator("[class*=emblemBox]");
+    await expect(box.getByText("휘장 통계는 아직 보여 드릴 수 없어요.", { exact: true })).toBeVisible();
+    await expect(box.getByRole("button", { name: /다시 시도/ })).toHaveCount(0);
+    await expect(box.getByText("통계를 불러오지 못했어요.")).toHaveCount(0);
     await expect(list(page)).toHaveCount(0);
     await expect(page.getByRole("img", { name: /위 휘장/ })).toHaveCount(0);
     await page.waitForTimeout(600);
@@ -81,6 +85,17 @@ for (const width of [320, 1280])
     expect(all, `문제 문장이 와서 흔들림 (${moved})`).toBe(0);
   });
 
+test("진짜 실패(502)는 기존 문제 문장과 다시 시도 @regression", async ({ page }) => {
+  await page.route("**/api/emblems/equipped**", (route) =>
+    route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "LOST_ARK_API_ERROR", status: 502 } }) }),
+  );
+  await gotoReady(page, "/stats");
+  await page.getByRole("tablist", { name: "통계 보기" }).getByRole("tab", { name: "휘장" }).click();
+  const box = page.locator("[class*=emblemBox]");
+  await expect(box.getByText("통계를 불러오지 못했어요.")).toBeVisible();
+  await expect(box.getByRole("button", { name: "다시 시도" })).toBeVisible();
+  await expect(box.getByText("휘장 통계는 아직 보여 드릴 수 없어요.")).toHaveCount(0);
+});
 test("짧은 표본은 참고값, 휘장이 없으면 빈 문장, 다른 조건은 쓰지 않는다고 말한다 @regression", async ({ page }) => {
   await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("아만")}`);
   await expect(list(page).getByRole("listitem")).toHaveCount(2);

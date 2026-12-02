@@ -24,13 +24,14 @@ import {
   fetchTitleDates,
   fetchTitleEquip,
   isAbsent,
+  StatsQueryError,
 } from "@/lib/stats/client";
 import { gemBinLabel, type GemLevelsEnvelope } from "@/lib/stats/gem-levels";
 import gemStyles from "./gem-levels.module.css";
 import { LevelCombatPowerChart } from "./level-combat-power-chart";
 import { equipShare, groupTitles, shareChange, titleEquipQuery, type EquippedTitle } from "@/lib/stats/title-equip";
 import { gradeKey, safeGameImage } from "@/lib/character/model";
-import { EMBLEM_LIMIT, emblemEquipQuery } from "@/lib/stats/emblem-equip";
+import { EMBLEM_LIMIT, emblemEquipQuery, emblemsNotYet } from "@/lib/stats/emblem-equip";
 import { Select } from "@/components/ui/select";
 import {
   DISTRIBUTION_WIDTH,
@@ -1056,9 +1057,15 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       </p>
       <div className={styles.emblemBox}>
         {emblems.isError && !data ? (
-          <div data-centred="">
-            <Problem error={emblems.error} onRetry={() => emblems.refetch()} />
-          </div>
+          emblemsNotYet(emblems.error instanceof StatsQueryError ? emblems.error.info.code : undefined) ? (
+            <p className={styles.muted} data-centred="" role="status">
+              휘장 통계는 아직 보여 드릴 수 없어요.
+            </p>
+          ) : (
+            <div data-centred="">
+              <Problem error={emblems.error} onRetry={() => emblems.refetch()} />
+            </div>
+          )
         ) : !data ? (
           <p className={styles.muted} role="status">
             휘장 통계를 불러오고 있어요…
