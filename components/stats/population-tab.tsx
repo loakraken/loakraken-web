@@ -140,7 +140,7 @@ export function PopulationTab({
           <GroupLegend other={data.classes.some((row) => classGroup(row.name) === "기타")} />
           <CountList rows={data.classes} total={data.total} icons />
           {/* The trend counts every server (api #1287): only under the every-server counts, never under one server's. */}
-          {!data.server && <ClassShareTrend />}
+          {!data.server && <ClassShareTrend classes={data.classes.map((row) => row.name)} />}
         </>
       ) : (
         <>

@@ -111,6 +111,10 @@
   cursor: not-allowed;
 }
 .picker small {
+  /* A fixed slot: blank before the answer, the share after it, so no button changes width. */
+  display: inline-block;
+  min-width: 5.5ch;
+  text-align: right;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }

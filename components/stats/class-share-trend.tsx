@@ -30,7 +30,11 @@ const day = (iso: string) => {
   return `${m}월 ${d}일`;
 };
 
-export function ClassShareTrend() {
+/**
+ * `classes`: the 직업별 list drawn just above (the population answer, already here), in its order — the picker is
+ * there before the trend arrives and never reorders, so the answer moves nothing (each button's share slot is fixed).
+ */
+export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND_DAYS);
   const [picked, setPicked] = useState<string[] | null>(null);
   const query = useQuery({
@@ -44,10 +48,12 @@ export function ClassShareTrend() {
   const trend = query.data?.data;
   const series = useMemo(() => (trend ? trendSeries(trend) : []), [trend]);
   const shown = picked ?? defaultTrendClasses(series);
-  const order = useMemo(
-    () => [...series].sort((a, b) => (latestShare(b) ?? -1) - (latestShare(a) ?? -1) || a.className.localeCompare(b.className, "ko")),
-    [series],
-  );
+  // The tab's own class order, then any class only the trend names (none expected).
+  const order = useMemo(() => [...classes, ...series.map((s) => s.className).filter((n) => !classes.includes(n))], [classes, series]);
+  const latestOf = (name: string) => {
+    const s = series.find((x) => x.className === name);
+    return s ? latestShare(s) : null;
+  };
   const toggle = (name: string) =>
     setPicked((now) => {
       const list = now ?? shown;
@@ -81,24 +87,25 @@ export function ClassShareTrend() {
           <TrendChart series={series.filter((s) => shown.includes(s.className))} shown={shown} />
         )}
       </div>
-      {trend && trendReady(trend) && (
+      {/* Hidden only when the answer has under two days (nothing to draw); before the answer it is there, so it never appears late. */}
+      {!(trend && !trendReady(trend)) && (
         <ul className={styles.picker} aria-label={`그릴 직업(${TREND_MAX_CLASSES}개까지)`}>
-          {order.map((s) => {
-            const on = shown.includes(s.className);
+          {order.map((name) => {
+            const on = shown.includes(name);
             const full = !on && shown.length >= TREND_MAX_CLASSES;
-            const latest = latestShare(s);
+            const latest = latestOf(name);
             return (
-              <li key={s.className}>
+              <li key={name}>
                 <button
                   type="button"
                   aria-pressed={on}
                   aria-disabled={full || undefined}
                   title={full ? `${TREND_MAX_CLASSES}개까지 고를 수 있어요` : undefined}
-                  onClick={() => !full && toggle(s.className)}
-                  style={on ? ({ "--line": COLOURS[shown.indexOf(s.className)] } as CSSProperties) : undefined}
+                  onClick={() => !full && trend && toggle(name)}
+                  style={on ? ({ "--line": COLOURS[shown.indexOf(name)] } as CSSProperties) : undefined}
                 >
-                  {s.className}
-                  <small>{latest == null ? "—" : share(latest)}</small>
+                  {name}
+                  <small>{!trend ? "\u00a0" : latest == null ? "—" : share(latest)}</small>
                 </button>
               </li>
             );
