@@ -204,10 +204,13 @@ function conditionParts(c: StatsMeta["conditions"], seen: string) {
 }
 
 /** The sample in words: who is counted, and that it is not the whole game. */
-export function sampleText(meta: StatsMeta, unit: "character" | "roster" | "guild" = "character") {
+export function sampleText(meta: StatsMeta, unit: "character" | "roster" | "guild" = "character", tail = " 기준") {
   const seen = { character: "LOAKraken이 확인한 캐릭터", roster: "LOAKraken이 확인한 원정대", guild: "LOAKraken이 확인한 캐릭터로 묶은 길드" }[unit];
-  const counted = { character: "명", roster: "개 원정대", guild: "개 길드" }[unit];
-  return `${conditionParts(meta.conditions, seen).join(" · ")} ${count(meta.population)}${counted} 기준`;
+  const parts = conditionParts(meta.conditions, seen);
+  // Right after '…원정대' / '…길드' the count needs no noun of its own ('원정대 1,240개', never '원정대 1,240개 원정대');
+  // after a condition ('… · 루페온 1,240개 원정대') it keeps it, or the count would read as the server's.
+  const counted = { character: "명", roster: parts.length > 1 ? "개 원정대" : "개", guild: parts.length > 1 ? "개 길드" : "개" }[unit];
+  return `${parts.join(" · ")} ${count(meta.population)}${counted}${tail}`;
 }
 
 /** Shared scale for the class quantile bars: the widest p10…p90 span. */

@@ -1147,6 +1147,19 @@
   gap: 8px 16px;
   margin: 0 0 10px;
 }
+/* Under 기준일 · 비교: one line wide, two on a phone, held from the start (its second sentence comes with the days). */
+.titleDayHint {
+  margin: -4px 0 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 1.5em;
+}
+@media (max-width: 520px) {
+  .titleDayHint {
+    min-height: 3em;
+  }
+}
 .titleDay {
   display: inline-flex;
   align-items: center;

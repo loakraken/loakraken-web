@@ -117,3 +117,20 @@ test("홈 인기 검색 기간·소개 바닥글·소식 분류 누르는 영역
     ["LOAKraken 개발자 노트", kinds.getByRole("button", { name: "LOAKraken 개발자 노트" })],
   ]);
 });
+
+// QA v0.3.11: the shared segmented control's face is 32–36px on a phone; its items take 44 to press (hit-44, A36),
+// stacked rows 12px apart. Checked on the 성장 도구 pages at 320 and 360.
+for (const width of [320, 360])
+  test(`${width} 성장 도구 선택 줄(segmented) 누르는 영역 44 @regression @A36`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/tools/refining", "/tools/crit-speed"]) {
+      await gotoReady(page, path);
+      const items = page.locator('[data-slot="segmented-control"] [data-slot="segmented-item"]');
+      const count = await items.count();
+      expect(count, `${path} 선택 줄 항목`).toBeGreaterThan(0);
+      const visibleItems = [];
+      for (let i = 0; i < count; i += 1) if (await items.nth(i).isVisible()) visibleItems.push([`${path} ${(await items.nth(i).innerText()).trim()}`, items.nth(i)]);
+      expect(visibleItems.length, `${path} 보이는 항목`).toBeGreaterThan(0);
+      await expectPressable(visibleItems);
+    }
+  });

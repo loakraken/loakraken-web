@@ -32,7 +32,8 @@ import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
 import { MoreDetail } from "@/components/ui/more-detail";
 import { BotNote } from "@/components/bot/bot-note";
 
-const ROSTER_COLUMNS = rankingColumns([3.5, 14, 6, 7.5, 4.5, 16]);
+// 인원 holds '12 / 30명' whole (A37: 4.5em cut '6 / 30명' at 360, QA 10-17).
+const ROSTER_COLUMNS = rankingColumns([3.5, 14, 6, 7.5, 6.5, 16]);
 
 const SERVERS = [
   "루페온",

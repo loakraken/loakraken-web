@@ -1622,10 +1622,14 @@
 }
 .filterRow {
   display: flex;
+  /* A narrow screen wraps whole chips: shrunk chips broke '겁화만 0' into '겁화 / 만 0' (codex v0.3.9 #1). */
+  flex-wrap: wrap;
   gap: 6px;
   margin: 10px 0 12px;
 }
 .filterRow button {
+  flex: none;
+  white-space: nowrap;
   min-height: 30px;
   padding: 0 12px;
   border: 1px solid var(--secondary);
@@ -3334,6 +3338,10 @@
      (32px buttons, 6px past) needs 12px. */
   .specUpSorts {
     row-gap: 10px;
+  }
+  /* Filter chips (30px, area 7px past each edge, a corner checked 6px out) wrap whole on a phone: rows 14px apart. */
+  .filterRow {
+    row-gap: 14px;
   }
   .specUpBar {
     row-gap: 12px;
