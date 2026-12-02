@@ -1058,20 +1058,20 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       <div className={styles.emblemBox}>
         {emblems.isError && !data ? (
           emblemsNotYet(emblems.error instanceof StatsQueryError ? emblems.error.info.code : undefined) ? (
-            <p className={styles.muted} data-centred="" role="status">
+            <p key="not-yet" className={styles.muted} data-centred="" role="status">
               휘장 통계는 아직 보여 드릴 수 없어요.
             </p>
           ) : (
-            <div data-centred="">
+            <div key="problem" data-centred="">
               <Problem error={emblems.error} onRetry={() => emblems.refetch()} />
             </div>
           )
         ) : !data ? (
-          <p className={styles.muted} role="status">
+          <p key="loading" className={styles.muted} role="status">
             휘장 통계를 불러오고 있어요…
           </p>
         ) : rows.length === 0 ? (
-          <p className={styles.muted} data-centred="">
+          <p key="empty" className={styles.muted} data-centred="">
             아직 확인한 휘장이 없어요.
           </p>
         ) : (
