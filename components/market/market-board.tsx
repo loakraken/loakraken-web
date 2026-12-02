@@ -758,12 +758,14 @@ function BoardRows({
                   {starred.has(item.itemId) && <span className="sr-only"> · 즐겨찾기됨</span>}
                 </strong>
                 {/* Each part whole (a narrow row wraps between parts, never inside one; PM 총괄 #22). '최근 거래' is a
-                    price, so G like the price beside it (codex v0.3.9 #3: a bare number read like a count). */}
+                    price, so G like the price beside it (codex v0.3.9 #3: a bare number read like a count). The bundle
+                    and its unit price are one part: on phones one line, held on every row (PM-프론트 #2262, bundles
+                    are per item, so a page mixes them). */}
                 <small>
                   <SubParts
                     parts={[
                       ...(item.bundleCount > 1
-                        ? [`${item.bundleCount}개`, `개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))}`]
+                        ? [`${item.bundleCount}개 · 개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))}`]
                         : []),
                       `최근 거래 ${goldText(item.recentPrice)}`,
                     ]}

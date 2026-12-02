@@ -265,3 +265,55 @@ for (const width of [320, 390])
     if (width === 320 && process.env.SHOTS_DIR)
       await row.screenshot({ path: `${process.env.SHOTS_DIR}/market-row-7digit-320.png` });
   });
+// PM-프론트 P2 on #2262: the board keeps the last rows while the next answer comes, so a sort or a page swaps one set
+// of rows for another. At 320 a set of short (one-line) names, sold one by one, swaps for long (two-line) names with a
+// 4-digit bundle and 7-digit values: the list and the pager stay where they were, the bundle line stays one line.
+test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이름 · 1,000개 묶음 · 7자리 줄로 바뀌어도 목록 높이 · 쪽 자리 그대로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.route("**/api/markets/board?*", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    // The first page comes from the server: a browser request here is the new sort or page. A full page each time
+    // (page 2 of this tab has one item: padded to ten, so the swap is ten rows for ten).
+    if (body.ok) {
+      const items = body.envelope.data.items;
+      while (items.length && items.length < 10) items.push({ ...items[0], itemId: items[0].itemId * 100 + items.length });
+    }
+    if (body.ok)
+      for (const [i, item] of body.envelope.data.items.entries()) {
+        item.name = `아주 긴 이름의 합성 재련 재료 묶음 ${i + 1}`;
+        item.bundleCount = 1_000;
+        item.currentMinPrice = 9_999_999_900;
+        item.recentPrice = 9_999_999_900;
+        item.yesterdayAvgPrice = 9_876_543;
+      }
+    await route.fulfill({ response, json: body });
+  });
+  await gotoReady(page, "/market");
+  const list = board(page).locator("ul").first();
+  const pager = board(page).getByRole("navigation", { name: "페이지" });
+  await expect(rows(page).first()).toBeVisible();
+  const read = async () => ({ list: (await list.boundingBox()).height, pager: (await pager.boundingBox()).y });
+  const before = await read();
+  for (const act of [
+    () => board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click(),
+    () => pager.getByRole("button", { name: "2" }).click(),
+  ]) {
+    await act();
+    await expect(rows(page).first()).toContainText("아주 긴 이름의 합성 재련 재료 묶음");
+    expect(await read()).toEqual(before);
+  }
+  // The long names take two lines here, and each bundle line one.
+  const lines = await rows(page).evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const count = (node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+      };
+      const bundle = [...button.querySelectorAll("small > span")].find((s) => s.textContent.includes("개당"));
+      return { name: count(button.querySelector("strong")), bundle: bundle ? count(bundle) : 0 };
+    }),
+  );
+  expect(lines.every((l) => l.name === 2 && l.bundle === 1), JSON.stringify(lines)).toBe(true);
+});
