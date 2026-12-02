@@ -1346,10 +1346,17 @@
 }
 /* An empty answer or a problem sits in the middle of the held box (PM 총괄 #2264): the box keeps its height. */
 .emblemBox > [data-centred] {
-  /* Full width, centred text: loading → not-yet / empty reuse one line in one spot, its box never moves. */
   align-self: center;
   justify-self: stretch;
   text-align: center;
+}
+/* Loading → not-yet / empty reuse one line in one spot: a fixed-width line in the middle of the box whose text starts
+   at its left edge, so the first glyph never moves when the sentence changes (centred text of another length would
+   start elsewhere: Chrome counts that text as moved, #2264 review). */
+.emblemBox > p[data-centred] {
+  justify-self: center;
+  width: min(100%, 22em);
+  text-align: left;
 }
 .emblemBox > [data-centred] > .problem {
   justify-content: center;
