@@ -5,6 +5,7 @@ import { HubTabs } from "@/components/site/hub-tabs";
 import {
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -1393,6 +1394,10 @@ export function CombatPowerSimulator({
   });
   const data = character.data?.data ?? initial ?? null;
   const optionData = options.data?.data ?? null;
+  // The editors are drawn from the options at low priority (perf pass 12-02): the options answer used to draw every
+  // editor — dozens of selects — in one task (~130 ms of Base UI work at 4× CPU), holding any tap made as it landed.
+  // A deferred value lets React draw them in slices between inputs; the loading line stays until they are ready.
+  const shownOptions = useDeferredValue(options.data);
   // WEB_REMOVED_KINDS (2부 day): provided by the tool page and the character page; empty by default.
   const removed = useContext(SimRemovedKinds);
   const current = useMemo(
@@ -1525,7 +1530,7 @@ export function CombatPowerSimulator({
             {retryLabel(limit.seconds, "다시 불러오기")}
           </button>
         </div>
-      ) : data && current && options.data ? (
+      ) : data && current && shownOptions ? (
         <div className={styles.columns}>
           {/* Desktop: result on the left, sticky at the top. Phones: inputs
               first and the result pinned to the bottom, so nothing above
@@ -1611,11 +1616,11 @@ export function CombatPowerSimulator({
                 </button>
               </p>
             )}
-            {result && <ChangeList data={result} values={options.data.data.polishValues} />}
+            {result && <ChangeList data={result} values={shownOptions.data.polishValues} />}
           </div>
           </div>
           <Editors
-            options={options.data.data}
+            options={shownOptions.data}
             current={current}
             edits={edits}
             setEdits={setEdits}
