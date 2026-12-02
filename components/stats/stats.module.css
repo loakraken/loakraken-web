@@ -1339,8 +1339,15 @@
   line-height: 1.5;
 }
 .emblemBox {
+  display: grid;
+  align-content: start;
   min-height: calc(20 * 40px + 19 * 6px);
   margin-top: 12px;
+}
+/* An empty answer or a problem sits in the middle of the held box (PM 총괄 #2264): the box keeps its height. */
+.emblemBox > [data-centred] {
+  place-self: center;
+  text-align: center;
 }
 .emblemFoot {
   min-height: 3em;

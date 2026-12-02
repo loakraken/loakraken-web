@@ -8,18 +8,14 @@ import { lazyValidator } from "@/lib/api/lazy-validator";
 import { emblemEquipSearch, type EmblemEquipEnvelope, type EmblemEquipQuery } from "./emblem-equip";
 
 /**
- * The contract, tolerant of additive changes. hidden · limit · minCell (api #1291) may be missing: an api before it
- * (#697 alone) sends every 휘장 with none of them, and requiring them would fail the whole answer in the deploy window
- * (as #2237 did for the core combinations). The screen then shows the list as sent, with no hidden line.
+ * The contract as is: hidden · limit · minCell (api #1291) are required. An api before it (#697 alone) lists every
+ * 휘장, those worn by 1–4 included, so its answer fails here like any invalid answer and the tab shows its problem
+ * (PM 총괄 #2264: fail closed rather than show cells under 5 or a cut list of our own).
  */
-const schemas = tolerantSchemas(contract.components.schemas);
-const response = schemas.EmblemEquipResponse as { required?: string[] };
-if (response?.required) response.required = response.required.filter((key) => !["hidden", "limit", "minCell"].includes(key));
-
 const validate = lazyValidator(() =>
   new Ajv2020({ strict: false, validateFormats: false }).compile<EmblemEquipEnvelope>({
     $ref: "#/components/schemas/ApiResponseEmblemEquipResponse",
-    components: { ...contract.components, schemas },
+    components: { ...contract.components, schemas: tolerantSchemas(contract.components.schemas) },
   }),
 );
 

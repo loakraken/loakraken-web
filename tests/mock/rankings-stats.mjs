@@ -707,6 +707,27 @@ export async function guildsRankings({ url, send }) {
     const days = Number(url.searchParams.get("activeDays") ?? 30);
     const population = server === "니나브" ? 0 : server === "아만" ? 24 : days === 7 ? 640 : 1200;
     const icon = (n) => `https://cdn-lostark.game.onstove.com/efui_iconatlas/emblem/emblem_${String(n).padStart(2, "0")}.png`;
+    // 카단: an api before #1291 (every 휘장, one worn by 2, no hidden · limit · minCell): the web fails closed.
+    if (server === "카단")
+      return send({
+        code: "TITLE_EQUIP_SUCCESS",
+        message: "ok",
+        data: {
+          meta: {
+            population: 800,
+            conditions: { server, role: null, className: null, activeDays: days, itemLevelMin: 1640, itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+            aggregatedAt: "2026-10-11T07:00:00Z",
+            snapshot: "latest",
+            ruleVersion: "stats-v1",
+            minSample: 30,
+            sampleStatus: "READY",
+            coverage: { observedCharacters: 800, knownCharacters: 800, discoveredAccounts: 800 },
+            populationUnit: "CHARACTER",
+          },
+          withoutEmblem: 160,
+          emblems: [300, 90, 2].map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: Math.round((n / 800) * 10000) / 100 })),
+        },
+      });
     const wearers = server === "니나브" ? [] : server === "아만" ? [9, 6] : [520, 310, 144, 61, 12];
     const pct = (n) => (population ? Math.round((n / population) * 10000) / 100 : null);
     return send({

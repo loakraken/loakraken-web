@@ -30,7 +30,7 @@ import gemStyles from "./gem-levels.module.css";
 import { LevelCombatPowerChart } from "./level-combat-power-chart";
 import { equipShare, groupTitles, shareChange, titleEquipQuery, type EquippedTitle } from "@/lib/stats/title-equip";
 import { gradeKey, safeGameImage } from "@/lib/character/model";
-import { EMBLEM_MIN_CELL, emblemEquipQuery, shownEmblems } from "@/lib/stats/emblem-equip";
+import { EMBLEM_LIMIT, emblemEquipQuery } from "@/lib/stats/emblem-equip";
 import { Select } from "@/components/ui/select";
 import {
   DISTRIBUTION_WIDTH,
@@ -1018,17 +1018,17 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
     ...quiet,
   });
   const data = emblems.data?.data;
-  // An api before #1291 still lists 휘장 worn by 1–4 (and uncapped): dropped and cut here, no sum of our own.
-  const shown = data ? shownEmblems(data) : null;
-  const rows = shown?.rows ?? [];
-  const hidden = data?.hidden && data.hidden.characters > 0 ? data.hidden : null;
+  // An answer without #1291's minimum (minCell · hidden · limit) never gets here: the contract requires them, so such an
+  // answer fails like any invalid one and the box shows the problem (PM 총괄 #2264: fail closed, no cells under 5).
+  const rows = data ? data.emblems.slice(0, EMBLEM_LIMIT) : [];
+  const hidden = data && data.hidden.characters > 0 ? data.hidden : null;
   const otherFilters = !!(query.role || query.itemLevelMin != null || query.representativeOnly);
   const pct = (value: number) => `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
   // The foot line under the box (reserved in every state): the hidden 휘장, then a short sample's note.
   const foot = data
     ? [
-        (hidden || shown?.droppedHere) &&
-          `장착 캐릭터가 ${whole(data.minCell ?? EMBLEM_MIN_CELL)}명 미만인 휘장은 숨겼어요${hidden?.percent != null ? ` · 숨긴 휘장 비율 합 ${pct(hidden.percent)}` : ""}.`,
+        hidden &&
+          `장착 캐릭터가 ${whole(data.minCell)}명 미만인 휘장은 숨겼어요${hidden.percent != null ? ` · 숨긴 휘장 비율 합 ${pct(hidden.percent)}` : ""}.`,
         data.meta.sampleStatus !== "READY" && `표본 ${whole(data.meta.minSample)}명 미만이라 참고값이에요.`,
       ]
         .filter(Boolean)
@@ -1041,12 +1041,12 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
     <div {...pendingProps(emblems)}>
       {data ? (
         <p key={`summary-${emblems.dataUpdatedAt}`} className={`${styles.titleSummary} ${styles.emblemSummary}`}>
-          <strong>휘장 {whole(rows.length)}종</strong> · 확인한 캐릭터 {whole(data.meta.population)}명 · 휘장 없음 {whole(data.withoutEmblem)}명
+          확인한 캐릭터 {whole(data.meta.population)}명 · 휘장 없음 {whole(data.withoutEmblem)}명
         </p>
       ) : (
         // The answer's shape only: the box's status line says it is loading (no dashes read aloud).
         <p className={`${styles.titleSummary} ${styles.emblemSummary}`} aria-hidden="true">
-          <strong>휘장 -종</strong> · 확인한 캐릭터 -명 · 휘장 없음 -명
+          확인한 캐릭터 -명 · 휘장 없음 -명
         </p>
       )}
       <p className={`${styles.notice} ${styles.rankingNotice}`}>
@@ -1056,13 +1056,17 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       </p>
       <div className={styles.emblemBox}>
         {emblems.isError && !data ? (
-          <Problem error={emblems.error} onRetry={() => emblems.refetch()} />
+          <div data-centred="">
+            <Problem error={emblems.error} onRetry={() => emblems.refetch()} />
+          </div>
         ) : !data ? (
           <p className={styles.muted} role="status">
             휘장 통계를 불러오고 있어요…
           </p>
         ) : rows.length === 0 ? (
-          <p className={styles.muted}>아직 확인한 휘장이 없어요.</p>
+          <p className={styles.muted} data-centred="">
+            아직 확인한 휘장이 없어요.
+          </p>
         ) : (
         <ol key={`list-${emblems.dataUpdatedAt}`} className={styles.emblemList} aria-label="휘장 장착 비율">
           {rows.map((row, i) => {

@@ -18,7 +18,8 @@ for (const width of [320, 1280])
     await expect(first.getByRole("img", { name: "1위 휘장" })).toHaveCount(1);
     await expect(first).toContainText("43.33%");
     await expect(first).toContainText("520명");
-    await expect(page.getByText("휘장 5종 · 확인한 캐릭터 1,200명 · 휘장 없음 240명")).toBeVisible();
+    await expect(page.getByText("확인한 캐릭터 1,200명 · 휘장 없음 240명", { exact: true })).toBeVisible();
+    await expect(page.getByText(/\d+종/)).toHaveCount(0);
     await expect(page.getByText(/공식 정보에는 휘장 이름이 없어 아이콘으로만 보여 드려요\. 한 캐릭터가 휘장을 여러 개 달 수 있어/)).toBeVisible();
     await expect(page.getByText("장착 캐릭터가 5명 미만인 휘장은 숨겼어요 · 숨긴 휘장 비율 합 0.58%.")).toBeVisible();
     await expect(page.getByText(/표본 30명 미만이라 참고값/)).toHaveCount(0);
@@ -53,6 +54,31 @@ for (const width of [320, 1280])
     const { all, moved } = await shiftsSince(page, mark);
     expect(all, `답이 와서 흔들림 (${moved})`).toBe(0);
   });
+// PM 총괄 #2264: an api before #1291 (every 휘장, one worn by 2, no minimum fields; the mock's 카단) fails closed —
+// no rows at all, the stats problem in the middle of the same held box, nothing under it moves.
+for (const width of [320, 1280])
+  test(`${width}: 최소 칸 규칙이 없는 옛 답이면 목록 없이 같은 상자 안에 문제 문장, 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/emblems/equipped**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.continue();
+    });
+    await watchShifts(page);
+    await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("카단")}`);
+    await expect(page.getByRole("status").filter({ hasText: "휘장 통계를 불러오고 있어요…" })).toBeVisible();
+    const foot = page.locator("[class*=emblemFoot]");
+    const before = await foot.boundingBox();
+    const mark = await shiftMark(page);
+    await expect(page.locator("[class*=emblemBox]").getByText("통계를 불러오지 못했어요.")).toBeVisible();
+    await expect(list(page)).toHaveCount(0);
+    await expect(page.getByRole("img", { name: /위 휘장/ })).toHaveCount(0);
+    await page.waitForTimeout(600);
+    const after = await foot.boundingBox();
+    expect(after.y, "문제 문장이 와서 아래 줄이 밀림").toBe(before.y);
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `문제 문장이 와서 흔들림 (${moved})`).toBe(0);
+  });
+
 test("짧은 표본은 참고값, 휘장이 없으면 빈 문장, 다른 조건은 쓰지 않는다고 말한다 @regression", async ({ page }) => {
   await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("아만")}`);
   await expect(list(page).getByRole("listitem")).toHaveCount(2);
