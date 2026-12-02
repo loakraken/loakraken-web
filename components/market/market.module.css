@@ -218,6 +218,49 @@
 .rowDay {
   min-height: calc(12px * var(--leading-body));
 }
+/* A sub-line part ('최근 거래 195G', '거래량 1.2만') is never split: a narrow row wraps at ' · ' only (PM 총괄 #22). */
+.part {
+  white-space: nowrap;
+}
+/* Phones (PM 총괄 #22): the name block takes the row's width and the price + change go under it, so names and
+   sub-lines are not squeezed into a 56px column (320: the name broke letter by letter). The icon stays left across
+   both. Each part held from the start tag: the row's height is the name's three lines + the price line. */
+@media (max-width: 420px) {
+  .rows button {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 4px;
+    align-items: start;
+    min-height: calc(24px + 54px * var(--leading-body));
+  }
+  .rows button > :first-child {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .rows .rowName {
+    grid-column: 2;
+  }
+  .rows .rowName strong {
+    /* Korean names break between words only (keep-all); a lone word longer than the row still wraps. */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .rows .rowPrice {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    min-width: 0;
+    min-height: calc(16px * var(--leading-body));
+  }
+  .rows .rowPrice > [data-slot="change-mark"] {
+    justify-content: flex-start;
+  }
+  /* The loading rows the same height (scoped: .skeletonRow is defined further down). */
+  .rows .skeletonRow {
+    height: calc(24px + 54px * var(--leading-body));
+  }
+}
 /* The starred mark: a filled star before the name, in the favourites' gold
    (the bookmark chips and the detail star use it too). Every row keeps its
    place, so names line up and nothing moves when favourites load after the

@@ -2,7 +2,7 @@
 
 import { HubTabs } from "@/components/site/hub-tabs";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Bookmark, BookmarkBold, StarBold, TrendUp } from "@/components/ui/icons";
@@ -27,7 +27,7 @@ import {
   traded,
   windowStart,
   goldText,
-  rowDayText,
+  rowDayParts,
   ITEM_PRICES_MAX,
   type ItemPrice,
   volumeDay,
@@ -628,6 +628,16 @@ function Detail({
  */
 const washOnly = (pulse: Pulse | undefined): Pulse | undefined => pulse && { ...pulse, dir: 0 };
 
+/** A row sub-line's parts, each unbreakable, ' · ' between them (the only place a narrow row wraps). */
+function SubParts({ parts }: { parts: readonly string[] }) {
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && " · "}
+      <span className={styles.part}>{part}</span>
+    </Fragment>
+  ));
+}
+
 /**
  * 즐겨찾기만's rows: each starred item (in the bar's order) with the batch's price where it has one. The batch has no
  * volume or week change, so those parts are left out (null). null until the first answer.
@@ -706,15 +716,23 @@ function BoardRows({
                   {tier != null && <i data-fp-label={`T${tier}`}><span>{`T${tier}`}</span></i>}
                   {starred.has(item.itemId) && <span className="sr-only"> · 즐겨찾기됨</span>}
                 </strong>
+                {/* Each part whole (a narrow row wraps between parts, never inside one; PM 총괄 #22). '최근 거래' is a
+                    price, so G like the price beside it (codex v0.3.9 #3: a bare number read like a count). */}
                 <small>
-                  {item.bundleCount > 1 &&
-                    `${item.bundleCount}개 · 개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))} · `}
-                  {/* A price, so G like the price beside it (codex v0.3.9 #3: a bare number read like a count). */}
-                  최근 거래 {goldText(item.recentPrice)}
+                  <SubParts
+                    parts={[
+                      ...(item.bundleCount > 1
+                        ? [`${item.bundleCount}개`, `개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))}`]
+                        : []),
+                      `최근 거래 ${goldText(item.recentPrice)}`,
+                    ]}
+                  />
                 </small>
                 {/* Yesterday's average and the day's volume (Wave C #22, PM 총괄 #27 = B): its own sub-line at every
-                    width (one line did not fit at 320; no width-dependent jump), one text, held even when empty. */}
-                <small className={styles.rowDay}>{rowDayText(item)}</small>
+                    width (one line did not fit at 320; no width-dependent jump), held even when empty. */}
+                <small className={styles.rowDay}>
+                  <SubParts parts={rowDayParts(item)} />
+                </small>
               </span>
               <span className={styles.rowPrice}>
                 <ChangeMark pulse={pulse(String(item.itemId), "price")}>

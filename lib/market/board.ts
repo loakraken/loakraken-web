@@ -251,10 +251,15 @@ export function volumeShort(value: number | null | undefined) {
  * (null → left out, never 0); '' when neither is.
  */
 export function rowDayText(item: { yesterdayAvgPrice: number | null; tradesYesterday?: number | null }) {
+  return rowDayParts(item).join(" · ");
+}
+
+/** The same line's parts, each drawn whole (a narrow row wraps between parts, never inside one). */
+export function rowDayParts(item: { yesterdayAvgPrice: number | null; tradesYesterday?: number | null }): string[] {
   const volume = volumeShort(item.tradesYesterday);
-  return [item.yesterdayAvgPrice != null && `전일 평균 ${goldText(item.yesterdayAvgPrice)}`, volume && `거래량 ${volume}`]
-    .filter(Boolean)
-    .join(" · ");
+  return [item.yesterdayAvgPrice != null && `전일 평균 ${goldText(item.yesterdayAvgPrice)}`, volume && `거래량 ${volume}`].filter(
+    (part): part is string => !!part,
+  );
 }
 
 /** The volume's day ('12월 1일'), from the api's volumeDate (KST date). */

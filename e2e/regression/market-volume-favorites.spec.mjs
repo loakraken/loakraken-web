@@ -19,8 +19,40 @@ const yesterdayKst = () => {
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
 };
 
-for (const width of [320, 1280])
-  test(`${width}: 줄의 둘째 줄 '전일 평균 · 거래량', 거래량 없으면 빼고, 첫 로드 흔들림 0 @regression`, async ({ page }) => {
+/**
+ * Each row's name words and sub-line parts that break across lines (PM 총괄 #22: never mid-word, parts whole).
+ * A word or a part is broken when its own text covers more than one line box.
+ */
+const brokenPieces = (page) =>
+  rows(page).evaluateAll((buttons) => {
+    const lines = (range) => new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+    const out = [];
+    for (const button of buttons) {
+      const name = button.querySelector("strong");
+      const text = [...name.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (text) {
+        let at = 0;
+        for (const word of text.textContent.split(" ")) {
+          if (word) {
+            const range = document.createRange();
+            range.setStart(text, at);
+            range.setEnd(text, at + word.length);
+            if (lines(range) > 1) out.push(`이름 '${word}'`);
+          }
+          at += word.length + 1;
+        }
+      }
+      for (const part of button.querySelectorAll("small span")) {
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        if (lines(range) > 1) out.push(`부분 '${part.textContent}'`);
+      }
+    }
+    return out;
+  });
+
+for (const width of [320, 390, 1280])
+  test(`${width}: 줄의 둘째 줄 '전일 평균 · 거래량', 거래량 없으면 빼고, 이름 · 부분이 중간에서 꺾이지 않음, 첫 로드 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
     await gotoReady(page, "/market");
@@ -32,7 +64,15 @@ for (const width of [320, 1280])
     const breakthrough = texts.find((t) => t.includes("운명의 돌파석") && !t.includes("위대한"));
     expect(breakthrough).toMatch(/전일 평균 [\d,.]+G/);
     expect(breakthrough).not.toMatch(/거래량/);
-    if (width === 320 && process.env.SHOTS_DIR) await board(page).screenshot({ path: `${process.env.SHOTS_DIR}/market-row-320.png` });
+    expect(await brokenPieces(page), "중간에서 꺾인 이름 · 부분").toEqual([]);
+    // Phones: the price sits under the name (the name block gets the row's width).
+    if (width < 421) {
+      const first = rows(page).first();
+      const [name, price] = await Promise.all([first.locator('[class*="rowName"]').boundingBox(), first.locator('[class*="rowPrice"]').boundingBox()]);
+      expect(price.y, "가격은 이름 아래").toBeGreaterThanOrEqual(name.y + name.height - 1);
+      expect(name.width, "이름 칸 폭").toBeGreaterThan(200);
+    }
+    if (width < 421 && process.env.SHOTS_DIR) await board(page).screenshot({ path: `${process.env.SHOTS_DIR}/market-row-${width}.png` });
     await page.waitForTimeout(600);
     const { all, moved } = await shiftsSince(page);
     expect(all, `첫 로드 흔들림 (${moved})`).toBe(0);
