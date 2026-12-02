@@ -1494,6 +1494,12 @@
   place-items: center;
   height: 208px;
 }
+/* The line spans the box, centred by its text: a longer line in its place (loading → no record) moves no box.
+   (A shrink-wrapped centred line moved left when its text grew, 12-02.) */
+.chartHold > p {
+  width: 100%;
+  text-align: center;
+}
 .problem strong {
   display: block;
   font-size: 14px;
