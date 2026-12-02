@@ -28,8 +28,16 @@ const Pending = ({ value }: { value: string | null }) =>
 function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
     // Drawn once whole (data-fp-whole, A7 rest sweep): an auto-layout table re-measured its columns as each later
-    // row arrived, so the rows already drawn moved.
-    <div className={styles.tableWrap} data-fp-whole="">
+    // row arrived, so the rows already drawn moved. A narrow screen scrolls the table sideways inside this box, so the
+    // box takes keyboard focus and is a named region (a11y audit P2-3, axe scrollable-region-focusable); each table is
+    // named by its own columns, so no two regions share a name.
+    <div
+      className={styles.tableWrap}
+      role="region"
+      aria-label={`${head.join(" · ")} 표`}
+      tabIndex={0}
+      data-fp-whole=""
+    >
       <table>
         <thead>
           <tr>
