@@ -763,7 +763,9 @@ function BoardRows({
             <button type="button" aria-pressed={activeId === item.itemId} onClick={() => onChoose(item)}>
               <GameIcon src={item.icon} grade={item.grade} size={36} />
               <span className={styles.rowName}>
-                <strong data-grade={item.grade ?? undefined}>
+                {/* data-tiered on the start tag: the phone row's badge slot is held from it (#2282 review), not from
+                    the badge, which comes after the name and so after a first HTML cut between them. */}
+                <strong data-grade={item.grade ?? undefined} data-tiered={tier != null || undefined}>
                   {/* The star's place is kept on every row (hidden when not starred):
                       favourites are read in the browser after the first paint, and a
                       star appearing then moved the name ~19px (codex review). */}

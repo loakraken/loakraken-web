@@ -386,3 +386,102 @@ test("320: '즐겨찾기만'의 빈 줄 → 줄(묶음 · 낱개 섞임)에도 �
   await expect(rows(page).filter({ hasText: "개당" })).toHaveCount(1);
   expect((await list.boundingBox()).height).toBe(skeleton);
 });
+// #2281 (PM-프론트 P3 on #2262): on phones the tier badge has its own slot at the name's first line: in the flow after
+// the name, a name that filled the two held lines pushed 'T4' into the cut third line. At 320 / 390 rows whose names
+// run past two lines (a tier tab) show every badge whole, and the rows keep their height.
+for (const width of [320, 390])
+  test(`${width}: 두 줄을 넘는 이름에도 티어 배지가 보이고 줄 높이 그대로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/markets/board?*", async (route) => {
+      let response;
+      let body;
+      try {
+        response = await route.fetch();
+        body = await response.json();
+      } catch (error) {
+        if (/disposed|aborted|cancell?ed/i.test(String(error?.message))) return;
+        throw error;
+      }
+      // The first page comes from the server: a browser request here is the new sort.
+      if (body.ok)
+        for (const [i, item] of body.envelope.data.items.entries())
+          item.name = `아주 아주 긴 이름을 가진 합성 재련 재료 묶음, 두 줄을 넘게 이어지는 이름 ${i + 1}`;
+      await route.fulfill({ response, json: body });
+    });
+    await gotoReady(page, "/market");
+    const rowHeight = async () => (await rows(page).first().boundingBox()).height;
+    const before = await rowHeight();
+    await board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click();
+    await expect(rows(page).first()).toContainText("두 줄을 넘게 이어지는 이름 1");
+    const badges = await rows(page).evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const strong = button.querySelector("strong");
+        const badge = strong.querySelector(":scope > i");
+        if (!badge) return "배지 없음";
+        // On screen first (elementFromPoint sees only the viewport) — the ROW, not the badge: the name box clips
+        // (overflow hidden) and so scrolls itself, and scrolling the badge into view brought a cut one back.
+        button.scrollIntoView({ block: "center" });
+        strong.scrollTop = 0;
+        const s = strong.getBoundingClientRect();
+        const b = badge.getBoundingClientRect();
+        const inside = b.top >= s.top - 0.5 && b.bottom <= s.bottom + 0.5 && b.left >= s.left - 0.5 && b.right <= s.right + 0.5;
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return inside && badge.contains(hit) ? "ok" : `잘림 ${JSON.stringify({ s: [s.top, s.bottom, s.right], b: [b.top, b.bottom, b.right] })}`;
+      }),
+    );
+    expect(badges.filter((x) => x !== "ok"), "티어 배지").toEqual([]);
+    expect(await rowHeight()).toBe(before);
+  });
+// #2282 review (PM-프론트 P3): the badge slot comes from the name's start tag, not from the badge, which arrives after
+// the name text: a first HTML cut between them drew the name wider and it rewrapped when the badge came. At 320 on a
+// tier tab, names that wrap one way with the slot and another without it: each row as such a cut leaves it (the badge
+// not there yet) wraps its name exactly as the finished row. (A rewrap keeps the text's start, so the layout-shift
+// probe of cutEverywhere does not see it: the line boxes are compared instead.)
+test("320: 티어 탭 이름이 배지보다 먼저 와도(첫 HTML이 그 사이에서 끊겨도) 이름의 줄바꿈이 그대로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const WORDS = ["합성", "재련", "재료", "묶음", "상자", "선택", "결정", "강화", "업화", "전율"];
+  await page.route("**/api/markets/board?*", async (route) => {
+    let response;
+    let body;
+    try {
+      response = await route.fetch();
+      body = await response.json();
+    } catch (error) {
+      if (/disposed|aborted|cancell?ed/i.test(String(error?.message))) return;
+      throw error;
+    }
+    // 3 to 8 short words: around the width where the badge slot makes a name wrap (about 173px without, 143 with).
+    if (body.ok) for (const [i, item] of body.envelope.data.items.entries()) item.name = WORDS.slice(0, 3 + (i % 6)).join(" ");
+    await route.fulfill({ response, json: body });
+  });
+  await gotoReady(page, "/market");
+  await board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click();
+  await expect(rows(page).first()).toContainText("합성 재련 재료");
+  await page.evaluate(() => document.fonts.ready);
+  const rewrapped = await rows(page).evaluateAll((buttons) => {
+    const lines = (strong) => {
+      const text = [...strong.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return [...range.getClientRects()].filter((r) => r.width > 0).map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}`).join(" ");
+    };
+    const out = [];
+    for (const button of buttons) {
+      const strong = button.querySelector("strong");
+      const badge = strong.querySelector(":scope > i");
+      if (!badge) {
+        out.push("배지 없음");
+        continue;
+      }
+      const whole = lines(strong);
+      // The cut: the name came, its badge not yet.
+      const next = badge.nextSibling;
+      badge.remove();
+      const cut = lines(strong);
+      strong.insertBefore(badge, next);
+      if (cut !== whole) out.push(`${strong.textContent.trim().slice(0, 20)}: ${cut} → ${whole}`);
+    }
+    return out;
+  });
+  expect(rewrapped, "배지가 오기 전과 뒤의 이름 줄").toEqual([]);
+});
