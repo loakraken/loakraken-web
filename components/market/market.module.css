@@ -769,6 +769,11 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* A small line held for an item without one (an item sold one by one, no volume yet): only at 860 and under, below;
+   wider screens show nothing for it, as before. */
+.facts .unit[data-held] {
+  display: none;
+}
 .trendHead {
   display: flex;
   align-items: center;
@@ -1041,6 +1046,12 @@
   .facts dd {
     margin-top: 0;
     white-space: nowrap;
+  }
+  /* Every item's facts the same height here: a fact's small line ('개당 …', the volume's day) is held, unseen, for
+     an item without one (#2280 review: a bundle ↔ single first row swapped by a sort or a page moved the board). */
+  .facts .unit[data-held] {
+    display: block;
+    visibility: hidden;
   }
 }
 @media (max-width: 700px) {

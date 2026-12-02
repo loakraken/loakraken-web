@@ -71,3 +71,58 @@ for (const width of [320, 390])
     expect(shortName.length).toBeLessThan(LONGEST_REAL.length);
     expect(await page.evaluate((from) => window.__shiftLog.slice(from), logged), "흔들림").toEqual([]);
   });
+
+// #2280 review: a sort or a page that swaps the first row between an item sold one by one (no 개당 line, no volume yet)
+// and a bundle (개당 line, volume's day) keeps the detail's height and the board's place at 320, 390 and 860: those
+// small lines are held for every item at 860 and under.
+for (const width of [320, 390, 860])
+  test(`${width}: 정렬 · 쪽으로 첫 줄이 낱개 ↔ 묶음으로 바뀌어도 상세 높이 · 시세판 자리 그대로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    let shown = null;
+    await page.route("**/api/markets/board?*", async (route) => {
+      let response;
+      let body;
+      try {
+        response = await route.fetch();
+        body = await response.json();
+      } catch (error) {
+        if (/disposed|aborted|cancell?ed/i.test(String(error?.message))) return;
+        throw error;
+      }
+      if (body.ok && shown) {
+        body.envelope.data.items = structuredClone(shown);
+        const first = body.envelope.data.items[0];
+        // The sort: a bundle with its volume; page 2: one sold by itself with no volume yet.
+        if (route.request().url().includes("page=2")) Object.assign(first, { bundleCount: 1, tradesYesterday: null, trades7d: null, volumeDate: null });
+        else Object.assign(first, { bundleCount: 100 });
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await gotoReady(page, "/market");
+    const facts = detail(page).locator("dl").first();
+    await expect(facts).toBeVisible();
+    shown = await page.evaluate(async () => {
+      const answer = await (await fetch("/api/markets/board?tab=REFINING&tier=4&page=1&sort=default")).json();
+      return answer.envelope.data.items;
+    });
+    const read = () =>
+      page.evaluate(() => {
+        const det = [...document.querySelectorAll("section")].find((s) => s.querySelector("h3") && /시세 추이/.test(s.textContent));
+        const boardBox = document.querySelector('section[aria-labelledby="board-heading"]').getBoundingClientRect();
+        const box = det.getBoundingClientRect();
+        return { boardFromDetail: boardBox.top - box.top, detail: box.height };
+      });
+    const before = await read();
+    const logged = await page.evaluate(() => window.__shiftLog.length);
+    for (const [act, check] of [
+      [() => board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click(), /개당/],
+      [() => board(page).getByRole("navigation", { name: "페이지" }).getByRole("button", { name: "2" }).click(), /전일 거래량—/],
+    ]) {
+      await act();
+      await expect(facts).toContainText(check);
+      await page.waitForTimeout(500);
+      expect(await read()).toEqual(before);
+    }
+    expect(await page.evaluate((from) => window.__shiftLog.slice(from), logged), "흔들림").toEqual([]);
+  });
