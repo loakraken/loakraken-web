@@ -273,14 +273,16 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
   await page.setViewportSize({ width: 320, height: 900 });
   await page.route("**/api/markets/board?*", async (route) => {
     // A request the board cancelled (the next press replaced it) has nothing to answer: its response is already
-    // disposed (a run threw 'Response has been disposed' here).
+    // disposed (a run threw 'Response has been disposed' here). Only that case is let go; any other fetch or JSON
+    // error fails the test (a real api or shape problem must not pass).
     let response;
     let body;
     try {
       response = await route.fetch();
       body = await response.json();
-    } catch {
-      return;
+    } catch (error) {
+      if (/disposed|aborted|cancell?ed/i.test(String(error?.message))) return;
+      throw error;
     }
     // The first page comes from the server: a browser request here is the new sort or page. A full page each time
     // (page 2 of this tab has one item: padded to ten, so the swap is ten rows for ten).
