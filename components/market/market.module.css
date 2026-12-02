@@ -908,8 +908,13 @@
     display: grid;
     grid-template-columns: 96px minmax(0, 1fr);
     column-gap: 8px;
-    align-items: baseline;
+    /* From the top, the label on a line as tall as the value's: lined up by baseline, a label drawn before its value
+       (a first HTML cut) moved 7px down when the larger value came (A7). */
+    align-items: start;
     padding: 8px 12px;
+  }
+  .facts dt {
+    line-height: calc(18px * var(--leading-body));
   }
   .facts dd {
     margin-top: 0;
