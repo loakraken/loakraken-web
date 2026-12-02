@@ -1,7 +1,8 @@
 // 회귀: 팔찌 효율(백엔드 #571, 사용자 결정 — 효율 = 비교 사이트의 딜 지분) — 전투 탭 팔찌 줄에 실 효율과
 // 뜻 풀이, 딜러는 '악마 피해' 설정(기본 꺼짐)을 켜면 그 값. 서포터는 등급만(% 없음, PM-프론트), 계산 못 하면
 // '준비 중'. 예전 줄별 전투력 기여는 없다.
-import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
+import { test, expect, characterPath, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const term = (page) => page.getByRole("button", { name: /^팔찌 효율/ });
 
@@ -49,4 +50,30 @@ for (const width of [320, 1280])
     await expect(head).not.toContainText("준비 중");
     await expect(head).not.toContainText("%");
     await expect(head).not.toContainText("로그용 문장");
+  });
+
+// PM 총괄 12-02 (10-18 reopened): no bracelet worn — the row is there, '0% · 팔찌 없음' as '0% · 아크 그리드 없음' (never
+// '준비 중', never the api's sentence). An unreadable character keeps its reason sentence; a worn bracelet its value.
+// Nothing moves on load, nothing sideways (320 · 1280).
+for (const width of [320, 1280])
+  test(`팔찌가 없으면 '0% · 팔찌 없음' 줄, 못 읽으면 이유, 있으면 값 ${width} @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, characterPath("팔찌없음"));
+    const head = term(page).locator("xpath=ancestor::p[1]");
+    await expect(head).toContainText("0% · 팔찌 없음");
+    await expect(head).not.toContainText("준비 중");
+    await expect(head).not.toContainText("팔찌 옵션이 없어");
+    await expect(head.getByRole("button", { name: "악마 피해" })).toHaveCount(0);
+    await page.waitForTimeout(600);
+    expect((await shiftsSince(page)).all, "첫 로드 흔들림").toBe(0);
+    await expectNoHorizontalOverflow(page);
+
+    await gotoReady(page, characterPath("아크효율못읽음"));
+    await expect(term(page).locator("xpath=ancestor::p[1]")).toContainText("캐릭터 정보를 읽지 못해 계산하지 않았어요");
+    await expect(term(page).locator("xpath=ancestor::p[1]")).not.toContainText("팔찌 없음");
+
+    await gotoReady(page, characterPath("상세"));
+    await expect(term(page).locator("xpath=ancestor::p[1]")).toContainText("+11.30%");
+    await expect(term(page).locator("xpath=ancestor::p[1]")).not.toContainText("팔찌 없음");
   });

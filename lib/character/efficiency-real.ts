@@ -117,6 +117,8 @@ export const CHARACTER_UNREADABLE_TEXT = "캐릭터 정보를 읽지 못해 계�
 
 export type BraceletRealView =
   | { state: "hidden" }
+  /** No bracelet worn: '0% · 팔찌 없음', the line of '0% · 아크 그리드 없음' (PM 총괄 12-02), whatever the code. */
+  | { state: "none" }
   /** A supporter: the bracelet shows its grades only, no % (PM-프론트). */
   | { state: "grades" }
   | { state: "pending" }
@@ -136,8 +138,10 @@ export type BraceletRealView =
  * supporter's is sent whole). The 악마 피해 value only for a dealer; with the
  * setting on and no such value the plain one stays.
  */
-export function braceletRealView(real: BraceletReal | null | undefined): BraceletRealView {
+export function braceletRealView(real: BraceletReal | null | undefined, hasBracelet = true): BraceletRealView {
   if (!real) return { state: "hidden" };
+  // No bracelet: its value is 0 whatever the api's code (it answers UNAVAILABLE '팔찌 옵션이 없어…'), as no grid is.
+  if (!hasBracelet) return { state: "none" };
   if (real.role === "SUPPORT") return { state: "grades" };
   // UNSUPPORTED + the guard code only, as the 크라켄 helper (another status keeps its own state).
   if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };

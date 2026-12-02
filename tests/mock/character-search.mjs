@@ -643,5 +643,13 @@ export async function search({ url, send }) {
     };
     envelope.data.arkGridEfficiency.real = guardedArkReal();
   }
+  // 팔찌없음 (PM 총괄 12-02): no bracelet worn; the api answers its no-bracelet case (UNAVAILABLE, '팔찌 옵션이 없어…').
+  if (name === "팔찌없음") {
+    envelope.data.loadout.equipment = envelope.data.loadout.equipment.filter((item) => item.type !== "팔찌");
+    envelope.data.braceletEfficiency = {
+      percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
+      real: { status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "팔찌 옵션이 없어 계산하지 않았어요.", role: "DEALER", percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
+    };
+  }
   send(envelope);
 }
