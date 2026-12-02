@@ -448,7 +448,10 @@ function Detail({
         <div data-fp-whole="">
           {/* The title a pick on the board moves focus to (#1357). */}
           <h2 ref={titleRef} tabIndex={-1} className={styles.detailTitle}>
-            <strong data-grade={item.grade ?? undefined}>{item.name}</strong>
+            {/* At 860 and under three lines are held, a longer name cut there (#2279): the title shows it whole. */}
+            <strong data-grade={item.grade ?? undefined} title={item.name}>
+              {item.name}
+            </strong>
           </h2>
           <small>
             {[tier != null && `T${tier}`, item.grade].filter(Boolean).join(" · ")}

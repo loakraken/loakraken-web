@@ -1051,6 +1051,19 @@
   .detailPending {
     min-height: 1128px;
   }
+  /* The detail sits above the board here and follows its first row: a sort or a page that brings a longer name
+     changed the title's lines and moved the board (#2279). Three lines held whatever the name (every name on the
+     live board takes one or two at 320), a longer one cut at three; the full name is still read, and in the title
+     attribute. Wider screens keep the title as it is (the detail sits beside the board there). */
+  .detailHead strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    line-height: var(--leading-body);
+    height: calc(51px * var(--leading-body));
+  }
 }
 /* 최저가 추이 on the gem and accessory boards (api #920): the same head and
    chart as the item trend, its own block above the listings. */
