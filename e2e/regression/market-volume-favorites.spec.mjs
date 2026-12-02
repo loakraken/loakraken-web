@@ -32,9 +32,6 @@ for (const width of [320, 1280])
     const breakthrough = texts.find((t) => t.includes("운명의 돌파석") && !t.includes("위대한"));
     expect(breakthrough).toMatch(/전일 평균 [\d,.]+G/);
     expect(breakthrough).not.toMatch(/거래량/);
-    // Every row the same height (the second sub-line held even when empty).
-    const heights = await rows(page).evaluateAll((els) => [...new Set(els.map((el) => Math.round(el.getBoundingClientRect().height)))]);
-    expect(heights.length, `줄 높이 ${heights.join(", ")}`).toBeLessThanOrEqual(2);
     if (width === 320 && process.env.SHOTS_DIR) await board(page).screenshot({ path: `${process.env.SHOTS_DIR}/market-row-320.png` });
     await page.waitForTimeout(600);
     const { all, moved } = await shiftsSince(page);

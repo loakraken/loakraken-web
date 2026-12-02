@@ -149,7 +149,9 @@
      came. The column keeps the price's 8rem floor (see .rowPrice) and the row
      its two price lines (15px at the body line height) + padding. */
   grid-template-columns: auto minmax(0, 1fr) minmax(8rem, auto);
-  min-height: calc(20px + 30px * var(--leading-body));
+  /* Since Wave C #22 the name's three lines (38px, .rowName) are the taller: held from the start tag too, or the
+     centred icon moved down when the name came after it (home sweep / market first-paint, 1280). */
+  min-height: calc(20px + 38px * var(--leading-body));
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -910,7 +912,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 63px;
+  /* A real row's height (.rows button): padding + the name's three lines. */
+  height: calc(20px + 38px * var(--leading-body));
   padding: 0 10px;
 }
 .skeletonRow i,
