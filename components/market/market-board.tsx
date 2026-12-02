@@ -27,6 +27,8 @@ import {
   traded,
   windowStart,
   goldText,
+  rowDayText,
+  volumeDay,
   historyKey,
   chartRange,
   historyRange,
@@ -456,6 +458,16 @@ function Detail({
           <dt>전일 평균가</dt>
           <dd>{goldText(item.yesterdayAvgPrice)}</dd>
         </div>
+        {/* Wave C #22: the last completed day's volume and that day (no volume yet: '—' like the facts beside it). */}
+        <div>
+          <dt>전일 거래량</dt>
+          <dd>
+            {item.tradesYesterday != null ? `${item.tradesYesterday.toLocaleString("ko-KR")}개` : "—"}
+            {item.tradesYesterday != null && volumeDay(item.volumeDate) && (
+              <small className={styles.unit}>{volumeDay(item.volumeDate)}</small>
+            )}
+          </dd>
+        </div>
       </dl>
 
       <div className={styles.trendHead}>
@@ -661,8 +673,12 @@ function BoardRows({
                 <small>
                   {item.bundleCount > 1 &&
                     `${item.bundleCount}개 · 개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))} · `}
-                  최근 거래 {goldText(item.recentPrice).replace("G", "")}
+                  {/* A price, so G like the price beside it (codex v0.3.9 #3: a bare number read like a count). */}
+                  최근 거래 {goldText(item.recentPrice)}
                 </small>
+                {/* Yesterday's average and the day's volume (Wave C #22, PM 총괄 #27 = B): its own sub-line at every
+                    width (one line did not fit at 320; no width-dependent jump), one text, held even when empty. */}
+                <small className={styles.rowDay}>{rowDayText(item)}</small>
               </span>
               <span className={styles.rowPrice}>
                 <ChangeMark pulse={pulse(String(item.itemId), "price")}>

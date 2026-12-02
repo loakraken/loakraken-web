@@ -174,9 +174,9 @@
 .rowName {
   display: grid;
   min-width: 0;
-  /* Its two lines (14px name, 12px trades) from the start tag: centred in the
-     row, a name drawn before its second line moved when it came (A7). */
-  min-height: calc(26px * var(--leading-body));
+  /* Its three lines (14px name, 12px trades, 12px 전일 평균 · 거래량) from the start tag: centred in the
+     row, a name drawn before its later lines moved when they came (A7). */
+  min-height: calc(38px * var(--leading-body));
   /* Its lines from the top: centred, the first line sat lower until the second came. */
   align-content: start;
 }
@@ -211,6 +211,10 @@
   color: var(--slate);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+/* 전일 평균 · 거래량: one line's room even when neither is known (every row the same height). */
+.rowDay {
+  min-height: calc(12px * var(--leading-body));
 }
 /* The starred mark: a filled star before the name, in the favourites' gold
    (the bookmark chips and the detail star use it too). Every row keeps its
@@ -594,7 +598,8 @@
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Five facts since 전일 거래량 (Wave C #22): three and two, not four and one alone. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 14px;
 }

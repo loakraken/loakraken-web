@@ -60,6 +60,8 @@ export const SORTS = [
   { id: "low", label: "저가" },
   { id: "rise", label: "상승" },
   { id: "fall", label: "하락" },
+  // api: the last completed 7 days' volume, ties by the day's; items without volume yet go last (Wave C #22).
+  { id: "volume", label: "거래량 순" },
 ] as const;
 export type SortId = (typeof SORTS)[number]["id"];
 
@@ -203,6 +205,35 @@ export function changeLabel(value: number | null | undefined) {
 export function goldText(value: number | null | undefined) {
   if (value == null) return "—";
   return `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}G`;
+}
+
+/**
+ * A day's volume in the row's short form (Wave C #22): 9,876 · 1.2만 · 3.4억 (one decimal, a whole number without
+ * '.0'). null when there is none yet — the row then shows nothing, never 0.
+ */
+export function volumeShort(value: number | null | undefined) {
+  if (value == null) return null;
+  const short = (n: number, unit: string) => `${Number((Math.floor(n * 10) / 10).toFixed(1)).toLocaleString("ko-KR")}${unit}`;
+  if (value >= 100_000_000) return short(value / 100_000_000, "억");
+  if (value >= 10_000) return short(value / 10_000, "만");
+  return value.toLocaleString("ko-KR");
+}
+
+/**
+ * A row's second sub-line (Wave C #22, PM 총괄 #27 = B): '전일 평균 190G · 거래량 1.2만', each part only when known
+ * (null → left out, never 0); '' when neither is.
+ */
+export function rowDayText(item: { yesterdayAvgPrice: number | null; tradesYesterday?: number | null }) {
+  const volume = volumeShort(item.tradesYesterday);
+  return [item.yesterdayAvgPrice != null && `전일 평균 ${goldText(item.yesterdayAvgPrice)}`, volume && `거래량 ${volume}`]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The volume's day ('12월 1일'), from the api's volumeDate (KST date). */
+export function volumeDay(date: string | null | undefined) {
+  const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(date ?? "");
+  return match ? `${Number(match[1])}월 ${Number(match[2])}일` : null;
 }
 
 /**
