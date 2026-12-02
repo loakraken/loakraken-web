@@ -3,6 +3,7 @@
 // (그때 값을 못 구한 품목은 '집계 중'). 첫 로드 흔들림 0(320 · 1280).
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { cutEverywhere } from "../support/first-paint.mjs";
 
 const board = (page) => page.locator('section[aria-labelledby="board-heading"]');
 const rows = (page) => board(page).locator("li button[aria-pressed]");
@@ -426,3 +427,33 @@ for (const width of [320, 390])
     expect(badges.filter((x) => x !== "ok"), "티어 배지").toEqual([]);
     expect(await rowHeight()).toBe(before);
   });
+// #2282 review (PM-프론트 P3): the badge slot comes from the name's start tag, not from the badge, which arrives after
+// the name text: a first HTML cut between them drew the name wider and it rewrapped when the badge came. At 320 on a
+// tier tab, names that wrap one way with the slot and another without it, cut after every tag and text: nothing moves.
+test("320: 티어 탭 이름이 배지보다 먼저 와도(첫 HTML이 그 사이에서 끊겨도) 이름 · 줄이 움직이지 않음 @regression", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 900 });
+  const WORDS = ["합성", "재련", "재료", "묶음", "상자", "선택", "결정", "강화", "업화", "전율"];
+  await page.route("**/api/markets/board?*", async (route) => {
+    let response;
+    let body;
+    try {
+      response = await route.fetch();
+      body = await response.json();
+    } catch (error) {
+      if (/disposed|aborted|cancell?ed/i.test(String(error?.message))) return;
+      throw error;
+    }
+    // 3 to 8 short words: around the width where the badge slot makes a name wrap (about 173px without, 143 with).
+    if (body.ok) for (const [i, item] of body.envelope.data.items.entries()) item.name = WORDS.slice(0, 3 + (i % 6)).join(" ");
+    await route.fulfill({ response, json: body });
+  });
+  await gotoReady(page, "/market");
+  await board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click();
+  await expect(rows(page).first()).toContainText("합성 재련 재료");
+  await page.evaluate(() => document.fonts.ready);
+  // The rows are the browser's (after the sort), so every node counts, not only the server HTML's.
+  const cut = await cutEverywhere(page, 'section[aria-labelledby="board-heading"]|시세', "li", { serverHtml: false });
+  expect(cut.probed, cut.moved.join(" / ")).toBeGreaterThan(20);
+  expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
+});

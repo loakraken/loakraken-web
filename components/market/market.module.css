@@ -281,8 +281,9 @@
   }
   /* The tier badge in its own slot at the first line's end (#2281): in the flow after the name it fell into the cut
      third line when the name filled both lines. The name wraps short of it (the slot held only where the tab has
-     tiers), and the row's height is unchanged. */
-  .rows .rowName strong:has(> i) {
+     tiers, from the name's start tag: keyed on the badge, a first HTML cut before it drew the name wider and it
+     rewrapped when the badge came), and the row's height is unchanged. */
+  .rows .rowName strong[data-tiered] {
     padding-inline-end: 30px;
   }
   .rows .rowName strong i {
