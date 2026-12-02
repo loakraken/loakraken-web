@@ -268,9 +268,16 @@
     height: calc(28px * var(--leading-body));
     line-height: var(--leading-body);
   }
+  /* The star in its own slot before the name (15px + 6px), so a second line starts after it too, as in the flex row
+     (in the flow a wrapped name went back under the star). */
+  .rows .rowName strong {
+    position: relative;
+    padding-inline-start: 21px;
+  }
   .rows .rowName strong > svg {
-    margin-inline-end: 6px;
-    vertical-align: -2px;
+    position: absolute;
+    inset-inline-start: 0;
+    top: calc((14px * var(--leading-body) - 15px) / 2);
   }
   .rows .rowName strong i {
     display: inline-grid;

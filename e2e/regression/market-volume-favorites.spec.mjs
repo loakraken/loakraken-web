@@ -298,7 +298,11 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
   const list = board(page).locator("ul").first();
   const pager = board(page).getByRole("navigation", { name: "페이지" });
   await expect(rows(page).first()).toBeVisible();
-  const read = async () => ({ list: (await list.boundingBox()).height, pager: (await pager.boundingBox()).y });
+  // In the page, not the screen: a page button also scrolls the page to the board.
+  const read = async () => ({
+    list: (await list.boundingBox()).height,
+    pager: await pager.evaluate((nav) => nav.getBoundingClientRect().top + window.scrollY),
+  });
   const before = await read();
   for (const act of [
     () => board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click(),
