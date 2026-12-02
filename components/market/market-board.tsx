@@ -2,7 +2,7 @@
 
 import { HubTabs } from "@/components/site/hub-tabs";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark, BookmarkBold, StarBold, TrendUp } from "@/components/ui/icons";
@@ -251,6 +251,8 @@ function Detail({
   outside,
   picked,
   onRange,
+  focusNow = false,
+  onFocused,
 }: {
   item: BoardItem;
   tier: number | null;
@@ -259,7 +261,23 @@ function Detail({
   /** The range picked for this item (the board keeps it in the address). */
   picked: ChartRange;
   onRange: (range: ChartRange) => void;
+  /** Picked on the board just now: focus moves to this detail's title (#1357), and on one column it comes into view. */
+  focusNow?: boolean;
+  onFocused?: () => void;
 }) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const title = titleRef.current;
+    if (!focusNow || !title) return;
+    // Wide: the detail sits beside the board (sticky), so focus moves without scrolling. One column (860 and under):
+    // it is above the board, out of view after a tap on a row below — it comes into view under the header (#5).
+    title.focus({ preventScroll: true });
+    if (window.matchMedia("(max-width: 860px)").matches) {
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      title.closest("section")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    }
+    onFocused?.();
+  }, [focusNow, onFocused]);
   const favorites = useFavorites();
   const starred = favorites.some((f) => f.itemId === item.itemId);
   const unit = unitPrice(item.currentMinPrice, item.bundleCount);
@@ -408,11 +426,26 @@ function Detail({
   );
   return (
     <section className={styles.detail} aria-label={`${item.name} 시세`}>
+      {/* Wide screens reach the detail before the board by keyboard (it comes first in the page, #1353): a way
+          past it, shown only while focused and taking no room (#1357). */}
+      <a
+        href="#board-heading"
+        className={styles.toBoard}
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("board-heading")?.focus();
+        }}
+      >
+        시세판으로
+      </a>
       <header className={styles.detailHead}>
         <GameIcon src={item.icon} grade={item.grade} size={44} />
         {/* Drawn once whole (data-fp-whole, A7 rest sweep): the two lines are centred by the icon, so the second arriving moved the name up. */}
         <div data-fp-whole="">
-          <strong data-grade={item.grade ?? undefined}>{item.name}</strong>
+          {/* The title a pick on the board moves focus to (#1357). */}
+          <h2 ref={titleRef} tabIndex={-1} className={styles.detailTitle}>
+            <strong data-grade={item.grade ?? undefined}>{item.name}</strong>
+          </h2>
           <small>
             {[tier != null && `T${tier}`, item.grade].filter(Boolean).join(" · ")}
             {item.bundleCount > 1 && ` · ${item.bundleCount}개 묶음`}
@@ -838,8 +871,13 @@ function MarketContent({
     if (value) params.set("range", value);
     follow(params);
   }
-  // Another item opens on 30일; the open one keeps its range.
-  const choose = (item: BoardItem) => show(item.itemId, item.itemId === active?.itemId ? chartRange : 30);
+  // Another item opens on 30일; the open one keeps its range. Focus goes to its detail's title (#1357).
+  const [focusItem, setFocusItem] = useState<number | null>(null);
+  const focused = useCallback(() => setFocusItem(null), []);
+  const choose = (item: BoardItem) => {
+    show(item.itemId, item.itemId === active?.itemId ? chartRange : 30);
+    setFocusItem(item.itemId);
+  };
 
   return (
     <div className={quote.page}>
@@ -909,6 +947,8 @@ function MarketContent({
                   outside={!!favorite}
                   picked={chartRange}
                   onRange={(range) => show(active.itemId, range)}
+                  focusNow={focusItem === active.itemId}
+                  onFocused={focused}
                 />
               ) : !data && !failure ? (
                 // Board still loading: hold the detail panel height (it sits above
@@ -924,7 +964,7 @@ function MarketContent({
               <div className={styles.boardHead} data-fp-whole="">
                 {/* Drawn anew per kind: its text changes in place otherwise and
                     counts as moving (A7). */}
-                <h2 id="board-heading" key={`${data?.tabLabel ?? currentTab?.label}-${data?.totalItems}`}>
+                <h2 id="board-heading" tabIndex={-1} key={`${data?.tabLabel ?? currentTab?.label}-${data?.totalItems}`}>
                   {`${data?.tabLabel ?? currentTab?.label ?? "시세"} 시세 `}
                   {data && <small>{`${data.totalItems}종`}</small>}
                 </h2>
