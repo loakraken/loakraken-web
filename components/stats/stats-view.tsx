@@ -1048,7 +1048,7 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
                 <span className={styles.emblemIcon}>
                   {src ? (
                     // eslint-disable-next-line @next/next/no-img-element -- official CDN icon at a fixed size (as the character page)
-                    <img src={src} alt={`${i + 1}위 휘장`} width={32} height={32} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                    <img src={src} alt={`${i + 1}위 휘장`} width={32} height={32} decoding="async" referrerPolicy="no-referrer" />
                   ) : (
                     <span role="img" aria-label={`${i + 1}위 휘장`} />
                   )}
