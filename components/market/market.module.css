@@ -258,7 +258,7 @@
   }
   /* The name's two lines held, and a name past two cut at two (…): the board lists whatever the market sends, so no
      name length is known ahead; the full name is still read and the detail shows it when the row is picked. The star
-     and the tier badge flow with the name here (a clamped box is not a flex row). */
+     and the tier badge each have their own slot here (a clamped box is not a flex row), below. */
   .rows .rowName strong {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -279,10 +279,17 @@
     inset-inline-start: 0;
     top: calc((14px * var(--leading-body) - 15px) / 2);
   }
+  /* The tier badge in its own slot at the first line's end (#2281): in the flow after the name it fell into the cut
+     third line when the name filled both lines. The name wraps short of it (the slot held only where the tab has
+     tiers), and the row's height is unchanged. */
+  .rows .rowName strong:has(> i) {
+    padding-inline-end: 30px;
+  }
   .rows .rowName strong i {
     display: inline-grid;
-    margin-inline-start: 6px;
-    vertical-align: 1px;
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc((14px * var(--leading-body) - 11px * var(--leading-body) - 2px) / 2);
   }
   .rows .rowName > small:first-of-type {
     min-height: calc(24px * var(--leading-body));
