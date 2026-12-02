@@ -5,7 +5,8 @@
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
 
-const NAV = 'nav[aria-label="주요 메뉴"]';
+// The tabs' nav (wide screens); the phone menu is its own nav, hidden here (#1358), with the same name.
+const NAV = 'nav[data-site-nav="tabs"]';
 
 for (const path of ["/about", "/contact", "/privacy", "/"])
   test(`@A7 1280 ${path}: 첫 HTML이 메뉴 안에서 끊겨도 머리글이 움직이지 않는다 @regression`, async ({ page }) => {
