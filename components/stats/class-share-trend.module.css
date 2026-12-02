@@ -110,6 +110,13 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* Same hover as the stats segment buttons. */
+@media (hover: hover) and (pointer: fine) {
+  .chips button:not([aria-pressed="true"]):hover,
+  .picker button:not([aria-pressed="true"]):not([aria-disabled="true"]):hover {
+    background: var(--hover-surface);
+  }
+}
 .picker small {
   /* A fixed slot: blank before the answer, the share after it, so no button changes width. */
   display: inline-block;
