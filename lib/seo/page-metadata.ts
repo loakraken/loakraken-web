@@ -12,7 +12,8 @@ type Robots = { index: boolean; follow?: boolean };
  * - `path`: the route's own path only (never a query string): the canonical and og:url.
  * - `robots` with index false: a page kept out of search keeps its robots rule and gets NO canonical and NO og:url,
  *   so nothing makes it look like an address to index (PM 총괄 12-02).
- * - `description` left out: the layout's (the site's) stays, in the share cards too.
+ * - `description` left out: the layout's (the site's) stays, and Next fills the share cards' description from it
+ *   (the e2e checks og/twitter description = the meta description on every route).
  */
 export function pageMetadata({
   title,
