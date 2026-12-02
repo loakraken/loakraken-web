@@ -21,6 +21,8 @@ import { requestCollectibleRanking } from "./collectible-ranking.backend";
 import { requestGemLevels } from "./gem-levels.backend";
 import { requestLevelCombatPower } from "./level-combat-power.backend";
 import { requestPopulation } from "./population.backend";
+import { type TrendDays } from "./class-share-trend";
+import { requestClassShareTrend } from "./class-share-trend.backend";
 
 export function getStats<V extends StatsView>(view: V, query: StatsQuery, signal?: AbortSignal) {
   return requestStats(view, query, process.env.LOAKRAKEN_API_ORIGIN, { signal });
@@ -88,4 +90,8 @@ export function getGuildDetail(query: GuildDetailQuery, signal?: AbortSignal) {
 
 export function getPopulation(server: string | undefined, signal?: AbortSignal) {
   return requestPopulation(server, process.env.LOAKRAKEN_API_ORIGIN, { signal });
+}
+
+export function getClassShareTrend(days: TrendDays, signal?: AbortSignal) {
+  return requestClassShareTrend(days, process.env.LOAKRAKEN_API_ORIGIN, { signal });
 }

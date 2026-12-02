@@ -33,6 +33,7 @@ import {
 } from "./title-equip";
 import { collectibleSearch, type CollectibleQuery, type CollectibleRankingEnvelope } from "./collectible-ranking";
 import { populationSearch, type PopulationEnvelope } from "./population";
+import { classShareTrendSearch, type ClassShareTrendEnvelope, type TrendDays } from "./class-share-trend";
 
 export class StatsQueryError extends Error {
   info: BackendFailure;
@@ -130,3 +131,7 @@ export const fetchGuildDetail = (query: GuildDetailQuery, signal: AbortSignal) =
 
 export const fetchPopulation = (server: string | undefined, signal: AbortSignal) =>
   call<PopulationEnvelope>(`/api/stats/population?${populationSearch(server)}`, signal);
+
+/** 직업 비율 추이 (api #1287): the built days within `days`. */
+export const fetchClassShareTrend = (days: TrendDays, signal: AbortSignal) =>
+  call<ClassShareTrendEnvelope>(`/api/stats/class-share-trend?${classShareTrendSearch(days)}`, signal);
