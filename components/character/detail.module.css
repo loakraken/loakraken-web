@@ -1510,6 +1510,19 @@
   color: var(--muted-foreground);
   font-size: 14px;
 }
+/* A query's loading / problem / empty lines over the usual problem's invisible shape (#2243 review): the box is as
+   tall as the problem from the first paint, so a late problem moves nothing below. */
+.problemRoom {
+  display: grid;
+  align-items: start;
+}
+.problemRoom > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.problemRoom > [inert] {
+  visibility: hidden;
+}
 .tableWrap {
   margin-top: 12px;
   overflow-x: auto;
