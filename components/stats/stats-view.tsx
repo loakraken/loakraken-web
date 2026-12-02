@@ -2,11 +2,11 @@
 
 import { FpEnd } from "@/components/ui/fp-end";
 import Link from "next/link";
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useTallest } from "@/components/ui/use-tallest";
 import { classBuildsPath } from "@/lib/stats/class-builds";
 import { useSearchParams } from "next/navigation";
-import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
 import { PillTab, PillTabs, PillTabsPanel } from "@/components/ui/pill-tabs";
@@ -17,18 +17,21 @@ import { TIER_LABEL } from "@/lib/character/rank";
 import { coarsen } from "@/lib/stats/bins";
 import {
   fetchBestCombatPower,
+  fetchEmblemEquip,
   fetchGemLevels,
   fetchLevelCombatPower,
   fetchStats,
   fetchTitleDates,
   fetchTitleEquip,
   isAbsent,
+  StatsQueryError,
 } from "@/lib/stats/client";
 import { gemBinLabel, type GemLevelsEnvelope } from "@/lib/stats/gem-levels";
 import gemStyles from "./gem-levels.module.css";
 import { LevelCombatPowerChart } from "./level-combat-power-chart";
 import { equipShare, groupTitles, shareChange, titleEquipQuery, type EquippedTitle } from "@/lib/stats/title-equip";
-import { gradeKey } from "@/lib/character/model";
+import { gradeKey, safeGameImage } from "@/lib/character/model";
+import { EMBLEM_LIMIT, emblemEquipQuery, emblemsNotYet } from "@/lib/stats/emblem-equip";
 import { Select } from "@/components/ui/select";
 import {
   DISTRIBUTION_WIDTH,
@@ -64,6 +67,7 @@ const TABS = [
   { id: "servers", label: "서버" },
   { id: "population", label: "전체 인구" },
   { id: "titles", label: "칭호" },
+  { id: "emblems", label: "휘장" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 const quiet = { retry: false, refetchOnWindowFocus: false } as const;
@@ -1000,6 +1004,114 @@ function TitlesTab({ query }: { query: StatsQuery }) {
 }
 
 /**
+ * 휘장 (api #697 · #1291, PM 총괄 12-02 Wave C #19): of the characters whose profile was seen, the share wearing each
+ * 휘장, as the api sends it (5 or more wearers, up to its limit; the rest on one hidden line). No 휘장 has a name in
+ * the official profile, so each row is its official icon (from the official address, never stored here). The server
+ * and the window are the only conditions it takes. Held like 칭호: drawn anew per answer, icons of fixed size.
+ */
+function EmblemsTab({ query }: { query: StatsQuery }) {
+  const emblemQuery = emblemEquipQuery(query);
+  const emblems = useQuery({
+    queryKey: ["emblem-equip", emblemQuery],
+    queryFn: ({ signal }) => fetchEmblemEquip(emblemQuery, signal),
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+    ...quiet,
+  });
+  const data = emblems.data?.data;
+  // An answer without #1291's minimum (minCell · hidden · limit) never gets here: the contract requires them, so such an
+  // answer fails like any invalid one and the box shows the problem (PM 총괄 #2264: fail closed, no cells under 5).
+  const rows = data ? data.emblems.slice(0, EMBLEM_LIMIT) : [];
+  const hidden = data && data.hidden.characters > 0 ? data.hidden : null;
+  const otherFilters = !!(query.role || query.itemLevelMin != null || query.representativeOnly);
+  const pct = (value: number) => `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
+  // The foot line under the box (reserved in every state): the hidden 휘장, then a short sample's note.
+  const foot = data
+    ? [
+        hidden &&
+          `장착 캐릭터가 ${whole(data.minCell)}명 미만인 휘장은 숨겼어요${hidden.percent != null ? ` · 숨긴 휘장 비율 합 ${pct(hidden.percent)}` : ""}.`,
+        data.meta.sampleStatus !== "READY" && `표본 ${whole(data.meta.minSample)}명 미만이라 참고값이에요.`,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  // #2264 review (reserve, never dodge): from the switch on, every block holds the answer's shape — the summary's line,
+  // a notice that reads the same before and after the answer, the box at the api limit's rows, the foot line — so the
+  // answer landing late (a cold tap, a slow network) grows nothing. The prefetch above only makes it come sooner.
+  return (
+    <div {...pendingProps(emblems)}>
+      {data ? (
+        // One text node from the left: another answer's numbers change it in place, its start never moves (no remount).
+        <p className={`${styles.titleSummary} ${styles.emblemSummary}`}>
+          {`확인한 캐릭터 ${whole(data.meta.population)}명 · 휘장 없음 ${whole(data.withoutEmblem)}명`}
+        </p>
+      ) : (
+        // The answer's shape only: the box's status line says it is loading (no dashes read aloud).
+        <p className={`${styles.titleSummary} ${styles.emblemSummary}`} aria-hidden="true">
+          확인한 캐릭터 -명 · 휘장 없음 -명
+        </p>
+      )}
+      <p className={`${styles.notice} ${styles.rankingNotice}`}>
+        LOAKraken이 확인한 캐릭터 중 그 휘장을 장착한 캐릭터의 비율이에요. 공식 정보에는 휘장 이름이 없어 아이콘으로만 보여
+        드려요. 한 캐릭터가 휘장을 여러 개 달 수 있어 비율을 더하면 100%가 넘을 수 있어요.
+        {otherFilters && " 휘장은 서버와 기간 조건만 써요."}
+      </p>
+      <div className={styles.emblemBox}>
+        {emblems.isError && !data ? (
+          emblemsNotYet(emblems.error instanceof StatsQueryError ? emblems.error.info.code : undefined) ? (
+            <p className={styles.muted} data-centred="" role="status">
+              휘장 통계는 아직 보여 드릴 수 없어요.
+            </p>
+          ) : (
+            <div data-centred="">
+              <Problem error={emblems.error} onRetry={() => emblems.refetch()} />
+            </div>
+          )
+        ) : !data ? (
+          <p className={styles.muted} data-centred="" role="status">
+            휘장 통계를 불러오고 있어요…
+          </p>
+        ) : rows.length === 0 ? (
+          <p className={styles.muted} data-centred="">
+            아직 확인한 휘장이 없어요.
+          </p>
+        ) : (
+        // Rows by place (#2264 review, no remount): row n stays row n on another answer and only its contents change —
+        // fixed columns, numbers as one text node each from the left, the bar by transform — so nothing moves.
+        <ol className={styles.emblemList} aria-label="휘장 장착 비율">
+          {rows.map((row, i) => {
+            const src = safeGameImage(row.iconUrl);
+            return (
+              <li key={i}>
+                <b>{whole(i + 1)}</b>
+                <span className={styles.emblemIcon}>
+                  {src ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- official CDN icon at a fixed size (as the character page)
+                    <img src={src} alt={`${i + 1}위 휘장`} width={32} height={32} decoding="async" referrerPolicy="no-referrer" />
+                  ) : (
+                    <span role="img" aria-label={`${i + 1}위 휘장`} />
+                  )}
+                </span>
+                <span className={styles.emblemTrack} aria-hidden="true">
+                  <i style={{ transform: `scaleX(${Math.min(100, row.percent ?? 0) / 100})` }} />
+                </span>
+                <span data-strong>{row.percent == null ? "-" : pct(row.percent)}</span>
+                <small>{`${whole(row.characters)}명`}</small>
+              </li>
+            );
+          })}
+        </ol>
+        )}
+      </div>
+      <p className={`${styles.muted} ${styles.emblemFoot}`}>
+        {foot || " "}
+      </p>
+      <StatsBasis query={query} above={emblems.dataUpdatedAt} />
+    </div>
+  );
+}
+
+/**
  * Statistics (B-3): summary + class quantile table + distribution and
  * server tabs, and a filter row. Filters live in the URL (shareable) and
  * apply at once; numbers are debounced.
@@ -1009,6 +1121,7 @@ export function StatsView({
   initialTab,
   titles = true,
   population = false,
+  emblems = false,
 }: {
   initial: StatsQuery;
   initialTab: Tab;
@@ -1016,7 +1129,11 @@ export function StatsView({
   titles?: boolean;
   /** POPULATION_STATS on this deployment (server flag): the '전체 인구' tab. */
   population?: boolean;
+  /** EMBLEM_STATS on this deployment (server flag, fail-closed): the '휘장' tab. */
+  emblems?: boolean;
 }) {
+  // The tabs this deployment shows (server flags).
+  const shown = (id: Tab) => (titles || id !== "titles") && (population || id !== "population") && (emblems || id !== "emblems");
   const [query, setQuery] = useState<StatsQuery>(initial);
   const [tab, setTab] = useState<Tab>(initialTab);
   // A menu link to another tab changes the URL without remounting the page:
@@ -1026,7 +1143,7 @@ export function StatsView({
   const search = useSearchParams();
   const asked = search.get("tab") === "best" ? "distribution" : search.get("tab");
   const addressTab: Tab =
-    TABS.find((t) => t.id === asked && (titles || t.id !== "titles") && (population || t.id !== "population"))?.id ?? "classes";
+    TABS.find((t) => t.id === asked && shown(t.id))?.id ?? "classes";
   const [urlTab, setUrlTab] = useState<Tab>(initialTab);
   // Tabs already shown on this visit: their bars come back at rest, not
   // regrown from the axis (user report 10-31: back and forth, every chart
@@ -1043,6 +1160,23 @@ export function StatsView({
     }
   }
   const [panelRef, tallest] = useTallest();
+  // 휘장 (#2264 review): its answer is fetched before the tab is opened — a moment after the page settles and again on
+  // intent (pointer over, focus, press) — so a switch draws the list at once instead of a loading line growing into it.
+  const client = useQueryClient();
+  const prefetchEmblems = useCallback(() => {
+    if (!emblems) return;
+    const asked = emblemEquipQuery(query);
+    void client.prefetchQuery({
+      queryKey: ["emblem-equip", asked],
+      queryFn: ({ signal }) => fetchEmblemEquip(asked, signal),
+      staleTime: 5 * 60_000,
+    });
+  }, [client, emblems, query]);
+  useEffect(() => {
+    if (!emblems || tab === "emblems") return;
+    const timer = setTimeout(prefetchEmblems, 1200);
+    return () => clearTimeout(timer);
+  }, [emblems, tab, prefetchEmblems]);
 
   function apply(next: StatsQuery, nextTab = tab) {
     setQuery(next);
@@ -1098,6 +1232,8 @@ export function StatsView({
                   <DistributionTab query={query} />
                 ) : tab === "titles" ? (
                   <TitlesTab query={query} />
+                ) : tab === "emblems" ? (
+                  <EmblemsTab query={query} />
                 ) : tab === "population" ? (
                   <PopulationTab server={query.server} problem={(error, retry) => <Problem error={error} onRetry={retry} />} />
                 ) : (
@@ -1107,8 +1243,12 @@ export function StatsView({
             </PillTabsPanel>
           }
         >
-          {TABS.filter((t) => (titles || t.id !== "titles") && (population || t.id !== "population")).map((t) => (
-            <PillTab key={t.id} value={t.id}>
+          {TABS.filter((t) => shown(t.id)).map((t) => (
+            <PillTab
+              key={t.id}
+              value={t.id}
+              {...(t.id === "emblems" && { onPointerEnter: prefetchEmblems, onFocus: prefetchEmblems, onPointerDown: prefetchEmblems })}
+            >
               {t.label}
             </PillTab>
           ))}
