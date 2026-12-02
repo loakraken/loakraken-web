@@ -20,10 +20,18 @@ async function holdTitles(page) {
   return () => release();
 }
 
+/** The loading line drawn and settled: the shift mark and the panel's height then (below the fold a move is not counted, so the height is checked too). */
 async function landsStill(page, region) {
   await expect(region.getByRole("status")).toContainText("칭호 기록을 불러오고 있어요.");
   await page.waitForTimeout(600);
-  return shiftMark(page);
+  return { mark: await shiftMark(page), height: (await region.boundingBox()).height };
+}
+
+async function expectStill(page, region, before) {
+  await page.waitForTimeout(600);
+  const { all, moved } = await shiftsSince(page, before.mark);
+  expect(all, `문제가 와서 흔들림 (${moved})`).toBe(0);
+  expect((await region.boundingBox()).height, "문제가 와서 칸 높이가 바뀜").toBe(before.height);
 }
 
 for (const width of [320, 1280]) {
@@ -35,13 +43,11 @@ for (const width of [320, 1280]) {
     const region = page.getByRole("region", { name: "칭호 기록", exact: true });
     // At the top of the screen, so what is under it is in view (a move out of view is not counted).
     await region.evaluate((el) => el.scrollIntoView({ block: "start" }));
-    const mark = await landsStill(page, region);
+    const before = await landsStill(page, region);
     release();
     await expect(region.getByRole("alert")).toContainText("칭호 기록을 불러오지 못했어요");
     await expect(region.getByRole("button", { name: "다시 시도" })).toBeVisible();
-    await page.waitForTimeout(600);
-    const { all, moved } = await shiftsSince(page, mark);
-    expect(all, `문제가 와서 흔들림 (${moved})`).toBe(0);
+    await expectStill(page, region, before);
   });
 
   test(`${width} 원정대 탭 칭호: 문제가 늦게 와도 흔들림 0 @regression`, async ({ page }) => {
@@ -51,11 +57,9 @@ for (const width of [320, 1280]) {
     await page.goto(characterPath("상세", "siblings"));
     await page.getByRole("tab", { name: "칭호", exact: true }).click();
     const region = page.getByRole("region", { name: "원정대 칭호", exact: true });
-    const mark = await landsStill(page, region);
+    const before = await landsStill(page, region);
     release();
     await expect(region.getByRole("alert")).toContainText("칭호 기록을 불러오지 못했어요");
-    await page.waitForTimeout(600);
-    const { all, moved } = await shiftsSince(page, mark);
-    expect(all, `문제가 와서 흔들림 (${moved})`).toBe(0);
+    await expectStill(page, region, before);
   });
 }
