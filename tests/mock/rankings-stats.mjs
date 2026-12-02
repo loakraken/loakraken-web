@@ -700,6 +700,38 @@ export async function guildsRankings({ url, send }) {
       },
     });
   }
+  // 휘장 장착 (api #697 · #1291; made-up icon addresses on the official host): 5 listed 휘장 over the 5-wearer
+  // minimum, the small ones on the hidden line; 아만 is a short sample (COLLECTING, shares still sent); 니나브 has none.
+  if (url.pathname === "/api/v1/emblems/equipped") {
+    const server = url.searchParams.get("server");
+    const days = Number(url.searchParams.get("activeDays") ?? 30);
+    const population = server === "니나브" ? 0 : server === "아만" ? 24 : days === 7 ? 640 : 1200;
+    const icon = (n) => `https://cdn-lostark.game.onstove.com/efui_iconatlas/emblem/emblem_${String(n).padStart(2, "0")}.png`;
+    const wearers = server === "니나브" ? [] : server === "아만" ? [9, 6] : [520, 310, 144, 61, 12];
+    const pct = (n) => (population ? Math.round((n / population) * 10000) / 100 : null);
+    return send({
+      code: "TITLE_EQUIP_SUCCESS",
+      message: "ok",
+      data: {
+        meta: {
+          population,
+          conditions: { server, role: null, className: null, activeDays: days, itemLevelMin: 1640, itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+          aggregatedAt: "2026-10-11T07:00:00Z",
+          snapshot: "latest",
+          ruleVersion: "stats-v1",
+          minSample: 30,
+          sampleStatus: population >= 30 ? "READY" : "COLLECTING",
+          coverage: { observedCharacters: population, knownCharacters: population, discoveredAccounts: population },
+          populationUnit: "CHARACTER",
+        },
+        withoutEmblem: population ? Math.round(population * 0.2) : 0,
+        emblems: wearers.map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: pct(n) })),
+        hidden: { characters: population ? 7 : 0, percent: population ? pct(7) : null },
+        limit: 20,
+        minCell: 5,
+      },
+    });
+  }
   // Title equip shares (api #314): the roster title names of the 상세 mock,
   // fewer rosters on 아만 (a small sample there).
   // Stored days of the title shares (칭호 contract v1.1): newest first.

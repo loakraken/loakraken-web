@@ -1266,3 +1266,67 @@
     display: block;
   }
 }
+
+/* 휘장 (Wave C #19): one row per 휘장 — rank, its official icon (fixed 32px box, so a late image moves nothing), a
+   share bar, the share and the count; fixed columns, so another answer's numbers never move the rest. */
+.emblemList {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.emblemList li {
+  display: grid;
+  grid-template-columns: 2.5em 32px minmax(48px, 1fr) 5em 5em;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.emblemList b {
+  color: var(--muted-foreground);
+  font-weight: 600;
+  text-align: right;
+}
+.emblemIcon,
+.emblemIcon > img,
+.emblemIcon > span {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.emblemIcon > span {
+  background: var(--muted);
+}
+.emblemTrack {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--muted);
+}
+.emblemTrack i {
+  display: block;
+  height: 100%;
+  background: var(--link);
+  transform-origin: left center;
+}
+.emblemList [data-strong] {
+  font-weight: 600;
+  text-align: right;
+}
+.emblemList small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .emblemList li {
+    grid-template-columns: 2em 32px minmax(0, 1fr) 4.5em 4em;
+    gap: 8px;
+  }
+}

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { StatsView } from "@/components/stats/stats-view";
-import { getStats } from "@/lib/stats/server";
-import { isPopulationStatsEnabled, isTitleStatsEnabled } from "@/lib/tools/flags";
+import { getEmblemEquip, getStats } from "@/lib/stats/server";
+import { emblemEquipQuery } from "@/lib/stats/emblem-equip";
+import { isEmblemStatsEnabled, isPopulationStatsEnabled, isTitleStatsEnabled } from "@/lib/tools/flags";
 import {
   DISTRIBUTION_WIDTH,
   distributionKey,
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/stats" },
 };
 
-const TABS = ["classes", "distribution", "servers", "population", "titles"] as const;
+const TABS = ["classes", "distribution", "servers", "population", "titles", "emblems"] as const;
 
 export default async function StatsPage({
   searchParams,
@@ -34,11 +35,14 @@ export default async function StatsPage({
   const titles = isTitleStatsEnabled();
   // ?tab=population only while 전체 인구 is on (POPULATION_STATS).
   const population = isPopulationStatsEnabled();
+  // ?tab=emblems only while 휘장 is on (EMBLEM_STATS, fail-closed).
+  const emblems = isEmblemStatsEnabled();
   // 최고 전투력 is a block in 분포 now: an old ?tab=best link opens 분포.
   const asked = params.get("tab") === "best" ? "distribution" : params.get("tab");
   const tab =
-    TABS.filter((t) => (titles || t !== "titles") && (population || t !== "population")).find((t) => t === asked) ??
-    "classes";
+    TABS.filter((t) => (titles || t !== "titles") && (population || t !== "population") && (emblems || t !== "emblems")).find(
+      (t) => t === asked,
+    ) ?? "classes";
   params.delete("tab");
   // The distribution tab's own choices (metric, typed value, table view) are
   // read apart, so a bad one never resets the filters.
@@ -51,7 +55,9 @@ export default async function StatsPage({
   // 1s and the client fetches as before.
   const deadline = AbortSignal.timeout(1_000);
   const view = tab === "classes" || tab === "servers" ? tab : null;
-  const [summary, table, distribution] = await Promise.all([
+  // 휘장 too (its list would otherwise land under the first paint and move what is below it).
+  const emblemQuery = emblemEquipQuery(query);
+  const [summary, table, distribution, emblemAnswer] = await Promise.all([
     getStats("summary", query, deadline),
     view ? getStats(view, query, deadline) : null,
     // The distribution tab opens with the address's metric and typed value.
@@ -62,6 +68,7 @@ export default async function StatsPage({
           deadline,
         )
       : null,
+    tab === "emblems" ? getEmblemEquip(emblemQuery, deadline) : null,
   ]);
   // eslint-disable-next-line react-hooks/purity
   const fetchedAt = Date.now();
@@ -70,10 +77,11 @@ export default async function StatsPage({
   if (view && table?.ok) client.setQueryData(["stats", view, statsKey(query)], table.envelope, { updatedAt: fetchedAt });
   if (distribution?.ok)
     client.setQueryData(distributionKey(query, dist.metric, dist.percentileOf), distribution.envelope, { updatedAt: fetchedAt });
+  if (emblemAnswer?.ok) client.setQueryData(["emblem-equip", emblemQuery], emblemAnswer.envelope, { updatedAt: fetchedAt });
   // StatsView follows initialTab itself, so a menu link to another tab opens it.
   return (
     <HydrationBoundary state={dehydrate(client)}>
-      <StatsView initial={query} initialTab={tab} titles={titles} population={population} />
+      <StatsView initial={query} initialTab={tab} titles={titles} population={population} emblems={emblems} />
     </HydrationBoundary>
   );
 }
