@@ -127,3 +127,28 @@ test("보석 시세: 공유 주소로 바로 매물 @regression", async ({ page 
   await expect(page.getByRole("table", { name: "보석 매물" }).locator("tbody tr:not([aria-hidden])")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "3레벨 작열의 보석 매물 보기" })).toHaveAttribute("aria-pressed", "true");
 });
+
+// 사용자 제보(10-25): 칸을 고르면 표 아래에 가로 스크롤 막대가 생겼다 사라지며 아래가 흔들렸다. 지금은 재현되지 않아(12-02 탐색)
+// 모양을 지킨다: 1 · 10 · 3레벨을 차례로 골라도 표의 열 폭은 그대로, 흔들림 없음, 문서에 가로 넘침 없음(1280 · 360).
+for (const width of [1280, 360])
+  test(`${width}: 칸을 골라도 표의 열 폭 · 가로 넘침 · 흔들림이 그대로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, "/market/gems");
+    const board = page.getByRole("table", { name: "4티어 보석 레벨별 즉시 구매 최저가" });
+    await expect(board).toBeVisible();
+    const columns = () => board.locator("thead th").evaluateAll((ths) => ths.map((th) => th.getBoundingClientRect().width));
+    const docOverflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const before = await columns();
+    expect(await docOverflow()).toBe(0);
+    const mark = await page.evaluate(() => performance.now());
+    for (const name of ["1레벨 겁화의 보석 매물 보기", "10레벨 겁화의 보석 매물 보기", "3레벨 작열의 보석 매물 보기"]) {
+      await board.getByRole("button", { name }).click();
+      await expect(board.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+      await page.waitForTimeout(400);
+      expect(await columns(), `${name} 뒤 열 폭`).toEqual(before);
+      expect(await docOverflow(), `${name} 뒤 가로 넘침`).toBe(0);
+    }
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `흔들림 (${moved})`).toBe(0);
+  });
