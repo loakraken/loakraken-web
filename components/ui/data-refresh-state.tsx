@@ -161,7 +161,7 @@ function DataRefreshState({
             "transition-[background-color,transform,scale] duration-(--duration-fast) ease-(--ease-out)",
             "pointer-fine:not-aria-disabled:hover:bg-hover-surface not-aria-disabled:active:scale-(--press-scale)",
             "aria-disabled:cursor-default aria-disabled:text-faint",
-            "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+            "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
           )}
         >
           {/* Turns while a request is in flight (transform only); with reduced

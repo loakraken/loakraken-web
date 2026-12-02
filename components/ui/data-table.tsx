@@ -158,7 +158,7 @@ function SortHeader<K extends string>({ sortKey, sort, onSort, numeric, first, c
           numeric && "justify-end",
           dir ? "text-foreground" : "text-muted-foreground",
           "pointer-fine:hover:text-foreground",
-          "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)"
+          "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)"
         )}
       >
         {children}

@@ -289,7 +289,7 @@ function ItemTooltipContent({
             FACE,
             "translate-y-(--drawer-swipe-movement-y) transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]",
             "data-starting-style:translate-y-[calc(100%+7px)] data-ending-style:translate-y-[calc(100%+7px)] data-swiping:transition-none",
-            "outline-none focus-visible:outline-3 focus-visible:outline-(--ring)",
+            "outline-none focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-(--ring)",
             className as string
           )}
           {...(props as DrawerPrimitive.Popup.Props)}
@@ -339,7 +339,7 @@ function ItemTooltipContent({
             "data-[side=bottom]:data-starting-style:-translate-y-1 data-[side=top]:data-starting-style:translate-y-1",
             "data-instant:transition-none",
             // Focus lands on the card itself when opened by click or keyboard.
-            "outline-none focus-visible:outline-3 focus-visible:outline-(--ring)",
+            "outline-none focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-(--ring)",
             className
           )}
           {...props}
