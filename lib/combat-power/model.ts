@@ -820,6 +820,31 @@ export function parseSimulateRequest(
 export const hasComputed = (data: Simulation) =>
   data.contributions.some((item) => item.status === "OK" && item.delta != null);
 
+/** Every change computed (none left out, none held): its `after` is the whole edit set's value (N36 pin). */
+export const fullyComputed = (data: Simulation) =>
+  data.after != null && !data.partial && data.contributions.every((item) => item.status === "OK" && item.delta != null);
+
+/**
+ * 고정한 상태보다 (N36, PM 총괄 12-02): the api's value for the edits now less its value for the pinned edits — two api
+ * answers, no combat power worked out here. Now with no edits is the character as it is (the pinned answer's `before`).
+ * null ('—') when either answer left a change out or is not in, or the two were worked out on different character data
+ * (a refresh between them: 계산 검증 on #2227: −411.70 mixed vs −194.41 fresh); rounded to the cent the api gives.
+ */
+export function pinDelta(
+  now: Simulation | null,
+  edited: boolean,
+  pinned: Simulation | null,
+  /** The character data on screen: with no edits, the pinned answer must be on it too (계산 검증 on 1bd3804a). */
+  screenAt?: string | null,
+): number | null {
+  if (!pinned || !fullyComputed(pinned) || pinned.after == null) return null;
+  if (edited && now && now.fetchedAt !== pinned.fetchedAt) return null;
+  if (!edited && screenAt !== undefined && pinned.fetchedAt !== screenAt) return null;
+  const value = edited ? (now && fullyComputed(now) ? now.after : null) : pinned.before;
+  if (value == null) return null;
+  return Math.round((value - pinned.after) * 100) / 100;
+}
+
 export function combatPowerFailureCopy(error: { code: string }) {
   switch (error.code) {
     case "INVALID_REQUEST":
