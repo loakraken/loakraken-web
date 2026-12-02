@@ -85,7 +85,8 @@ test("흔들림 기록: 감싼 상자가 움직이며 글자도 상자 안에서
   const { moved } = await shiftsSince(page, mark);
   // Any glyph reading there is says +2 → +14 (inside the box), measured or inferred, never a minus 'before'.
   for (const reading of moved.match(/글자 위치 요소 위 [^,\]]+/g) ?? []) expect(reading).toMatch(/^글자 위치 요소 위 (\+2\.0|\?)→\+14\.0/);
-  test.info().annotations.push({ type: "readings", description: (moved.match(/#text[^\]]*\]/g) ?? ["(no text listed)"]).join(" | ") });
+  // What Chrome listed, in the run's output: whether this leg exercised a text line at all.
+  console.log(`readings: ${(moved.match(/#text[^\]]*\]/g) ?? ["(no text listed)"]).join(" | ")}`);
 });
 
 // The box moves (its parent's layout): Chrome reports the box itself, painted or not, and not its text (probed 11-30),
