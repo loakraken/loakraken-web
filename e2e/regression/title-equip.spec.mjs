@@ -33,6 +33,10 @@ test("통계 칭호 탭: 비율 표·서버 바꾸기·장착만 안내 @regress
   await expect(plain.locator("[class*=titleName]")).toHaveAttribute("data-grade", "unknown");
   // Summary line, and compare with a stored day (contract v1.2).
   await expect(page.getByText(/^칭호 6종/)).toBeVisible();
+  // PM 총괄 12-02 (walk 2 P3): the note names the rosters this table counts; the cards above keep the page's characters (명).
+  const basis = page.getByRole("region", { name: "집계 기준 안내" });
+  await expect(basis).toContainText("집계 대상 1,240개 원정대");
+  await expect(basis).toContainText("표본이 30개 원정대 미만인 항목은 참고값으로 보여요.");
   await chooseOption(page, page.getByRole("combobox", { name: "비교" }), "2026. 11. 07");
   await expect(table.locator("thead")).toContainText("2026. 11. 07 대비");
   await expect(first).toContainText("+4.84%p");
@@ -72,6 +76,7 @@ test("통계 칭호 탭: 비율 표·서버 바꾸기·장착만 안내 @regress
   await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
   await expect(page).toHaveURL(/server=/);
   await expect(page.getByText(/표본 30개 원정대 미만이라 참고값/)).toBeVisible();
+  await expect(basis).toContainText("집계 대상 24개 원정대");
   await page.waitForTimeout(800);
   const aboveAfter = await above();
   expect(

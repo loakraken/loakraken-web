@@ -998,7 +998,14 @@ function TitlesTab({ query }: { query: StatsQuery }) {
           </tbody>
         </DataTable>
       )}
-      <StatsBasis query={query} above={titles.dataUpdatedAt} />
+      {/* The rosters this table counts (PM 총괄 12-02, walk 2 P3): the cards above keep the page's characters, each
+          labelled with its own unit, so the tab's two populations are named, not mixed. Keyed per answer like the
+          summary line, so a new count moves no text after it (A7). */}
+      <BasisNote
+        key={titles.dataUpdatedAt}
+        basis={{ ...meta, unit: "개 원정대" }}
+        stale={titles.isPlaceholderData}
+      />
     </div>
   );
 }
