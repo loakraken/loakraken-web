@@ -132,12 +132,12 @@ for (const scheme of ["light", "dark", "dim"])
       expect(await barContrast(classBars.nth(i)), `직업 막대 ${i} 대비`).toBeGreaterThanOrEqual(3);
   });
 
-// A class the official groups do not hold yet goes to 기타: the legend names 기타 too (#1415 P3), at 320 and 1280, light
-// and dark.
+// A class the official groups do not hold yet goes to 기타: the legend names 기타 too (#1415 P3), at 320 and 1280, light,
+// dark and dim. Its bar holds 3:1 like the others, and the longer legend stays inside its box at 320 (#2156 P3).
 for (const width of [320, 1280])
-  for (const scheme of ["light", "dark"])
+  for (const scheme of ["light", "dark", "dim"])
     test(`통계 직업별: 기타 직업이 있으면 범례에 기타 ${width} ${scheme} @regression`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      await page.emulateMedia({ colorScheme: scheme === "light" ? "light" : "dark" });
       await page.setViewportSize({ width, height: 900 });
       await page.route(
         (url) => url.pathname === "/api/stats/population",
@@ -150,6 +150,7 @@ for (const width of [320, 1280])
         },
       );
       await gotoReady(page, "/stats?tab=population");
+      await setTheme(page, scheme);
       const panel = page.getByRole("tabpanel");
       await panel.getByRole("group", { name: "전체 인구 보기" }).getByRole("button", { name: "직업별" }).click();
       const legend = panel.getByRole("list", { name: "직업군 색" });
@@ -158,5 +159,19 @@ for (const width of [320, 1280])
         .getByRole("listitem")
         .filter({ hasText: "기타" })
         .evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
-      await expect(panel.getByRole("listitem").filter({ hasText: "새로운직업" }).locator("[aria-hidden=true] > i")).toHaveCSS("background-color", other);
+      const otherBar = panel.getByRole("listitem").filter({ hasText: "새로운직업" }).locator("[aria-hidden=true] > i");
+      await expect(otherBar).toHaveCSS("background-color", other);
+      expect(await barContrast(otherBar), `기타 막대 대비 ${scheme}`).toBeGreaterThanOrEqual(3);
+      // Eight names: every item inside the legend's box and the screen, none cut, nothing sideways.
+      const out = await legend.evaluate((list) => {
+        const box = list.getBoundingClientRect();
+        return [...list.children]
+          .filter((li) => {
+            const r = li.getBoundingClientRect();
+            return r.left < box.left - 1 || r.right > Math.min(box.right, window.innerWidth) + 1 || li.scrollWidth > li.clientWidth + 1;
+          })
+          .map((li) => li.textContent.trim());
+      });
+      expect(out, "범례 밖으로 나간 이름").toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "가로 넘침").toBe(0);
     });

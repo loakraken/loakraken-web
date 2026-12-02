@@ -6,7 +6,7 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useIsFetching, useQuery } from "@tanstack/react-query";
-import { RATE_LIMITED, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
+import { RATE_LIMITED, failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
 import { SpecUpQueryError, fetchSpecUpGoal, seatRetry, seatRetryDelay } from "@/lib/spec-up/client";
@@ -62,13 +62,19 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
     queryKey: ["spec-up-goal", name, data.fetchedAt, asked, freeKey],
     queryFn: ({ signal }) => fetchSpecUpGoal(name, asked!, signal, free),
     enabled: asked !== null,
-    // Same character snapshot and target: the backend caches it for 10 minutes.
-    staleTime: 600_000,
+    // Costs follow the cached prices, as the list's (Wave B #3): read again every minute while the tab is visible,
+    // after a rate limit's retryAt, and not again after another failure — the path shown stays meanwhile.
+    staleTime: 60_000,
     placeholderData: keepPreviousData,
     // A new target while the last one is still computing: this client's seat is taken (api #989), asked again.
     retry: seatRetry,
     retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
+    refetchInterval: (q) => {
+      const retryAt = failureOf(q.state.error)?.retryAt;
+      if (retryAt) return Math.max(60_000, retryAt - Date.now());
+      return q.state.error ? false : 60_000;
+    },
   });
   const simulator = useContext(SimulatorEnabled);
   const limit = useRateLimit(goal.error, [BUSY]);
@@ -79,7 +85,11 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
   const target = parseTarget(text);
   const error = targetError(target, current);
   const blocked = current == null ? "지금 전투력이 없어 경로를 계산할 수 없어요." : null;
-  const busy = goal.isFetching || limit.seconds > 0;
+  // The minute refresh reads the same path quietly: no busy button, no "계산하는 중…", no aria-busy. Only a fetch the
+  // user started (a new target, the first read, a retry after a failure) shows as one.
+  const quietRefresh = goal.isFetching && !!goal.data && !goal.isPlaceholderData && !goal.error;
+  const asking = goal.isFetching && !quietRefresh;
+  const busy = asking || limit.seconds > 0;
   const blockedId = `${inputId}-blocked`;
 
   // How many steps the held room shows (folded): measured before paint, one step fewer until the answer fits
@@ -173,7 +183,7 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
           aria-disabled={!!blocked || target === null || !!error || busy || undefined}
           aria-describedby={blocked ? blockedId : undefined}
         >
-          {goal.isFetching ? "계산하는 중…" : retryLabel(limit.seconds, "경로 찾기")}
+          {asking ? "계산하는 중…" : retryLabel(limit.seconds, "경로 찾기")}
         </button>
       </form>
 
@@ -184,8 +194,8 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
         <div className={styles.reserve} aria-hidden="true">
           <GoalSkeleton simulator={simulator} />
         </div>
-        <div ref={layerRef} className={styles.layer} aria-live="polite" aria-busy={goal.isFetching || undefined}>
-          {failure && !goal.isFetching ? (
+        <div ref={layerRef} className={styles.layer} aria-live="polite" aria-busy={asking || undefined}>
+          {failure && !asking ? (
             <p className={styles.muted} role="alert">
               {failureText(failure, goal.error instanceof SpecUpQueryError ? goal.error.info.limit : undefined)}
             </p>
