@@ -28,8 +28,10 @@ const brokenPieces = (page) =>
     const lines = (range) => new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
     const out = [];
     for (const button of buttons) {
-      const name = button.querySelector("strong");
+      // The name's own text (in its span since the phone two-line cap, #2262).
+      const name = button.querySelector("strong > span") ?? button.querySelector("strong");
       const text = [...name.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!text) out.push("이름 글자 없음");
       if (text) {
         let at = 0;
         for (const word of text.textContent.split(" ")) {
@@ -281,7 +283,7 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
     }
     if (body.ok)
       for (const [i, item] of body.envelope.data.items.entries()) {
-        item.name = `아주 긴 이름의 합성 재련 재료 묶음 ${i + 1}`;
+        // Two lines at 320; the first one past three (cut at two, the full name still read).
         item.bundleCount = 1_000;
         item.currentMinPrice = 9_999_999_900;
         item.recentPrice = 9_999_999_900;
@@ -300,10 +302,10 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
     () => pager.getByRole("button", { name: "2" }).click(),
   ]) {
     await act();
-    await expect(rows(page).first()).toContainText("아주 긴 이름의 합성 재련 재료 묶음");
+    await expect(rows(page).nth(1)).toContainText("아주 긴 이름의 합성 재련 재료 묶음");
     expect(await read()).toEqual(before);
   }
-  // The long names take two lines here, and each bundle line one.
+  // Every name box two lines tall (the longest cut at two), and each bundle line one line.
   const lines = await rows(page).evaluateAll((buttons) =>
     buttons.map((button) => {
       const count = (node) => {
@@ -312,7 +314,7 @@ test("320: 정렬 · 쪽을 바꿔 한 줄 이름 · 낱개 줄이 두 줄 이�
         return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
       };
       const bundle = [...button.querySelectorAll("small > span")].find((s) => s.textContent.includes("개당"));
-      return { name: count(button.querySelector("strong")), bundle: bundle ? count(bundle) : 0 };
+      const name = button.querySelector("strong > span");
     }),
   );
   expect(lines.every((l) => l.name === 2 && l.bundle === 1), JSON.stringify(lines)).toBe(true);
