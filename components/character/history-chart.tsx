@@ -169,7 +169,8 @@ export function HistoryChart({
         </text>
         <path d={line} className={`${styles.line} k-draw`} pathLength={1} />
         {lone.map((s) => (
-          <circle key={s.t} cx={x(s.t)} cy={y(s.v)} r={2.5} className={styles.dot} />
+          // 8px across (the marker floor), a step under the latest day's 9px dot.
+          <circle key={s.t} cx={x(s.t)} cy={y(s.v)} r={4} className={styles.dot} />
         ))}
         <circle cx={x(last.t)} cy={y(last.v)} r={4.5} className={styles.dot} />
         {active != null && activeValue != null && (
