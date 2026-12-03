@@ -114,39 +114,53 @@ const oneDay = {
   },
 };
 
-// Under two days the picker stays ('—', nothing to pick): it was there before the answer, so leaving would move the
-// page under it (PM-프론트 #2304 P3-3).
-for (const width of [320, 1280])
-  test(`${width}: 기록이 하루뿐이면 '이틀 이상 쌓이면 보여 드려요', 고르기는 '—'로 남고 흔들림 0 @regression`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    let release;
-    const held = new Promise((r) => (release = r));
-    await page.route("**/api/stats/class-share-trend*", async (route) => {
-      await held;
-      await route.fulfill({ json: oneDay });
+// Answers with nothing to draw: the section, its box and the picker stay ('—', nothing to pick). They were there
+// before the answer, so leaving would move the page under them (PM-프론트 #2304: P3-3 for one day; the 404 of an api
+// without the path yet, the web out first, is a plain note, never an error or a retry).
+const empties = [
+  { name: "기록이 하루뿐이면 '이틀 이상 쌓이면 보여 드려요'", answer: { json: oneDay }, note: "기록이 이틀 이상 쌓이면 보여 드려요." },
+  {
+    name: "api에 추이 경로가 아직 없으면(404) 오류 없이 '곧 볼 수 있어요'",
+    answer: { status: 404, json: { ok: false, error: { code: "RESOURCE_NOT_FOUND", status: 404 } } },
+    note: "직업 비율 추이는 곧 볼 수 있어요.",
+  },
+];
+for (const empty of empties)
+  for (const width of [320, 1280])
+    test(`${width}: ${empty.name}, 영역 · 고르기('—')는 남고 흔들림 0 @regression`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      let release;
+      const held = new Promise((r) => (release = r));
+      await page.route("**/api/stats/class-share-trend*", async (route) => {
+        await held;
+        await route.fulfill(empty.answer);
+      });
+      await watchShifts(page);
+      const asked = page.waitForRequest((r) => r.url().includes("/api/stats/class-share-trend"));
+      await openClasses(page);
+      await expect(trend(page).getByText("직업 비율 추이를 불러오고 있어요.")).toBeVisible();
+      await asked;
+      // The picker's end and what follows it in view (a move out of view is not counted; at 320 the picker is tall).
+      await trend(page)
+        .getByRole("list", { name: /그릴 직업/ })
+        .evaluate((list) => list.lastElementChild.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(600);
+      const mark = await shiftMark(page);
+      const answered = page.waitForResponse((r) => r.url().includes("/api/stats/class-share-trend"));
+      release();
+      await answered;
+      await page.waitForTimeout(600);
+      const landed = await shiftsSince(page, mark);
+      expect(landed.all, `답이 와서 흔들림 (${landed.moved})`).toBe(0);
+      await expect(trend(page)).toContainText(empty.note);
+      await expect(picker(page).first()).toBeVisible();
+      await expect(picker(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
+      await expect(picker(page).filter({ hasText: "바드" })).toHaveAttribute("aria-disabled", "true");
+      await expect(picker(page).filter({ hasText: "바드" })).toContainText("—");
+      await expect(trend(page).getByRole("button", { name: /다시 시도/ })).toHaveCount(0);
+      await expect(page.getByText(/불러오지 못했어요/)).toHaveCount(0);
+      if (width === 320) await expectNoHorizontalOverflow(page);
     });
-    await watchShifts(page);
-    const asked = page.waitForRequest((r) => r.url().includes("/api/stats/class-share-trend"));
-    await openClasses(page);
-    await expect(trend(page).getByText("직업 비율 추이를 불러오고 있어요.")).toBeVisible();
-    await asked;
-    // The picker's end and what follows it in view (a move out of view is not counted; at 320 the picker is tall).
-    await trend(page)
-      .getByRole("list", { name: /그릴 직업/ })
-      .evaluate((list) => list.lastElementChild.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(600);
-    const mark = await shiftMark(page);
-    release();
-    await expect(trend(page)).toContainText("기록이 이틀 이상 쌓이면 보여 드려요.");
-    await page.waitForTimeout(600);
-    const landed = await shiftsSince(page, mark);
-    expect(landed.all, `하루뿐인 답이 와서 흔들림 (${landed.moved})`).toBe(0);
-    await expect(picker(page).first()).toBeVisible();
-    await expect(picker(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
-    await expect(picker(page).filter({ hasText: "바드" })).toHaveAttribute("aria-disabled", "true");
-    await expect(picker(page).filter({ hasText: "바드" })).toContainText("—");
-    if (width === 320) await expectNoHorizontalOverflow(page);
-  });
 
 test("추이를 못 불러오면 탭의 오류 상자(다시 시도)로, 다시 시도하면 그린다 @regression", async ({ page }) => {
   let fail = true;
@@ -160,18 +174,6 @@ test("추이를 못 불러오면 탭의 오류 상자(다시 시도)로, 다시 
   fail = false;
   await retry.click();
   await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
-});
-
-test("api에 추이 경로가 아직 없으면(404) 차트를 빼고 오류를 보이지 않는다 @regression", async ({ page }) => {
-  await page.route("**/api/stats/class-share-trend*", (route) =>
-    route.fulfill({ status: 404, json: { ok: false, error: { code: "RESOURCE_NOT_FOUND", status: 404 } } }),
-  );
-  const answered = page.waitForResponse((r) => r.url().includes("/api/stats/class-share-trend"));
-  await openClasses(page);
-  await answered;
-  await expect(panel(page).getByText("바드").first()).toBeVisible();
-  await expect(trend(page)).toHaveCount(0);
-  await expect(page.getByText("직업 비율 추이를 불러오지 못했어요.")).toHaveCount(0);
 });
 
 test("서버를 고른 직업별에는 추이를 그리지 않는다(전체 서버 값) @regression", async ({ page }) => {

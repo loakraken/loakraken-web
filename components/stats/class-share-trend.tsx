@@ -71,8 +71,10 @@ export function ClassShareTrend({
       return list.length >= TREND_MAX_CLASSES ? list : [...list, name];
     });
 
-  // An api without the endpoint (the web out before api #1287): the chart is left out, not shown as an error.
-  if (isAbsent(query.error) && !trend) return null;
+  // An api without the endpoint yet (the web out before api #1287): not an error. The section was already drawn (with
+  // its loading box), so it stays, held, with a plain note and the picker at '—' — leaving now would move the page.
+  const absent = isAbsent(query.error) && !trend;
+  const closed = absent || (Boolean(trend) && !ready);
 
   return (
     <section className={styles.trend} aria-labelledby="class-share-trend">
@@ -89,7 +91,9 @@ export function ClassShareTrend({
       <p className={styles.note}>하루에 한 번 남긴 기록으로 그려요. 기록이 없는 날은 건너뛰어요.</p>
       {/* A day chip keeps the last chart until the new answer: dimmed (as the other stats boxes) and busy meanwhile. */}
       <div className={styles.box} data-stale={query.isPlaceholderData || undefined} aria-busy={query.isPlaceholderData || undefined}>
-        {query.isError && !trend ? (
+        {absent ? (
+          <p className={styles.muted}>직업 비율 추이는 곧 볼 수 있어요.</p>
+        ) : query.isError && !trend ? (
           <div className={styles.held}>{problem(query.error, () => query.refetch())}</div>
         ) : !trend ? (
           <p className={styles.muted} role="status">
@@ -101,13 +105,12 @@ export function ClassShareTrend({
           <TrendChart series={series.filter((s) => shown.includes(s.className))} />
         )}
       </div>
-      {/* There from before the answer to every answer (under two days too, then '—' and nothing to pick), so it never
-          appears or leaves late. */}
+      {/* There from before the answer to every answer (under two days or no endpoint too, then '—' and nothing to
+          pick), so it never appears or leaves late. */}
         <ul className={styles.picker} aria-label={`그릴 직업(${TREND_MAX_CLASSES}개까지)`}>
           {order.map((name) => {
             const on = shown.includes(name);
             const full = !on && shown.length >= TREND_MAX_CLASSES;
-            const closed = Boolean(trend) && !ready;
             const latest = latestOf(name);
             const line = trendLineStyle(name);
             return (
@@ -116,7 +119,7 @@ export function ClassShareTrend({
                   type="button"
                   aria-pressed={on}
                   aria-disabled={full || closed || undefined}
-                  title={closed ? "기록이 이틀 이상 쌓이면 고를 수 있어요" : full ? `${TREND_MAX_CLASSES}개까지 고를 수 있어요` : undefined}
+                  title={absent ? "아직 고를 수 없어요" : closed ? "기록이 이틀 이상 쌓이면 고를 수 있어요" : full ? `${TREND_MAX_CLASSES}개까지 고를 수 있어요` : undefined}
                   onClick={() => !full && ready && toggle(name)}
                   style={on ? ({ "--line": line.colour } as CSSProperties) : undefined}
                 >
@@ -125,7 +128,7 @@ export function ClassShareTrend({
                     <line x1="0" x2="18" y1="2" y2="2" strokeDasharray={line.dash || undefined} />
                   </svg>
                   {name}
-                  <small>{!trend ? "\u00a0" : !ready || latest == null ? "—" : share(latest)}</small>
+                  <small>{closed ? "—" : !trend ?"\u00a0" : !ready || latest == null ? "—" : share(latest)}</small>
                 </button>
               </li>
             );
