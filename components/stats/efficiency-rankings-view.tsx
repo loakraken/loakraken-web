@@ -123,7 +123,7 @@ export function EfficiencyRankingsView({
           <h1 id="rankings-heading">{meta.value} 랭킹</h1>
           {/* What the value means follows the answer's ruleVersion, under the table. */}
           <p>{kind === "bracelets" ? "팔찌 효율이 높은 순으로 보여줘요." : "아크 그리드 젬 효율이 높은 순으로 보여줘요."}</p>
-          {filling && <EraFillingNote />}
+          {filling && <EraFillingNote what="순위" />}
         </section>
         {types.length > 1 && <RankingTypeTabs value={kind} types={types} />}
 

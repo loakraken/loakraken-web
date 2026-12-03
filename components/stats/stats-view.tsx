@@ -1251,7 +1251,7 @@ export function StatsView({
           <p className={styles.kicker}>통계</p>
           <h1 id="stats-heading">캐릭터 통계</h1>
           <p>LOAKraken이 확인한 캐릭터로 직업·전투력·서버 분포를 보여줘요.</p>
-          {filling && <EraFillingNote />}
+          {filling && <EraFillingNote what="통계" />}
         </section>
 
         <PillTabs

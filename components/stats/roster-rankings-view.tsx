@@ -115,7 +115,7 @@ export function RosterRankingsView({
             LOAKraken이 확인한 원정대를 {basisLabel} {aggregateLabel} 순으로
             보여줘요.
           </p>
-          {filling && <EraFillingNote />}
+          {filling && <EraFillingNote what="순위" />}
         </section>
         <RankingTypeTabs value="roster" types={types} />
 

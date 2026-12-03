@@ -129,7 +129,7 @@ export function GuildRankingsView({
           <h1 id="rankings-heading">랭킹</h1>
           {/* Drawn anew per 기준: its words rewritten in place counted as moving (A7). */}
           <p key={query.sort}>LOAKraken이 확인한 길드원으로 길드를 묶어 {sortLabel} 순으로 보여줘요.</p>
-          {filling && <EraFillingNote />}
+          {filling && <EraFillingNote what="순위" />}
         </section>
         <RankingTypeTabs value="guilds" types={types} />
 

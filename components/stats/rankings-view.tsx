@@ -157,7 +157,7 @@ export function RankingsView({
           <p className={styles.kicker}>캐릭터</p>
           <h1 id="rankings-heading">랭킹</h1>
           <p>LOAKraken이 확인한 캐릭터를 {metricLabel} 순으로 보여줘요.</p>
-          {filling && <EraFillingNote />}
+          {filling && <EraFillingNote what="순위" />}
         </section>
         {types.length > 1 && <RankingTypeTabs value="character" types={types} />}
 

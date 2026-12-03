@@ -96,7 +96,7 @@ export function CollectibleRankingsView({
           <p className={styles.kicker}>수집품</p>
           <h1 id="rankings-heading">랭킹</h1>
           <p>LOAKraken이 확인한 원정대를 수집품 진행도 순으로 보여줘요.</p>
-          {filling && <EraFillingNote />}
+          {filling && <EraFillingNote what="순위" />}
         </section>
         <RankingTypeTabs value="collectibles" types={types} />
 
