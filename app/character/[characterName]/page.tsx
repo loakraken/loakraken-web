@@ -12,6 +12,7 @@ import {
   isSettingCheckEnabled,
   isSpecUpEnabled,
   isSpecUpPathEnabled,
+  isSpecUpAvatarGradeEnabled,
   isGuildTabEnabled,
   isTitleStatsEnabled,
   simRemovedKinds,
@@ -122,6 +123,7 @@ export default async function CharacterPage({
         gemRanking={isGemRankingEnabled()}
         specUp={isSpecUpEnabled()}
         specUpPath={isSpecUpPathEnabled()}
+        specUpAvatar={isSpecUpAvatarGradeEnabled()}
         titleStats={isTitleStatsEnabled()}
         critSpeed={isCritSpeedEnabled()}
         guildTab={isGuildTabEnabled()}

@@ -374,6 +374,16 @@ export function isGemRankingEnabled(env: Env = process.env) {
   return isCombatPowerEnabled(env) && env.GEM_RANKING?.trim().toLowerCase() === "on";
 }
 
+/**
+ * 아바타 등급 rows in the 스펙업 list (api #1313; the api sends them only with spec-up.avatar-grade.enabled and the
+ * simulator's avatar switch, both off by default). Fail-closed: shown only where `SPEC_UP_AVATAR_GRADE` is exactly `on`
+ * (case and spaces as the other switches), on every host; unset or any other value leaves those rows out of the list as
+ * if the api had sent none. Switch-on order: api → 계산 검증 → web. The e2e server sets it on.
+ */
+export function isSpecUpAvatarGradeEnabled(env: Env = process.env) {
+  return env.SPEC_UP_AVATAR_GRADE?.trim().toLowerCase() === "on";
+}
+
 const PRODUCTION_HOST = new URL(PRODUCTION_URL).hostname;
 
 function isProductionHost(value: string | undefined) {

@@ -42,6 +42,7 @@ import {
   listChangeNames,
   sortCaption,
   splitKrakenCandidates,
+  withAvatarRows,
   costPriceNote,
   costRoom,
   gemTarget,
@@ -72,7 +73,7 @@ import {
 } from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
-import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
+import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpPathEnabled } from "./tabs";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expired";
 import { Warning } from "@/components/ui/icons";
@@ -391,9 +392,11 @@ export default function SpecUpGuide({
     chipSort === "KRAKEN" ? (krakenKnown === false ? "DISABLED" : (guide?.krakenSortUnavailableReason ?? null)) : null;
   const notice = krakenUnavailableCopy(offReason);
   const note = krakenUnavailableNote(offReason);
+  // 아바타 등급 rows only with SPEC_UP_AVATAR_GRADE (api #1313, fail-closed): off, as if the api had sent none.
+  const avatarRows = useContext(SpecUpAvatarEnabled);
   const candidates = useMemo(
-    () => (guide ? keepOrder(guide.candidates, order?.sort === listKey ? order.ids : null) : []),
-    [guide, order, listKey],
+    () => (guide ? keepOrder(withAvatarRows(guide.candidates, avatarRows), order?.sort === listKey ? order.ids : null) : []),
+    [guide, order, listKey, avatarRows],
   );
   const shownIds = candidates.map((c) => c.id).join("|");
   if (guide && listKey && !query.isPlaceholderData && (order?.sort !== listKey || order.ids.join("|") !== shownIds))
