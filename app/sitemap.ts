@@ -1,6 +1,13 @@
 import type { MetadataRoute } from "next";
 import { SITEMAP_PATHS, siteUrl } from "@/lib/site";
-import { isAccessorySearchEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
+import {
+  isAccessoryBoardEnabled,
+  isAccessorySearchEnabled,
+  isBraceletSimEnabled,
+  isCritSpeedEnabled,
+  isHellRewardEnabled,
+  isRefiningToolEnabled,
+} from "@/lib/tools/flags";
 import { devNoteList } from "@/lib/dev-notes/files";
 
 // Per request, like robots.txt; character pages are unbounded and not listed.
@@ -13,6 +20,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     !isCritSpeedEnabled() && "/tools/crit-speed",
     !isAccessorySearchEnabled() && "/market/accessories/search",
     !isHellRewardEnabled() && "/tools/hell-reward",
+    !isBraceletSimEnabled() && "/tools/bracelet",
+    // 2부 switches (on unless off).
+    !isRefiningToolEnabled() && "/tools/refining",
+    !isAccessoryBoardEnabled() && "/market/accessories",
   ].filter(Boolean);
   const pages: MetadataRoute.Sitemap = SITEMAP_PATHS.filter((path) => !hidden.includes(path)).map((path) => ({
     url: `${url}${path === "/" ? "" : path}`,

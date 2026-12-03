@@ -34,10 +34,15 @@ for (const width of [320, 1280])
     await expect(card.getByText("안정 · 공격력 Lv.2 · 추가 피해 Lv.3 · 의지력 효율 4 · 5P")).toBeVisible();
     await expect(card.getByText("불타는 일격 젬 2", { exact: true })).toBeVisible();
     await expect(card.getByText(/^무기 젬/)).toHaveCount(0);
-    await expect(ranking(page)).toHaveCount(0);
+    // Before any swap the ranking holds one line where its first row will go (F-C2: it used to appear on the first swap
+    // and push every card under it).
+    await expect(ranking(page)).toContainText("젬을 바꿔 보면 여기에 순위가 나와요.");
 
     // 안정 → 불변: 추가 피해 stays (불변 rolls it), 공격력 becomes the first free option of 불변's pool (보스 피해).
     await openGem(page, "살상연희 젬 1");
+    // The point select holds the point the gem adds to its core (corePoint 5), not its own 젬 포인트 (the mock's 17,
+    // as real gems' 11~20): read as the point, the select was empty and no edit went out (QA v0.3.17 P2-1).
+    await expect(card.getByRole("combobox", { name: "살상연희 젬 1 포인트", exact: true })).toHaveText("5");
     const first = page.waitForRequest((r) => simulate(r) && r.postData()?.includes('"gemType":"불변"'));
     await pick(page, card.getByRole("combobox", { name: "살상연희 젬 1 종류", exact: true }), "불변");
     expect((await first).postDataJSON().changes).toContainEqual({
@@ -51,7 +56,10 @@ for (const width of [320, 1280])
 
     // A second swap with higher options: it ranks first (the mock's number grows with levels and point).
     await openGem(page, "불타는 일격 젬 1");
+    // QA's case: only an option level changes, nothing else picked again, and the swap goes out with the gem's point.
+    const level = page.waitForRequest((r) => simulate(r) && r.postData()?.includes('"gemType":"침식"'));
     await pick(page, card.getByRole("combobox", { name: "불타는 일격 젬 1 옵션 1 레벨", exact: true }), "5");
+    expect((await level).postDataJSON().changes).toContainEqual(expect.objectContaining({ kind: "ARK_GRID_GEM", slotIndex: 2, index: 0, point: 5 }));
     await pick(page, card.getByRole("combobox", { name: "불타는 일격 젬 1 옵션 2 레벨", exact: true }), "5");
     const rows = ranking(page).getByRole("listitem");
     await expect(rows).toHaveCount(2);

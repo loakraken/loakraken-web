@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/characters/spec-up/goal/steps/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 스펙업 목표 경로 단계 상세(앞 단계 적용 기준, 공식 호출 없음)
+         * @description 목표 경로(/spec-up/goal)의 order번째 단계를 후보 줄 상세와 같은 모양으로 줍니다. 그 줄을 받은 목표 경로 요청과 같은 targetCombatPower·freeCurrencies를 주세요. 규칙은 추천 순서 단계 상세(/spec-up/path/steps/{order})와 같습니다: 앞 단계를 모두 적용한 상태 기준, candidate.cost.amount는 그 단계 비용(목표 경로 줄의 extraCost와 같은 금액), combatPowerBefore는 앞 단계의 combatPowerAfter(1단계는 목표 경로 combatPower), stats·market·materials·refine은 그 단계의 from→to로 만듭니다. 시세 줄로 다시 구한 금액이 단계 비용과 다르면 market·materials·goldFee만 null이고 stats·refine은 그대로입니다. 목표 경로를 만든 뒤 캐릭터를 다시 불러왔으면 market·materials·goldFee·refine은 null, stats는 빈 목록입니다(단계 값만). fetchedAt·pricesAt은 같은 목표 경로 응답의 값과 같습니다. 다르면 목표 경로를 다시 부르세요. 목표 경로와 같은 10분 캐시를 쓰고, 캐시가 지났으면 목표 경로를 다시 계산합니다(같은 계산 자리, 같은 오류). kind·cost.code·role·priceStatus·breath는 문자열이며 값이 늘 수 있습니다.
+         */
+        get: operations["goalStep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/characters/spec-up/candidates/{candidateId}": {
         parameters: {
             query?: never;
@@ -76,6 +96,26 @@ export interface paths {
          * @description 목표 없이, 지금 상태에서 항목마다 다음 한 단계를 만들고 sort 기준으로 가장 앞의 단계를 적용한 뒤 다시 재기를 limit 단계까지 되풀이한 순서입니다. sort=EFFICIENCY(기본): 단계 비용 1만 골드당 전투력이 큰 순. 단계 비용이 0 이하이거나 모르는 단계는 비율이 없어 그 뒤(Δ 큰 순), 같으면 Δ·단계 비용 낮은 순·후보 순서. sort=DELTA: 전투력 증가가 큰 순(같으면 효율·id). sort=KRAKEN(spec-up.support-order.enabled, 기본 끔): 크라켄 점수(서포터는 서포터 점수식)가 오르는 단계만, 10만 골드당 Δ점수 큰 순, 비율 없는 단계(비용 0 이하·모름)는 그 뒤, 같으면 Δ점수·단계 비용 낮은 순·후보 순서. 작열(쿨) 보석은 빼고, 단계에 deltaKrakenScore·krakenScoreAfter·krakenScorePer100kGold를 준다. 쓸 수 없으면 EFFICIENCY로 되돌리고 krakenSortUnavailableReason을 준다. 단계 비용(extraCost, EFFICIENCY·KRAKEN): 어빌리티 스톤·귀속 보석·거래할 수 없는 장신구는 단계마다 새 가격 전부, 거래 가능한 보석·장신구는 앞 단계와의 차이(0 미만은 0). 합계(cumulativeCost·totalCost)는 단계 비용의 합이고, 비용을 모르는 단계가 있으면 null이며 knownCostTotal·unknownCostSteps로 아는 합과 모르는 단계 수를 준다. 어빌리티 스톤 99·109·1010돌(두 각인 Lv.3 이상)은 어느 sort에서도 단계로 고르지 않습니다(목록 EFFICIENCY·KRAKEN 정렬에만 있음). DELTA는 시세(더 드는 비용)를 모르는 단계를 순서에 넣지 않고 unpriced에 지금 상태 기준으로 따로 줍니다(EFFICIENCY·KRAKEN은 비용 모름 단계도 이으므로 unpriced가 비어 있음). 단계·비용·전투력은 목표 경로(/spec-up/goal)와 같은 규칙입니다(steps[].change를 차례로 시뮬레이터에 넣은 값과 같음, 보석 칸은 누적 비용, cumulativeCost는 그 단계까지 합계). 딜러가 아니거나 공식 전투력이 없으면 200, 빈 steps, stopReasonCode에 스펙업 가이드와 같은 이유 코드를 줍니다. 계산 시간 상한이 있고, 같은 캐릭터 수집 시각·시세·sort·limit은 10분 캐시합니다. 계산이 몰리면 기다리지 않고 429 SPEC_UP_BUSY와 Retry-After(초)를 줍니다. stopReasonCode·kind·cost.code는 문자열이며 값이 늘 수 있습니다.
          */
         get: operations["path"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/characters/spec-up/path/steps/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 스펙업 추천 순서 단계 상세(앞 단계 적용 기준, 공식 호출 없음)
+         * @description 추천 순서(/spec-up/path)의 order번째 단계를 후보 줄 상세와 같은 모양으로 줍니다. 그 줄을 받은 추천 순서 요청과 같은 sort·limit·freeCurrencies를 주세요. 앞 단계를 모두 적용한 상태 기준입니다: candidate는 그 단계(id·from·to·deltaCombatPower·combatPowerPer10kGold가 추천 순서 줄과 같음)이고, candidate.cost.amount는 그 단계 비용(추천 순서 줄의 extraCost와 같은 금액. 줄의 cost는 보석 칸이면 처음 보석부터의 누적), combatPowerBefore는 앞 단계의 combatPowerAfter(1단계는 추천 순서 combatPower), combatPowerAfter는 그 단계 값입니다. stats·market·materials·refine은 그 단계의 from→to로 만듭니다(앞 단계에서 올린 레벨·단계부터). 시세 줄로 다시 구한 금액이 단계 비용과 다르면(추천 순서 캐시 뒤 시세 갱신, 거꾸로 시세) 그 market·materials·goldFee만 null이고 stats·refine은 그대로입니다. 추천 순서를 만든 뒤 캐릭터를 다시 불러왔으면 market·materials·goldFee·refine은 null, stats는 빈 목록입니다(단계 값만). fetchedAt·pricesAt은 같은 추천 순서 응답의 값과 같습니다. 다르면 추천 순서가 다시 계산된 것이니 추천 순서를 다시 부르세요. 추천 순서와 같은 10분 캐시를 쓰고, 캐시가 지났으면 추천 순서를 다시 계산합니다(같은 계산 자리, 같은 오류). kind·cost.code·role·priceStatus·breath는 문자열이며 값이 늘 수 있습니다.
+         */
+        get: operations["pathStep"];
         put?: never;
         post?: never;
         delete?: never;
@@ -337,6 +377,7 @@ export interface components {
             deltaKrakenScore?: number | null;
             krakenScoreAfter?: number | null;
             krakenScorePer100kGold?: number | null;
+            krakenScoreNote?: string | null;
         };
         /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
         ApiResponseSpecUpDetailResponse: {
@@ -492,7 +533,7 @@ export interface components {
             stopReasonCode: string;
             stopReason: string | null;
             totalCost: number | null;
-            /** @example spec-up-path-v7 */
+            /** @example spec-up-path-v8 */
             ruleVersion: string;
             /** @description 전투력을 낸 시뮬레이터 규칙 */
             simulatorRuleVersion: string;
@@ -680,6 +721,75 @@ export interface operations {
             };
         };
     };
+    goalStep: {
+        parameters: {
+            query: {
+                /** @description 캐릭터명 */
+                characterName: string;
+                /** @description 목표 경로 요청과 같은 목표 전투력(0 초과, 소수 둘째 자리까지) */
+                targetCombatPower: number;
+                /** @description 목표 경로 요청과 같은 값. 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다 */
+                freeCurrencies?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description 목표 경로 단계 order(1부터)
+                 * @example 2
+                 */
+                order: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SPEC_UP_GOAL_STEP_DETAIL_SUCCESS */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSpecUpDetailResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST: 캐릭터명·order·목표 형식(0 초과, 소수 둘째 자리까지) · SPEC_UP_GOAL_OUT_OF_RANGE: 목표가 지금 전투력의 2배 초과 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SPEC_UP_CANDIDATE_NOT_FOUND: 목표 경로에 그 단계가 없음(마지막 단계 뒤) · SPEC_UP_DISABLED: 기능이 꺼져 있음 · CHARACTER_NOT_CACHED: 캐릭터를 먼저 검색해야 함 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CLIENT_RATE_LIMITED: 요청이 많음(Retry-After 초) · SPEC_UP_BUSY: 목표 경로를 다시 계산할 자리가 모두 차 있거나 이 클라이언트가 이미 계산 중(Retry-After 초 뒤 다시) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CHARACTER_STORAGE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     detail: {
         parameters: {
             query: {
@@ -795,6 +905,77 @@ export interface operations {
                 };
             };
             /** @description SPEC_UP_BUSY: 추천 순서 계산 자리가 모두 차 있거나 이 클라이언트가 이미 계산 중(클라이언트당 1개, 기다리지 않음, Retry-After 초 뒤 다시) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CHARACTER_STORAGE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    pathStep: {
+        parameters: {
+            query: {
+                /** @description 캐릭터명 */
+                characterName: string;
+                /** @description 추천 순서 요청과 같은 값: EFFICIENCY(기본)·DELTA·KRAKEN */
+                sort?: string;
+                /** @description 추천 순서 요청과 같은 단계 수(1~30, 주지 않으면 추천 순서 기본 30) */
+                limit?: number;
+                /** @description 추천 순서 요청과 같은 값. 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다 */
+                freeCurrencies?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description 추천 순서 단계 order(1부터)
+                 * @example 2
+                 */
+                order: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SPEC_UP_PATH_STEP_DETAIL_SUCCESS */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSpecUpDetailResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST: 캐릭터명·order·sort·limit 형식 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SPEC_UP_CANDIDATE_NOT_FOUND: 추천 순서에 그 단계가 없음(마지막 단계 뒤, 막힌 추천 순서) · SPEC_UP_DISABLED: 기능이 꺼져 있음 · CHARACTER_NOT_CACHED: 캐릭터를 먼저 검색해야 함 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CLIENT_RATE_LIMITED: 요청이 많음(Retry-After 초) · SPEC_UP_BUSY: 추천 순서를 다시 계산할 자리가 모두 차 있거나 이 클라이언트가 이미 계산 중(Retry-After 초 뒤 다시) */
             429: {
                 headers: {
                     [name: string]: unknown;

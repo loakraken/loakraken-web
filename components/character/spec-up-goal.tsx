@@ -19,7 +19,9 @@ import {
   targetError,
   type Goal,
 } from "@/lib/spec-up/goal";
+import { stepCandidate } from "@/lib/spec-up/path";
 import { gearTypeOf, koreanGold, notCachedText, tryPathParam, type GearType } from "@/lib/spec-up/model";
+import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import styles from "./spec-up-goal.module.css";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
@@ -133,7 +135,7 @@ export function SpecUpGoal({ data, free = [] }: { data: Character; free?: readon
         ) : goal.data ? (
           // Another target keeps the last answer, dimmed, until its own arrives (A7).
           <div className={styles.answer} data-stale={goal.isPlaceholderData || expired || undefined}>
-            <GoalAnswer name={name} goal={goal.data.data} gearType={gearTypeOf(data)} />
+            <GoalAnswer name={name} goal={goal.data.data} gearType={gearTypeOf(data)} fetchedAt={data.fetchedAt} free={free} />
           </div>
         ) : asked !== null && goal.isPending ? (
           <GoalSkeleton simulator={simulator} />
@@ -181,7 +183,21 @@ function GoalSkeleton({ simulator }: { simulator: boolean }) {
   );
 }
 
-function GoalAnswer({ name, goal, gearType }: { name: string; goal: Goal; gearType: GearType }) {
+function GoalAnswer({
+  name,
+  goal,
+  gearType,
+  fetchedAt,
+  free,
+}: {
+  name: string;
+  goal: Goal;
+  gearType: GearType;
+  /** The character's own read time (the card's list-detail fallback keys on it). */
+  fetchedAt: string | null | undefined;
+  /** The 재화 가치 the goal was counted with: its steps' details ask with it, so their cost matches. */
+  free: readonly string[];
+}) {
   const steps = goal.steps;
   const known = (PATH_STOPS as readonly string[]).includes(goal.stopReasonCode);
   const final = goal.finalCombatPower;
@@ -224,7 +240,18 @@ function GoalAnswer({ name, goal, gearType }: { name: string; goal: Goal; gearTy
           {steps.map((step) => (
             <li key={`${step.order}-${step.candidateId}`}>
               <span className={styles.kind}>{stepKindLabel(step.kind)}</span>
-              <span className={styles.target}>{step.target}</span>
+              {/* The target opens this step's own detail, counted after the earlier steps with this goal's target and
+                  재화 가치 (api #1218); an api before it opens the candidate as it is now and the card says so. */}
+              <span className={styles.target}>
+                <SpecUpRowDetail
+                  characterName={name}
+                  fetchedAt={fetchedAt}
+                  candidate={stepCandidate(step)}
+                  free={free}
+                  inline
+                  step={{ goal: true, order: step.order, target: goal.targetCombatPower, fetchedAt: goal.fetchedAt ?? null, pricesAt: goal.pricesAt ?? null }}
+                />
+              </span>
               <span className={styles.change}>
                 {step.from} → {step.to}
               </span>

@@ -3,7 +3,19 @@
 // next, ranked by combat power per 10,000 gold (or by the gain alone). Every
 // number comes from the backend; candidates it could not compute fold into one
 // line per reason, and "적용해 보기" opens the simulator tab with the change.
-import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeMark, useChangedCells, type Pulse } from "@/components/ui/changed-cells";
@@ -47,7 +59,17 @@ import {
 import { MINUTE, useClock } from "@/components/home/clock";
 import { pathSortsFor, type PathSort } from "@/lib/spec-up/path";
 import { oneOfCodec, useUrlState } from "@/lib/tools/url-state";
-import { FREE_CURRENCIES, freeCodec, freeEcho, freeParam, type FreeCurrency } from "@/lib/spec-up/free-currencies";
+import {
+  FREE_CURRENCIES,
+  freeCodec,
+  freeEcho,
+  freeParam,
+  parseFree,
+  saveFree,
+  savedFreeSnapshot,
+  subscribeSavedFree,
+  type FreeCurrency,
+} from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
 import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
@@ -178,6 +200,20 @@ export default function SpecUpGuide({
   const [free, setFree] = useUrlState<FreeCurrency[]>("free", [], freeCodec);
   // The pressed chips show at once; the list follows when drawn (as the sort chips, #1852).
   const [freeShown, pressFree] = useOptimistic(free);
+  // 저장한 선택 (row 8, presets): one chip set kept in this browser. Both buttons are always drawn, so reading storage
+  // only turns them on or off (nothing appears or moves).
+  const saved = useSyncExternalStore(subscribeSavedFree, savedFreeSnapshot, () => null);
+  const savedNow = saved != null && saved === (freeParam(freeShown) ?? "");
+  // What a press did, read out once. Each message is a new node (`n`), so the same words said again are read again
+  // (codex P3 on #2053: a second save within the 3 s was silent).
+  const [presetTold, setPresetTold] = useState<{ text: string; n: number }>({ text: "", n: 0 });
+  const tellPreset = (text: string) => setPresetTold((told) => ({ text, n: told.n + 1 }));
+  useEffect(() => {
+    if (!presetTold.text) return;
+    const timer = window.setTimeout(() => setPresetTold((told) => ({ ...told, text: "" })), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [presetTold]);
+  const presetWhyId = useId();
   // The tab's first answer (a supporter's is the scored list) is here before the guide mounts.
   // It says whether 추천 순서 by score runs for this character (supportOrderAvailable, api #971):
   // the web never asks the path with sort=KRAKEN to find out (백엔드 11-15).
@@ -639,6 +675,58 @@ export default function SpecUpGuide({
           </button>
         ))}
       </div>
+      {/* 저장한 선택: save this choice, or put the saved one back. Its own row under the chips (the chips stay the eight
+          toggles), both always drawn with the guide; each is off (aria-disabled, still focusable, with the reason as its
+          description) when it would do nothing: the choice on screen is already the saved one, or nothing is saved.
+          Being off is also what a sighted user sees after saving. */}
+      <div role="group" aria-label="저장한 선택" className={styles.specUpPreset}>
+        <button
+          type="button"
+          className="hit-44"
+          aria-disabled={savedNow || undefined}
+          aria-describedby={savedNow ? `${presetWhyId}-same` : undefined}
+          onClick={() => {
+            if (savedNow) return;
+            tellPreset(
+              saveFree(freeShown)
+                ? "지금 고른 재료를 이 브라우저에 저장했어요."
+                : "이 브라우저에서는 저장하지 못했어요. 저장이 막혀 있거나 공간이 없어요.",
+            );
+          }}
+        >
+          이 선택 저장
+        </button>
+        <button
+          type="button"
+          className="hit-44"
+          aria-disabled={saved == null || savedNow || undefined}
+          aria-describedby={saved == null ? `${presetWhyId}-none` : savedNow ? `${presetWhyId}-same` : undefined}
+          onClick={() => {
+            if (saved == null || savedNow) return;
+            const next = parseFree(saved);
+            // The list's status line says what it was counted again with (by name); 추천 순서 shows no such line, so
+            // there the load is said here (codex P2 on #2053).
+            if (pathShown) tellPreset("저장한 선택을 불러왔어요.");
+            startSwitch(() => {
+              pressFree(next);
+              setFree(next);
+            });
+          }}
+        >
+          저장한 선택 불러오기
+        </button>
+        {/* The reasons are read only as the off buttons' descriptions: hidden, so a screen reader does not also read
+            them as page text in the group (aria-describedby still reads a hidden element; codex P3 on #2053). */}
+        <span id={`${presetWhyId}-same`} hidden>
+          지금 고른 재료가 저장한 선택과 같아요.
+        </span>
+        <span id={`${presetWhyId}-none`} hidden>
+          저장한 선택이 아직 없어요.
+        </span>
+      </div>
+      <span className={styles.sr} role="status">
+        {presetTold.text && <span key={presetTold.n}>{presetTold.text}</span>}
+      </span>
       {/* The goal path, under the chips and above the lists (PM 총괄 11-03, B): the
           lists come later and nothing but the footer sits under them, so a
           short or long answer moves nothing (no blank floor). A combat-power

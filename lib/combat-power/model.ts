@@ -125,7 +125,7 @@ export const WEAPON_CORE = "혼돈의 별 코어 : 무기";
 export const isCoreOpen = (name: string) => isOpen("ARK_GRID_CORE") && !name.trim().startsWith(WEAPON_CORE);
 
 /** 전율 gear has no advanced refining (the backend's refine model reads the
- * same name: "전율 장비에는 상급 재련이 없습니다."). */
+ * same name: "전율 장비에는 상급 재련이 없어요."). */
 export const hasNoAdvancedRefine = (name: string | null | undefined) => !!name?.includes("전율");
 export const NO_ADVANCED_REFINE = "전율 장비에는 상급 재련이 없어요.";
 
@@ -623,7 +623,17 @@ export const ARMOR_CP_RESIDUAL = "ARMOR_CP_RESIDUAL_HIGH";
  * One test for the 바꾼 것 row and the 예상 전투력 note, so the two never say different things (v0.3.15 RC P1-1).
  */
 export const notComputedHere = (item: { reasonCode?: string | null }) =>
-  item.reasonCode === ARMOR_CP_RESIDUAL || item.reasonCode === WILL_SHORT || isGameUpdate(item.reasonCode);
+  item.reasonCode === ARMOR_CP_RESIDUAL ||
+  item.reasonCode === WILL_SHORT ||
+  item.reasonCode === CHARACTER_DATA_UNREADABLE ||
+  isGameUpdate(item.reasonCode);
+
+/**
+ * The api could not read a value it needs from this character (팔 보호구의 기본 공격력(+N) and the like; QA v0.3.17
+ * P2-2): not a formula being checked, so '계산하지 않음' with the api's sentence. The code is agreed with 백엔드
+ * (11-30); until the api sends it these rows keep MODEL_UNCONFIRMED and today's '계산 준비 중'.
+ */
+export const CHARACTER_DATA_UNREADABLE = "CHARACTER_DATA_UNREADABLE";
 
 /** 팔 보호구 grades the simulator takes (backend #342). */
 export const ARM_GUARD_GRADES = ["영웅", "전설", "유물", "고대"] as const;

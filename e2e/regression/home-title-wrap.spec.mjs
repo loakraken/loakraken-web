@@ -4,6 +4,7 @@
 import { test, expect, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
+import { pinScheduleDay } from "../support/schedule-day.mjs";
 
 const EVENT = "8주년 기념 PC방 PARTY TIME";
 const ROUTE = "[습격]프라이겔리-[점령]-[습격]리베르탄";
@@ -77,23 +78,9 @@ test("@A7 1280 /news: 긴 이벤트 줄이 그 줄 안 어디서 끊겨도 움�
 test("@A7 320 /schedule: 긴 이름의 다가오는 일정 카드가 그 카드 안 어디서 끊겨도 움직이지 않는다 @regression", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 320, height: 900 });
-  // One schedule shape on every run (PM-프론트 11-29: the leg pinned today, so its cards changed with the date): the
-  // mock's chaos gates (13 places in one card) are on even dates and its field boss (one name) on odd ones, and the
-  // probe below counts the cuts in all the cards. So the page is pinned to 10:00 KST on the next even date, and its
-  // own schedule request asks for that date. That date is always ahead of the server's answer, so the client counts
-  // the server's copy as old and asks again on mount; the cards come from that answer (the long route card is ahead
-  // at 10:00). Not today: the server renders the real date, which the browser cannot move.
-  const day = 86_400_000;
-  let at = Date.now() + 9 * 3_600_000 + day;
-  while (new Date(at).getUTCDate() % 2) at += day;
-  const pinned = new Date(at).toISOString().slice(0, 10);
-  await page.clock.setFixedTime(Date.parse(`${pinned}T10:00:00+09:00`));
-  await page.route(
-    (url) => url.pathname === "/api/home/schedule" && !url.searchParams.has("date"),
-    (route) => route.continue({ url: `${route.request().url()}${route.request().url().includes("?") ? "&" : "?"}date=${pinned}` }),
-  );
-  // Cut only once the pinned day's answer is in: before it, the cards may still be the server's (real hour and date).
-  const answered = page.waitForResponse((r) => r.url().includes("/api/home/schedule") && r.url().includes(`date=${pinned}`));
+  // One schedule shape on every run (PM-프론트 11-29: the leg pinned today, so its cards changed with the date); the
+  // probe below counts the cuts in all the cards (the long route card is ahead at 10:00).
+  const { answered } = await pinScheduleDay(page);
   await gotoReady(page, "/schedule");
   await answered;
   await page.evaluate(() => document.fonts.ready);

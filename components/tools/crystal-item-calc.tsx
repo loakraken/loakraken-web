@@ -23,8 +23,12 @@ const ITEM_OPTIONS = CRYSTAL_ITEMS.map((name) => ({ value: name, label: name }))
 const count = (value: number) => goldText(value, "awayFromZero");
 const signed = (value: number) => signedGold(value, "awayFromZero");
 const COUNT_INVALID = "개수는 1 이상의 정수로 넣어 주세요.";
-// The longer of the two: it sizes the error slot (it wraps at 320).
 const PRICE_INVALID = "블루 크리스탈 가격은 1 이상의 정수로 넣어 주세요.";
+// Both wrong: one line names both (codex P3 on #2043: the price field had no error until the count was fixed). Shorter
+// than the price's, so the slot stays one line at 320 (with '블루 크리스탈' it wrapped there and added an empty line).
+const BOTH_INVALID = "개수와 가격은 1 이상의 정수로 넣어 주세요.";
+// Every message sizes the error slot: it is as tall as the tallest one would be here (they wrap at 320 when zoomed).
+const MESSAGES = [COUNT_INVALID, PRICE_INVALID, BOTH_INVALID];
 
 export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: number | null }) {
   const [item, setItem] = useState<CrystalItem>(CRYSTAL_ITEMS[0]);
@@ -50,8 +54,8 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
   const value = crystalItemValue({ unitPrice, count: lot, crystalPrice, goldPer100: rate });
   const countInvalid = countText.trim() !== "" && lot == null;
   const priceInvalid = priceText.trim() !== "" && crystalPrice == null;
-  // One line names one field (the count first); that field's input points at it.
-  const error = countInvalid ? COUNT_INVALID : priceInvalid ? PRICE_INVALID : "";
+  // One line names the wrong fields; each field it names points at it.
+  const error = countInvalid && priceInvalid ? BOTH_INVALID : countInvalid ? COUNT_INVALID : priceInvalid ? PRICE_INVALID : "";
   const describedBy = (invalid: boolean) => (invalid ? `${ids.error} ${ids.hint}` : ids.hint);
 
   // Always two lines (as the package cards' verdict), so typing or a price arriving only changes text.
@@ -148,19 +152,21 @@ export function CrystalItemCalc({ basis, rate }: { basis: PriceBasis; rate: numb
             maxLength={9}
             placeholder="예: 39"
             aria-invalid={priceInvalid || undefined}
-            aria-describedby={describedBy(priceInvalid && !countInvalid)}
+            aria-describedby={describedBy(priceInvalid)}
             value={priceText}
             onChange={(event) => setPriceText(event.target.value)}
           />
         </label>
       </div>
-      {/* A wrong entry's slot is as tall as the longer message would be here, wrapped or not (an unseen copy sizes
+      {/* A wrong entry's slot is as tall as the tallest message would be here, wrapped or not (unseen copies size
           it, as the exchange rate's; codex P2 on #2043: it wrapped at 320 and pushed the result down). The live line
-          sits over the copy and is always in the page, so a message is read when it appears. */}
+          sits over the copies and is always in the page, so a message is read when it appears. */}
       <div className={styles.errorSlot}>
-        <span className={styles.errorSizer} aria-hidden="true">
-          {PRICE_INVALID}
-        </span>
+        {MESSAGES.map((message) => (
+          <span key={message} className={styles.errorSizer} aria-hidden="true">
+            {message}
+          </span>
+        ))}
         <p id={ids.error} className={styles.error} role="status">
           {error}
         </p>

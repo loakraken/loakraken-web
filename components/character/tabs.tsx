@@ -73,7 +73,15 @@ import {
 } from "@/lib/character/history";
 import { MINUTE, useClock } from "@/components/home/clock";
 import { failureCopy } from "@/lib/character/model";
-import { BOSS_LEVEL_NOTE, arkGridRealView, braceletRealView, type ArkGridRealView } from "@/lib/character/efficiency-real";
+import {
+  BOSS_LEVEL_NOTE,
+  CHARACTER_UNREADABLE_TEXT,
+  SUPPORT_SCORE_NOTE,
+  arkEfficiencyMeaning,
+  arkGridRealView,
+  braceletRealView,
+  type ArkGridRealView,
+} from "@/lib/character/efficiency-real";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { HistoryChart } from "./history-chart";
 import { AvatarsTab, CollectiblesTab } from "./inner";
@@ -116,6 +124,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   classMix,
+  roleMix,
+  ROLE_EMPTY,
   levelBands,
   maskName,
   ROSTER_SORTS,
@@ -749,7 +759,7 @@ function BraceletBody({
       ) : (
         <small className={styles.braceletLines}>{name}</small>
       )}
-      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held") && (
+      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
         <p className={styles.braceletEffCell}>
           <Tooltip>
             <TooltipTrigger className={styles.braceletEffTerm} aria-label="팔찌 효율: 이 팔찌가 딜을 몇 % 올려 주는지예요.">
@@ -763,6 +773,10 @@ function BraceletBody({
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
             <span className={styles.braceletEffReason}>읽지 못한 팔찌 옵션이 있어 계산하지 않았어요</span>
+          ) : real.state === "unreadable" ? (
+            // Some of the character's data could not be read (api #1183; maybe another part than the bracelet): one fixed
+            // line naming no part, never the api's sentence (PM 총괄 11-30); not '준비 중'.
+            <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
           ) : real.state === "held" ? (
             // The 2부 guard held it: not worked out on purpose, so not '준비 중' (web #1997's word).
             <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
@@ -796,41 +810,49 @@ function BraceletBody({
  * nothing, PM-프론트 P3); a grid not worked out: '준비 중', held by the 2부
  * guard: '업데이트로 계산 안 함'. The term carries its definition (A22).
  */
-function ArkRealHead({ view }: { view: ArkGridRealView }) {
+function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; supporter?: boolean }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   if (view.state === "hidden") return null;
+  // A supporter's percent is on their supporter score, not damage (계산 검증 11-30 18:43; codex P2 on #2069).
+  const meaning = arkEfficiencyMeaning(supporter);
   return (
     <>
       <p className={styles.braceletEffHead}>
         <Tooltip>
-          <TooltipTrigger
-            className={styles.braceletEffTerm}
-            aria-label="아크 그리드 효율: 아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요."
-          >
+          <TooltipTrigger className={styles.braceletEffTerm} aria-label={`아크 그리드 효율: ${meaning}`}>
             아크 그리드 효율
           </TooltipTrigger>
-          <TooltipContent>아크 그리드 젬(옵션·코어 포인트)이 딜을 몇 % 올려 주는지예요.</TooltipContent>
+          <TooltipContent>{meaning}</TooltipContent>
         </Tooltip>
         {view.state === "ready" ? (
           <>
             <b>{view.total}</b>
             {view.parts && <small className={styles.arkEffCores}>{view.parts}</small>}
-            {/* 보스 피해 환산 Lv (X2): our own reading of the same total (× 12), with what it is on its term. */}
-            <span className={styles.arkBossLevel}>
-              <Tooltip>
-                <TooltipTrigger className={styles.braceletEffTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
-                  보스 피해 환산
-                </TooltipTrigger>
-                <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
-              </Tooltip>
-              <b>Lv {view.bossLevel}</b>
-            </span>
+            {/* 보스 피해 환산 Lv (X2): our own reading of the same total (× 12), with what it is on its term. A
+                supporter's percent is on their supporter score, so no Lv: said in plain words (계산 검증 11-30). */}
+            {view.bossLevel ? (
+              <span className={styles.arkBossLevel}>
+                <Tooltip>
+                  <TooltipTrigger className={styles.braceletEffTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
+                    보스 피해 환산
+                  </TooltipTrigger>
+                  <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
+                </Tooltip>
+                <b>Lv {view.bossLevel}</b>
+              </span>
+            ) : (
+              // Only a known supporter is told why; a character of unknown role simply has no Lv (codex P3 on #2069).
+              supporter && <small className={styles.arkEffCores}>{SUPPORT_SCORE_NOTE}</small>
+            )}
           </>
         ) : view.state === "none" ? (
           <span className={styles.braceletEffReason}>0% · 아크 그리드 없음</span>
         ) : view.state === "held" ? (
           <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
+        ) : view.state === "unreadable" ? (
+          // Some of the character's data could not be read (QA v0.3.17 P2-2; maybe another part than the grid): why, not '준비 중'.
+          <span className={styles.braceletEffReason}>{CHARACTER_UNREADABLE_TEXT}</span>
         ) : (
           <span className={styles.braceletEffReason}>준비 중</span>
         )}
@@ -857,17 +879,47 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
         </p>
       )}
       {view.state === "ready" && open && (
-        <ul id={listId} className={styles.arkRealLines}>
-          {view.lines.map((line) => (
-            <li key={line.name}>
-              <span>
-                {line.name}
-                {line.level != null && <small> Lv.{line.level}</small>}
-              </span>
-              {line.percent ? <b>{line.percent}</b> : <small>계산하지 않는 줄이에요.</small>}
-            </li>
-          ))}
-        </ul>
+        <div id={listId}>
+          {/* Row 6 (계산 검증 11-30): each line is that option alone, its percent and that × 12 as its own 보스 피해
+              환산 Lv; the core points are a line of their own. The api multiplies the options, so the lines are not
+              parts of the total above, and nothing here says they are. */}
+          <ul className={styles.arkRealLines}>
+            {view.lines.map((line) => (
+              <li key={line.name}>
+                <span>
+                  {line.name}
+                  {line.level != null && <small> Lv.{line.level}</small>}
+                </span>
+                {line.outside ? (
+                  <span>
+                    <span aria-hidden="true">—</span>
+                    <span className={styles.sr}>이 캐릭터의 효율에는 들어가지 않아요</span>
+                  </span>
+                ) : line.percent ? (
+                  <span>
+                    <b>{line.percent}</b>
+                    {line.bossLevel && <small> · 환산 Lv {line.bossLevel}</small>}
+                  </span>
+                ) : (
+                  <small>계산하지 않는 줄이에요.</small>
+                )}
+              </li>
+            ))}
+            {view.points && (
+              <li>
+                <span>코어 포인트</span>
+                <span>
+                  <b>{view.points.percent}</b>
+                  {view.points.bossLevel && <small> · 환산 Lv {view.points.bossLevel}</small>}
+                </span>
+              </li>
+            )}
+          </ul>
+          <p className={styles.arkRealNote}>
+            {view.bossLevel ? "줄마다 그 옵션 하나만의 효율과 보스 피해 환산 Lv이에요." : "줄마다 그 옵션 하나만의 효율이에요."}
+            {view.lines.some((l) => l.outside) && " ‘—’는 이 캐릭터의 효율에 들어가지 않는 옵션이에요."}
+          </p>
+        </div>
       )}
     </>
   );
@@ -878,10 +930,23 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
  * "n명 · x%". Shares add up to 100.0 exactly (roster-list.shares). The bar is
  * drawn once at its width, no animation.
  */
-function ShareBars({ title, rows }: { title: string; rows: { label: string; count: number; percent: number }[] }) {
-  return (
-    <section className={styles.shareBars} aria-label={title}>
-      <h3>{title}</h3>
+/**
+ * Share bars. `empty`: the line shown instead when there are no rows. `reserve`: the height of that many rows is kept
+ * whatever is shown (a hidden sizer in the same grid cell), so the rows or the line arriving later move nothing below.
+ */
+function ShareBars({
+  title,
+  rows,
+  empty,
+  reserve,
+}: {
+  title: string;
+  rows: { label: string; count: number; percent: number }[];
+  empty?: string;
+  reserve?: number;
+}) {
+  const shown =
+    rows.length || empty == null ? (
       <ul>
         {rows.map((row) => (
           <li key={row.label}>
@@ -895,6 +960,28 @@ function ShareBars({ title, rows }: { title: string; rows: { label: string; coun
           </li>
         ))}
       </ul>
+    ) : (
+      <p className={styles.muted}>{empty}</p>
+    );
+  return (
+    <section className={styles.shareBars} aria-label={title}>
+      <h3>{title}</h3>
+      {reserve ? (
+        <div className={styles.shareSlot}>
+          {shown}
+          <ul className={styles.shareSizer} aria-hidden="true">
+            {Array.from({ length: reserve }, (_, i) => (
+              <li key={i}>
+                <span>확인 전</span>
+                <span className={styles.shareTrack} />
+                <span className={styles.shareValue}>000명 · 100.0%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        shown
+      )}
     </section>
   );
 }
@@ -996,11 +1083,13 @@ function ArkGridPanel({ data }: { data: Character }) {
   const real = arkGridRealView(
     useContext(CharacterEfficiencyEnabled) ? data.arkGridEfficiency?.real : null,
     !!grid && grid.slots.length > 0,
+    // The Lv is the dealer scale: only a known dealer gets it (a supporter, or an unknown role, does not).
+    role !== "DEALER",
   );
   if (!grid)
     return (
       <Panel title="아크 그리드">
-        <ArkRealHead view={real} />
+        <ArkRealHead view={real} supporter={role === "SUPPORT"} />
         <Empty state={data.coverage.arkGrid.state} />
       </Panel>
     );
@@ -1022,7 +1111,7 @@ function ArkGridPanel({ data }: { data: Character }) {
         </span>
       }
     >
-      <ArkRealHead view={real} />
+      <ArkRealHead view={real} supporter={role === "SUPPORT"} />
       {grid.effects.length > 0 && (
         <ul className={styles.effectGrid}>
           {grid.effects.map((effect, i) => {
@@ -1579,7 +1668,8 @@ function SkillCard({
     <li className={styles.skill}>
       <div className={styles.skillHead}>
         <DetailTooltip name={skill.name ?? "스킬"} card={<SkillDetailCard skill={skill} lines={lines} />}>
-          <GameIcon src={skill.icon} size={36} />
+          {/* The icon is the trigger's only content: a skill without one keeps the empty tile (no 0×0 stop). */}
+          <GameIcon src={skill.icon} size={36} keep />
         </DetailTooltip>
         <div className={styles.itemText}>
           <strong>{text(skill.name)}</strong>
@@ -1864,7 +1954,13 @@ export function SkillsTab({ data }: { data: Character }) {
   const extra = useItemTooltips(data.characterName);
   const armory = useArmoryPage(data.characterName);
   const counters = summary.active.filter((skill) => skill.counter === true);
-  const staggers = summary.active.filter((skill) => staggerOf(skillLines(extra, skill.name)?.infoLines)).length;
+  // Read from the item tooltips, which arrive after the page wakes: until then (or if they fail) the count is not
+  // known, not 0 (v0.3.18 pre-QA walk: '무력화 0개' was shown, then the real count).
+  // An older tooltip cache has the skills with their info lines empty (contract: '이전 캐시면 빈 목록'): counting those as
+  // no 무력화 read low, so the count is not known then either (#2111 P3).
+  const infos = extra ? summary.active.map((skill) => skillLines(extra, skill.name)?.infoLines) : null;
+  const staggers =
+    infos && !infos.some((lines) => lines != null && lines.length === 0) ? infos.filter((lines) => staggerOf(lines)).length : null;
   // Every equipped gem, the same numbers as the 전투 tab's 보석 line (the
   // backend's analysis, else counted here) — gems on skills outside the list
   // included.
@@ -1956,17 +2052,28 @@ export function SkillsTab({ data }: { data: Character }) {
         </Panel>
         <Panel title="요약">
           <dl className={styles.skillCounts}>
+            {/* The three counts in one left-aligned column of held slots: '—' becoming '12개' moves neither the box nor
+                its text, and the three line up. */}
             <div>
               <dt>카운터</dt>
-              <dd>{`${counters.length}개`}</dd>
+              <dd className={styles.countSlot}>{`${counters.length}개`}</dd>
             </div>
             <div>
               <dt>무력화</dt>
-              <dd>{`${staggers}개`}</dd>
+              <dd className={styles.countSlot}>
+                {staggers == null ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">알 수 없음</span>
+                  </>
+                ) : (
+                  `${staggers}개`
+                )}
+              </dd>
             </div>
             <div>
               <dt>부위 파괴</dt>
-              <dd>{`${summary.partBreakCount}개`}</dd>
+              <dd className={styles.countSlot}>{`${summary.partBreakCount}개`}</dd>
             </div>
             <div>
               <dt>보석</dt>
@@ -2205,6 +2312,7 @@ function SiblingList({
   const stats = rosterStats(siblings);
   const bands = levelBands(siblings);
   const mix = classMix(siblings);
+  const roles = roleMix(siblings);
   const shown = (name: string) => (masked ? maskName(name) : name);
   return (
     <>
@@ -2351,6 +2459,9 @@ function SiblingList({
             <div className={styles.rosterMix}>
               <ShareBars title="아이템 레벨 구간" rows={bands} />
               <ShareBars title={`직업 ${mix.length}개`} rows={mix} />
+              {/* 역할 (api #1201): 딜러 · 서포터 · 확인 전; nobody observed yet says so instead of a 100% 확인 전 bar. */}
+              {/* Always three rows tall (web #2093 P3): a refetch that turns the line into bars, or 1 bar into 3, moves nothing below. */}
+              <ShareBars title="역할" rows={roles} empty={ROLE_EMPTY} reserve={3} />
             </div>
           </Panel>
         </>

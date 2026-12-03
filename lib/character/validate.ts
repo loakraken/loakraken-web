@@ -104,6 +104,8 @@ const ROLLOUT: Record<string, Record<string, () => unknown>> = {
   SkillResponse: { attackType: () => null, cooldown: () => null, skillType: () => null },
   TripodResponse: { effect: () => null },
   RuneResponse: { effect: () => null },
+  // Each roster character's observed role (api #1201): an api before it sends none, read as not observed yet.
+  SiblingResponse: { position: () => null },
 };
 for (const [schema, fields] of Object.entries(ROLLOUT)) {
   const target = (components.schemas as Record<string, { required?: string[] }>)[schema];
@@ -143,6 +145,7 @@ export function isCharacterEnvelope(
   for (const gem of data.loadout.gems?.items ?? []) fill(gem, "GemResponse");
   // After CharacterResponse's own fill, so a response without avatars at all has [] here.
   for (const avatar of data.avatars) fill(avatar, "AvatarResponse");
+  for (const sibling of data.siblings ?? []) fill(sibling, "SiblingResponse");
   for (const skill of data.loadout.skills) {
     fill(skill, "SkillResponse");
     for (const tripod of skill.tripods) fill(tripod, "TripodResponse");
@@ -176,8 +179,16 @@ const compileWith = <T>(source: { components: object }, schema: string) =>
     $ref: `#/components/schemas/${schema}`,
     components: { ...source.components, schemas: tolerantSchemas((source.components as { schemas: Record<string, unknown> }).schemas) },
   }));
+// The roster's role (api #1201) is required in the contract; an api before it sends none, so it is not required
+// here and is filled with null (not observed) after validation, as the search response's siblings are.
+const SIBLINGS_ROLLOUT = ["position"];
+const siblingsSource = structuredClone(siblingsContract) as typeof siblingsContract;
+{
+  const sibling = (siblingsSource.components.schemas as Record<string, { required?: string[] }>).SiblingResponse;
+  sibling.required = sibling.required?.filter((name) => !SIBLINGS_ROLLOUT.includes(name));
+}
 const siblings = compileWith<SiblingsEnvelope>(
-  siblingsContract,
+  siblingsSource,
   "ApiResponseCharacterSiblingsResponse",
 );
 const history = compileWith<HistoryEnvelope>(
@@ -194,11 +205,9 @@ const isTime = (value: unknown) =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
 
 export function isSiblingsEnvelope(value: unknown): value is SiblingsEnvelope {
-  return (
-    siblings(value) &&
-    value.code === "CHARACTER_SIBLINGS_SUCCESS" &&
-    isTime(value.data.fetchedAt)
-  );
+  if (!(siblings(value) && value.code === "CHARACTER_SIBLINGS_SUCCESS" && isTime(value.data.fetchedAt))) return false;
+  for (const sibling of value.data.siblings) if (!("position" in sibling)) (sibling as { position: unknown }).position = null;
+  return true;
 }
 
 export function isHistoryEnvelope(value: unknown): value is HistoryEnvelope {

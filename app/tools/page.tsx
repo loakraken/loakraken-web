@@ -5,14 +5,14 @@ import { ArrowLeft, ChevronRight, Setting } from "@/components/ui/icons";
 import { SiteHeader } from "@/components/site/site-header";
 import { FpEnd } from "@/components/ui/fp-end";
 import { TOOLS, visibleTools } from "@/lib/tools/catalog";
-import { isAccessorySearchEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
+import { isAccessorySearchEnabled, isBraceletSimEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "@/components/tools/tool-list.module.css";
 
 export const metadata: Metadata = {
   title: "성장 도구",
   description:
-    "재련 기대 비용·재료 견적·경매 입찰가·더보기 손익·레이드 보상표·숙제 체크 등 로스트아크 성장 도구 모음입니다.",
+    "재련 기대 비용·재료 견적·경매 입찰가·더보기 손익·레이드 보상표·숙제 체크 등 로스트아크 성장 도구 모음이에요.",
   alternates: { canonical: "/tools" },
 };
 
@@ -26,6 +26,7 @@ export default async function ToolsPage() {
     combatPower: isCombatPowerEnabled(),
     accessorySearch: isAccessorySearchEnabled(),
     hellReward: isHellRewardEnabled(),
+    braceletSim: isBraceletSimEnabled(),
   });
   return (
     <div className={quote.page}>

@@ -17,7 +17,7 @@ test.describe("홈 인기 검색 캐릭터 @smoke", () => {
     await expect(rows.first()).toContainText("인기F");
     // F-10 결정: 조회 수는 보여 주지 않는다.
     await expect(card.getByRole("list")).not.toContainText(/조회|\d+회/);
-    await expect(card).toContainText("같은 사람의 반복 검색은 하루 한 번만 셉니다.");
+    await expect(card).toContainText("같은 사람의 반복 검색은 하루 한 번만 세어요.");
     await rows.first().getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/character/${encodeURIComponent("인기F")}$`));
   });

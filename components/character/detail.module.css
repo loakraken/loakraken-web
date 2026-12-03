@@ -267,8 +267,11 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* A link inside the meta line's text is told apart by more than its colour (WCAG 1.4.1, a11y sweep 12-01). */
 .panelMeta a {
   color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .muted {
   color: var(--muted-foreground);
@@ -2264,6 +2267,13 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* A count that arrives after the page wakes (무력화, from the item tooltips): its room is held for two digits and '개',
+   and the text starts at the slot's left edge, so the placeholder turning into the number moves nothing (a right-aligned
+   text start would move). */
+.skillCounts dd.countSlot {
+  min-width: 4.5ch;
+  text-align: left;
+}
 .spRing {
   display: flex;
   align-items: center;
@@ -2509,6 +2519,41 @@
 .specUpFree button:focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
+}
+/* 저장한 선택 (row 8): two actions in their own row under the chips (the chips' 12px below them is this row's room
+   above). The chips' shape with a dashed edge, so they do not read as two more materials; never pressed, only on or
+   off. */
+.specUpPreset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin-bottom: 12px;
+}
+.specUpPreset button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px dashed var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpPreset button:active {
+  scale: var(--press-scale);
+}
+.specUpPreset button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.specUpPreset button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.specUpPreset button[aria-disabled="true"]:active {
+  scale: none;
 }
 .specUpPrices {
   /* A fixed line, empty or not: with line-height normal the empty line was
@@ -2881,6 +2926,17 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+/* The value side stays one piece (a line's Lv never wraps away from its percent at 320). */
+.arkRealLines li > span:last-child {
+  white-space: nowrap;
+}
+/* Row 6: what the lines are (each option alone), once under them. */
+.arkRealNote {
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
 .arkEffGem {
   display: flex;
   flex-wrap: wrap;
@@ -3027,6 +3083,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Reserved rows (web #2093 P3): what is shown and a hidden sizer share one grid cell, so the cell is as tall as the
+   taller of the two — the rows or the line arriving later move nothing below. */
+.shareSlot {
+  display: grid;
+}
+.shareSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.shareSlot > p {
+  margin: 0;
+}
+.shareSizer {
+  visibility: hidden;
 }
 .shareTrack {
   display: block;
@@ -3298,6 +3369,32 @@
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
+/* The 목표 전투력 list's target: the row's own text as a button (no icon, no table width), so the row keeps its height. */
+.specUpTargetInline {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.specUpTargetInline:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.specUpTargetInline[data-loading] {
+  cursor: progress;
+  opacity: 0.6;
+}
 .specUpTargetButton:active {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
 }
@@ -3436,6 +3533,12 @@
    middle. A group head's '자세히 · 다른 단계 N개' under it gets its own 44px box right below (no shared margin), so
    its centred 44px area no longer reaches up over the target's lower part (it covered about 13px, PM-프론트 11-29). */
 @media (max-width: 699px), (pointer: coarse) {
+  /* A row's text target (the goal steps): its own 44px box, filling the row's 44px first line. */
+  .specUpTargetInline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .specUpTargetButton {
     display: flex;
     align-items: center;

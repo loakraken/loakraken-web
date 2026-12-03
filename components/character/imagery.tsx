@@ -45,18 +45,24 @@ export function GameIcon({
   grade,
   size = 44,
   inactive = false,
+  keep = false,
 }: {
   src: string | null | undefined;
   grade?: string | null;
   size?: number;
   inactive?: boolean;
+  /**
+   * Keep the empty tile when there is no image or grade: for an icon that is a button's only content (a detail
+   * trigger), so the button keeps its size instead of a 0×0 focus stop nobody can see (a11y sweep 12-01).
+   */
+  keep?: boolean;
 }) {
   const safe = safeGameImage(src);
   const [phase, bind] = useImagePhase(safe);
   const failed = phase === "failed";
   const grading = gradeKey(grade);
-  // Without an image or a grade the tile would be an empty placeholder; omit it.
-  if ((!safe || failed) && grading === "unknown") return null;
+  // Without an image or a grade the tile would be an empty placeholder; omit it (unless it is all a button has).
+  if ((!safe || failed) && grading === "unknown" && !keep) return null;
   return (
     <span
       className={styles.icon}

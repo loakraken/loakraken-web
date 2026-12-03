@@ -27,6 +27,10 @@ export const OPTIONAL_OVERRIDES = {
   "collectible-ranking": {
     CollectibleRankingRowResponse: ["imageUrl"],
   },
+  // condition: api #1189 (a counted tripod / node's own condition); optional until that api is deployed everywhere.
+  "crit-speed": {
+    CritSpeedSkillTripodResponse: ["condition"],
+  },
   "guild-detail": {
     GuildDetailSummary: ["combatPowerAvgTop", "combatPowerTopCount", "combatPowerTopItemLevelMin", "combatPowerTotal"],
   },

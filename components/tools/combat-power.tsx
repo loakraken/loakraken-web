@@ -9,6 +9,7 @@ import {
   useId,
   useMemo,
   useReducer,
+  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
@@ -40,14 +41,16 @@ import {
   gemText,
   sameGem,
   withGemType,
+  WIDEST_GEM_TEXT,
   type CurrentGem,
   type GemEdit,
 } from "@/lib/combat-power/ark-gems";
-import { BOSS_LEVEL_NOTE, arkGridRealView } from "@/lib/character/efficiency-real";
+import { BOSS_LEVEL_NOTE, SUPPORT_SCORE_NOTE, arkGridRealView } from "@/lib/character/efficiency-real";
+import { positionOf } from "@/lib/character/detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
-import type { GemSwap } from "@/lib/combat-power/gem-ranking";
+import { gemName, type GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
   ARM_GUARD_GRADES,
   AVATAR_ALL,
@@ -142,6 +145,8 @@ const gradeText = (text: string | null | undefined) =>
 
 /** Gem level 0 removes the gem (backend #250). */
 const gemOption = (level: number) => (level === 0 ? "빼기" : String(level));
+/** The longest of some labels (by characters): the ranking's held row sizes by it (#2125 P3). */
+const longest = (labels: readonly string[]) => labels.reduce((a, b) => (b.length > a.length ? b : a), "");
 
 /** How a change's from/to reads: gem 0 is "빼기", grade codes are 하·중·상. */
 const changeText = (kind: string, text: string | null | undefined) =>
@@ -372,10 +377,12 @@ function GemRow({
   // every gem's editor re-rendered on each edit and mounted on load (24 gems at CPU 4×: type change max INP
   // 176 → 136ms, load long tasks 315 → 273ms).
   const [open, setOpen] = useState(false);
+  const summary = useRef<HTMLElement>(null);
   return (
     <li className={styles.gemRow}>
       <details className={styles.gemDetails} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary
+          ref={summary}
           className={`${styles.gemSummary} hit-44`}
           data-changed={changed || undefined}
           // The editor in the press's own event (#1967): the toggle event comes a task later, so the first open frame
@@ -437,11 +444,22 @@ function GemRow({
                 />
               </span>
             ))}
-            {changed && (
-              <button type="button" className={`${styles.gemReset} hit-44`} onClick={onReset}>
-                지금 젬으로 되돌리기
-              </button>
-            )}
+            {/* Its room is held while the editor is open: at 320 it wrapped onto a line of its own on the first edit and
+                pushed every gem below down 40px (12-01 walk). Unchanged, it is unseen and so out of the tab order and
+                the accessibility tree; pressed, it hides, so focus goes to the gem's own line, which now reads the worn
+                gem. */}
+            <button
+              type="button"
+              className={`${styles.gemReset} hit-44`}
+              data-idle={!changed || undefined}
+              disabled={!changed}
+              onClick={() => {
+                onReset();
+                summary.current?.focus();
+              }}
+            >
+              지금 젬으로 되돌리기
+            </button>
             {/* Always there, its text changing: a status region mounted with its text may go unread (#1928 P3). */}
             <p className={styles.gemError} role="status">
               {error ?? ""}
@@ -538,7 +556,10 @@ function Editors({
     label: GRADE_LABEL[grade] ?? grade,
   }));
   return (
-    <div className={styles.editors}>
+    // Drawn once whole (data-fp-whole): the first HTML can arrive in parts, and a row's select half-in sat beside its
+    // name, then wrapped under it (CI 11-30, 320); the 보석 heading dropped when its 모두 select came. Its end mark also
+    // lets the column below it (one-column screens) wait, so the cards arriving never push it down.
+    <div className={styles.editors} data-fp-whole="">
       <section className={styles.card} aria-labelledby="cp-gems">
         <header className={styles.cardHead}>
           <h2 id="cp-gems">보석</h2>
@@ -996,6 +1017,9 @@ function Editors({
           도약을 바꿀 수 있어요. 방어구 재련·상급 재련·아크 패시브 깨달음·혼돈의 별 무기 코어는 계산식을 확인하는 대로 열어요.
         </p>
       )}
+      {/* The side waits for this (combat-power.module.css, one-column screens); never drawn. */}
+      <template data-cp-editors-end="" />
+      <FpEnd />
     </div>
   );
 }
@@ -1074,7 +1098,7 @@ function ResultBand({
    * Today's 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), when worked out and shown on this deployment;
    * "held" when the 2부 guard held it (the line says so instead of a value).
    */
-  ark: { total: string; bossLevel: string } | "held" | null;
+  ark: { total: string; bossLevel: string | null; supporter: boolean } | "held" | null;
   data: Simulation | null;
   changed: number;
   stale: boolean;
@@ -1139,15 +1163,22 @@ function ResultBand({
       )}
       {ark && ark !== "held" && (
         <p className={styles.bandSub}>
-          지금 아크 그리드 효율 <b>{ark.total}</b> ·{" "}
-          {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
-          <Tooltip>
-            <TooltipTrigger className={styles.bandTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
-              보스 피해 환산
-            </TooltipTrigger>
-            <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
-          </Tooltip>{" "}
-          <b>Lv {ark.bossLevel}</b>
+          지금 아크 그리드 효율 <b>{ark.total}</b>
+          {(ark.bossLevel || ark.supporter) && " · "}
+          {ark.bossLevel ? (
+            <>
+              {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
+              <Tooltip>
+                <TooltipTrigger className={styles.bandTerm} aria-label={`보스 피해 환산: ${BOSS_LEVEL_NOTE}`}>
+                  보스 피해 환산
+                </TooltipTrigger>
+                <TooltipContent>{BOSS_LEVEL_NOTE}</TooltipContent>
+              </Tooltip>{" "}
+              <b>Lv {ark.bossLevel}</b>
+            </>
+          ) : (
+            ark.supporter && SUPPORT_SCORE_NOTE
+          )}
         </p>
       )}
     </section>
@@ -1312,10 +1343,13 @@ export function CombatPowerSimulator({
   const arkView = arkGridRealView(
     efficiency ? data?.arkGridEfficiency?.real : null,
     !!data?.loadout.arkGrid && data.loadout.arkGrid.slots.length > 0,
+    // The Lv is the dealer scale: only a known dealer gets it (a supporter's percent is on their supporter score,
+    // 계산 검증 11-30 18:43; an unknown role gets none, codex P3 on #2069).
+    !data || positionOf(data) !== "DEALER",
   );
   const ark =
     arkView.state === "ready"
-      ? { total: arkView.total, bossLevel: arkView.bossLevel }
+      ? { total: arkView.total, bossLevel: arkView.bossLevel, supporter: !!data && positionOf(data) === "SUPPORT" }
       : arkView.state === "held"
         ? ("held" as const)
         : null;
@@ -1371,14 +1405,11 @@ export function CombatPowerSimulator({
     // Only what still points at the same gear (PM 총괄 10-12 01:54).
     const applied = applySaved(saved, current);
     if ("legacy" in applied) {
-      setNotice("예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.");
+      setNotice(LEGACY_NOTICE);
       return;
     }
     dispatch({ type: "load", edits: applied.edits });
-    setNotice(
-      `${savedTime(saved.savedAt)}에 저장한 입력을 불러왔어요.` +
-        (applied.skipped > 0 ? ` 장비가 바뀌어 ${applied.skipped}개는 불러오지 않았어요.` : ""),
-    );
+    setNotice(loadNotice(savedTime(saved.savedAt), applied.skipped));
   }
 
   return (
@@ -1423,7 +1454,8 @@ export function CombatPowerSimulator({
             stale={simulation.isFetching || changes !== debounced}
           />
           <div className={styles.side}>
-            <div className={styles.toolbar} role="toolbar" aria-label="입력 기록">
+            {/* Drawn once whole (data-fp-whole): a button half-in sat on the first line, then wrapped when whole (1280). */}
+            <div className={styles.toolbar} role="toolbar" aria-label="입력 기록" data-fp-whole="">
               <button
                 type="button"
                 className={quote.outlinePill}
@@ -1461,10 +1493,20 @@ export function CombatPowerSimulator({
                   저장한 입력 불러오기
                 </button>
               )}
+              <FpEnd />
             </div>
-            <p className={styles.toolbarNote} role="status">
-              {notice}
-            </p>
+            {/* The slot is as tall as the longest notice at this width (hidden copies under it), so no notice,
+                one line or three, moves what is below. */}
+            <div className={styles.noteSlot}>
+              <p className={styles.toolbarNote} role="status">
+                {notice}
+              </p>
+              {NOTICE_SIZERS.map((text) => (
+                <span key={text} className={styles.noteSizer} aria-hidden="true">
+                  {text}
+                </span>
+              ))}
+            </div>
             {outdated && (
               <p className={styles.outdated} role="status">
                 캐릭터 정보가 새로 갱신됐어요.{" "}
@@ -1483,7 +1525,17 @@ export function CombatPowerSimulator({
             setEdits={setEdits}
             gemRanking={
               <>
-                <ArkGemRanking name={name} fetchedAt={data.fetchedAt} swaps={gemSwaps} />
+                <ArkGemRanking
+                  name={name}
+                  fetchedAt={data.fetchedAt}
+                  swaps={gemSwaps}
+                  // Shown with the gem card (F-C2); held at the tallest a first row can be (#2125 P3).
+                  floor={
+                    current.arkGems.length
+                      ? { label: longest(current.arkGems.map(gemName)), to: WIDEST_GEM_TEXT }
+                      : undefined
+                  }
+                />
                 {/* M49 phase 2 (GEM_RANKING, web #1969): the api's 젬 가공 순위, under the user's own swaps. */}
                 {rankingOn && current.arkGems.length > 0 && <GemProcessingRanking name={name} fetchedAt={data.fetchedAt} />}
               </>
@@ -1537,6 +1589,12 @@ const savedTime = (iso: string) =>
     hourCycle: "h23",
     timeZone: "Asia/Seoul",
   });
+const LEGACY_NOTICE = "예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.";
+const loadNotice = (time: string, skipped: number) =>
+  `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
+/** The longest notices: the widest date and time and a three-digit skip count. A literal date, never formatted, so
+ *  the server's and the browser's text cannot differ (a different space would fail hydration). */
+const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999)];
 
 function CombatPowerContent({
   initialName,

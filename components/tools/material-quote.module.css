@@ -3,15 +3,8 @@
    links (#0066cc) and the compact conversion pill (#0071e3). No gradients or
    shadows; the orb and item icons carry the colour. */
 .page {
-  --ink: var(--foreground);
-  --slate: var(--muted-foreground);
-  --steel: var(--faint);
-  --hairline: var(--border);
-  --control: var(--secondary);
-  --mist: var(--muted);
-  /* --link: inherited from :root (#0066cc); var(--link) here would self-reference. */
-  --action: var(--primary);
-  --launch: var(--accent-warm);
+  /* --ink, --slate, --steel, --hairline, --control, --mist, --action, --launch: on :root (app/globals.css) since the
+     token sweep 12-01, so tool modules rendered elsewhere (the character page) have them too. */
   min-height: 100vh;
   background: var(--background);
   color: var(--ink);
@@ -20,9 +13,20 @@
   line-height: 1.43;
   letter-spacing: -0.01em;
 }
-.page button,
-.page [data-slot="select"] {
+.page button {
   font: inherit;
+  cursor: pointer;
+}
+/* A base for every select on a tool page, kept below any module's own select rule: :where() drops the attribute's
+   weight, so a module's `.x [data-slot="select"]` always wins, whatever order the CSS chunks load in. At equal weight
+   the later chunk won, and an unrelated import that reordered the chunks changed a select's font (rankings class
+   names 12 → 14px, 83 > 75px; the simulator's 일괄 digits went tabular; #2113, #2135). The modules that used to lose
+   here now say so themselves (stats `.filters`/`.statsBar`, simulator `.select`/`.bulk`). */
+.page :where([data-slot="select"]) {
+  font: inherit;
+}
+/* The pointer keeps the full weight: no module sets one, and the trigger's own `cursor-default` must not win. */
+.page [data-slot="select"] {
   cursor: pointer;
 }
 .page button:disabled,
