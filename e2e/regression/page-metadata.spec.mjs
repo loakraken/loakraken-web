@@ -90,6 +90,17 @@ const servedTitle = async (response) => {
   );
 };
 
+/** The market board's live tab title is the open item's price by design (pinned by market-tab-title.spec). */
+const pricedTab = (route) => new URL(route, "http://x").pathname === "/market";
+
+/** The head as the page shows it, its title as the server sent it; every other route's tab title must match it. */
+async function served(page, response, route, wrong) {
+  const live = await head(page);
+  const title = await servedTitle(response);
+  if (!pricedTab(route) && live.title !== title) wrong.push(`${route} tab title: ${live.title} ≠ ${title}`);
+  return { ...live, title };
+}
+
 const head = (page) =>
   page.evaluate(() => {
     const meta = (key) =>
@@ -130,7 +141,7 @@ test("정한 문구: 화면 제목 · 바꾼 설명이 정한 글자 그대로(�
       wrong.push(`${route}: ${response?.status()}`);
       continue;
     }
-    const h = { ...(await head(page)), title: await servedTitle(response) };
+    const h = await served(page, response, route, wrong);
     if (h.title !== title) wrong.push(`${route} title: ${h.title}`);
     if (h.ogTitle !== title || h.twitterTitle !== title) wrong.push(`${route} card title: ${h.ogTitle} / ${h.twitterTitle}`);
     if (description !== null && (h.description !== description || h.ogDescription !== description || h.twitterDescription !== description))
@@ -145,7 +156,7 @@ test("모든 화면: 공유 카드는 그 화면의 제목 · 설명, 정식 주
   for (const route of ROUTES) {
     const response = await page.goto(route);
     expect(response?.status(), route).toBe(200);
-    const h = { ...(await head(page)), title: await servedTitle(response) };
+    const h = await served(page, response, route, wrong);
     const path = new URL(route, "http://x").pathname;
     // A dev note is an article: its card carries the note's own title (the tab adds ' · 개발자 노트').
     const article = path.startsWith("/news/dev-notes/");
