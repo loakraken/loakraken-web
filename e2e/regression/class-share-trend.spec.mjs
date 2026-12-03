@@ -105,6 +105,31 @@ for (const width of [320, 1280])
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
+// Every line unpicked: a plain note in the same box (no error, nothing moves), and picking again draws (PM-프론트 #2304
+// delta P2: an empty chart read a first date that was not there and threw).
+for (const width of [320, 1280])
+  test(`${width}: 다 빼면 같은 칸에 '골라 주세요', 오류 없이 다시 고를 수 있고 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openClasses(page);
+    await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
+    const pressed = picker(page).and(page.locator('[aria-pressed="true"]'));
+    await expect(pressed).toHaveCount(5);
+    await trend(page).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await watchShifts(page);
+    const mark = await shiftMark(page);
+    for (const name of ["바드", "블래스터", "소울이터", "기상술사", "슬레이어"]) await picker(page).filter({ hasText: name }).click();
+    await expect(pressed).toHaveCount(0);
+    await expect(trend(page)).toContainText("아래에서 그릴 직업을 골라 주세요.");
+    await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toHaveCount(0);
+    await page.waitForTimeout(600);
+    const emptied = await shiftsSince(page, mark);
+    expect(emptied.all, `다 빼서 흔들림 (${emptied.moved})`).toBe(0);
+    await picker(page).filter({ hasText: "버서커" }).click();
+    await expect(trend(page).getByRole("img", { name: /버서커/ })).toBeVisible();
+    await expect(page.getByText(/불러오지 못했어요|문제가 생겼어요/)).toHaveCount(0);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
 const oneDay = {
   ok: true,
   envelope: {

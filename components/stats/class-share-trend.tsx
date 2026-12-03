@@ -101,6 +101,8 @@ export function ClassShareTrend({
           </p>
         ) : !ready ? (
           <p className={styles.muted}>기록이 이틀 이상 쌓이면 보여 드려요.</p>
+        ) : shown.length === 0 ? (
+          <p className={styles.muted}>아래에서 그릴 직업을 골라 주세요.</p>
         ) : (
           <TrendChart series={series.filter((s) => shown.includes(s.className))} />
         )}
@@ -170,6 +172,8 @@ function TrendChart({ series }: { series: ReturnType<typeof trendSeries> }) {
     return d;
   };
   const colour = (name: string) => trendLineStyle(name).colour;
+  // Nothing to place (no line, so no dates): draw nothing rather than read a first date that is not there.
+  if (!dates.length) return null;
   return (
     <div ref={measure} className={styles.chart}>
       <svg
