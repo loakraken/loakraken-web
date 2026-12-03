@@ -52,6 +52,7 @@ import { useFavorite } from "./favorite";
 import {
   characterNameError,
   coverageLabel,
+  gemOptionLevel,
   gradeKey,
   normalizeCharacterName,
   type Character,
@@ -73,6 +74,7 @@ import {
 import { MINUTE, useClock } from "@/components/home/clock";
 import { failureCopy } from "@/lib/character/model";
 import { BOSS_LEVEL_NOTE, arkGridRealView, braceletRealView, type ArkGridRealView } from "@/lib/character/efficiency-real";
+import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { HistoryChart } from "./history-chart";
 import { AvatarsTab, CollectiblesTab } from "./inner";
 import { Panel } from "./panel";
@@ -372,7 +374,7 @@ export function TabBar({
           <span className={styles.refreshWrap}>
             <button
               type="button"
-              className={styles.refresh}
+              className={`${styles.refresh} hit-44`}
               // Spends official API calls: never pressed again after hydration.
               data-no-replay
               onClick={onRefresh}
@@ -696,8 +698,8 @@ function EquipmentPanel({ data }: { data: Character }) {
  * comparison sites' damage share, not the combat-power contribution shown
  * before): how much this bracelet adds to damage. A dealer gets the value and,
  * when sent, the '악마 피해' setting (off by default) for the value with it; a
- * supporter sees the grades only; not worked out reads '준비 중'. The term
- * carries its definition (A22).
+ * supporter sees the grades only; not worked out reads '준비 중', held by the
+ * 2부 guard '업데이트로 계산 안 함'. The term carries its definition (A22).
  */
 function BraceletBody({
   icon,
@@ -747,7 +749,7 @@ function BraceletBody({
       ) : (
         <small className={styles.braceletLines}>{name}</small>
       )}
-      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable") && (
+      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held") && (
         <p className={styles.braceletEffCell}>
           <Tooltip>
             <TooltipTrigger className={styles.braceletEffTerm} aria-label="팔찌 효율: 이 팔찌가 딜을 몇 % 올려 주는지예요.">
@@ -761,6 +763,9 @@ function BraceletBody({
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
             <span className={styles.braceletEffReason}>읽지 못한 팔찌 옵션이 있어 계산하지 않았어요</span>
+          ) : real.state === "held" ? (
+            // The 2부 guard held it: not worked out on purpose, so not '준비 중' (web #1997's word).
+            <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
           ) : (
             // A bracelet is there (this row only shows with one), its value not
             // worked out: never a number (PM 총괄 14:04 — the comparison site
@@ -788,8 +793,8 @@ function BraceletBody({
  * share, not the combat-power contribution shown before): how much the ark
  * grid gems add — their options and the core points above 17 — with 질서·혼돈
  * apart and each option line behind "줄별 보기". No grid: 0% (its gems add
- * nothing, PM-프론트 P3); a grid not worked out: '준비 중'. The term carries
- * its definition (A22).
+ * nothing, PM-프론트 P3); a grid not worked out: '준비 중', held by the 2부
+ * guard: '업데이트로 계산 안 함'. The term carries its definition (A22).
  */
 function ArkRealHead({ view }: { view: ArkGridRealView }) {
   const [open, setOpen] = useState(false);
@@ -824,6 +829,8 @@ function ArkRealHead({ view }: { view: ArkGridRealView }) {
           </>
         ) : view.state === "none" ? (
           <span className={styles.braceletEffReason}>0% · 아크 그리드 없음</span>
+        ) : view.state === "held" ? (
+          <span className={styles.braceletEffReason}>{GAME_UPDATE_COPY.efficiency}</span>
         ) : (
           <span className={styles.braceletEffReason}>준비 중</span>
         )}
@@ -1132,7 +1139,7 @@ function ArkGridPanel({ data }: { data: Character }) {
                                       ? { text: `의지력 ${gem.requiredWillpower}`, counts: null }
                                       : null,
                                     ...gem.options.map((o) => ({
-                                      text: `${o.name}${o.level != null ? ` Lv.${o.level}` : ""}`,
+                                      text: `${o.name}${gemOptionLevel(o.level)}`,
                                       counts: gridOptionCounts(o.name ?? "", role),
                                     })),
                                   ]
@@ -1289,7 +1296,7 @@ function ArkPassiveSummary({
       title="아크 패시브"
       meta={
         detailed ? undefined : (
-          <Link href="?tab=arkpassive" replace>
+          <Link href="?tab=arkpassive" replace className="hit-44">
             자세히
           </Link>
         )
@@ -1432,7 +1439,7 @@ function EngravingsPanel({ data }: { data: Character }) {
                     colour is never the only cue. */}
                 <EngravingIcon name={effect.name} size={28} grade={gradeKey(effect.grade)} className={styles.engravingIcon} />
                 {effect.description ? (
-                  <DetailTooltip name={effect.name ?? "각인"} card={<EngravingCard description={effect.description} />}>
+                  <DetailTooltip name={effect.name ?? "각인"} card={<EngravingCard description={effect.description} />} hit="44">
                     <strong>{text(effect.name)}</strong>
                   </DetailTooltip>
                 ) : (
@@ -1736,7 +1743,7 @@ function SkillOverview({
           {!full && (
             <>
               {" · "}
-              <Link href="?tab=skills" replace>
+              <Link href="?tab=skills" replace className="hit-44">
                 자세히
               </Link>
             </>
@@ -2126,7 +2133,7 @@ export function ArkPassiveTab({ data }: { data: Character }) {
                     <ul className={styles.passiveSummaryList}>
                       {item.nodes.map((node, i) => (
                         <li key={i}>
-                          <DetailTooltip name={node.parsed.node ?? item.tree} card={card(item.tree, node)}>
+                          <DetailTooltip name={node.parsed.node ?? item.tree} card={card(item.tree, node)} hit="44">
                             <GameIcon src={node.effect.icon} size={24} />
                           </DetailTooltip>
                           <span>{node.parsed.node}</span>

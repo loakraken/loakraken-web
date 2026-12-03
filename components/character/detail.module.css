@@ -2198,6 +2198,16 @@
   gap: 6px;
   min-width: 0;
 }
+/* Phones and touch (QA live 11-28): each 24px icon carries the shared 44px tap area (hit-44), so the rows are 44px apart
+   and one row's area never lies over the next row's icon (at 30px apart it covered the lower part of it). */
+@media (max-width: 699px), (pointer: coarse) {
+  .passiveSummaryList {
+    gap: 0;
+  }
+  .passiveSummaryList li {
+    min-height: 44px;
+  }
+}
 .passiveSummaryList span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2457,6 +2467,48 @@
   border-color: var(--foreground);
   background: var(--foreground);
   color: var(--background);
+}
+/* 재화 가치 chips (api #1162): the sort chips' look, quieter (a filter, not the list's choice). Eight fixed chips that
+   wrap: the row is the same height from its first paint, and a press only changes colours, never width. 36px chips with
+   8px between rows: their 44px tap areas (hit-44) meet but never overlap a chip above or below. */
+.specUpFree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 6px;
+  /* Room under the rule buttons above (32px, so their hit-44 reaches 6px below) for the chips' own (4px above):
+     touching, they overlapped by up to about 8px at 320 (#2033). */
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+.specUpFreeLabel {
+  margin-right: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.specUpFree button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpFree button:active {
+  scale: var(--press-scale);
+}
+.specUpFree button[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.specUpFree button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
 }
 .specUpPrices {
   /* A fixed line, empty or not: with line-height normal the empty line was
@@ -3378,5 +3430,27 @@
   }
   .panel[data-dense] > .panelHead {
     margin-bottom: 10px;
+  }
+}
+/* Phones and touch (#2018): a target button is at least 44px high, a whole tap target, with its icon and name in the
+   middle. A group head's '자세히 · 다른 단계 N개' under it gets its own 44px box right below (no shared margin), so
+   its centred 44px area no longer reaches up over the target's lower part (it covered about 13px, PM-프론트 11-29). */
+@media (max-width: 699px), (pointer: coarse) {
+  .specUpTargetButton {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 0;
+  }
+  .specUpMore {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
+  }
+  /* Its own 44px box is the tap area: the hit-44 + 4px (for a border it has not got) would reach 2px over the
+     target above. */
+  .specUpMore::after {
+    height: 100%;
   }
 }

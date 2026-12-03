@@ -50,6 +50,14 @@ import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-rankin
 import type { GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
   ARM_GUARD_GRADES,
+  AVATAR_ALL,
+  AVATAR_LOCKED_NOTE,
+  avatarGradeName,
+  avatarGradeOf,
+  avatarPartName,
+  currentAvatar,
+  setAvatarGrade,
+  type CurrentAvatar,
   ARM_GUARD_MAX,
   notComputedHere,
   ROLE_REASONS,
@@ -148,7 +156,13 @@ const withCurrent = (values: number[], current: number) =>
   values.includes(current) ? values : [...values, current].sort((x, y) => x - y);
 
 /** The parts of the character the first cut can change. */
-function currentOf(data: Character, karmaSim = false, armorSim = false, gemSim = false) {
+function currentOf(
+  data: Character,
+  karmaSim = false,
+  armorSim = false,
+  gemSim = false,
+  options: Pick<Options, "avatarParts" | "avatarTargetGrades"> | null = null,
+) {
   const worn = (data.loadout.gems?.items ?? []).flatMap((gem) =>
     gem.slot != null && gem.level != null
       ? [{ slot: gem.slot, level: gem.level, name: gem.name ?? `보석 ${gem.slot + 1}` }]
@@ -219,8 +233,10 @@ function currentOf(data: Character, karmaSim = false, armorSim = false, gemSim =
   const karma = karmaSim ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
   // 아크 그리드 젬 (ARK_GEM_SIM, api #1079): the gems a swap starts from, in the cores that are open.
   const arkGems = gemSim ? currentGems(data.loadout.arkGrid?.slots ?? [], isCoreOpen) : [];
+  // 아바타 등급 (api #1169): only while the options offer parts and grades (empty lists while its switch is off).
+  const avatar = currentAvatar(data.avatarGrades, options);
   // Armour 재련 · 상급 재련 (ARMOR_CP_SIM): the rows open and their edits go out.
-  return { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim };
+  return { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim, avatar };
 }
 
 function Choice({
@@ -437,6 +453,68 @@ function GemRow({
   );
 }
 
+/**
+ * 아바타 등급 (api #1169): each part's grade worn and the grade to try, from the options' parts and target grades.
+ * 모두 sets every part (the request's ALL); a one-piece avatar is one row, as TOP changes 상의 and 하의 together. A
+ * grade worn that is not a target (희귀, 읽지 못함, one the api adds later) stays pickable as 지금, so picking it back
+ * is no change.
+ */
+function AvatarCard({
+  avatar,
+  edits,
+  setEdits,
+}: {
+  avatar: CurrentAvatar;
+  edits: Edits;
+  setEdits: (update: (prev: Edits) => Edits) => void;
+}) {
+  const targets = avatar.grades.map((grade) => ({ value: grade, label: avatarGradeName(grade) }));
+  return (
+    <section className={styles.card} aria-labelledby="cp-avatar">
+      <header className={styles.cardHead}>
+        <h2 id="cp-avatar">아바타 등급</h2>
+        {!avatar.locked && avatar.parts.includes(AVATAR_ALL) && (
+          <label className={`${styles.bulk} ${styles.avatarBulk}`}>
+            <span>모두</span>
+            <ChoiceSelect
+              value={edits.avatar[AVATAR_ALL] ?? ""}
+              onValueChange={(grade) =>
+                setEdits((prev) => ({ ...prev, avatar: grade ? { [AVATAR_ALL]: grade } : ({} as Edits["avatar"]) }))
+              }
+              aria-label="아바타 모두 같은 등급으로"
+              items={[{ value: "", label: "그대로" }, ...targets]}
+            />
+          </label>
+        )}
+      </header>
+      {/* A part the api could not read: it takes no avatar edit for this character, so the grades are text only and
+          the reason is said once (PM-프론트 #2037 P2). The rows keep their height (min 44px). */}
+      {avatar.locked && <p className={styles.none}>{AVATAR_LOCKED_NOTE}</p>}
+      <ul className={`${styles.rows} ${styles.avatarRows}`}>
+        {avatar.rows.map((row) => {
+          const name = row.onePiece ? "상의·하의(한벌)" : avatarPartName(row.part);
+          const worn = avatarGradeName(row.grade);
+          return (
+            <li key={row.part}>
+              <span className={styles.rowName}>{name}</span>
+              <span className={styles.rowFrom}>{row.overlay ? `${worn} · 덧입기만` : worn}</span>
+              {!avatar.locked && (
+                <Choice
+                  label={`${name} 아바타 등급`}
+                  value={avatarGradeOf(edits, row)}
+                  original={row.grade}
+                  values={avatar.grades.includes(row.grade) ? targets : [{ value: row.grade, label: `${worn}(지금)` }, ...targets]}
+                  onChange={(grade) => setEdits((prev) => setAvatarGrade(prev, avatar.rows, row.part, grade))}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function Editors({
   options,
   current,
@@ -614,6 +692,10 @@ function Editors({
           </li>
         </Card>
       )}
+
+      {/* 아바타 등급 (api #1169): drawn only while the options offer parts and grades, so with its switch off there
+          is no card and no room kept for one. */}
+      {current.avatar && <AvatarCard avatar={current.avatar} edits={edits} setEdits={setEdits} />}
 
       {current.polish.length > 0 && (
         <Card id="cp-polish" title="연마" locked={!isOpen("POLISH")}>
@@ -988,8 +1070,11 @@ function ResultBand({
 }: {
   base: number | null;
   itemLevel: number | null;
-  /** Today's 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), when worked out and shown on this deployment. */
-  ark: { total: string; bossLevel: string } | null;
+  /**
+   * Today's 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), when worked out and shown on this deployment;
+   * "held" when the 2부 guard held it (the line says so instead of a value).
+   */
+  ark: { total: string; bossLevel: string } | "held" | null;
   data: Simulation | null;
   changed: number;
   stale: boolean;
@@ -1047,7 +1132,12 @@ function ResultBand({
         </p>
       )}
       {/* X2: today's value too (a gem swap's own share is in 바꿔 본 젬 순위); drawn with the band, so it never moves it. */}
-      {ark && (
+      {ark === "held" && (
+        <p className={styles.bandSub}>
+          지금 아크 그리드 효율 <span className={styles.pending}>{GAME_UPDATE_COPY.efficiency}</span>
+        </p>
+      )}
+      {ark && ark !== "held" && (
         <p className={styles.bandSub}>
           지금 아크 그리드 효율 <b>{ark.total}</b> ·{" "}
           {/* What the level is on its term, reachable by keyboard and touch (a title attribute is not). */}
@@ -1189,7 +1279,11 @@ export function CombatPowerSimulator({
     retry: false,
   });
   const data = character.data?.data ?? initial ?? null;
-  const current = useMemo(() => (data ? currentOf(data, karma, armor, gem) : null), [data, karma, armor, gem]);
+  const optionData = options.data?.data ?? null;
+  const current = useMemo(
+    () => (data ? currentOf(data, karma, armor, gem, optionData) : null),
+    [data, karma, armor, gem, optionData],
+  );
   const refineMin = options.data?.data.refineMin;
   const refineMax = options.data?.data.refineMax;
   // No changes until the options are here (codex #1572 P3): they carry the refine range, and a refine
@@ -1219,7 +1313,12 @@ export function CombatPowerSimulator({
     efficiency ? data?.arkGridEfficiency?.real : null,
     !!data?.loadout.arkGrid && data.loadout.arkGrid.slots.length > 0,
   );
-  const ark = arkView.state === "ready" ? { total: arkView.total, bossLevel: arkView.bossLevel } : null;
+  const ark =
+    arkView.state === "ready"
+      ? { total: arkView.total, bossLevel: arkView.bossLevel }
+      : arkView.state === "held"
+        ? ("held" as const)
+        : null;
   // Same changes → same key → no new request (PM-프론트 18:49).
   const simulation = useQuery({
     queryKey: ["combat-power", name, data?.fetchedAt, debounced],

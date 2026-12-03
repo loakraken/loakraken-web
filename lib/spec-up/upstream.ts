@@ -5,12 +5,14 @@ import { isDetailEnvelope, isGoalEnvelope, isPathEnvelope, isSpecUpEnvelope } fr
 import type { GoalEnvelope } from "./goal";
 import { isPathSort, type PathEnvelope } from "./path";
 import type { DetailEnvelope } from "./detail";
+import { freeParam, parseFree } from "./free-currencies";
 
 // Backend #318 SpecUpController error table.
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
   404: ["SPEC_UP_DISABLED", "CHARACTER_NOT_CACHED"],
-  429: ["CLIENT_RATE_LIMITED"],
+  // SPEC_UP_LIST_BUSY (api #1146): the list builds are all taken; Retry-After (1 s). Kept apart from the rate limit.
+  429: ["CLIENT_RATE_LIMITED", "SPEC_UP_LIST_BUSY"],
   503: ["CHARACTER_STORAGE_UNAVAILABLE"],
 };
 
@@ -27,11 +29,21 @@ const goalErrorCodes: Record<number, readonly string[]> = {
   503: ["CHARACTER_STORAGE_UNAVAILABLE"],
 };
 
+/**
+ * 재화 가치 (api #1162 freeCurrencies): only the groups this web knows, in the api's order, comma-joined; none = no param,
+ * so the answer is the same as without the feature. A crafted request never sends an unknown group (the api answers 400).
+ */
+const setFree = (url: URL, raw: string | null) => {
+  const free = freeParam(parseFree(raw));
+  if (free) url.searchParams.set("freeCurrencies", free);
+};
+
 export async function requestSpecUpGoal(
   characterName: string,
   target: string | null,
   origin: string | undefined,
   options: Options = {},
+  freeCurrencies: string | null = null,
 ): Promise<BackendResult<GoalEnvelope>> {
   // Same rule as the backend: above 0, at most two decimals (the 2× cap is the backend's).
   if (characterNameError(characterName) || !target || !/^\d{1,9}(\.\d{1,2})?$/.test(target) || Number(target) <= 0)
@@ -40,6 +52,7 @@ export async function requestSpecUpGoal(
   if (url) {
     url.searchParams.set("characterName", normalizeCharacterName(characterName));
     url.searchParams.set("targetCombatPower", target);
+    setFree(url, freeCurrencies);
   }
   // The path search has its own time cap on the backend.
   return requestBackend(url, { timeoutMs: 30_000, ...options, isValid: isGoalEnvelope, errorCodes: goalErrorCodes });
@@ -59,6 +72,7 @@ export async function requestSpecUpPath(
   sort: string | null,
   origin: string | undefined,
   options: Options = {},
+  freeCurrencies: string | null = null,
 ): Promise<BackendResult<PathEnvelope>> {
   if (characterNameError(characterName) || (sort !== null && !isPathSort(sort)))
     return { ok: false, error: { code: "INVALID_REQUEST", status: 400 } };
@@ -66,6 +80,7 @@ export async function requestSpecUpPath(
   if (url) {
     url.searchParams.set("characterName", normalizeCharacterName(characterName));
     if (sort) url.searchParams.set("sort", sort);
+    setFree(url, freeCurrencies);
   }
   // Same time cap as the goal path search.
   return requestBackend(url, { timeoutMs: 30_000, ...options, isValid: isPathEnvelope, errorCodes: pathErrorCodes });
@@ -76,7 +91,8 @@ export async function requestSpecUpPath(
 const detailErrorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
   404: ["SPEC_UP_DISABLED", "CHARACTER_NOT_CACHED", "SPEC_UP_CANDIDATE_NOT_FOUND"],
-  429: ["CLIENT_RATE_LIMITED"],
+  // SPEC_UP_LIST_BUSY (api #1146): the list builds are all taken; Retry-After (1 s). Kept apart from the rate limit.
+  429: ["CLIENT_RATE_LIMITED", "SPEC_UP_LIST_BUSY"],
   503: ["CHARACTER_STORAGE_UNAVAILABLE"],
 };
 
@@ -93,6 +109,7 @@ export async function requestSpecUpDetail(
   origin: string | undefined,
   options: Options = {},
   includeCooldownGems: string | null = null,
+  freeCurrencies: string | null = null,
 ): Promise<BackendResult<DetailEnvelope>> {
   if (characterNameError(characterName) || !CANDIDATE_ID.test(candidateId))
     return { ok: false, error: { code: "INVALID_REQUEST", status: 400 } };
@@ -102,6 +119,8 @@ export async function requestSpecUpDetail(
     // api #588: only "true"/"false" pass; without it the backend looks among all candidates.
     if (includeCooldownGems === "true" || includeCooldownGems === "false")
       url.searchParams.set("includeCooldownGems", includeCooldownGems);
+    // The list's own choice (api #1162: the detail's cost must match the row's).
+    setFree(url, freeCurrencies);
   }
   return requestBackend(url, { ...options, isValid: isDetailEnvelope, errorCodes: detailErrorCodes });
 }
@@ -112,6 +131,7 @@ export async function requestSpecUp(
   origin: string | undefined,
   options: Options = {},
   includeCooldownGems: string | null = null,
+  freeCurrencies: string | null = null,
 ): Promise<BackendResult<SpecUpEnvelope>> {
   if (characterNameError(characterName))
     return { ok: false, error: { code: "INVALID_REQUEST", status: 400 } };
@@ -122,6 +142,7 @@ export async function requestSpecUp(
     // api #573: only "true"/"false" pass; anything else is left to the backend's default.
     if (includeCooldownGems === "true" || includeCooldownGems === "false")
       url.searchParams.set("includeCooldownGems", includeCooldownGems);
+    setFree(url, freeCurrencies);
     url.searchParams.set("limit", "50");
   }
   return requestBackend(url, { ...options, isValid: isSpecUpEnvelope, errorCodes });

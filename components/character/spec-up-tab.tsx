@@ -3,11 +3,13 @@
 // simulator, so the other tabs do not carry it.
 import { useContext, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { Character } from "@/lib/character/model";
 import { positionOf } from "@/lib/character/detail";
-import { fetchSpecUp } from "@/lib/spec-up/client";
+import { fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import { DEFAULT_SORT, specUpLead, specUpQuery } from "@/lib/spec-up/model";
+import { parseFree } from "@/lib/spec-up/free-currencies";
 import { Panel } from "./panel";
 import { SpecUpPathEnabled } from "./tabs";
 import styles from "./detail.module.css";
@@ -40,14 +42,23 @@ export function SpecUpTab({ data }: { data: Character }) {
   // The guide's own first query for this list (KRAKEN carries the cooldown-gem
   // choice, off at first), so the two share one cache entry and one request.
   const cooldown = supporter ? false : null;
+  // 재화 가치 (api #1162): the chips the address holds when the tab opens (the guide's own field, same key), known
+  // groups only. Kept from then on (#2033): this answer only says what runs for the character (supportOrderAvailable,
+  // the supporter score), which no choice changes, so a press never asks this list again (it costs a list seat) and
+  // the lead and the guide never wait for it.
+  const params = useSearchParams();
+  const [free] = useState(() => parseFree(params.get("free")));
   useEffect(() => {
     void loadGuide();
   }, []);
   const list = useQuery({
-    queryKey: specUpQuery(data.characterName, data.fetchedAt, firstSort, cooldown),
-    queryFn: ({ signal }) => fetchSpecUp(data.characterName, firstSort, signal, cooldown),
+    queryKey: specUpQuery(data.characterName, data.fetchedAt, firstSort, cooldown, free),
+    queryFn: ({ signal }) => fetchSpecUp(data.characterName, firstSort, signal, cooldown, free),
     staleTime: 60_000,
-    retry: false,
+    // The guide's rule for the same list (it starts this fetch first): a busy answer (SPEC_UP_LIST_BUSY, api #1146)
+    // once more after its Retry-After; anything else as before.
+    retry: listBusyRetry,
+    retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
   });
   // Once shown the guide stays: a retry clears the error while it runs, and
@@ -78,7 +89,7 @@ export function SpecUpTab({ data }: { data: Character }) {
       <div className={styles.specUpBody}>
         {lead && <p className={styles.simulatorLead}>{lead}</p>}
         {shown ? (
-          <Guide data={data} supporter={supporter} />
+          <Guide data={data} supporter={supporter} firstFree={free} />
         ) : (
           <p className={styles.specUpLoading} role="status">
             스펙업 가이드를 준비하고 있어요…

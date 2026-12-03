@@ -3,6 +3,14 @@ import type { Sort, SpecUpEnvelope } from "./model";
 import type { GoalEnvelope } from "./goal";
 import type { DetailEnvelope } from "./detail";
 import type { PathEnvelope, PathSort } from "./path";
+import { freeParam } from "./free-currencies";
+
+/** 재화 가치 (api #1162): the chosen groups as the request param, none = no param (the answer as without it). */
+function withFree(params: URLSearchParams, free: readonly string[]) {
+  const value = freeParam(free);
+  if (value) params.set("freeCurrencies", value);
+  return params;
+}
 
 export class SpecUpQueryError extends Error {
   info: BackendFailure;
@@ -22,6 +30,15 @@ export class SpecUpQueryError extends Error {
 export const SEAT_RETRIES = 3;
 export const seatRetry = (failures: number, error: unknown) =>
   failures < SEAT_RETRIES && error instanceof SpecUpQueryError && error.info.code === "SPEC_UP_BUSY";
+/**
+ * The list and a candidate's detail (api #1146): when every list build is taken, 429 SPEC_UP_LIST_BUSY with
+ * Retry-After (1 s). One more try after it, then the screen says so with its own retry: one chain per request, never
+ * a loop (a crowd of retries is what made it busy).
+ */
+export const LIST_BUSY = "SPEC_UP_LIST_BUSY";
+export const LIST_BUSY_RETRIES = 1;
+export const listBusyRetry = (failures: number, error: unknown) =>
+  failures < LIST_BUSY_RETRIES && error instanceof SpecUpQueryError && error.info.code === LIST_BUSY;
 /** Retry-After, held to 0.5–5 s (a missing header reads as 60 s in retryAfterAt; a seat frees in seconds). */
 export const seatRetryDelay = (_failures: number, error: unknown, now = Date.now()) => {
   const at = error instanceof SpecUpQueryError ? error.info.retryAt : undefined;
@@ -29,8 +46,8 @@ export const seatRetryDelay = (_failures: number, error: unknown, now = Date.now
 };
 
 /** 스펙업 목표 경로 (api #455); target is sent as typed, two decimals at most. */
-export async function fetchSpecUpGoal(characterName: string, target: number, signal?: AbortSignal) {
-  const params = new URLSearchParams({ characterName, targetCombatPower: target.toFixed(2).replace(/\.?0+$/, "") });
+export async function fetchSpecUpGoal(characterName: string, target: number, signal?: AbortSignal, free: readonly string[] = []) {
+  const params = withFree(new URLSearchParams({ characterName, targetCombatPower: target.toFixed(2).replace(/\.?0+$/, "") }), free);
   try {
     const response = await fetch(`/api/characters/spec-up/goal?${params}`, { cache: "no-store", signal });
     const result: BackendResult<GoalEnvelope> = await response.json();
@@ -44,8 +61,8 @@ export async function fetchSpecUpGoal(characterName: string, target: number, sig
 }
 
 /** 추천 순서 (api #794): the backend's chained order for one pick rule. */
-export async function fetchSpecUpPath(characterName: string, sort: PathSort, signal?: AbortSignal) {
-  const params = new URLSearchParams({ characterName, sort });
+export async function fetchSpecUpPath(characterName: string, sort: PathSort, signal?: AbortSignal, free: readonly string[] = []) {
+  const params = withFree(new URLSearchParams({ characterName, sort }), free);
   try {
     const response = await fetch(`/api/characters/spec-up/path?${params}`, { cache: "no-store", signal });
     const result: BackendResult<PathEnvelope> = await response.json();
@@ -64,8 +81,9 @@ export async function fetchSpecUpDetail(
   candidateId: string,
   signal?: AbortSignal,
   includeCooldownGems: boolean | null = null,
+  free: readonly string[] = [],
 ) {
-  const params = new URLSearchParams({ characterName });
+  const params = withFree(new URLSearchParams({ characterName }), free);
   // api #588: the list's own cooldown-gem choice (a gem the list left out is not found).
   if (includeCooldownGems != null) params.set("includeCooldownGems", String(includeCooldownGems));
   try {
@@ -88,8 +106,9 @@ export async function fetchSpecUp(
   sort: Sort,
   signal?: AbortSignal,
   includeCooldownGems: boolean | null = null,
+  free: readonly string[] = [],
 ) {
-  const params = new URLSearchParams({ characterName, sort });
+  const params = withFree(new URLSearchParams({ characterName, sort }), free);
   if (includeCooldownGems != null) params.set("includeCooldownGems", String(includeCooldownGems));
   try {
     const response = await fetch(`/api/characters/spec-up?${params}`, { cache: "no-store", signal });

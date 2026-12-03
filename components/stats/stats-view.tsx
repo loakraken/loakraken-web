@@ -313,7 +313,7 @@ function ClassesTab({ query }: { query: StatsQuery }) {
                   {/* The class page (M12): its builds over the same sample. */}
                   <span className={styles.classCell}>
                     <ClassIcon name={row.className} size={20} />
-                    <Link href={classBuildsPath(row.className)} prefetch={false}>
+                    <Link href={classBuildsPath(row.className)} prefetch={false} className="hit-44">
                       {row.className}
                     </Link>
                   </span>

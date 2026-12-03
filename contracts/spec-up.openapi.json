@@ -56,6 +56,16 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
+            }
           }
         ],
         "responses": {
@@ -90,7 +100,7 @@
             }
           },
           "429": {
-            "description": "CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도",
+            "description": "SPEC_UP_LIST_BUSY: 목록을 새로 만들 계산 자리가 없음(이 클라이언트가 이미 계산 중이거나 인스턴스 자리가 잠깐 기다려도 비지 않음, Retry-After 초 뒤 다시). 같은 입력의 목록을 다른 요청이 만드는 중이면 그 결과도 같은 시간까지만 기다림. 만든 목록은 60초 캐시(연마 시세를 채우는 중인 목록은 두지 않음)라 되풀이 요청에는 보통 나오지 않음 · CLIENT_RATE_LIMITED: 요청이 많음",
             "content": {
               "application/json": {
                 "schema": {
@@ -141,6 +151,16 @@
             "schema": {
               "type": "number",
               "exclusiveMinimum": 0
+            }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
             }
           }
         ],
@@ -240,6 +260,16 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "목록과 같은 값을 준다. 0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
+            }
           }
         ],
         "responses": {
@@ -274,7 +304,7 @@
             }
           },
           "429": {
-            "description": "CLIENT_RATE_LIMITED: 요청이 많음(Retry-After 초)",
+            "description": "CLIENT_RATE_LIMITED: 요청이 많음(Retry-After 초) · SPEC_UP_LIST_BUSY: 줄 상세를 만들 계산 자리가 없음(이 클라이언트가 이미 계산 중이거나 인스턴스 자리가 잠깐 기다려도 비지 않음, Retry-After 초 뒤 다시)",
             "content": {
               "application/json": {
                 "schema": {
@@ -337,6 +367,16 @@
               "format": "int32",
               "maximum": 30,
               "minimum": 1
+            }
+          },
+          {
+            "name": "freeCurrencies",
+            "in": "query",
+            "description": "0골드로 셀 재련 재료 묶음(가진 재료, 쉼표로 나눔, 최대 8개, 같은 값 두 번·모르는 값은 400): SHARD(운명의 파편)·LAVA_BREATH(용암의 숨결)·GLACIER_BREATH(빙하의 숨결)·BOOK(재련 책 야금술·재봉술)·FUSION(아비도스 융화 재료·상급)·DESTRUCTION(운명의 파괴석·결정)·GUARDIAN(운명의 수호석·결정)·LEAPSTONE(운명의 돌파석·위대한). 일반 재련·상급 재련·팔 보호구 비용에서 그 재료 1개 값만 0으로 세고(시세가 없던 재료도 0), 골드와 보석·연마·각인서 시세는 그대로. 비용·효율·순서가 그 값으로 다시 계산된다. 주지 않으면 지금과 같다. 값은 나중에 늘 수 있다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)(,(SHARD|LAVA_BREATH|GLACIER_BREATH|BOOK|FUSION|DESTRUCTION|GUARDIAN|LEAPSTONE)){0,7}"
             }
           }
         ],
@@ -559,6 +599,13 @@
                 "type": "null"
               }
             ]
+          },
+          "freeCurrencies": {
+            "type": "array",
+            "description": "요청 freeCurrencies에 있던 값만 정렬해 되돌려 줌(0골드로 센 재련 재료 묶음, 문자열, 값이 늘 수 있음). 요청에 없으면 이 필드가 없다",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

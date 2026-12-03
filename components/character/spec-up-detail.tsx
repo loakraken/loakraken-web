@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/item-tooltip";
 import { itemGrade } from "@/components/character/item-tooltip";
 import { rateLimitCopy } from "@/lib/api/rate-limit";
-import { SpecUpQueryError, fetchSpecUpDetail } from "@/lib/spec-up/client";
+import { LIST_BUSY, SpecUpQueryError, fetchSpecUpDetail, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   breathLabel,
   materialsTotal,
@@ -56,6 +56,8 @@ function failureText(error: unknown) {
   if (code === "SPEC_UP_CANDIDATE_NOT_FOUND") return "이 후보가 바뀌었어요. 목록을 새로 불러오고 있어요.";
   if (code === "CLIENT_RATE_LIMITED") return rateLimitCopy({ code }).text;
   if (code === "CHARACTER_NOT_CACHED") return notCachedText("열어");
+  // api #1146: list builds all taken, even after one more try.
+  if (code === LIST_BUSY) return "계산이 몰려 있어요. 잠시 뒤 다시 열어 주세요.";
   return "상세를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.";
 }
 
@@ -190,12 +192,15 @@ export function SpecUpRowDetail({
   fetchedAt,
   candidate,
   cooldownGemsIncluded = null,
+  free = [],
 }: {
   characterName: string;
   fetchedAt: string | null | undefined;
   candidate: Candidate;
   /** The list's applied cooldown-gem choice, sent with the detail (api #588). */
   cooldownGemsIncluded?: boolean | null;
+  /** The list's own 재화 가치 (its echo, api #1162), sent with the detail so its cost matches the row's. */
+  free?: readonly string[];
 }) {
   // Asked to open; the card itself opens once its detail (or an error) is in,
   // so it opens at its final size. Opening first with a one-line "loading"
@@ -203,11 +208,13 @@ export function SpecUpRowDetail({
   const [wanted, setWanted] = useState(false);
   const queryClient = useQueryClient();
   const detail = useQuery({
-    queryKey: specUpDetailQuery(characterName, fetchedAt, candidate.id, cooldownGemsIncluded),
-    queryFn: ({ signal }) => fetchSpecUpDetail(characterName, candidate.id, signal, cooldownGemsIncluded),
+    queryKey: specUpDetailQuery(characterName, fetchedAt, candidate.id, cooldownGemsIncluded, free),
+    queryFn: ({ signal }) => fetchSpecUpDetail(characterName, candidate.id, signal, cooldownGemsIncluded, free),
     enabled: wanted,
     staleTime: DETAIL_STALE_MS,
-    retry: false,
+    // Busy (SPEC_UP_LIST_BUSY): once more after its Retry-After, then the line below.
+    retry: listBusyRetry,
+    retryDelay: seatRetryDelay,
   });
   const data = detail.data?.data;
   useMarkExpired(detail.error);

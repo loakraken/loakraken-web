@@ -49,7 +49,8 @@
   display: grid;
   gap: 6px;
 }
-.field span {
+/* The label's own text only: a shared select inside a field has its value in a span too. */
+.field > span {
   color: var(--slate);
   font-size: var(--text-caption);
 }
@@ -192,6 +193,56 @@
 .table tbody th {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+/* A line's 넣기 box with its name as the label (backlog row 15): the whole name is the tap area. */
+.include {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  cursor: pointer;
+}
+.include input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--foreground);
+  cursor: pointer;
+}
+/* Phones and touch: the label is 44px high at least, so the box and its name are one 44px target. */
+@media (max-width: 699px), (pointer: coarse) {
+  .include {
+    min-height: 44px;
+    align-items: center;
+  }
+  .include input {
+    margin-top: 0;
+  }
+}
+/* A line the player left out: its name and figures in the muted tone, and '뺌' in words (not by colour alone). */
+.table tr[data-left-out] th,
+.table tr[data-left-out] td {
+  color: var(--muted-foreground);
+}
+/* An untradeable line: the box's room without a box (#2039), so its name sits where the others' do. */
+.includeSlot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* The crystal comparison line, with its 'left out' sentence in the same cell (#2039): one height either way. */
+.noteStack {
+  display: grid;
+}
+.noteStack > span {
+  grid-area: 1 / 1;
+}
+.noteStack > [data-unused] {
+  visibility: hidden;
+}
+/* The purchase count under the plan line (1 · 2 · 3+1). */
+.purchases {
+  margin-top: var(--space-2);
 }
 .table tbody th small,
 .table tfoot th small {

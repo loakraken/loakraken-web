@@ -82,6 +82,8 @@ export interface components {
              */
             fetchedAt: string;
             refreshAvailableAt: string | null;
+            /** @description 전투력 시뮬레이터 아바타 등급 편집의 지금 상태: 무기·머리·상의·하의 네 줄. grade는 적용 중인 아바타 툴팁의 주스탯 %에서 읽은 값(LEGENDARY 2%·HERO 1%·RARE 0.5%·NONE 아바타 없음이나 덧입기만·UNKNOWN 읽지 못함, 열린 문자열이라 값이 늘 수 있음)이고 아바타 이름·등급 글자는 보지 않습니다. 한벌 아바타는 상의·하의 모두 그 등급에 onePiece=true. 아바타 등급 편집이 꺼져 있으면 빈 목록. 배포 순서 때문에 계약에서는 선택 필드 */
+            avatarGrades?: components["schemas"]["AvatarGradeResponse"][];
         };
         StatResponse: {
             type: string | null;
@@ -111,8 +113,8 @@ export interface components {
             isInner: boolean | null;
             /** @description 아바타 기본 효과 줄(예: 민첩 +2.00%) */
             effects: string[];
-            /** @description 이 아바타가 주는 성향 점수(공식 툴팁 순서). 성향 줄이 없는 아바타(이동 효과 등)는 빈 목록. 캐릭터 성향 합계는 tendencies. 배포 순서 때문에 계약에서는 아직 선택 필드 */
-            tendencies?: components["schemas"]["AvatarTendencyResponse"][];
+            /** @description 이 아바타가 주는 성향 점수(공식 툴팁 순서). 성향 줄이 없는 아바타(이동 효과 등)는 빈 목록. 캐릭터 성향 합계는 tendencies */
+            tendencies: components["schemas"]["AvatarTendencyResponse"][];
             overlay?: boolean | null;
         };
         AvatarTendencyResponse: {
@@ -329,6 +331,7 @@ export interface components {
             value: number | null;
             description: string | null;
             karmaLevel?: number | null;
+            karmaRank?: number | null;
         };
         PassiveEffectResponse: {
             name: string | null;
@@ -839,6 +842,23 @@ export interface components {
              */
             status: string;
             reasonCode: string | null;
+        };
+        /** @description 아바타 부위 한 칸의 지금 등급(시뮬레이터 아바타 등급 편집용, % 값은 주지 않음) */
+        AvatarGradeResponse: {
+            /**
+             * @description WEAPON·HEAD·TOP·BOTTOM
+             * @example TOP
+             */
+            part: string;
+            /**
+             * @description LEGENDARY·HERO·RARE·NONE·UNKNOWN(열린 문자열)
+             * @example LEGENDARY
+             */
+            grade: string;
+            /** @description 이 부위에 덧입기 아바타(효과 없음)만 있어 0%면 true(grade NONE) */
+            overlay: boolean;
+            /** @description 한벌 아바타가 상의·하의를 함께 채우면 true(두 줄 모두) */
+            onePiece: boolean;
         };
         /** @description 공통 오류 응답. HTTP 상태와 업무 코드를 함께 확인합니다. */
         ErrorResponse: {

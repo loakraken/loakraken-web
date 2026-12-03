@@ -3,6 +3,7 @@
 // 1%당 골드가, 초기화권 가격을 넣으면 초기화 줄이 생긴다(기본값 없음: 넣지 않으면 요청에 가격이 없다). 429는 다시 시도
 // 시간과 함께 알린다. 320에서 가로 넘침 없음.
 import { test, expect, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const path = `/tools/combat-power?character=${encodeURIComponent("전투력젬바꿈")}`;
 const ROUTE = "/api/combat-power/gem-ranking";
@@ -95,4 +96,48 @@ for (const width of [320, 1280])
     await expect(groups(page)).toHaveCount(4);
     expect(await measure(), "답 뒤").toEqual(before);
     await expectNoHorizontalOverflow(page);
+  });
+
+// web #2003 (#1978 review P3): a 429 landing a second after the press put the countdown in the press button, which
+// recentred its label and moved it 11px (CLS 0.0002 at 320). Now the countdown has its own slot, held from the first
+// paint: from before the press through the countdown's ticks nothing moves, and the button keeps its box.
+// web #2005 review P3: the client limit's 60 s reads '1분 00초 뒤 순위 계산', wider than the '59초' the slot first held.
+const LATE_429 = [
+  { width: 320, seconds: 12, code: "GEM_RANKING_BUSY", alert: "지금은 계산하는 사람이 많아요", name: /^\d+초 뒤 순위 계산$/ },
+  { width: 1280, seconds: 12, code: "GEM_RANKING_BUSY", alert: "지금은 계산하는 사람이 많아요", name: /^\d+초 뒤 순위 계산$/ },
+  { width: 320, seconds: 60, code: "CLIENT_RATE_LIMITED", alert: null, name: /^(1분 00초|59초) 뒤 순위 계산$/ },
+];
+for (const { width, seconds, code, alert, name } of LATE_429)
+  test(`${width}: 늦게 온 429(${code} ${seconds}초)의 남은 시간 글자가 단추 안에서 움직이지 않는다 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.route(
+      (url) => url.pathname === ROUTE,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route
+          .fulfill({
+            status: 429,
+            headers: { "Retry-After": String(seconds) },
+            json: { ok: false, error: { code, status: 429, retryAt: Date.now() + seconds * 1000 } },
+          })
+          .catch(() => {});
+      },
+    );
+    await page.goto(path);
+    await expect(card(page)).toBeVisible();
+    await page.waitForTimeout(600);
+    const button = card(page).getByRole("button", { name: /순위 계산/ });
+    const box = () => button.evaluate((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; });
+    const before = await box();
+    const mark = await shiftMark(page);
+    await button.click();
+    await expect(card(page).getByRole("alert")).toBeVisible();
+    if (alert) await expect(card(page).getByRole("alert")).toContainText(alert);
+    await expect(button).toHaveAccessibleName(name);
+    // Two ticks of the countdown.
+    await page.waitForTimeout(2200);
+    expect(await box(), "단추 상자").toEqual(before);
+    const { all, moved } = await shiftsSince(page, mark);
+    expect(all, `흔들림 (${moved})`).toBe(0);
   });

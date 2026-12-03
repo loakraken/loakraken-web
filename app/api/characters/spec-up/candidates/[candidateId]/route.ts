@@ -12,6 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cand
       decodeURIComponent(candidateId),
       request.signal,
       query.get("includeCooldownGems"),
+      query.get("freeCurrencies"),
     ),
   );
 }

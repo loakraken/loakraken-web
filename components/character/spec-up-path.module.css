@@ -103,3 +103,9 @@
   justify-content: space-between;
   gap: 4px 12px;
 }
+/* Phones and touch (#2018): the fold row is 44px high, a whole tap target. */
+@media (max-width: 699px), (pointer: coarse) {
+  .unpriced summary {
+    min-height: 44px;
+  }
+}

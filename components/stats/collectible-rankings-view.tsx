@@ -196,7 +196,7 @@ export function CollectibleRankingsView({
                     <th scope="row">
                       <Link
                         href={`/character/${encodeURIComponent(row.characterName)}?tab=collectibles`}
-                        className={styles.charLink}
+                        className={`${styles.charLink} hit-44`}
                         aria-label={`${row.characterName} 수집품 보기`}
                       >
                         {row.characterName}

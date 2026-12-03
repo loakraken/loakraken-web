@@ -12,7 +12,7 @@ import { failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
 import { NO_EDITS } from "@/lib/combat-power/model";
-import { SpecUpQueryError, fetchSpecUp } from "@/lib/spec-up/client";
+import { LIST_BUSY, SpecUpQueryError, fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   SORTS,
   editsFor,
@@ -26,7 +26,9 @@ import {
   krakenUnavailableCopy,
   krakenUnavailableNote,
   isFreeCost,
+  FREE_CHANGE_LEAD,
   listChangeCopy,
+  listChangeNames,
   sortCaption,
   splitKrakenCandidates,
   costPriceNote,
@@ -45,6 +47,7 @@ import {
 import { MINUTE, useClock } from "@/components/home/clock";
 import { pathSortsFor, type PathSort } from "@/lib/spec-up/path";
 import { oneOfCodec, useUrlState } from "@/lib/tools/url-state";
+import { FREE_CURRENCIES, freeCodec, freeEcho, freeParam, type FreeCurrency } from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
 import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
@@ -66,6 +69,9 @@ function failureCopy(code: string) {
       return { title: "캐릭터 정보를 다시 받아 주세요", text: "받은 지 오래되었어요. 위의 갱신 버튼으로 다시 받은 뒤 열어 주세요." };
     case "CLIENT_RATE_LIMITED":
       return rateLimitCopy({ code });
+    // api #1146: every list build taken, even after one more try (Retry-After).
+    case LIST_BUSY:
+      return { title: "후보 계산이 몰려 있어요", text: "잠시 뒤 다시 불러와 주세요." };
     default:
       return { title: "스펙업 가이드를 불러오지 못했어요", text: "잠시 뒤 다시 시도해 주세요." };
   }
@@ -151,19 +157,39 @@ const PATH_CHIP = { id: "PATH", label: "추천 순서" } as const;
 const VIEWS = [PATH_CHIP.id, ...SORTS.map((s) => s.id)] as const;
 const viewCodec = oneOfCodec<View>(VIEWS);
 
-export default function SpecUpGuide({ data, supporter = false }: { data: Character; supporter?: boolean }) {
+export default function SpecUpGuide({
+  data,
+  supporter = false,
+  firstFree: tabFree,
+}: {
+  data: Character;
+  supporter?: boolean;
+  /** The 재화 가치 the tab asked its first list with, kept since the tab opened (the key that list is under). */
+  firstFree?: readonly FreeCurrency[];
+}) {
   const name = data.characterName;
   const sortsId = useId();
   // For gem price times ("21:05 시세" / a date when not today).
   const now = useClock(MINUTE);
   const pathEnabled = useContext(SpecUpPathEnabled);
   const queryClient = useQueryClient();
+  // 재화 가치 (api #1162): materials the player already has, counted as 0 gold. In the address (replaceState: no
+  // remount, A7); a link's unknown group is dropped, none chosen = no param (the answer as without the feature).
+  const [free, setFree] = useUrlState<FreeCurrency[]>("free", [], freeCodec);
+  // The pressed chips show at once; the list follows when drawn (as the sort chips, #1852).
+  const [freeShown, pressFree] = useOptimistic(free);
   // The tab's first answer (a supporter's is the scored list) is here before the guide mounts.
   // It says whether 추천 순서 by score runs for this character (supportOrderAvailable, api #971):
   // the web never asks the path with sort=KRAKEN to find out (백엔드 11-15).
+  // Read with the choice the tab opened with, as the tab keeps it (#2033): what runs does not depend on the choice,
+  // and a choice not asked for yet has no answer, which read as 'not available' until it came (the supporter's
+  // 추천 순서 and a KRAKEN rule went away and back). The tab's own kept value, not the address again: the address
+  // can change before the guide mounts (the 스펙업 tab link clicked while the first list loads drops `free`).
+  const [ownFirst] = useState(free);
+  const firstFree = tabFree ?? ownFirst;
   const first = queryClient.getQueryData<{
     data: { krakenRuleVersion?: unknown; krakenSortUnavailableReason?: unknown; supportOrderAvailable?: boolean };
-  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null))?.data;
+  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null, firstFree))?.data;
   const supportOrder = first?.supportOrderAvailable === true;
   // A supporter's 추천 순서 is the score one, so it exists only where that runs (PM 총괄 11-15:
   // their default once it is on).
@@ -215,16 +241,23 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       : null;
   const requestSort: Sort = sort === "KRAKEN" && krakenKnown === false ? "EFFICIENCY" : sort;
   const includeCooldownGems = requestSort === "KRAKEN" ? cooldown : null;
+  // The list is asked with the choice only while it is on screen (#2033): under 추천 순서 a press asks the path,
+  // not this hidden list (each costs a list seat); it follows once the list is shown again.
+  const [listAsked, setListAsked] = useState(free);
+  if (!pathShown && listAsked !== free) setListAsked(free);
+  const listAskFree = pathShown ? listAsked : free;
   const query = useQuery({
-    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems),
-    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems),
+    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems, listAskFree),
+    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems, listAskFree),
     staleTime: 60_000,
     // A new sort keeps the old list on screen until the new one arrives.
     placeholderData: keepPreviousData,
     // The tab asked for this list a moment ago; "다시 불러오기" refetches.
     refetchOnMount: false,
     retryOnMount: false,
-    retry: false,
+    // List builds all taken (SPEC_UP_LIST_BUSY): once more after its Retry-After, then the failure below.
+    retry: listBusyRetry,
+    retryDelay: seatRetryDelay,
     refetchOnWindowFocus: false,
     // Costs follow the cached prices: every minute while the tab is visible
     // (user 10-16), after a rate limit's retryAt, and not again after another
@@ -235,7 +268,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       return q.state.error ? false : 60_000;
     },
   });
-  const limit = useRateLimit(query.error);
+  // The retry button counts down a busy answer's Retry-After too (api #1146), like the rate limit's.
+  const limit = useRateLimit(query.error, [LIST_BUSY]);
   // Old once any spec-up request found the backend's copy gone; a new fetchedAt
   // (갱신) clears it, since it is kept for the snapshot it was found on.
   // The list's own minute refresh finds it too (the list shown stays, see refetchInterval).
@@ -277,6 +311,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   // line for a moment, focus left on the pressed button. Not on the first list.
   const [told, setTold] = useState<string | null>(null);
   const [toldKey, setToldKey] = useState<string | null>(null);
+  // The chosen 재화 가치 names, read out in place of '고른 재료를' (#2033); the line itself stays short.
+  const [toldNames, setToldNames] = useState<string | null>(null);
   useEffect(() => {
     if (!told) return;
     const timer = window.setTimeout(() => setTold(null), 3_000);
@@ -284,11 +320,20 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   }, [told]);
   // One list = its sort and, for 크라켄 점수 정렬, whether 작열 gems are in (#908):
   // a different cooldown choice is a different list, not a reordered refresh.
-  const listKey = guide ? `${guide.sort}:${guide.sort === "KRAKEN" ? String(guide.cooldownGemsIncluded) : ""}` : null;
+  // The 재화 가치 the list was counted with: its own echo (api #1162), read as an open list (an unknown group is
+  // ignored). A different choice is a different list too.
+  const echo = guide?.freeCurrencies;
+  const listFree = useMemo(() => freeEcho(echo), [echo]);
+  const listKey = guide
+    ? `${guide.sort}:${guide.sort === "KRAKEN" ? String(guide.cooldownGemsIncluded) : ""}:${freeParam(listFree) ?? ""}`
+    : null;
   const krakenShown = guide?.sort === "KRAKEN";
   if (guide && listKey && !query.isPlaceholderData && toldKey !== listKey) {
     setToldKey(listKey);
-    if (toldKey !== null) setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded));
+    if (toldKey !== null) {
+      setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
+      setToldNames(listChangeNames(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
+    }
   }
   // Known before the press: the efficiency list already says why (the reason
   // does not depend on the sort), so the bar changes in the same frame (the pressed chip's sort).
@@ -387,6 +432,7 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
                 fetchedAt={data.fetchedAt}
                 candidate={c}
                 cooldownGemsIncluded={cooldownIncluded}
+                free={listFree}
               />
               {!sub && group.more.length > 0 && (
                 <button
@@ -455,7 +501,7 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
         );
         });
       }),
-    [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, krakenShown, pulseOf, now],
+    [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, pulseOf, now],
   );
 
   return (
@@ -567,11 +613,37 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
           </span>
         </span>
       </div>
+      {/* 재화 가치 (api #1162): eight fixed chips, so the row is the same from its first paint and a press changes no
+          width (only the pressed colours). Several can be on; none = every material at its price. */}
+      <div role="group" aria-label="0골드로 셀 재료" className={styles.specUpFree}>
+        <span className={styles.specUpFreeLabel} aria-hidden="true">
+          가진 재료는 0골드로
+        </span>
+        {FREE_CURRENCIES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="hit-44"
+            aria-pressed={freeShown.includes(item.id)}
+            onClick={() =>
+              startSwitch(() => {
+                const next = freeShown.includes(item.id)
+                  ? freeShown.filter((id) => id !== item.id)
+                  : [...freeShown, item.id];
+                pressFree(next);
+                setFree(next);
+              })
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       {/* The goal path, under the chips and above the lists (PM 총괄 11-03, B): the
           lists come later and nothing but the footer sits under them, so a
           short or long answer moves nothing (no blank floor). A combat-power
           path: not for a supporter. */}
-      {!supporter && <SpecUpGoal data={data} />}
+      {!supporter && <SpecUpGoal data={data} free={free} />}
       {/* Its own line, held before the answer arrives (CLS 0). */}
       <span className={styles.sr} role="status">
         {announce ? EXPIRED_LINE : ""}
@@ -590,7 +662,7 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       </p>
 
       {pathShown ? (
-        <SpecUpPathList data={data} sort={pathSort} />
+        <SpecUpPathList data={data} sort={pathSort} free={free} />
       ) : (
       <div
         // Not a live region (#921): a new list would be read out whole. The
@@ -626,6 +698,14 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
             </>
           ) : sorted ? (
             "새 순서로 정렬했어요"
+          ) : told && toldNames && told.startsWith(FREE_CHANGE_LEAD) ? (
+            // One fixed 12px line: names do not fit it at 320, so they are only read out (two choices then sound
+            // different and each is told, #2033); what shows stays the short line.
+            <>
+              <span aria-hidden="true">{FREE_CHANGE_LEAD}</span>
+              <span className={styles.sr}>{toldNames}</span>
+              {told.slice(FREE_CHANGE_LEAD.length)}
+            </>
           ) : (
             (told ?? "")
           )}
@@ -646,7 +726,10 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
           </div>
         ) : !guide ? (
           <p className={styles.specUpLoading} role="status">
-            후보를 계산하고 있어요
+            {/* The one retry after a busy answer (api #1146): said in the same line, so nothing moves. */}
+            {query.failureReason instanceof SpecUpQueryError && query.failureReason.info.code === LIST_BUSY
+              ? "계산이 몰려 잠시 뒤 다시 계산해요"
+              : "후보를 계산하고 있어요"}
           </p>
         ) : (
           // Keyed by the list (sort and cooldown choice): another list is drawn

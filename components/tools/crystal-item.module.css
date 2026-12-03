@@ -1,0 +1,54 @@
+/* 크리스탈 상품 골드 손익 (backlog row 15 PR2b): its own block at the end of the package column, with the shop
+   tool's fields and verdict (loa-shop.module.css) and only what they lack here. */
+.calc {
+  min-width: 0;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+/* Item, count and price side by side where they fit, one under another at 320 (each field keeps 44px). */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+/* Retry after a failed price ask: a text button in the result's second line (no box of its own, so no new height). */
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.retry:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.retry[aria-disabled] {
+  color: var(--muted-foreground);
+  cursor: default;
+}
+/* A wrong entry's slot: sized by an unseen copy of the longer message (so no 1lh, which older Safari lacks), the
+   live line over it. Its height never changes, empty or not. */
+.errorSlot {
+  display: grid;
+  margin-top: 6px;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+.errorSizer,
+.error {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.errorSizer {
+  visibility: hidden;
+}
+.error {
+  color: var(--destructive);
+}

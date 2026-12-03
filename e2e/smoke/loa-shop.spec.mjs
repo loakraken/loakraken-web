@@ -27,7 +27,7 @@ test.describe("로아샵 효율 @smoke", () => {
     // Missing from the official shop screen (11-15, again 11-19) with no end notice: marked, and in its own group
     // under the list, not among the packages on sale. The 1,700 pack is on the screen.
     await expect(growth.getByText("· 판매 여부 확인 안 됨(2026-11-19 공식 상점 화면에 없음)")).toBeVisible();
-    const unconfirmed = page.getByRole("region", { name: "판매 여부를 확인하지 못한 패키지" });
+    const unconfirmed = page.getByRole("region", { name: "판매하는지 확인하지 못한 패키지" });
     await expect(unconfirmed.getByRole("region", { name: "[3+1] 월간 운명의 성장 패키지+" })).toBeVisible();
     await expect(unconfirmed.getByRole("region", { name: "[한정] 아이템 레벨 1,700 달성" })).toHaveCount(0);
     const level = page.getByRole("region", { name: "[한정] 아이템 레벨 1,700 달성" });

@@ -181,6 +181,45 @@ const GEM_SWAP = "전투력젬바꿈";
 const GUARDED = "업데이트가드";
 const GUARD_CODE = "GAME_UPDATE_UNSUPPORTED";
 const GUARD_TEXT = "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요";
+// 아바타 등급 (api #1169, switch combat-power-sim.avatar-grade.enabled): the api answers avatarGrades for every character
+// once its switch is on; here only '아바타등급' has rows (everyone else: no field, as an api before #1169). The options'
+// avatarParts / avatarTargetGrades stay empty here (switch off): the switch-on specs add them on the options answer.
+// Rows: 무기 덧입기만 (NONE, overlay), 머리 a grade the web does not know yet, 상의 전설, 하의 희귀 (not a target).
+const AVATAR_NAME = "아바타등급";
+const AVATAR_ROWS = [
+  { part: "WEAPON", grade: "NONE", overlay: true, onePiece: false },
+  { part: "HEAD", grade: "MYTHIC", overlay: false, onePiece: false },
+  { part: "TOP", grade: "LEGENDARY", overlay: false, onePiece: false },
+  { part: "BOTTOM", grade: "RARE", overlay: false, onePiece: false },
+];
+// '아바타한벌': a one-piece 영웅 avatar (상의 · 하의 together). TOP changes both (one row, target '한벌 아바타(상의·하의)');
+// a 전설 one-piece target is the api's UNSUPPORTED (MODEL_UNCONFIRMED) with its sentence.
+const AVATAR_ONE_PIECE = "아바타한벌";
+const AVATAR_ONE_PIECE_ROWS = [
+  { part: "WEAPON", grade: "HERO", overlay: false, onePiece: false },
+  { part: "HEAD", grade: "HERO", overlay: false, onePiece: false },
+  { part: "TOP", grade: "HERO", overlay: false, onePiece: true },
+  { part: "BOTTOM", grade: "HERO", overlay: false, onePiece: true },
+];
+const AVATAR_ONE_PIECE_BASIS = "전설 한벌 아바타는 계산식을 확인하고 있어 아직 계산하지 않습니다.";
+// '아바타읽지못함': the 상의 % odd or missing (api #1169's final rule): TOP and BOTTOM UNKNOWN, not one-piece. The api
+// then refuses every avatar edit for the character; the web shows the card read-only and sends none.
+const AVATAR_UNREAD = "아바타읽지못함";
+const AVATAR_UNREAD_ROWS = [
+  { part: "WEAPON", grade: "HERO", overlay: false, onePiece: false },
+  { part: "HEAD", grade: "LEGENDARY", overlay: false, onePiece: false },
+  { part: "TOP", grade: "UNKNOWN", overlay: false, onePiece: false },
+  { part: "BOTTOM", grade: "UNKNOWN", overlay: false, onePiece: false },
+];
+const AVATAR_PERCENT = { LEGENDARY: "2%", HERO: "1%", RARE: "0.5%", NONE: "0%" };
+const AVATAR_TARGET = { WEAPON: "무기 아바타", HEAD: "머리 아바타", TOP: "상의 아바타", BOTTOM: "하의 아바타", ALL: "아바타 전체" };
+// The character page with the guard on: 상세's gear, the bracelet's and the grid's real
+// efficiency and the 크라켄 점수 held.
+const GUARDED_EFFICIENCY = "효율업데이트가드";
+const guardedArkReal = () => ({
+  status: "UNSUPPORTED", reasonCode: GUARD_CODE, reason: GUARD_TEXT, percent: null, optionsPercent: null, pointsPercent: null,
+  options: [], series: [], ruleVersion: "ark-grid-real-v1",
+});
 const WILL_SHORT_BASIS = "젬을 바꾸면 그 코어의 의지력이 모자라 어느 젬이 꺼질지 알 수 없어 계산하지 않았어요.";
 function withGemSwap(data) {
   withArkSimulator(data);
@@ -1047,6 +1086,57 @@ createServer(async (req, res) => {
     if (plan === "ENERGY") return send({ code: "REFINING_ARTISAN_ENERGY_MISMATCH", message: "현재 성공 확률과 장인의 기운이 맞지 않습니다." }, 400);
     return send(plan);
   }
+  // M42 특수 재련 돌파석 가치 (api #1099 special-stone-values): the api's integration-test sample
+  // (tests/refining-fixtures/special-stone-values.json, api develop c570b6e7). Every 전율 weapon / armour target 11–24
+  // copies the sample's OK row (무기 20 → 21) with the per-try count and base rate of its stage (계산 검증's table) and a
+  // synthetic cost that grows with the stage; armour uses its own breath. Prices override the sample's unit prices and
+  // the cost follows the one-try cost; a name no row uses is 400 (as the api). 업화, 완갑 and 10 copy the UNSUPPORTED row.
+  if (url.pathname === "/api/v1/refining/special-stone-values" && req.method === "POST") {
+    counts.refiningSpecial = (counts.refiningSpecial || 0) + 1;
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const request = JSON.parse(body);
+    const sample = JSON.parse(readFileSync(new URL("./refining-fixtures/special-stone-values.json", import.meta.url), "utf8"));
+    const [ok, unsupported] = sample.data.rows;
+    const perTry = { WEAPON: [30, 30, 35, 35, 35, 40, 40, 40, 45, 45, 50, 50, 60, 60], ARMOR: [12, 12, 14, 14, 14, 16, 16, 16, 18, 18, 20, 20, 24, 24] };
+    const rateBp = [500, 500, 400, 400, 400, 300, 300, 300, 150, 150, 100, 100, 50, 50];
+    const prices = new Map((request.prices ?? []).map((p) => [p.name, p.unitPriceGold]));
+    const used = new Set([...ok.normalTry.materials.map((m) => m.name), ok.normalTry.breath.name, "빙하의 숨결"]);
+    if ([...prices.keys()].some((name) => !used.has(name)))
+      return send({ code: "INVALID_REQUEST", message: "요청한 단계가 쓰지 않는 재료 이름입니다." }, 400);
+    const rows = request.targets.map((t) => {
+      const i = t.fromStage - 11;
+      if (t.grade !== "JEONYUL" || t.equipmentType === "ARM_GUARD" || i < 0)
+        return { ...unsupported, grade: t.grade, equipmentType: t.equipmentType, fromStage: t.fromStage, targetStage: t.fromStage + 1 };
+      const armor = t.equipmentType === "ARMOR";
+      const materials = ok.normalTry.materials.map((m) => {
+        const unit = prices.get(m.name) ?? m.unitPriceGold;
+        return { ...m, unitPriceGold: unit, gold: Math.round(m.amount * unit * 100) / 100 };
+      });
+      const breathName = armor ? "빙하의 숨결" : ok.normalTry.breath.name;
+      const breath = { ...ok.normalTry.breath, name: breathName, unitPriceGold: prices.get(breathName) ?? (armor ? 385 : ok.normalTry.breath.unitPriceGold) };
+      const without = Math.round(materials.reduce((sum, m) => sum + m.gold, 0) + ok.normalTry.refineGold);
+      const scale = (armor ? 0.35 : 1) * (0.4 + 0.06 * i);
+      const attempts = Math.round((ok.expectedNormalAttempts * (0.5 + 0.05 * i)) * 100) / 100;
+      const cost = Math.round(without * attempts * scale * 100) / 100;
+      const averageNeeded = perTry[t.equipmentType][i] / (rateBp[i] / 10_000);
+      return {
+        ...ok,
+        grade: t.grade,
+        equipmentType: t.equipmentType,
+        fromStage: t.fromStage,
+        targetStage: t.fromStage + 1,
+        perTry: perTry[t.equipmentType][i],
+        baseRateBp: rateBp[i],
+        averageNeeded,
+        expectedNormalAttempts: attempts,
+        expectedNormalCostGold: cost,
+        valuePerStoneGold: Math.round((cost / averageNeeded) * 10) / 10,
+        normalTry: { ...ok.normalTry, materials, breath, costWithoutBreathGold: without, costWithMaxBreathGold: Math.round(without + breath.max * breath.unitPriceGold) },
+      };
+    });
+    return send({ ...sample, data: { ...sample.data, priceBasis: request.priceBasis ?? "CURRENT_MIN_PRICE", rows } });
+  }
   // 상급 재련 (api #1091 advanced-plans, web #1951): the api's CI sample (tests/refining-fixtures/refining-advanced-plan.json),
   // one band per 10 stages crossed. Bands 0·20 copy the sample's first band, 10·30 its second (synthetic numbers, not
   // the model); a band started inside keeps the whole band's numbers. Weapon names its own materials. 전율 400; a
@@ -1102,6 +1192,12 @@ createServer(async (req, res) => {
     const item = loadout.equipment[change.index];
     switch (change.kind) {
       case "GEM_LEVEL_ALL": return ["보석 전체", null];
+      // api #1169: the part's own name, from its % now (전체: the sum, as the api says it).
+      case "AVATAR_GRADE": {
+        if (change.part === "ALL") return [AVATAR_TARGET.ALL, "합계 2.5%"];
+        const row = AVATAR_ROWS.find((r) => r.part === change.part);
+        return [AVATAR_TARGET[change.part] ?? change.part, AVATAR_PERCENT[row?.grade] ?? "읽지 못함"];
+      }
       case "GEM_LEVEL": {
         const gem = loadout.gems.items.find((g) => g.slot === change.slot);
         // A character without that gem (e.g. "상세" on the spec-up goal path) still answers.
@@ -1161,6 +1257,8 @@ createServer(async (req, res) => {
     : change.kind === "ARK_GRID_CORE" ? `${change.grade} ${change.point}P`
     : change.kind === "ARK_GRID_GEM" ? `${change.gemType} ${change.point}P ${change.effects.map((e) => `${e.name} ${e.level}`).join(" · ")}`
     : change.kind === "ARM_GUARD" ? `+${change.level} ${change.grade}`
+    // api #1169: "영웅 1%", "없음".
+    : change.kind === "AVATAR_GRADE" ? (change.grade === "NONE" ? "없음" : `${{ LEGENDARY: "전설", HERO: "영웅" }[change.grade] ?? change.grade} ${AVATAR_PERCENT[change.grade] ?? ""}`.trim())
     : String(change.level ?? change.refine ?? change.quality ?? change.points ?? change.karmaLevel ?? "");
   const powerRead = (name) =>
     JSON.parse(readFileSync(new URL(`./combat-power-fixtures/${name}`, import.meta.url), "utf8"));
@@ -1174,6 +1272,14 @@ createServer(async (req, res) => {
   // moved onto the mock character's power, gem on slot 1 (extraCost as #794
   // @8bb6ee1 sends it). '스펙순서긴' repeats it to 14 steps (more than the first
   // 10 rows), '스펙순서몰림' is SPEC_UP_BUSY, '상세서포터' the role reason with no steps.
+  // 재화 가치 (api #1162): freeCurrencies as the api takes it — 1~8 known groups, once each, comma-joined. Anything else
+  // (an empty value too) is a 400, so a request the web should never send fails the test.
+  if (url.pathname.startsWith("/api/v1/characters/spec-up") && url.searchParams.has("freeCurrencies")) {
+    const FREE = ["SHARD", "LAVA_BREATH", "GLACIER_BREATH", "BOOK", "FUSION", "DESTRUCTION", "GUARDIAN", "LEAPSTONE"];
+    const asked = url.searchParams.get("freeCurrencies").split(",");
+    if (!asked.length || asked.length > 8 || new Set(asked).size !== asked.length || asked.some((v) => !FREE.includes(v)))
+      return send({ code: "INVALID_REQUEST", message: "freeCurrencies", data: null }, 400);
+  }
   if (url.pathname === "/api/v1/characters/spec-up/path") {
     counts.specUpPath = (counts.specUpPath || 0) + 1;
     const who = url.searchParams.get("characterName");
@@ -1553,8 +1659,27 @@ createServer(async (req, res) => {
     const specUp = (name) =>
       JSON.parse(readFileSync(new URL(`./spec-up-fixtures/${name}`, import.meta.url), "utf8"));
     const who = url.searchParams.get("characterName");
+    // The list's echo (api #1162): the groups asked for, in the api's order; 재화새값 also gets a group this web does not
+    // know yet (the web must ignore it).
+    const freeEchoOf = () => {
+      const FREE = ["SHARD", "LAVA_BREATH", "GLACIER_BREATH", "BOOK", "FUSION", "DESTRUCTION", "GUARDIAN", "LEAPSTONE"];
+      const raw = url.searchParams.get("freeCurrencies");
+      if (!raw) return undefined;
+      const asked = raw.split(",");
+      const echo = FREE.filter((v) => asked.includes(v));
+      return who === "재화새값" ? [...echo, "FUTURE_GROUP"] : echo;
+    };
     if (who === "스펙업꺼짐") return send(specUp("character-spec-up-disabled.json"), 404);
     if (who === "미존재") return send(specUp("character-spec-up-not-cached.json"), 404);
+    // SPEC_UP_LIST_BUSY (api #1146: list builds all taken, 429 + Retry-After 1). 스펙업몰림한번: busy on the first
+    // request for that name, the list after; 스펙업몰림: busy every time (the web's one retry fails too). A name starting
+    // with either is its own visitor (parallel test projects).
+    const listBusy = { code: "SPEC_UP_LIST_BUSY", message: "스펙업 목록 요청이 몰려 지금 계산하지 못했습니다. 잠시 뒤 다시 요청해 주세요.", data: null };
+    if (who?.startsWith("스펙업몰림한번")) {
+      counts.specUpBusyOnce = counts.specUpBusyOnce || {};
+      counts.specUpBusyOnce[who] = (counts.specUpBusyOnce[who] || 0) + 1;
+      if (counts.specUpBusyOnce[who] === 1) return send(listBusy, 429, { "Retry-After": "1" });
+    } else if (who?.startsWith("스펙업몰림")) return send(listBusy, 429, { "Retry-After": "1" });
     // The 2부 guard (api B2 after #1127, PM 총괄 02:57), any sort: no candidate at all (rows built from today's tables
     // would carry numbers), the one top-level reason in krakenSortUnavailableReason.
     if (who === GUARDED) {
@@ -1618,6 +1743,7 @@ createServer(async (req, res) => {
           Object.assign(c, { deltaCombatPower: null, combatPowerPer10kGold: null, deltaPercent: null });
       if (who === "점수순서딜러" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
         Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
+      if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
       return send(kraken);
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
@@ -1751,6 +1877,7 @@ createServer(async (req, res) => {
       ok.sort((a, b) => b.deltaCombatPower - a.deltaCombatPower);
       envelope.data.candidates = [...ok, ...envelope.data.candidates.filter((c) => c.status !== "OK")];
     }
+    if (freeEchoOf()) envelope.data.freeCurrencies = freeEchoOf();
     return send(envelope);
   }
   if (url.pathname === "/api/v1/characters/combat-power/options")
@@ -1807,7 +1934,10 @@ createServer(async (req, res) => {
     const envelope = powerRead("character-combat-power-simulate.json");
     const d = envelope.data;
     const search = read("character-full-data.json");
-    const computed = ["전투력계산", "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON].includes(request.characterName);
+    const computed = ["전투력계산", "전투력코어도약", GEM_SWAP, MANY_GEMS, ...KARMA_NAMES, ...ARMOR_GATE_NAMES, UPGRADE_WEAPON, ESTHER_WEAPON, AVATAR_NAME, AVATAR_ONE_PIECE].includes(request.characterName);
+    // An api with the avatar switch off (everyone but '아바타등급'): AVATAR_GRADE is never expected here. Counted, so a
+    // switch-off spec can say the web sent none.
+    counts.avatarGrade = (counts.avatarGrade || 0) + request.changes.filter((change) => change.kind === "AVATAR_GRADE").length;
     // 서포터(backend #332): every change comes back unsupported with the role reason.
     const supporter = request.characterName === "상세서포터";
     // The same gear the character answer has, so each change's "from" is the worn step.
@@ -1854,6 +1984,14 @@ createServer(async (req, res) => {
         Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, basis: WILL_SHORT_BASIS, reasonCode: "ARK_GRID_WILL_SHORT" });
       else Object.assign(d.contributions[i], { delta: gemSwapDelta(change), basis: "합성 값(목 서버)" });
     });
+    // 아바타 등급 on a one-piece avatar (api #1169): one row for 상의 · 하의; a 전설 target is not computed.
+    if (request.characterName === AVATAR_ONE_PIECE)
+      request.changes.forEach((change, i) => {
+        if (change.kind !== "AVATAR_GRADE" || change.part !== "TOP") return;
+        Object.assign(d.contributions[i], { target: "한벌 아바타(상의·하의)", from: "합계 2%" });
+        if (change.grade === "LEGENDARY")
+          Object.assign(d.contributions[i], { status: "UNSUPPORTED", delta: null, reasonCode: "MODEL_UNCONFIRMED", basis: AVATAR_ONE_PIECE_BASIS });
+      });
     // Outside the armour CP gate: the armour rows are held with the gate's reason, the rest computed.
     if (request.characterName === ARMOR_CLOSED)
       request.changes.forEach((change, i) => {
@@ -1877,6 +2015,9 @@ createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     const request = JSON.parse(body);
     if (request.characterName === "미존재") return send({ code: "CHARACTER_NOT_FOUND" }, 404);
+    // 업데이트막힘 (2부 guard, api #1127): guarded or killed → 422 GAME_UPDATE_UNSUPPORTED, no numbers.
+    if (request.characterName === "업데이트막힘")
+      return send({ code: "GAME_UPDATE_UNSUPPORTED", message: "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요" }, 422);
     // Synthetic numbers that move with the assumptions; not game formulas.
     const base = JSON.parse(readFileSync(new URL("./crit-speed-fixtures/crit-speed.json", import.meta.url), "utf8"));
     const a = request.assumptions ?? {};
@@ -2163,7 +2304,8 @@ createServer(async (req, res) => {
         ])),
         others: [
           { category: "항해", ...timed("항해 협동 : 베른", null, 1, timesAt(30, 20, 22)) },
-          { category: "로웬", ...timed("늑대들의 축제", null, 1, timesAt(20, 21)) },
+          // A long route name as the official schedule writes it (QA live 11-28: cut at 320).
+          { category: "로웬", ...timed("[습격]프라이겔리-[점령]-[습격]리베르탄", "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_12_105.png", 1, timesAt(20, 21)) },
         ],
         goldIslandDays: days.filter((d) => Number(d.slice(8, 10)) % 3 === 0).map((d) => ({ date: d, islands: ["메데이아"] })),
         weekly: days.map((d) => ({ date: d, islands: [{ name: "메데이아", rewardKinds: Number(d.slice(8, 10)) % 3 === 0 ? ["GOLD"] : ["CARD_PACK"] }] })),
@@ -2192,7 +2334,7 @@ createServer(async (req, res) => {
         events: [
           { title: "핫타임 이벤트", thumbnail: null, startAt: iso(-5), endAt: iso(2), rewardAt: null, url: null },
           { title: "황금 반월떡 찾기", thumbnail: null, startAt: iso(-15), endAt: iso(13), rewardAt: iso(20), url: null },
-          { title: "PC방 PARTY TIME", thumbnail: null, startAt: iso(-36), endAt: iso(34), rewardAt: null, url: null },
+          { title: "8주년 기념 PC방 PARTY TIME", thumbnail: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_12_105.png", startAt: iso(-36), endAt: iso(34), rewardAt: null, url: null },
         ],
       },
     });
@@ -2433,6 +2575,28 @@ createServer(async (req, res) => {
       const row = data.equipment.characters.find((c) => c.status === "READY");
       Object.assign(row, { status: "SOMETHING_NEW", gold: null, parts: [], excluded: [], complete: null });
       data.total.status = "SOMETHING_NEW";
+    }
+    // 2부 guard (api #1127 / #1129): 영수증업데이트한명 — the first ready member's raw failed the shape check (enforce
+    // on): UNAVAILABLE + unavailableReasonCode, equipment null in its row, nothing added; the others count as before.
+    // 영수증업데이트전부 — CP_KILL_RECEIPT: every member UNAVAILABLE + the code, total 0 / UNAVAILABLE, nothing pending.
+    const blocked = (c) =>
+      Object.assign(c, { status: "UNAVAILABLE", unavailableReasonCode: "GAME_UPDATE_UNSUPPORTED", gold: null, parts: [], excluded: [], complete: null, observedAt: null });
+    if (who === "영수증업데이트한명") {
+      const row = data.equipment.characters.find((c) => c.status === "READY");
+      data.equipment.gold -= row.gold ?? 0;
+      data.total.gold -= row.gold ?? 0;
+      blocked(row);
+      data.coverage = { ...data.coverage, ready: data.coverage.ready - 1, unavailable: (data.coverage.unavailable ?? 0) + 1 };
+      data.total.status = "PARTIAL";
+    }
+    if (who === "영수증업데이트전부") {
+      for (const c of data.equipment.characters) blocked(c);
+      const n = data.equipment.characters.length;
+      data.coverage = { rosterCharacters: n, ready: 0, pending: 0, unavailable: n, nextAvailableAt: null };
+      data.equipment.gold = 0;
+      // As the api's killed receipt (#1129): nothing fetched, so no gems either.
+      data.gems = { ...data.gems, gold: 0, tradable: 0, priced: 0, unpriced: 0, bound: 0, items: [] };
+      data.total = { ...data.total, gold: 0, status: "UNAVAILABLE", nonGold: [] };
     }
     // 영수증시세없음 (backend #665): every price missing, nothing counted → UNAVAILABLE, no amount.
     if (who === "영수증시세없음") {
@@ -3350,6 +3514,11 @@ createServer(async (req, res) => {
   if ([UPGRADE_WEAPON, ESTHER_WEAPON].includes(name)) withUpgradeWeapon(envelope.data, name);
   if (name === "전투력코어도약") withArkSimulator(envelope.data);
   if (name === GEM_SWAP || name === GUARDED) withGemSwap(envelope.data);
+  if (name === AVATAR_NAME) envelope.data.avatarGrades = AVATAR_ROWS.map((row) => ({ ...row }));
+  if (name === AVATAR_ONE_PIECE) envelope.data.avatarGrades = AVATAR_ONE_PIECE_ROWS.map((row) => ({ ...row }));
+  if (name === AVATAR_UNREAD) envelope.data.avatarGrades = AVATAR_UNREAD_ROWS.map((row) => ({ ...row }));
+  // The guard holds the grid's real efficiency too (the simulator's '지금 아크 그리드 효율' line).
+  if (name === GUARDED) envelope.data.arkGridEfficiency.real = guardedArkReal();
   if (name === MANY_GEMS) withManyGems(envelope.data);
   if (name.startsWith("실표본")) withSampleGear(envelope.data, name.slice(3));
   if (name === "재련상급") withAdvancedGear(envelope.data);
@@ -3483,7 +3652,7 @@ createServer(async (req, res) => {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화") {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -3628,10 +3797,11 @@ createServer(async (req, res) => {
     ].map(([type, name, grade, isInner, effects, tendencies]) => ({ type, name, icon: null, grade, isSet: false, isInner, effects, tendencies }));
     // api #941's mark from the official tooltip: true on the two 덧입기 (their 민첩 +1% does not apply, QA RC P0-1).
     for (const avatar of d.avatars) avatar.overlay = avatar.name.endsWith("덧입기");
-    // An api before #833 (and #941): the avatars come without those fields at all, so the slot pairing decides.
+    // An api before #941: no overlay field at all, so the slot pairing decides. tendencies is required
+    // (api #1167): an avatar without 성향 lines sends an empty list, so every avatar here sends one.
     if (name === "아바타옛응답")
       for (const avatar of d.avatars) {
-        delete avatar.tendencies;
+        avatar.tendencies = [];
         delete avatar.overlay;
       }
     d.coverage.avatars = "PROVIDED";
@@ -3698,6 +3868,8 @@ createServer(async (req, res) => {
     const stone = d.loadout.equipment.find((item) => item.type === "어빌리티 스톤");
     if (stone?.detail) stone.detail.effects = [...stone.detail.effects, { title: "무작위 각인 효과", lines: ["[레벨 보너스] 기본 공격력 +1.50%"] }];
     d.analysis.arkGrid = { coreCount: 6, activeGemCount: 18, inactiveGemCount: 6, unknownGemCount: 0, orderPoints: 53, chaosPoints: 51 };
+    // 젬레벨모름 (api #1156): the first gem's first option came without a readable level (level null).
+    if (name === "젬레벨모름") d.loadout.arkGrid.slots[0].gems[0].options[0].level = null;
     // A bracelet to carry the efficiency (the fixture has weapon and helmet only).
     if (!d.loadout.equipment.some((item) => item.type === "팔찌"))
       d.loadout.equipment.push({
@@ -3848,6 +4020,9 @@ createServer(async (req, res) => {
     크라켄꺼짐: kraken("DISABLED", null, null, { role: null, ruleVersion: null }),
     // api #604: on, but the calculation failed.
     크라켄실패: kraken("UNSUPPORTED", null, null, { reasonCode: "CALC_FAILED", reason: "로그용 문장", role: null }),
+    // 2부 guard (api #1127): held, the api's sentence as its reason.
+    [GUARDED]: kraken("UNSUPPORTED", null, null, { reasonCode: GUARD_CODE, reason: GUARD_TEXT, role: null }),
+    [GUARDED_EFFICIENCY]: kraken("UNSUPPORTED", null, null, { reasonCode: GUARD_CODE, reason: GUARD_TEXT, role: null }),
   };
   if (envelope.data && Object.hasOwn(KRAKEN, name)) envelope.data.krakenScore = KRAKEN[name];
   // Real efficiency states (backend #570·#571): no ark grid at all, and a
@@ -3863,6 +4038,13 @@ createServer(async (req, res) => {
       percent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "combat-power-v3",
       real: { status: "UNSUPPORTED", reasonCode: "INPUT_PENDING", reason: "로그용 문장", role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1" },
     };
+  }
+  // 2부 guard on 상세's gear: the bracelet and the grid are there, their real efficiency held.
+  if (name === GUARDED_EFFICIENCY) {
+    envelope.data.braceletEfficiency.real = {
+      status: "UNSUPPORTED", reasonCode: GUARD_CODE, reason: GUARD_TEXT, role: null, percent: null, devilDamagePercent: null, ruleVersion: "bracelet-real-v1",
+    };
+    envelope.data.arkGridEfficiency.real = guardedArkReal();
   }
   send(envelope);
 }).listen(port, "127.0.0.1", () =>

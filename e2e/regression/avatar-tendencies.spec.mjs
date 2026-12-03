@@ -77,9 +77,10 @@ test("혼자 착용한 IsInner=false 아바타는 기본 칸으로 표시하고 
   await expect(card).not.toContainText("덧입기 칸에 착용 중");
 });
 
-// The api before #833 sends no tendencies field (PM-프론트 11-02): the tab draws as before, with no
-// 성향 panel and no 성향 lines (never zeros), and the contract check does not fail.
-test("성향 값이 없는 예전 응답: 아바타 탭은 그대로, 성향 칸·줄 없음 @regression", async ({ page }) => {
+// Every avatar sends an empty tendencies list (required since api #1167) and no overlay field (an api
+// before #941): the tab draws as before, with no 성향 panel and no 성향 lines (never zeros), and the
+// contract check does not fail.
+test("성향이 모두 빈 목록 · 덧입기 표시 없는 응답: 아바타 탭은 그대로, 성향 칸·줄 없음 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("아바타옛응답", "avatars"));
   await expect(page.getByRole("heading", { name: "아바타 목록", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "아바타 효과", exact: true })).toBeVisible();

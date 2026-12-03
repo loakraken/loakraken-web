@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { isDetailEnvelope, isSpecUpEnvelope } from "../lib/spec-up/validate";
 import { breathLabel, materialsTotal, refiningLink } from "../lib/spec-up/detail";
 import { requestSpecUpDetail } from "../lib/spec-up/upstream";
-import { KRAKEN_NOTE_ALL, krakenUnavailableCopy, krakenUnavailableNote, listChangeCopy, splitCandidates, splitKrakenCandidates } from "../lib/spec-up/model";
+import { KRAKEN_NOTE_ALL, krakenUnavailableCopy, krakenUnavailableNote, listChangeCopy, listChangeNames, splitCandidates, splitKrakenCandidates } from "../lib/spec-up/model";
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./spec-up-fixtures/${name}`, import.meta.url), "utf8"));
@@ -94,6 +94,17 @@ test("크라켄 점수 정렬: 점수 변화가 있는 후보는 상태와 상�
   assert.equal(listChangeCopy("KRAKEN:false", "EFFICIENCY", true), "전투력 효율 (1만G당)으로 정렬했어요");
   assert.equal(listChangeCopy("KRAKEN:false", "KRAKEN", true), "작열 보석을 넣어 다시 정렬했어요");
   assert.equal(listChangeCopy("KRAKEN:true", "KRAKEN", false), "작열 보석을 빼고 다시 정렬했어요");
+  // 재화 가치 (api #1162): the same sort and cooldown choice, other chips.
+  assert.equal(listChangeCopy("EFFICIENCY::", "EFFICIENCY", null, ["SHARD"]), "고른 재료를 0골드로 세어 다시 정렬했어요");
+  assert.equal(listChangeCopy("EFFICIENCY::SHARD", "EFFICIENCY", null, []), "모든 재료를 시세로 세어 다시 정렬했어요");
+  assert.equal(listChangeCopy("KRAKEN:false:", "KRAKEN", false, ["BOOK"]), "고른 재료를 0골드로 세어 다시 정렬했어요");
+  // Read out by name in place of '고른 재료를' (#2033), so two choices sound different; only for that line.
+  assert.equal(listChangeNames("EFFICIENCY::SHARD", "EFFICIENCY", null, ["FUSION", "SHARD"]), "운명의 파편, 융화 재료를");
+  assert.equal(listChangeNames("KRAKEN:false:", "KRAKEN", false, ["BOOK"]), "재련 책을");
+  assert.equal(listChangeNames("EFFICIENCY::SHARD", "EFFICIENCY", null, []), null);
+  assert.equal(listChangeNames("KRAKEN:false:BOOK", "KRAKEN", true, ["BOOK"]), null);
+  assert.equal(listChangeNames("DELTA::", "EFFICIENCY", null, ["BOOK"]), null);
+  assert.equal(listChangeCopy("KRAKEN:false:BOOK", "KRAKEN", true, ["BOOK"]), "작열 보석을 넣어 다시 정렬했어요");
   // The short note in the bar; its slot holds the room of every note.
   assert.equal(krakenUnavailableNote(null), null);
   assert.equal(krakenUnavailableNote("DISABLED"), "점수 정렬 준비 중 · 효율 순");
