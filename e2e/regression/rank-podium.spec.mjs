@@ -213,8 +213,9 @@ async function expectPlaces(page, item, sourceRows) {
   }
 
   const marks = await table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => {
+    // The rank number alone: the rank cell may also hold the day's change line under it (api #1287).
     const cell = row.querySelector("td");
-    return { rank: Number(cell.textContent), mark: cell.querySelector("[data-top-rank]")?.dataset.topRank ?? null, height: row.getBoundingClientRect().height };
+    return { rank: Number(cell.querySelector("[data-rank-number]").textContent), mark: cell.querySelector("[data-top-rank]")?.dataset.topRank ?? null, height: row.getBoundingClientRect().height };
   }));
   for (const row of marks)
     expect(row.mark).toBe(row.rank >= 1 && row.rank <= 3 ? String(row.rank) : null);
@@ -442,7 +443,7 @@ test("단상: 2쪽은 없음, 순위 있는 줄만(짧은 목록은 있는 만�
     // 카드 수는 표의 순위 있는 줄 수(최대 3). 없으면 카드가 없다: 불러오는 동안 잡아 둔 칸은
     // 보이지 않게 남고(흔들림 없음), 첫 그림부터 없다고 알면 칸도 없다.
     const ranked = await page.getByRole("table").first().locator("tbody tr").evaluateAll((rows) =>
-      rows.filter((row) => /^\d+$/.test(row.querySelector("td")?.textContent?.trim() ?? "")).length);
+      rows.filter((row) => /^\d+$/.test(row.querySelector("td [data-rank-number]")?.textContent?.trim() ?? "")).length);
     const podium = podiumOf(page);
     await expect(page.locator("[data-podium-place]")).toHaveCount(Math.min(3, ranked));
     if (!ranked && (await podium.count())) {

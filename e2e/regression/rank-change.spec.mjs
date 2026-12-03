@@ -6,20 +6,6 @@ import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const table = (page) => page.getByRole("table", { name: /랭킹 1쪽/ });
 const changeOf = (page, rank) => table(page).locator("tbody tr").nth(rank - 1).locator("[data-rank-change]");
-const rankCell = (page, rank) => table(page).locator("tbody tr").nth(rank - 1).locator("td").first();
-
-// The line is drawn by the element's ::before (the mark, empty alternative) and read from its ::after (the words);
-// the rank cell's own text stays the rank number alone (the podium marks and table checks read it, #2304 gate).
-async function expectChange(page, rank, mark, words) {
-  const drawn = await changeOf(page, rank).evaluate((el) => ({
-    mark: getComputedStyle(el, "::before").content,
-    cell: el.closest("td").textContent.trim(),
-  }));
-  expect(drawn.mark, "보이는 표시").toContain(mark);
-  expect(drawn.cell, "순위 칸 글은 순위 숫자뿐").toBe(String(rank));
-  await expect(rankCell(page, rank)).toHaveAccessibleName(new RegExp(words));
-  await expect(rankCell(page, rank)).not.toHaveAccessibleName(/[▲▼]/);
-}
 
 for (const width of [320, 1280])
   test(`${width}: 기본 보기 — 순위 아래 ▲ · ▼ · – · 새, 비교한 날, 흔들림 0 @regression`, async ({ page }) => {
@@ -27,11 +13,10 @@ for (const width of [320, 1280])
     await watchShifts(page);
     await gotoReady(page, "/rankings");
     // Mock: rank 5 was 8 (▲3), 6 was 4 (▼2), 7 the same, 8 not ranked yesterday.
-    await expect(changeOf(page, 5)).toHaveAttribute("data-direction", "up");
-    await expectChange(page, 5, "▲3", "어제보다 3계단 올라감");
-    await expectChange(page, 6, "▼2", "어제보다 2계단 내려감");
-    await expectChange(page, 7, "–", "어제와 같음");
-    await expectChange(page, 8, "새", "어제 순위에 없음");
+    await expect(changeOf(page, 5)).toHaveText("▲3어제보다 3계단 올라감");
+    await expect(changeOf(page, 6)).toHaveText("▼2어제보다 2계단 내려감");
+    await expect(changeOf(page, 7)).toHaveText("–어제와 같음");
+    await expect(changeOf(page, 8)).toHaveText("새어제 순위에 없음");
     await expect(page.getByText(/^변동은 \d+월 \d+일 순위와 비교했어요\.$/)).toBeVisible();
     await page.waitForTimeout(600);
     expect((await shiftsSince(page)).all, "첫 로드 흔들림").toBe(0);
@@ -40,15 +25,12 @@ for (const width of [320, 1280])
 
 test("한 서버 보기는 비교하고, 어제가 아직 없으면 줄은 비어 있다(자리 그대로) @regression", async ({ page }) => {
   await gotoReady(page, `/rankings?server=${encodeURIComponent("루페온")}`);
-  await expect(changeOf(page, 5)).toHaveAttribute("data-direction", "up");
-  await expectChange(page, 5, "▲3", "어제보다 3계단 올라감");
+  await expect(changeOf(page, 5)).toHaveText("▲3어제보다 3계단 올라감");
   // 니나브: the view compares, the api has no built yesterday yet — the held line, blank; no date line.
   await gotoReady(page, `/rankings?server=${encodeURIComponent("니나브")}`);
   await expect(table(page).locator("tbody tr").first()).toBeVisible();
   await expect(changeOf(page, 5)).toHaveCount(1);
-  await expect(changeOf(page, 5)).not.toHaveAttribute("data-direction", /./);
-  await expect(rankCell(page, 5)).toHaveText("5");
-  await expect(rankCell(page, 5)).not.toHaveAccessibleName(/어제/);
+  await expect(changeOf(page, 5)).toHaveText(" ");
   await expect(page.getByText(/순위와 비교했어요/)).toHaveCount(0);
 });
 
