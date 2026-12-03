@@ -10,6 +10,8 @@ const EMPTY = "아직 순위 기록이 없어요. 랭킹에 집계되면 다음 
 const ONE_DAY = "기록이 하루뿐이라 변화는 다음 집계부터 보여요.";
 const region = (page, label) => page.getByRole("region", { name: label, exact: true });
 const cells = (page, label) => region(page, label).locator("dl dd");
+/** Where a box sits on the page (not in the viewport: a click may scroll the page). */
+const pageY = (locator) => locator.evaluate((el) => el.getBoundingClientRect().y + window.scrollY);
 const nextFrame = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 /** Today in KST as the chart's readout writes a day ('12월 4일'). */
 const today = () =>
@@ -98,14 +100,14 @@ for (const width of [320, 1280])
       expect(new URL(request.url()).searchParams.get("metric")).toBe("COMBAT_POWER");
       // The section and the 칭호 기록 panel below it, before the answer.
       const titles = region(page, "칭호 기록");
-      const before = await titles.boundingBox();
+      const before = await pageY(titles);
       const mark = await shiftMark(page);
       release();
       await drawn(page);
       await nextFrame(page);
       const shift = await shiftsSince(page, mark);
       expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
-      expect((await titles.boundingBox()).y).toBe(before.y);
+      expect(await pageY(titles)).toBe(before);
     });
 
 for (const width of [320, 1280])
@@ -125,7 +127,7 @@ for (const width of [320, 1280])
     });
     const asked = page.waitForRequest((r) => r.url().includes("/api/characters/rank-history"));
     const titles = region(page, "칭호 기록");
-    const before = await titles.boundingBox();
+    const before = await pageY(titles);
     const mark = await shiftMark(page);
     await control.getByRole("radio", { name: "아이템 레벨" }).click();
     expect(new URL((await asked).url()).searchParams.get("metric")).toBe("ITEM_LEVEL");
@@ -138,7 +140,7 @@ for (const width of [320, 1280])
     await nextFrame(page);
     const shift = await shiftsSince(page, mark);
     expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
-    expect((await titles.boundingBox()).y).toBe(before.y);
+    expect(await pageY(titles)).toBe(before);
   });
 
 test("순위 그래프: 화살표 키로 날짜를 옮기면 그날 순위와 날짜를 읽어 준다 @regression", async ({ page }) => {
