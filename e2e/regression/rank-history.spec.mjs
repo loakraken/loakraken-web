@@ -16,6 +16,22 @@ const pageY = (locator) => locator.evaluate((el) => el.getBoundingClientRect().y
  * Where 칭호 기록 sits below the section's first line: the section's own height, whatever above it still settles (a
  * card above landing late moved both by 20px at 320 once, out of view, CLS blind). The panel's own move is logged.
  */
+/** The page above settles within ~0.5 s of loading (fonts, 20px at 320): wait until the section stops moving. */
+const settled = async (page) => {
+  let last = null;
+  await expect
+    .poll(
+      async () => {
+        const now = await below(page);
+        const same = last && now.top === last.top && now.gap === last.gap;
+        last = now;
+        return same;
+      },
+      { intervals: [250], timeout: 10_000 },
+    )
+    .toBe(true);
+  return last;
+};
 const below = async (page) => {
   // The section's first line (its caption), so its bar and all three panels are inside the measured gap.
   const top = await pageY(page.getByText("매일 집계하는 랭킹에서 이 캐릭터의 순위를", { exact: false }));
@@ -108,7 +124,7 @@ for (const width of [320, 1280])
       const request = await asked;
       expect(new URL(request.url()).searchParams.get("metric")).toBe("COMBAT_POWER");
       // The section and the 칭호 기록 panel below it, before the answer.
-      const before = await below(page);
+      const before = await settled(page);
       const mark = await shiftMark(page);
       release();
       await drawn(page);
@@ -136,7 +152,7 @@ for (const width of [320, 1280])
       await route.continue();
     });
     const asked = page.waitForRequest((r) => r.url().includes("/api/characters/rank-history"));
-    const before = await below(page);
+    const before = await settled(page);
     const mark = await shiftMark(page);
     await control.getByRole("radio", { name: "아이템 레벨" }).click();
     expect(new URL((await asked).url()).searchParams.get("metric")).toBe("ITEM_LEVEL");
