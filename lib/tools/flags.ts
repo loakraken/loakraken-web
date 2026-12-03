@@ -22,6 +22,15 @@ export function isAccessoryBoardEnabled(env: Env = process.env) {
 }
 
 /**
+ * 보석 시세 (/market/gems), the same 2부 pattern: on 2부 day the api stops auction calls (#1311, MARKET_AUCTION_ENABLED
+ * false), so the board would be all pending; `GEM_BOARD=off` shows the title and the one line instead, not indexed,
+ * and its web routes answer 404 without asking the api (PM 총괄 12-04).
+ */
+export function isGemBoardEnabled(env: Env = process.env) {
+  return env.GEM_BOARD?.trim().toLowerCase() !== "off";
+}
+
+/**
  * T4 악세 경매 검색기 (N13, backend #431). The backend route exists only with
  * loakraken.features.auction-search on, so the screen stays hidden on
  * production until both are opened. `ACCESSORY_SEARCH_TOOL=on|off` overrides,
