@@ -173,35 +173,35 @@ jobs:
       - name: Read Playwright version
         id: pw
         working-directory: e2e
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          # The runner image the cached apt archives belong to (machine env, not in the env context).
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - name: Cache browser system packages (apt archives)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-archives-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}-chromium
       - name: Install Chromium with system dependencies
         if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: e2e
-        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps chromium && exit 0
-            echo "::warning::browser dependencies install failed (try $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
-          done
-          exit 1
+        # apt archives from the job cache, a fresh signed index, each try time-boxed with one retry, so a slow
+        # mirror fails fast instead of eating the 25-minute job (#2308: 12 min in install-deps; browser-deps.sh).
+        timeout-minutes: 7
+        run: bash ../.github/scripts/browser-deps.sh with-browser chromium
       - name: Install Chromium system dependencies only
         if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: e2e
-        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install-deps chromium && exit 0
-            echo "::warning::browser dependencies install failed (try $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
-          done
-          exit 1
+        # apt archives from the job cache, a fresh signed index, each try time-boxed with one retry, so a slow
+        # mirror fails fast instead of eating the 25-minute job (#2308: 12 min in install-deps; browser-deps.sh).
+        timeout-minutes: 7
+        run: bash ../.github/scripts/browser-deps.sh deps-only chromium
       - name: Download build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -265,35 +265,35 @@ jobs:
       - name: Read Playwright version
         id: pw
         working-directory: e2e
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          # The runner image the cached apt archives belong to (machine env, not in the env context).
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - name: Cache browser system packages (apt archives)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-archives-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}-chromium
       - name: Install Chromium with system dependencies
         if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: e2e
-        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps chromium && exit 0
-            echo "::warning::browser dependencies install failed (try $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
-          done
-          exit 1
+        # apt archives from the job cache, a fresh signed index, each try time-boxed with one retry, so a slow
+        # mirror fails fast instead of eating the 25-minute job (#2308: 12 min in install-deps; browser-deps.sh).
+        timeout-minutes: 7
+        run: bash ../.github/scripts/browser-deps.sh with-browser chromium
       - name: Install Chromium system dependencies only
         if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: e2e
-        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install-deps chromium && exit 0
-            echo "::warning::browser dependencies install failed (try $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
-          done
-          exit 1
+        # apt archives from the job cache, a fresh signed index, each try time-boxed with one retry, so a slow
+        # mirror fails fast instead of eating the 25-minute job (#2308: 12 min in install-deps; browser-deps.sh).
+        timeout-minutes: 7
+        run: bash ../.github/scripts/browser-deps.sh deps-only chromium
       - name: Download build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -435,35 +435,35 @@ jobs:
       - name: Read Playwright version
         id: pw
         working-directory: e2e
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          # The runner image the cached apt archives belong to (machine env, not in the env context).
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-webkit
+      - name: Cache browser system packages (apt archives)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-archives-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}-webkit
       - name: Install WebKit with system dependencies
         if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: e2e
-        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps webkit && exit 0
-            echo "::warning::browser dependencies install failed (try $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
-          done
-          exit 1
+        # apt archives from the job cache, a fresh signed index, each try time-boxed with one retry, so a slow
+        # mirror fails fast instead of eating the 25-minute job (#2308: 12 min in install-deps; browser-deps.sh).
+        timeout-minutes: 7
+        run: bash ../.github/scripts/browser-deps.sh with-browser webkit
       - name: Install WebKit system dependencies only
         if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: e2e
-        # apt mirrors sometimes answer 'Unable to locate package' (exit 100) mid-sync: up to 3 tries, apt-get update between.
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install-deps webkit && exit 0
-            echo "::warning::browser dependencies install failed (try $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 15)) && sudo apt-get update || true
-          done
-          exit 1
+        # apt archives from the job cache, a fresh signed index, each try time-boxed with one retry, so a slow
+        # mirror fails fast instead of eating the 25-minute job (#2308: 12 min in install-deps; browser-deps.sh).
+        timeout-minutes: 7
+        run: bash ../.github/scripts/browser-deps.sh deps-only webkit
       - name: Download build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
