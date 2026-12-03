@@ -20,9 +20,9 @@ for (const width of [320, 1280])
     release();
     const line = panel.locator("p").filter({ hasText: "첫 기록" });
     await expect(line).toBeVisible();
+    expect((await panel.boundingBox()).height, "기록 표 칸 높이").toBe(before);
     // A line each: 첫 기록, then 최근 확인 (no separator).
     await expect(line.locator("span")).toHaveCount(2);
     await expect(line.locator("span").first()).toContainText(/^첫 기록 /);
     await expect(line.locator("span").nth(1)).toContainText(/^최근 확인 /);
-    expect((await panel.boundingBox()).height).toBe(before);
   });
