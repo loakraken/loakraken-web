@@ -124,12 +124,16 @@ const stopFrames = (page) =>
  * The character's copy runs out after a first answer: the next edit answers 404, and 다시 불러오기 reads the character
  * again — NEW data (`fetchedAt` NEW_AT, the 투구 상급 재련 `worn` when given), answers on it held 800 ms and 500 higher.
  */
-async function expiredAfterAnswer(page, worn) {
+async function expiredAfterAnswer(page, worn, { pinFirst = false, pinnedGone = false } = {}) {
   const state = { phase: "ok", asked: [] };
   await page.route("**/api/combat-power/simulate", async (route) => {
     if (state.phase === "gone") return route.fulfill({ status: 404, json: NOT_CACHED });
     if (state.phase !== "new") return route.continue();
-    state.asked.push(route.request().postDataJSON());
+    const body = route.request().postDataJSON();
+    state.asked.push(body);
+    // The pinned edits (level 11) point at a target the new data no longer has.
+    if (pinnedGone && body.changes.some((change) => change.level === 11))
+      return route.fulfill({ status: 409, json: { ok: false, error: { code: "CHANGE_TARGET_NOT_FOUND", status: 409 } } });
     const response = await route.fetch();
     const json = await response.json();
     const d = json.envelope.data;
@@ -153,6 +157,7 @@ async function expiredAfterAnswer(page, worn) {
   await first;
   await expect(bandValue(page)).not.toHaveText("—");
   const old = (await bandValue(page).textContent()).trim();
+  if (pinFirst) await page.getByRole("button", { name: "이 상태 고정" }).click();
   state.phase = "gone";
   await chooseOption(page, page.getByRole("combobox", { name: REFINE }), "12");
   await expect(page.getByRole("alert").filter({ hasText: "캐릭터 정보를 받은 지 오래되었어요" })).toBeVisible({ timeout: 15_000 });
@@ -197,5 +202,24 @@ for (const width of [320, 1280])
     expect(state.asked).toEqual([]);
     // The next edit clears it.
     await chooseOption(page, page.getByRole("combobox", { name: REFINE }), "13");
+    await expect(said).toHaveCount(0);
+  });
+// PM-프론트 on #2306: the pinned answer is 409 after a re-read (a pinned edit's target is gone): the pin line keeps '—'
+// and the held notice slot says why and points to 고정 풀기 — never a bare '—'. Gone once the pin is let go.
+const PIN_GONE = "고정한 상태의 바꾼 항목이 지금 캐릭터 정보에 없어 비교할 수 없어요. ‘고정 풀기’를 누른 뒤 다시 고정해 주세요.";
+for (const width of [320, 1280])
+  test(`${width}: 고정한 상태의 대상이 다시 받은 정보에 없으면 '—' 옆에 이유와 고정 풀기 안내 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await expiredAfterAnswer(page, undefined, { pinFirst: true, pinnedGone: true });
+    const pinned = page.waitForResponse((r) => simulate(r.request()) && r.status() === 409);
+    await page.getByRole("button", { name: "다시 불러오기" }).click();
+    await pinned;
+    const band = page.locator('section[aria-labelledby="cp-result"]');
+    await expect(band).toContainText("고정한 상태보다 —");
+    const said = page.getByRole("status").filter({ hasText: PIN_GONE });
+    await expect(said).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(said).toBeVisible();
+    await page.getByRole("button", { name: "고정 풀기" }).click();
     await expect(said).toHaveCount(0);
   });
