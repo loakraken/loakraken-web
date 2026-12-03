@@ -48,8 +48,11 @@ for (const width of [320, 1280]) {
     await expect(legend).toContainText("아바타");
     await expect(legend).toContainText("비용 미확인");
     await expect(legend).toContainText("없음 → 전설");
-    // Ranked after the rows with a per-gold figure: no rank of its own.
-    await expect(legend).toContainText("순위 없음");
+    // After the rows with a per-gold figure, no rank: the first row of each part says '순위 없음', the next one (same
+    // target, folded under it) '같은 대상'.
+    await expect(rows.filter({ hasNotText: "같은 대상" })).toHaveCount(2);
+    for (const row of await rows.filter({ hasNotText: "같은 대상" }).all()) await expect(row).toContainText("순위 없음");
+    await expect(legend).toContainText("같은 대상");
     // The api's cost sentence, once under the table.
     await expect(page.getByText("아바타는 부위와 모양마다 값이 달라 비용을 셈하지 않았어요.")).toHaveCount(1);
     const link = table.getByRole("link", { name: "무기 아바타 전설 시뮬레이터에서 적용해 보기" });
@@ -74,8 +77,10 @@ for (const width of [320, 1280]) {
     await expandAll(page);
     const rows = table.locator("tbody tr").filter({ hasText: /무기 아바타|하의 아바타/ });
     await expect(rows).toHaveCount(4);
-    // In the table (not folded as 'not computed yet'), each with no rank of its own.
-    for (const row of await rows.all()) await expect(row).toContainText("순위 없음");
+    // In the table (not folded as 'not computed yet'), with no rank: '순위 없음' on each part's first row.
+    const firsts = rows.filter({ hasNotText: "같은 대상" });
+    await expect(firsts).toHaveCount(2);
+    for (const row of await firsts.all()) await expect(row).toContainText("순위 없음");
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 }
