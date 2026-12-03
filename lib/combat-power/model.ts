@@ -845,6 +845,29 @@ export function pinDelta(
   return Math.round((value - pinned.after) * 100) / 100;
 }
 
+/** What a change points at (not the value it asks for): the same edit on other character data has the same target. */
+const TARGET_FIELDS: Record<string, readonly string[]> = {
+  BRACELET_EFFECT: ["line"],
+  POLISH: ["index", "line"],
+};
+const ANY_TARGET = ["index", "slot", "slotIndex", "tree", "part", "line", "name"] as const;
+export function changeTarget(change: Change): string {
+  const record = change as unknown as Record<string, unknown>;
+  const fields = TARGET_FIELDS[change.kind] ?? ANY_TARGET;
+  return JSON.stringify([change.kind, ...fields.map((field) => record[field] ?? null)]);
+}
+
+/**
+ * How many of the changes worked out on the old character data have no change on the new data (the target is gone,
+ * or the character now has that value): a re-read never drops an edit silently (PM 총괄 12-04 on #2306).
+ */
+export function droppedChanges(before: readonly Change[], after: readonly Change[]): number {
+  const kept = new Set(after.map(changeTarget));
+  return before.filter((change) => !kept.has(changeTarget(change))).length;
+}
+
+export const droppedNotice = (count: number) => `캐릭터 장비가 바뀌어 바꾼 항목 ${count}개를 뺐어요.`;
+
 export function combatPowerFailureCopy(error: { code: string }) {
   switch (error.code) {
     case "INVALID_REQUEST":
