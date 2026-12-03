@@ -74,7 +74,8 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
         </span>
       </div>
       <p className={styles.note}>하루에 한 번 남긴 기록으로 그려요. 기록이 없는 날은 건너뛰어요.</p>
-      <div className={styles.box}>
+      {/* A day chip keeps the last chart until the new answer: dimmed (as the other stats boxes) and busy meanwhile. */}
+      <div className={styles.box} data-stale={query.isPlaceholderData || undefined} aria-busy={query.isPlaceholderData || undefined}>
         {query.isError && !trend ? (
           <p className={styles.muted} role="status">직업 비율 추이를 불러오지 못했어요.</p>
         ) : !trend ? (

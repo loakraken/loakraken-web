@@ -55,6 +55,10 @@
   position: relative;
   width: 100%;
 }
+.box[data-stale] .chart {
+  opacity: 0.55;
+  transition: opacity 160ms ease-out;
+}
 .chart svg {
   display: block;
   width: 100%;
