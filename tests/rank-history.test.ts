@@ -83,6 +83,20 @@ test("the request: name, server and metric checked before anything leaves; error
   });
 });
 
+test("a 429 from the STATS limiter stays the client's limit (not a 502)", async () => {
+  const limited = (async () =>
+    new Response(JSON.stringify({ code: "CLIENT_RATE_LIMITED", message: "", data: null }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+    })) as unknown as typeof fetch;
+  const answer = await requestRankHistory("상세", "아만", null, "http://127.0.0.1:8080", { fetcher: limited });
+  assert.equal(answer.ok, false);
+  if (!answer.ok) {
+    assert.equal(answer.error.code, "CLIENT_RATE_LIMITED");
+    assert.equal(answer.error.status, 429);
+  }
+});
+
 test("RANK_HISTORY is fail-closed: exactly 'on' only", () => {
   assert.equal(isRankHistoryEnabled({}), false);
   assert.equal(isRankHistoryEnabled({ RANK_HISTORY: "off" }), false);

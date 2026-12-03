@@ -40,6 +40,8 @@ export function isRankHistoryEnvelope(value: unknown): value is RankHistoryEnvel
 const errorCodes: Record<number, readonly string[]> = {
   // The generated doc (api develop d5083749) lists the stats handler's shared 400 codes too.
   400: ["INVALID_REQUEST", "STATS_INVALID_RANGE", "STATS_TOO_MANY_BINS"],
+  // The STATS limiter bucket (백엔드 12-04): a 429 is the client's limit with its countdown, never a 502.
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 
