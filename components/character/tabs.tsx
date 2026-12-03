@@ -887,7 +887,25 @@ function EquipmentPanel({ data }: { data: Character }) {
           </div>
         </div>
       )}
+      {/* No bracelet worn: the same row, '팔찌 없음' with no % (PM 총괄 · 계산 검증 12-02), not a missing row.
+          Only when the efficiency is shown here (off: nothing, as before). */}
+      {!groups.bracelet && <NoBraceletRow efficiency={data.braceletEfficiency} />}
     </Panel>
+  );
+}
+
+/** The bracelet row for a character wearing none: an empty slot, '팔찌', and '팔찌 없음'. */
+function NoBraceletRow({ efficiency }: { efficiency: Character["braceletEfficiency"] }) {
+  const enabled = useContext(CharacterEfficiencyEnabled);
+  // Every state with a line of its own: none, and the guard / unreadable / pending lines a bracelet would show.
+  const state = braceletRealView(enabled ? efficiency?.real : null, false).state;
+  if (state === "hidden" || state === "grades") return null;
+  return (
+    <div className={styles.equipFoot}>
+      <div className={styles.footItem} data-wide="">
+        <BraceletBody icon={<GameIcon src={null} size={40} keep inactive />} tier={null} name="" effects={[]} efficiency={efficiency} worn={false} />
+      </div>
+    </div>
   );
 }
 
@@ -905,15 +923,18 @@ function BraceletBody({
   name,
   effects,
   efficiency: given,
+  worn = true,
 }: {
   icon: ReactNode;
   tier: number | null;
   name: string;
   effects: { text: string; grade: unknown }[];
   efficiency: Character["braceletEfficiency"];
+  /** false: no bracelet worn (the row says '팔찌 없음'). */
+  worn?: boolean;
 }) {
   // Off on this deployment: as if there were no efficiency (nothing drawn).
-  const real = braceletRealView(useContext(CharacterEfficiencyEnabled) ? given?.real : null);
+  const real = braceletRealView(useContext(CharacterEfficiencyEnabled) ? given?.real : null, worn);
   const [devil, setDevil] = useState(false);
   // One compact row (user 11-01): the item on the left, the effect lines in two
   // columns with each value at its line's end, 팔찌 효율 in its own cell on the right.
@@ -947,7 +968,7 @@ function BraceletBody({
       ) : (
         <small className={styles.braceletLines}>{name}</small>
       )}
-      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
+      {(real.state === "ready" || real.state === "none" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
         <p className={styles.braceletEffCell}>
           <Tooltip>
             <TooltipTrigger className={styles.braceletEffTerm} aria-label="팔찌 효율: 이 팔찌가 딜을 몇 % 올려 주는지예요.">
@@ -957,6 +978,9 @@ function BraceletBody({
           </Tooltip>
           {real.state === "ready" ? (
             <b>{devil && real.devil ? real.devil : real.percent}</b>
+          ) : real.state === "none" ? (
+            // A supporter's line has no % (the supporter rule, PM 총괄 12-02).
+            <span className={styles.braceletEffReason}>팔찌 없음</span>
           ) : real.state === "unavailable" ? (
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
@@ -1593,8 +1617,11 @@ function ArkPassiveSummary({
           <div key={tree} data-tree={tree}>
             <dt>{tree}</dt>
             <dd>{point?.value ?? "—"}</dd>
+            {/* The note in a <dd> of its own (a11y audit P3-4: a <dl> group holds only <dt> and <dd>). */}
             {detailed && point?.description && (
-              <small>{point.description}</small>
+              <dd className={styles.pointNote}>
+                <small>{point.description}</small>
+              </dd>
             )}
           </div>
         ))}
@@ -1807,9 +1834,16 @@ function SkillCooldown({ cooldown }: { cooldown: NonNullable<Skill["cooldown"]> 
       </Tooltip>
       {reduced ? (
         <>
-          <span className={styles.skillCooldownFrom}>{seconds(cooldown.cooldownSec)}</span>
+          {/* Read as '24초에서 19.2초로' (a11y audit P3-8): the arrow is unseen by screen readers, words stand in. */}
+          <span className={styles.skillCooldownFrom}>
+            {seconds(cooldown.cooldownSec)}
+            <span className="sr-only">{"에서 "}</span>
+          </span>
           <span aria-hidden="true">→</span>
-          <b>{seconds(cooldown.cooldownWithGemsSec)}</b>
+          <b>
+            {seconds(cooldown.cooldownWithGemsSec)}
+            <span className="sr-only">{"로 "}</span>
+          </b>
           <small>보석 {cooldown.gemCooldownReductionPct.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}% 감소</small>
         </>
       ) : (
@@ -2730,6 +2764,13 @@ function queryProblemCopy(error: unknown, subject: string): { title: string; tex
             };
 }
 
+/**
+ * Codes where pressing again cannot help (#2229 review P3): the service has the feature off, or the connection is not
+ * set up yet. Their sentence says so, and a '다시 시도' button would promise otherwise.
+ */
+const NO_RETRY = new Set(["CHARACTER_HISTORY_DISABLED", "LOST_ARK_NOT_CONFIGURED", "FRONTEND_API_NOT_CONFIGURED"]);
+const retryHelps = (error: unknown) => !(error instanceof CharacterQueryError && NO_RETRY.has(error.info.code));
+
 function QueryProblem({
   error,
   onRetry,
@@ -2749,14 +2790,39 @@ function QueryProblem({
         <p>{copy.text}</p>
       </div>
       {limit.limited && <RateLimitNote seconds={limit.seconds} buttonCounts />}
-      <button
-        type="button"
-        className={styles.textButton}
-        onClick={onRetry}
-        disabled={limit.seconds > 0}
-      >
-        {retryLabel(limit.seconds)}
-      </button>
+      {retryHelps(error) && (
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={onRetry}
+          disabled={limit.seconds > 0}
+        >
+          {retryLabel(limit.seconds)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A query's loading, problem and empty lines in one box held at the problem's height (#2243 review, the #2229
+ * pattern): the usual failure's shape (its title, sentence and '다시 시도') sits under them, invisible and out of
+ * reach, so a problem arriving after the loading line moves nothing below it.
+ */
+function ProblemRoom({ subject, children }: { subject: string; children: ReactNode }) {
+  const copy = queryProblemCopy(undefined, subject);
+  return (
+    <div className={styles.problemRoom}>
+      {children}
+      <div className={styles.problem} aria-hidden="true" inert>
+        <div>
+          <strong>{copy.title}</strong>
+          <p>{copy.text}</p>
+        </div>
+        <button type="button" className={styles.textButton} tabIndex={-1}>
+          {retryLabel(0)}
+        </button>
+      </div>
     </div>
   );
 }
@@ -2805,16 +2871,24 @@ function RosterTitlesPanel({ name }: { name: string }) {
         </span>
       </p>
       {query.isPending || (sharesOn && shares.isPending) ? (
-        <p className={styles.muted} role="status">
-          <InlineOrb /> 칭호 기록을 불러오고 있어요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted} role="status">
+            <InlineOrb /> 칭호 기록을 불러오고 있어요.
+          </p>
+        </ProblemRoom>
       ) : query.isError ? (
-        <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="칭호 기록을" />
+        <ProblemRoom subject="칭호 기록을">
+          <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="칭호 기록을" />
+        </ProblemRoom>
       ) : titles.length === 0 ? (
-        <p className={styles.muted}>
-          아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted}>
+            아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
+          </p>
+        </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <ol ref={fade} className={styles.titleList} aria-describedby={noteId}>
           {groups.map((group, i) =>
             group.titles.length === 1 ? (
@@ -2848,6 +2922,7 @@ function RosterTitlesPanel({ name }: { name: string }) {
             ),
           )}
         </ol>
+        </ProblemRoom>
       )}
     </Panel>
   );
@@ -2948,17 +3023,17 @@ function RosterCharacters({ data }: { data: Character }) {
     <>
       {query.isPending ? (
         <Panel title="원정대" wide>
-          <p className={styles.muted} role="status">
-            <InlineOrb /> 원정대를 불러오고 있어요.
-          </p>
+          <ProblemRoom subject="원정대를">
+            <p className={styles.muted} role="status">
+              <InlineOrb /> 원정대를 불러오고 있어요.
+            </p>
+          </ProblemRoom>
         </Panel>
       ) : query.isError ? (
         <Panel title="원정대" wide>
-          <QueryProblem
-            error={query.error}
-            onRetry={() => query.refetch()}
-            subject="원정대를"
-          />
+          <ProblemRoom subject="원정대를">
+            <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="원정대를" />
+          </ProblemRoom>
         </Panel>
       ) : result && result.siblings.length ? (
         <>
@@ -2978,7 +3053,9 @@ function RosterCharacters({ data }: { data: Character }) {
         </>
       ) : (
         <Panel title="원정대" wide>
-          <p className={styles.muted}>원정대 캐릭터가 없어요.</p>
+          <ProblemRoom subject="원정대를">
+            <p className={styles.muted}>원정대 캐릭터가 없어요.</p>
+          </ProblemRoom>
         </Panel>
       )}
     </>
@@ -3237,16 +3314,24 @@ function TitleRecordPanel({ name }: { name: string }) {
         </span>
       </p>
       {waiting ? (
-        <p className={styles.muted} role="status">
-          <InlineOrb /> 칭호 기록을 불러오고 있어요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted} role="status">
+            <InlineOrb /> 칭호 기록을 불러오고 있어요.
+          </p>
+        </ProblemRoom>
       ) : titles.isError ? (
-        <QueryProblem error={titles.error} onRetry={() => titles.refetch()} subject="칭호 기록을" />
+        <ProblemRoom subject="칭호 기록을">
+          <QueryProblem error={titles.error} onRetry={() => titles.refetch()} subject="칭호 기록을" />
+        </ProblemRoom>
       ) : rows.length === 0 ? (
-        <p className={styles.muted}>
-          아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted}>
+            아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
+          </p>
+        </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <div ref={fade}>
           {ratesFailed && <p className={styles.muted}>장착 기록 비율을 불러오지 못했어요. 칭호와 첫 기록만 보여요.</p>}
           <dl className={styles.titleSummary}>
@@ -3302,6 +3387,7 @@ function TitleRecordPanel({ name }: { name: string }) {
             </table>
           </div>
         </div>
+        </ProblemRoom>
       )}
     </Panel>
   );

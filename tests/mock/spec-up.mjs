@@ -657,7 +657,10 @@ export async function specUp({ req, url, send }) {
       // new api with a short list (30 ranked, total 30, not cut) and the same 16 tail rows: no 'N개 중' note.
       if (who !== "스펙업꼬리" && who !== "스펙업꼬리옛" && who !== "스펙업꼬리짧음") return envelope;
       const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
-      const gem = envelope.data.candidates.find((c) => c.status === "OK" && c.kind === "GEM_LEVEL" && c.combatPowerPer10kGold != null);
+      // Under 크라켄 점수 (F1 rule, PM 총괄 12-02) the same list: the 50 ranked rows carry a 10만G당 점수; the tail is the 16
+      // core rows with no per-gold value, the 9 with a Δ점수 > 0 (②) before the 7 without a gain (③), as the api sends them.
+      const kraken = envelope.data.sort === "KRAKEN";
+      const gem = envelope.data.candidates.find((c) => c.status === "OK" && c.kind === "GEM_LEVEL" && (kraken || c.combatPowerPer10kGold != null));
       const ranked = Array.from({ length: 50 }, (_, i) => ({
         ...structuredClone(gem),
         id: `GEM_LEVEL:${20 + i}:9`,
@@ -665,6 +668,9 @@ export async function specUp({ req, url, send }) {
         change: { ...gem.change, slot: 20 + i },
         deltaCombatPower: 50 - i * 0.5,
         combatPowerPer10kGold: 40 - i * 0.5,
+        ...(kraken ? { deltaKrakenScore: 30 - i * 0.25, krakenScorePer100kGold: 20 - i * 0.25 } : {}),
+        // Under 크라켄 점수 3 of the ranked rows have no combat power (the api ranks them by the score alone).
+        ...(kraken && i < 3 ? { deltaCombatPower: null, combatPowerPer10kGold: null, deltaPercent: null } : {}),
       }));
       const cores = ["질서의 해 코어 : 꼬리", "질서의 달 코어 : 꼬리", "혼돈의 해 코어 : 꼬리", "혼돈의 달 코어 : 꼬리"];
       const tail = cores.flatMap((name, slotIndex) =>
@@ -677,13 +683,24 @@ export async function specUp({ req, url, send }) {
           deltaCombatPower: point - 15,
           deltaPercent: null,
           combatPowerPer10kGold: null,
+          ...(kraken ? { deltaKrakenScore: slotIndex * 4 + point - 17 < 9 ? 1.5 : 0, krakenScorePer100kGold: null } : {}),
+          // ③ rows (no gain) have no combat power either: 7 more without it, after the ranked ones.
+          ...(kraken && slotIndex * 4 + point - 17 >= 9 ? { deltaCombatPower: null } : {}),
           change: { ...sample.change, slotIndex, grade: "유물", point },
         })),
       );
-      const rest = envelope.data.candidates.filter((c) => c.status !== "OK");
+      // The rows that fold below the table; under 크라켄 점수 an UNSUPPORTED row with a Δ점수 is listed, so it is not one.
+      const rest = envelope.data.candidates.filter((c) => c.status !== "OK" && (!kraken || c.deltaKrakenScore == null));
       if (who === "스펙업꼬리옛") Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...ranked, ...rest] });
       else if (who === "스펙업꼬리짧음") Object.assign(envelope.data, { limit: 50, total: 30, candidates: [...ranked.slice(0, 30), ...tail, ...rest] });
-      else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
+      else if (envelope.data.sort === "DELTA") {
+        // 전투력 증가 (the default, #2231 P1): the api ranks every OK row by its Δ — no tail, total counts them all (66),
+        // cut at the limit. The cost-unknown core rows (Δ 47.3 down to 24.8) interleave with the gems (Δ 50 down to 25.5).
+        const all = [...ranked, ...tail.map((row, i) => ({ ...row, deltaCombatPower: Math.round((47.3 - i * 1.5) * 10) / 10 }))].sort(
+          (a, b) => b.deltaCombatPower - a.deltaCombatPower,
+        );
+        Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...all.slice(0, 50), ...rest] });
+      } else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
       return envelope;
     };
     if (url.searchParams.get("sort") === "KRAKEN") {
@@ -698,7 +715,7 @@ export async function specUp({ req, url, send }) {
       if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
         Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
       if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
-      return send(withCoreRows(kraken));
+      return send(withTailRows(withCoreRows(kraken)));
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
     if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who?.startsWith("실표본")) envelope.data.supportOrderAvailable = true;

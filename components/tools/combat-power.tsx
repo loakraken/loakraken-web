@@ -5,6 +5,7 @@ import { HubTabs } from "@/components/site/hub-tabs";
 import {
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -27,7 +28,8 @@ import {
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import {
   CombatPowerQueryError,
-  fetchOptions,
+  fetchOptionsWithin,
+  isTransient,
   postSimulation,
 } from "@/lib/combat-power/client";
 import {
@@ -1143,7 +1145,10 @@ function PointField({
             const over = Number(next) > max;
             setClamped(over);
             setDraft(over ? String(max) : next);
-            onChange(Math.min(Number(next), max));
+            // Only a new value is a step (PM-프론트 P3 on #1736): another digit at 70 held to 70 adds no history step,
+            // so 이전 never undoes nothing.
+            const applied = Math.min(Number(next), max);
+            if (applied !== value) onChange(applied);
           }}
           onBlur={() => setDraft(null)}
         />
@@ -1431,14 +1436,22 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // Nothing is asked until the options are here (the refine range, below), so a lost options call must not leave the
+  // simulator waiting for good (armor-cp-gate CI, 12-02): each try ends by 15 s, a no-answer / 5xx is asked twice
+  // more, and a failure that stays shows the failure line, whose button asks again.
   const options = useQuery({
     queryKey: ["combat-power-options"],
-    queryFn: ({ signal }) => fetchOptions(signal),
+    queryFn: ({ signal }) => fetchOptionsWithin(signal, OPTIONS_TIMEOUT_MS),
     staleTime: Infinity,
-    retry: false,
+    retry: (count, error) => count < 2 && isTransient(error),
+    retryDelay: (attempt) => 1_000 * (attempt + 1),
   });
   const data = character.data?.data ?? initial ?? null;
   const optionData = options.data?.data ?? null;
+  // The editors are drawn from the options at low priority (perf pass 12-02): the options answer used to draw every
+  // editor — dozens of selects — in one task (~130 ms of Base UI work at 4× CPU), holding any tap made as it landed.
+  // A deferred value lets React draw them in slices between inputs; the loading line stays until they are ready.
+  const shownOptions = useDeferredValue(options.data);
   // WEB_REMOVED_KINDS (2부 day): provided by the tool page and the character page; empty by default.
   const removed = useContext(SimRemovedKinds);
   const current = useMemo(
@@ -1542,13 +1555,25 @@ export function CombatPowerSimulator({
           : character.error || simulation.error || options.error
             ? { code: "LOST_ARK_API_ERROR", status: 502 }
             : null;
-  const limit = useRateLimit(character.error ?? simulation.error);
+  // An options 429 waits out its time too (the button counts down), like the character's and the answer's.
+  const limit = useRateLimit(character.error ?? simulation.error ?? options.error);
   const waiting = limit.seconds > 0;
 
   function reload() {
     dispatch({ type: "reset" });
     void character.refetch();
   }
+
+  // The failure line's button asks again for what failed: the character (a fresh start, as before), else the options
+  // or the answer, keeping the edits (a 적용해 보기 change stays). Before, it only re-read the character, which on the
+  // character tab never brought failed options back.
+  function retry() {
+    // Options first: when the character failed too, one click brings both back (PM-프론트 P3 on #2270).
+    if (options.error) void options.refetch();
+    if (character.error) return reload();
+    if (simulation.error) void simulation.refetch();
+  }
+  const retrying = character.isFetching || options.isFetching || simulation.isFetching;
 
   function save() {
     const at = new Date();
@@ -1585,13 +1610,13 @@ export function CombatPowerSimulator({
           <button
             type="button"
             className={quote.outlinePill}
-            aria-disabled={character.isFetching || waiting || undefined}
-            onClick={() => !character.isFetching && !waiting && reload()}
+            aria-disabled={retrying || waiting || undefined}
+            onClick={() => !retrying && !waiting && retry()}
           >
-            다시 불러오기
+            {retryLabel(limit.seconds, "다시 불러오기")}
           </button>
         </div>
-      ) : data && current && options.data ? (
+      ) : data && current && shownOptions ? (
         <div className={styles.columns}>
           {/* Desktop: result on the left, sticky at the top. Phones: inputs
               first and the result pinned to the bottom, so nothing above
@@ -1682,11 +1707,11 @@ export function CombatPowerSimulator({
                 </button>
               </p>
             )}
-            {result && <ChangeList data={result} values={options.data.data.polishValues} />}
+            {result && <ChangeList data={result} values={shownOptions.data.polishValues} />}
           </div>
           </div>
           <Editors
-            options={options.data.data}
+            options={shownOptions.data}
             current={current}
             edits={edits}
             setEdits={setEdits}
@@ -1725,6 +1750,9 @@ export function CombatPowerSimulator({
 /* Saved inputs: per browser, per character (L6). Read through the store
    so a save in another tab shows the load button here too. */
 const SAVED_EVENT = "loakraken:combat-power:saved";
+/** One options try ends by then (it is small and cached by the api); a stalled call is retried, not waited on. */
+const OPTIONS_TIMEOUT_MS = 15_000;
+
 const subscribeSaved = (callback: () => void) => {
   window.addEventListener(SAVED_EVENT, callback);
   window.addEventListener("storage", callback);

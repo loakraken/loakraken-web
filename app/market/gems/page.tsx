@@ -3,12 +3,13 @@ import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query
 import { GemBoardView } from "@/components/market/gem-board";
 import { parseGemPick } from "@/lib/market/auction-gems";
 import { getGemBoard, getGemSkills, getMarketTabs } from "@/lib/market/server";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "보석 시세",
+export const metadata: Metadata = pageMetadata({
+  title: "로아 보석 시세 (겁화·작열)",
   description: "로스트아크 경매장 4티어 겁화·작열 보석의 레벨별 즉시 구매 최저가, 전일 대비, 매물 수와 싼 매물 목록이에요.",
-  alternates: { canonical: "/market/gems" },
-};
+  path: "/market/gems",
+});
 
 // Prices change through the day: render per request so the first HTML carries the board.
 export const dynamic = "force-dynamic";

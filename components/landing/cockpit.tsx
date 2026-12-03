@@ -65,7 +65,7 @@ export function CharacterCockpit() {
                     <div className={styles.observationCard}>
                       <div className={styles.cardHeading}><span>확인 현황</span><InlineOrb state="connecting" /></div>
                       <div className={styles.observedCount}><strong>06</strong><span>/ 08 영역</span></div>
-                      <div className={styles.coverageBlocks} aria-label="8개 영역 중 6개 확인 예시">{Array.from({ length: 8 }, (_, i) => <i key={i} data-observed={i < 6} />)}</div>
+                      <div className={styles.coverageBlocks} role="img" aria-label="8개 영역 중 6개 확인 예시">{Array.from({ length: 8 }, (_, i) => <i key={i} data-observed={i < 6} />)}</div>
                       <ul className={styles.statusList}>
                         <li><span><TickCircle size={13} /> 장비 · 각인 · 보석</span><b>확인됨</b></li>
                         <li><span><MessageQuestion size={13} /> 아크 그리드</span><b>데이터 없음</b></li>

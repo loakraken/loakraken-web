@@ -31,6 +31,7 @@ import {
   categoryLabel,
   categoryOfPath,
   dayKinds,
+  weekDayKinds,
   highestFirst,
   mergeSameRounds,
   running,
@@ -59,13 +60,16 @@ export const useSchedule = (date: string | null) =>
   });
 
 /**
- * Chaos gate / field boss days for the week strip dots. The week data has no
- * per-day kinds, so each day's own answer is asked — the same query and cache
- * as picking that day, so a later pick shows at once. Unknown days stay null.
+ * Chaos gate / field boss days for the week strip dots. The week answer carries them (api #645 weekKinds); an api
+ * before it does not, so then each day's own answer is asked — the same query and cache as picking that day, so a
+ * later pick shows at once. Unknown days stay null.
  */
-function useWeekKinds(days: string[], today: string | null) {
+function useWeekKinds(days: string[], today: string | null, known: Schedule["weekKinds"]) {
+  const fromWeek = new Map((known ?? []).map((entry) => [entry.date, weekDayKinds(entry)] as const));
+  // Every day of the strip in the week answer: no per-day request at all (seven before).
+  const covered = days.length > 0 && days.every((day) => fromWeek.has(day));
   const results = useQueries({
-    queries: days.map((day) => {
+    queries: (covered ? [] : days).map((day) => {
       const date = day === today ? null : day;
       return {
         queryKey: homeScheduleKey(date),
@@ -74,6 +78,7 @@ function useWeekKinds(days: string[], today: string | null) {
       };
     }),
   });
+  if (covered) return new Map(days.map((day) => [day, fromWeek.get(day) ?? null] as const));
   return new Map(
     days.map((day, i) => {
       const data = results[i]?.data?.data;
@@ -490,7 +495,7 @@ export function ScheduleBoard({
   const tomorrow = live && now !== null ? tomorrowInWeek(data.coveredTo, now) : null;
   const showTomorrow = tomorrow ? () => setPicked(tomorrow) : undefined;
   const week = data ? weekDays(data.coveredFrom, data.coveredTo) : [];
-  const weekKinds = useWeekKinds(page ? week.map((day) => day.date) : [], today);
+  const weekKinds = useWeekKinds(page ? week.map((day) => day.date) : [], today, data?.weekKinds);
   const groups = page && data ? scheduleGroups(data) : [];
   const shownGroups = shownCategory
     ? groups.filter((group) => group.slug === shownCategory)

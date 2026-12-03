@@ -15,6 +15,15 @@ type Envelope<T> = { code: string; message: string; data: T };
 export type TabsEnvelope = Envelope<MarketTabs>;
 export type BoardEnvelope = Envelope<MarketBoard>;
 export type ItemHistoryEnvelope = Envelope<ItemHistory>;
+/** 즐겨찾기만 (Wave C #22, api #857): one request prices every starred item. */
+export type ItemPricesRequest = Schemas["MarketItemPricesRequest"];
+export type ItemPrice = Schemas["MarketItemPriceResponse"];
+export type ItemPricesEnvelope = Envelope<Schemas["MarketItemPricesResponse"]>;
+/** The api takes at most this many items a request. */
+export const ITEM_PRICES_MAX = 50;
+/** One favourite as the batch asks for it: its tier only where its tab has tiers. */
+export const favoritePriceItem = (f: { itemId: number; tab: TabId; tier: number | null }) =>
+  f.tier != null && isTieredTab(f.tab) ? { itemId: f.itemId, tab: f.tab, tier: f.tier } : { itemId: f.itemId, tab: f.tab };
 
 export const TAB_IDS: readonly TabId[] = [
   "REFINING",
@@ -54,12 +63,20 @@ export const TAB_FALLBACK: readonly { tab: TabId; label: string; tiered: boolean
 
 export const isTabId = (value: string): value is TabId => (TAB_IDS as readonly string[]).includes(value);
 
+/**
+ * Whether a tab takes a tier (재련 재료 · 재련 추가 재료). The api refuses a tier on any other tab — for the favourites
+ * batch that is a 400 for the whole request, so one stale favourite would fail them all (PM-프론트 P3 on #2262).
+ */
+export const isTieredTab = (tab: TabId) => TAB_FALLBACK.some((t) => t.tab === tab && t.tiered);
+
 export const SORTS = [
   { id: "default", label: "기본" },
   { id: "high", label: "고가" },
   { id: "low", label: "저가" },
   { id: "rise", label: "상승" },
   { id: "fall", label: "하락" },
+  // api: the last completed 7 days' volume, ties by the day's; items without volume yet go last (Wave C #22).
+  { id: "volume", label: "거래량 순" },
 ] as const;
 export type SortId = (typeof SORTS)[number]["id"];
 
@@ -134,6 +151,28 @@ export function boardSearchParams(input: URLSearchParams): URLSearchParams | nul
 }
 
 /** Positive integer item id (path parameter), or null. */
+/**
+ * The favourites price request as the web route passes it on (server side, before any backend call): 1~50 items,
+ * each a positive item id (≤ 9 digits), a board tab and, for a tiered tab, tier 1~4. Anything else: null (400).
+ */
+export function parseItemPricesRequest(value: unknown): ItemPricesRequest | null {
+  if (!value || typeof value !== "object") return null;
+  const items = (value as { items?: unknown }).items;
+  if (!Array.isArray(items) || items.length < 1 || items.length > ITEM_PRICES_MAX) return null;
+  const out: ItemPricesRequest["items"] = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object") return null;
+    const { itemId, tab, tier } = item as { itemId?: unknown; tab?: unknown; tier?: unknown };
+    if (typeof itemId !== "number" || !Number.isInteger(itemId) || itemId < 1 || itemId > 999_999_999) return null;
+    if (typeof tab !== "string" || !isTabId(tab)) return null;
+    if (tier !== undefined && tier !== null && !(typeof tier === "number" && Number.isInteger(tier) && tier >= 1 && tier <= 4))
+      return null;
+    // A tier on a tab without tiers is dropped, not passed on: the api 400s the whole batch for it.
+    out.push(typeof tier === "number" && isTieredTab(tab) ? { itemId, tab, tier } : { itemId, tab });
+  }
+  return { items: out };
+}
+
 export function parseItemId(value: string): number | null {
   if (!/^\d{1,9}$/.test(value)) return null;
   const id = Number(value);
@@ -203,6 +242,46 @@ export function changeLabel(value: number | null | undefined) {
 export function goldText(value: number | null | undefined) {
   if (value == null) return "—";
   return `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}G`;
+}
+
+/**
+ * A change as said aloud (a11y audit P3-9): screen readers named the triangle ('위쪽 삼각형'), not the direction.
+ * '▲8.8G (4.7%)' → '상승 8.8G (4.7%)', '▼4.7%' → '하락 4.7%'; anything else as it is.
+ */
+export const spokenChange = (text: string) => text.replace(/^[▲▼]/, (arrow) => (arrow === "▲" ? "상승 " : "하락 "));
+
+/**
+ * A day's volume in the row's short form (Wave C #22): 9,876 · 1.2만 · 3.4억 (one decimal, a whole number without
+ * '.0'). null when there is none yet — the row then shows nothing, never 0.
+ */
+export function volumeShort(value: number | null | undefined) {
+  if (value == null) return null;
+  const short = (n: number, unit: string) => `${Number((Math.floor(n * 10) / 10).toFixed(1)).toLocaleString("ko-KR")}${unit}`;
+  if (value >= 100_000_000) return short(value / 100_000_000, "억");
+  if (value >= 10_000) return short(value / 10_000, "만");
+  return value.toLocaleString("ko-KR");
+}
+
+/**
+ * A row's second sub-line (Wave C #22, PM 총괄 #27 = B): '전일 평균 190G · 거래량 1.2만', each part only when known
+ * (null → left out, never 0); '' when neither is.
+ */
+export function rowDayText(item: { yesterdayAvgPrice: number | null; tradesYesterday?: number | null }) {
+  return rowDayParts(item).join(" · ");
+}
+
+/** The same line's parts, each drawn whole (a narrow row wraps between parts, never inside one). */
+export function rowDayParts(item: { yesterdayAvgPrice: number | null; tradesYesterday?: number | null }): string[] {
+  const volume = volumeShort(item.tradesYesterday);
+  return [item.yesterdayAvgPrice != null && `전일 평균 ${goldText(item.yesterdayAvgPrice)}`, volume && `거래량 ${volume}`].filter(
+    (part): part is string => !!part,
+  );
+}
+
+/** The volume's day ('12월 1일'), from the api's volumeDate (KST date). */
+export function volumeDay(date: string | null | undefined) {
+  const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(date ?? "");
+  return match ? `${Number(match[1])}월 ${Number(match[2])}일` : null;
 }
 
 /**

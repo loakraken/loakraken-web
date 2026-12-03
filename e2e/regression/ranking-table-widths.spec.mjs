@@ -26,6 +26,11 @@ for (const width of [1280, 360]) {
       const heads = () =>
         table.locator("thead th").evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().x)));
       const before = await heads();
+      // A37: only the name cell may end in '…'; a number cell is never cut (QA 10-17: 원정대 '6 / 30명' cut at 360).
+      const cut = await table
+        .locator("tbody td")
+        .evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => `${cell.textContent.trim()} ${cell.clientWidth}<${cell.scrollWidth}`));
+      expect(cut, "잘린 숫자 칸").toEqual([]);
       const start = await page.evaluate(() => performance.now());
       await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
       await expect(page).toHaveURL(/server=/);

@@ -10,6 +10,7 @@ import {
   schedulePath,
   type ScheduleCategory,
 } from "@/lib/home/schedule";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 type Params = Promise<{ category?: string[] }>;
 
@@ -20,17 +21,25 @@ function readCategory(segments: string[] | undefined): ScheduleCategory | null |
   return segments.length === 1 && isScheduleCategory(slug) ? slug : undefined;
 }
 
+/** A category page's title: the game short name first, written the way players search it (Wave C #11). */
+function scheduleTitle(category: ScheduleCategory): string {
+  if (category === "adventure-island") return "로아 모험섬 일정";
+  if (category === "field-boss") return "로아 필드보스 일정";
+  if (category === "island") return "로아 섬 일정 (골드 섬)";
+  return `로아 ${categoryLabel(category)} 일정`;
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const category = readCategory((await params).category);
   if (category === undefined) return {};
-  const name = category ? `${categoryLabel(category)} 일정` : "주간 일정";
-  return {
+  const name = category ? scheduleTitle(category) : "로아 모험섬·필드보스 일정";
+  return pageMetadata({
     title: name,
     description: category
       ? `로스트아크 ${categoryLabel(category)} 일정을 요일별로 확인하세요. 오늘 남은 회차와 다음 시작까지 남은 시간을 보여 줘요.`
-      : "로스트아크 모험 섬·카오스게이트·필드 보스·섬·항해·로웬 일정을 요일별로 확인하세요. 다가오는 일정, 이번 주 골드 섬, 주간 초기화까지 남은 시간을 보여 줘요.",
-    alternates: { canonical: schedulePath(category) },
-  };
+      : "로스트아크 모험 섬·카오스게이트·필드 보스·섬·항해·로웬 일정을 요일별로 보고, 이번 주 골드 섬과 주간 초기화까지 남은 시간을 확인하세요.",
+    path: schedulePath(category),
+  });
 }
 
 // The day's rounds change through the day: render per request so the first

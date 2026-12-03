@@ -17,6 +17,8 @@ export const WEB_REMOVABLE = [
   "LEAP",
   "CUBE",
   "BLOODSTONE_SHOP",
+  // 스킬 룬 (notice 13608): the 룬 part of 직업 통계's skill card; the tripods stay.
+  "SKILL_RUNE",
 ] as const;
 export type WebRemovable = (typeof WEB_REMOVABLE)[number];
 

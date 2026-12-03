@@ -277,6 +277,13 @@ export async function rankingsStats({ url, send }) {
       const cell = (name, n, known) => ({ name, count: n, share: Math.round((n / known) * 10000) / 100 });
       const value = (v, n, known) => ({ value: v, count: n, share: Math.round((n / known) * 10000) / 100 });
       const hidden = (count, known) => ({ count, share: count ? Math.round((count / known) * 10000) / 100 : null });
+      // One skill's details: tripods [tier|null, name, share of users], runes [name, share of users] (no-rune users only in known).
+      const skillDetail = (skill, users, tripods, runes, runesHidden) => ({
+        skill,
+        users,
+        tripods: { known: users, hidden: hidden(3, users), cells: tripods.map(([tier, name, s]) => ({ tier, ...cell(name, Math.round(users * s), users) })) },
+        runes: { known: users, hidden: hidden(runesHidden, users), cells: runes.map(([name, s]) => cell(name, Math.round(users * s), users)) },
+      });
       const empty = { known: 0, hidden: hidden(0, 1), cells: [] };
       const known = sample;
       const data = {
@@ -334,6 +341,68 @@ export async function rankingsStats({ url, send }) {
           : empty,
         topStats: full ? { known, ties: 4, hidden: hidden(6, known), cells: [cell("특화", Math.round(known * 0.62), known), cell("치명", Math.round(known * 0.37), known)] } : { known: 0, ties: 0, hidden: hidden(0, 1), cells: [] },
         braceletStats: full ? { known, unread: 7, hidden: hidden(15, known), cells: [cell("특화", Math.round(known * 0.6), known), cell("치명", Math.round(known * 0.5), known)] } : { known: 0, unread: 0, hidden: hidden(0, 1), cells: [] },
+        // 아크 그리드 코어 (api #1283; synthetic names): counted on the characters whose core names were read (60% here).
+        // A week back (activeDays 7) the read sample is short (COLLECTING): no lists, the cards say the sample is coming.
+        details: (() => {
+          const read = Math.round(known * 0.6);
+          const status = full && days !== 7 ? "READY" : "COLLECTING";
+          const ready = status === "READY";
+          const slot = (kind, position, names) => ({
+            kind,
+            position,
+            known: ready ? read : 0,
+            hidden: hidden(ready ? 4 : 0, ready ? read : 1),
+            cells: ready ? names.map((name, i) => cell(`${kind}의 ${position} 코어 : ${name}`, Math.round(read * (i ? 0.3 : 0.6)), read)) : [],
+          });
+          const cores = (a, b, c, d, e, f) => [a, b, c, d, e, f].map((name, i) => (name == null ? null : `${i < 3 ? "질서" : "혼돈"}의 ${["해", "달", "별"][i % 3]} 코어 : ${name}`));
+          const combo = (list, share) => ({ cores: list, count: Math.round((read * share) / 100), share });
+          return {
+            // Every saved v2 sample, 40 of them with no core read yet: more than the combinations' known (the note says known).
+            detailedSamples: ready ? read + 40 : 12,
+            coverage: ready ? 60 : 2.73,
+            status,
+            arkGridCores: ready
+              ? [
+                  slot("질서", "해", ["현란한 공격", "일격"]),
+                  slot("질서", "달", ["불타는 일격", "웨이브"]),
+                  slot("질서", "별", ["검기", "공격"]),
+                  slot("혼돈", "해", ["공격", "일섬"]),
+                  slot("혼돈", "달", ["일섬", "검기"]),
+                  slot("혼돈", "별", ["웨이브", "불타는 일격"]),
+                ]
+              : [],
+            arkGridCoreCombos: ready
+              ? {
+                  known: read,
+                  hidden: hidden(11, read),
+                  cells: [
+                    combo(cores("현란한 공격", "불타는 일격", "검기", "공격", "일섬", "웨이브"), 38.5),
+                    combo(cores("일격", "웨이브", null, "공격", null, null), 12.25),
+                    combo(cores(null, null, null, null, null, null), 6),
+                  ],
+                }
+              : { known: 0, hidden: hidden(0, 1), cells: [] },
+            // 스킬 (PM 총괄 12-02 (c); made-up names): skills raised to level 2+, and per skill its tripods by tier and
+            // runes. The second skill is the tallest (more tiers' rows, a tier the api could not read, three runes); the
+            // third has no rune at all. skills.known differs from detailedSamples (the note says known).
+            skills: ready
+              ? { known: read - 6, hidden: hidden(9, read - 6), cells: [cell("회오리 베기", Math.round(read * 0.92), read - 6), cell("그림자 찌르기", Math.round(read * 0.81), read - 6), cell("폭풍 질주", Math.round(read * 0.4), read - 6)] }
+              : { known: 0, hidden: hidden(0, 1), cells: [] },
+            skillDetails: ready
+              ? [
+                  skillDetail("회오리 베기", Math.round(read * 0.92), [[1, "빠른 준비", 0.7], [1, "넓은 타격", 0.3], [2, "강화된 일격", 0.95], [3, "회전 폭발", 0.6]], [["질풍", 0.55], ["출혈", 0.2]], 6),
+                  skillDetail(
+                    "그림자 찌르기",
+                    Math.round(read * 0.81),
+                    [[1, "재빠른 손놀림", 0.6], [1, "약점 포착", 0.4], [2, "연속 찌르기", 0.5], [2, "깊은 상처", 0.45], [3, "그림자 폭발", 0.7], [3, "마무리 일격", 0.3], [null, "알 수 없는 효과", 0.05]],
+                    [["질풍", 0.3], ["집중", 0.25], ["출혈", 0.1]],
+                    0,
+                  ),
+                  skillDetail("폭풍 질주", Math.round(read * 0.4), [[2, "가속", 0.8]], [], 0),
+                ]
+              : [],
+          };
+        })(),
       };
       return send({ code: "STATS_CLASS_BUILDS_SUCCESS", message: "ok", data });
     }
@@ -631,6 +700,59 @@ export async function guildsRankings({ url, send }) {
       },
     });
   }
+  // 휘장 장착 (api #697 · #1291; made-up icon addresses on the official host): 5 listed 휘장 over the 5-wearer
+  // minimum, the small ones on the hidden line; 아만 is a short sample (COLLECTING, shares still sent); 니나브 has none.
+  if (url.pathname === "/api/v1/emblems/equipped") {
+    const server = url.searchParams.get("server");
+    const days = Number(url.searchParams.get("activeDays") ?? 30);
+    const population = server === "니나브" ? 0 : server === "아만" ? 24 : days === 7 ? 640 : 1200;
+    const icon = (n) => `https://cdn-lostark.game.onstove.com/efui_iconatlas/emblem/emblem_${String(n).padStart(2, "0")}.png`;
+    // 카단: an api before #1291 (every 휘장, one worn by 2, no hidden · limit · minCell): the web fails closed.
+    if (server === "카단")
+      return send({
+        code: "TITLE_EQUIP_SUCCESS",
+        message: "ok",
+        data: {
+          meta: {
+            population: 800,
+            conditions: { server, role: null, className: null, activeDays: days, itemLevelMin: 1640, itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+            aggregatedAt: "2026-10-11T07:00:00Z",
+            snapshot: "latest",
+            ruleVersion: "stats-v1",
+            minSample: 30,
+            sampleStatus: "READY",
+            coverage: { observedCharacters: 800, knownCharacters: 800, discoveredAccounts: 800 },
+            populationUnit: "CHARACTER",
+          },
+          withoutEmblem: 160,
+          emblems: [300, 90, 2].map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: Math.round((n / 800) * 10000) / 100 })),
+        },
+      });
+    const wearers = server === "니나브" ? [] : server === "아만" ? [9, 6] : [520, 310, 144, 61, 12];
+    const pct = (n) => (population ? Math.round((n / population) * 10000) / 100 : null);
+    return send({
+      code: "TITLE_EQUIP_SUCCESS",
+      message: "ok",
+      data: {
+        meta: {
+          population,
+          conditions: { server, role: null, className: null, activeDays: days, itemLevelMin: 1640, itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+          aggregatedAt: "2026-10-11T07:00:00Z",
+          snapshot: "latest",
+          ruleVersion: "stats-v1",
+          minSample: 30,
+          sampleStatus: population >= 30 ? "READY" : "COLLECTING",
+          coverage: { observedCharacters: population, knownCharacters: population, discoveredAccounts: population },
+          populationUnit: "CHARACTER",
+        },
+        withoutEmblem: population ? Math.round(population * 0.2) : 0,
+        emblems: wearers.map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: pct(n) })),
+        hidden: { characters: population ? 7 : 0, percent: population ? pct(7) : null },
+        limit: 20,
+        minCell: 5,
+      },
+    });
+  }
   // Title equip shares (api #314): the roster title names of the 상세 mock,
   // fewer rosters on 아만 (a small sample there).
   // Stored days of the title shares (칭호 contract v1.1): newest first.
@@ -717,6 +839,8 @@ export async function guildsRankings({ url, send }) {
       ["합성원정대", "루페온", "바드", 8, 0],
       ["상세", "루페온", "블래스터", 7, -40],
       ["작은원정대", "아만", "블레이드", 4, -90],
+      // A big roster last (QA 10-17, A37): '6 / 30명' is the widest 인원 a top-6 aggregate shows.
+      ["큰원정대", "카단", "소서리스", 30, -120],
     ];
     const rows = rosters.map(([name, server, cls, count, delta], i) => {
       const members = Array.from({ length: count }, (_, k) => ({

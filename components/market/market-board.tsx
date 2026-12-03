@@ -2,9 +2,9 @@
 
 import { HubTabs } from "@/components/site/hub-tabs";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Bookmark, BookmarkBold, StarBold, TrendUp } from "@/components/ui/icons";
 import { GameIcon } from "@/components/character/imagery";
 import { LandingMotion } from "@/components/landing/motion";
@@ -20,6 +20,7 @@ import {
   readBoardQuery,
   changeLabel,
   changeWithAmount,
+  spokenChange,
   completedDays,
   openingVariant,
   termsKey,
@@ -27,6 +28,11 @@ import {
   traded,
   windowStart,
   goldText,
+  rowDayParts,
+  ITEM_PRICES_MAX,
+  favoritePriceItem,
+  type ItemPrice,
+  volumeDay,
   historyKey,
   chartRange,
   historyRange,
@@ -48,6 +54,7 @@ import {
   fetchItemHistory,
   fetchItemMinutes,
   fetchMarketBoard,
+  postItemPrices,
   fetchMarketTabs,
 } from "@/lib/market/client";
 import { marketFailureCopy, type MarketFailure } from "@/lib/market/model";
@@ -129,7 +136,9 @@ function Change({
   const label = item ? changeWithAmount(item) : changeLabel(value);
   return (
     <b className={styles.change} data-direction={label.direction}>
-      {label.text}
+      {/* Read as '상승 8.8G (4.7%)', drawn as one text node (A7): the words are for screen readers only. */}
+      <span className="sr-only">{spokenChange(label.text)}</span>
+      <span aria-hidden="true">{label.text}</span>
     </b>
   );
 }
@@ -149,7 +158,8 @@ function FactChange({ item }: { item: Pick<BoardItem, "currentMinPrice" | "yeste
   return (
     <>
       <b className={styles.change} data-direction={label.direction}>
-        {main}
+        <span className="sr-only">{spokenChange(main)}</span>
+        <span aria-hidden="true">{main}</span>
       </b>
       <small className={styles.unit}>{rate || "\u00a0"}</small>
     </>
@@ -251,6 +261,8 @@ function Detail({
   outside,
   picked,
   onRange,
+  focusNow = false,
+  onFocused,
 }: {
   item: BoardItem;
   tier: number | null;
@@ -259,7 +271,23 @@ function Detail({
   /** The range picked for this item (the board keeps it in the address). */
   picked: ChartRange;
   onRange: (range: ChartRange) => void;
+  /** Picked on the board just now: focus moves to this detail's title (#1357), and on one column it comes into view. */
+  focusNow?: boolean;
+  onFocused?: () => void;
 }) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const title = titleRef.current;
+    if (!focusNow || !title) return;
+    // Wide: the detail sits beside the board (sticky), so focus moves without scrolling. One column (860 and under):
+    // it is above the board, out of view after a tap on a row below — it comes into view under the header (#5).
+    title.focus({ preventScroll: true });
+    if (window.matchMedia("(max-width: 860px)").matches) {
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      title.closest("section")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    }
+    onFocused?.();
+  }, [focusNow, onFocused]);
   const favorites = useFavorites();
   const starred = favorites.some((f) => f.itemId === item.itemId);
   const unit = unitPrice(item.currentMinPrice, item.bundleCount);
@@ -408,11 +436,33 @@ function Detail({
   );
   return (
     <section className={styles.detail} aria-label={`${item.name} 시세`}>
+      {/* Wide screens reach the detail before the board by keyboard (it comes first in the page, #1353): a way
+          past it, shown only while focused and taking no room (#1357). */}
+      <a
+        href="#board-heading"
+        className={styles.toBoard}
+        onClick={(event) => {
+          event.preventDefault();
+          // Focus without the browser's own scroll (it ignores the heading's scroll-margin), then into view only if
+          // needed, clear of the sticky header.
+          const heading = document.getElementById("board-heading");
+          heading?.focus({ preventScroll: true });
+          heading?.scrollIntoView({ block: "nearest" });
+        }}
+      >
+        시세판으로
+      </a>
       <header className={styles.detailHead}>
         <GameIcon src={item.icon} grade={item.grade} size={44} />
         {/* Drawn once whole (data-fp-whole, A7 rest sweep): the two lines are centred by the icon, so the second arriving moved the name up. */}
         <div data-fp-whole="">
-          <strong data-grade={item.grade ?? undefined}>{item.name}</strong>
+          {/* The title a pick on the board moves focus to (#1357). */}
+          <h2 ref={titleRef} tabIndex={-1} className={styles.detailTitle}>
+            {/* At 860 and under three lines are held, a longer name cut there (#2279): the title shows it whole. */}
+            <strong data-grade={item.grade ?? undefined} title={item.name}>
+              {item.name}
+            </strong>
+          </h2>
           <small>
             {[tier != null && `T${tier}`, item.grade].filter(Boolean).join(" · ")}
             {item.bundleCount > 1 && ` · ${item.bundleCount}개 묶음`}
@@ -439,7 +489,17 @@ function Detail({
           <dt>현재 최저가</dt>
           <dd>
             {goldText(item.currentMinPrice)}
-            {unit != null && <small className={styles.unit}>개당 {goldText(unit)}</small>}
+            {/* For every bundle, '개당 —' while the price is unknown: shown only with a price, the line came and went
+                as a refresh lost or found it, and the board below moved (#2272 review). */}
+            {item.bundleCount > 1 ? (
+              <small className={styles.unit}>개당 {goldText(unit)}</small>
+            ) : (
+              // Its line held for an item sold one by one at 860 and under (unseen; hidden wider): a bundle ↔ single
+              // first row swapped by a sort or a page moved the board a line (#2280 review).
+              <small className={styles.unit} data-held="" aria-hidden="true">
+                {" "}
+              </small>
+            )}
           </dd>
         </div>
         <div>
@@ -455,6 +515,21 @@ function Detail({
         <div>
           <dt>전일 평균가</dt>
           <dd>{goldText(item.yesterdayAvgPrice)}</dd>
+        </div>
+        {/* Wave C #22: the last completed day's volume and that day (no volume yet: '—' like the facts beside it). */}
+        <div>
+          <dt>전일 거래량</dt>
+          <dd>
+            {item.tradesYesterday != null ? `${item.tradesYesterday.toLocaleString("ko-KR")}개` : "—"}
+            {item.tradesYesterday != null && volumeDay(item.volumeDate) ? (
+              <small className={styles.unit}>{volumeDay(item.volumeDate)}</small>
+            ) : (
+              // The day's line held when there is no volume yet, as the 개당 line above (#2280 review).
+              <small className={styles.unit} data-held="" aria-hidden="true">
+                {" "}
+              </small>
+            )}
+          </dd>
         </div>
       </dl>
 
@@ -613,6 +688,49 @@ function Detail({
  */
 const washOnly = (pulse: Pulse | undefined): Pulse | undefined => pulse && { ...pulse, dir: 0 };
 
+/**
+ * A row sub-line's parts, each unbreakable, ' · ' between them. On phones each part takes its own line and the ' · '
+ * is read, not shown (market.module.css): how long a value is never changes how many lines a row has.
+ */
+function SubParts({ parts }: { parts: readonly string[] }) {
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <span className={styles.sep}>{" · "}</span>}
+      <span className={styles.part}>{part}</span>
+    </Fragment>
+  ));
+}
+
+/**
+ * 즐겨찾기만's rows: each starred item (in the bar's order) with the batch's price where it has one. The batch has no
+ * volume or week change, so those parts are left out (null). null until the first answer.
+ */
+function favoriteRows(favorites: readonly FavoriteItem[], prices: readonly ItemPrice[] | undefined): BoardItem[] | null {
+  if (!prices) return null;
+  const byId = new Map(prices.map((p) => [p.itemId, p]));
+  return favorites.map((f) => {
+    const p = byId.get(f.itemId);
+    return {
+      itemId: f.itemId,
+      name: p?.name ?? f.name,
+      icon: p?.icon ?? f.icon,
+      grade: p?.grade ?? f.grade,
+      bundleCount: p?.bundleCount ?? 1,
+      tradeRemainCount: p?.tradeRemainCount ?? null,
+      currentMinPrice: p?.currentMinPrice ?? null,
+      recentPrice: p?.recentPrice ?? null,
+      yesterdayAvgPrice: p?.yesterdayAvgPrice ?? null,
+      changeDay: p?.changeDay ?? null,
+      changeWeek: null,
+      spark7: [],
+      historyAvailable: false,
+      tradesYesterday: null,
+      trades7d: null,
+      volumeDate: null,
+    } satisfies BoardItem;
+  });
+}
+
 function BoardRows({
   items,
   tier,
@@ -621,6 +739,7 @@ function BoardRows({
   onChoose,
   listRef,
   pending,
+  gathering,
 }: {
   items: BoardItem[];
   tier: number | null;
@@ -629,6 +748,8 @@ function BoardRows({
   onChoose: (item: BoardItem) => void;
   listRef: ReturnType<typeof useCrossfade>;
   pending: ReturnType<typeof pendingProps>;
+  /** 즐겨찾기만: items the batch could not price this time (PENDING) read '집계 중', not a price. */
+  gathering?: ReadonlySet<number>;
 }) {
   const { pulse, summary } = useChangedCells(items, (item) => String(item.itemId), {
     price: (item) => item.currentMinPrice,
@@ -642,7 +763,9 @@ function BoardRows({
             <button type="button" aria-pressed={activeId === item.itemId} onClick={() => onChoose(item)}>
               <GameIcon src={item.icon} grade={item.grade} size={36} />
               <span className={styles.rowName}>
-                <strong data-grade={item.grade ?? undefined}>
+                {/* data-tiered on the start tag: the phone row's badge slot is held from it (#2282 review), not from
+                    the badge, which comes after the name and so after a first HTML cut between them. */}
+                <strong data-grade={item.grade ?? undefined} data-tiered={tier != null || undefined}>
                   {/* The star's place is kept on every row (hidden when not starred):
                       favourites are read in the browser after the first paint, and a
                       star appearing then moved the name ~19px (codex review). */}
@@ -658,15 +781,29 @@ function BoardRows({
                   {tier != null && <i data-fp-label={`T${tier}`}><span>{`T${tier}`}</span></i>}
                   {starred.has(item.itemId) && <span className="sr-only"> · 즐겨찾기됨</span>}
                 </strong>
+                {/* Each part whole (a narrow row wraps between parts, never inside one; PM 총괄 #22). '최근 거래' is a
+                    price, so G like the price beside it (codex v0.3.9 #3: a bare number read like a count). The bundle
+                    and its unit price are one part: on phones one line, held on every row (PM-프론트 #2262, bundles
+                    are per item, so a page mixes them). */}
                 <small>
-                  {item.bundleCount > 1 &&
-                    `${item.bundleCount}개 · 개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))} · `}
-                  최근 거래 {goldText(item.recentPrice).replace("G", "")}
+                  <SubParts
+                    parts={[
+                      ...(item.bundleCount > 1
+                        ? [`${item.bundleCount}개 · 개당 ${goldText(unitPrice(item.currentMinPrice, item.bundleCount))}`]
+                        : []),
+                      `최근 거래 ${goldText(item.recentPrice)}`,
+                    ]}
+                  />
+                </small>
+                {/* Yesterday's average and the day's volume (Wave C #22, PM 총괄 #27 = B): its own sub-line at every
+                    width (one line did not fit at 320; no width-dependent jump), held even when empty. */}
+                <small className={styles.rowDay}>
+                  <SubParts parts={rowDayParts(item)} />
                 </small>
               </span>
               <span className={styles.rowPrice}>
                 <ChangeMark pulse={pulse(String(item.itemId), "price")}>
-                  <b>{goldText(item.currentMinPrice)}</b>
+                  <b>{gathering?.has(item.itemId) ? <PendingText /> : goldText(item.currentMinPrice)}</b>
                 </ChangeMark>
                 {/* The day change carries its own ▲/▼: mark it with the wash only. */}
                 <ChangeMark pulse={washOnly(pulse(String(item.itemId), "change"))}>
@@ -786,8 +923,40 @@ function MarketContent({
   const [gradeReady, setGradeReady] = useState(false);
   if (!gradeReady && data && "grade" in data) setGradeReady(true);
   const fade = useCrossfade(!data);
+  // 즐겨찾기만 (Wave C #22, api #857): the starred items in place of the board, priced by ONE batch request
+  // (≤ 50), read again with the board's minute; an item the batch could not price this time reads '집계 중'.
+  const [favOnly, setFavOnly] = useState(false);
+  const favPicked = useMemo(() => favorites.slice(0, ITEM_PRICES_MAX), [favorites]);
+  const favPrices = useQuery({
+    queryKey: ["market", "favorite-prices", favPicked.map((f) => [f.itemId, f.tab, f.tier])],
+    queryFn: ({ signal }) =>
+      postItemPrices(
+        { items: favPicked.map(favoritePriceItem) },
+        signal,
+      ),
+    enabled: favOnly && favPicked.length > 0,
+    staleTime: 30_000,
+    // Each read may rescan tabs (bounded, on the visitor's own limit): after a rate limit, once its retryAt has
+    // passed; after any other failure, not again on its own — '다시 시도' asks (PM-프론트 P3 on #2262).
+    refetchInterval: (q) => {
+      const retryAt = failureOf(q.state.error)?.retryAt;
+      if (retryAt) return Math.max(60_000, retryAt - Date.now());
+      return q.state.error ? false : 60_000;
+    },
+    placeholderData: keepPreviousData,
+    ...quiet,
+  });
+  const favRows = useMemo(() => favoriteRows(favPicked, favPrices.data?.data.items), [favPicked, favPrices.data]);
+  const gathering = useMemo(
+    () => new Set((favPrices.data?.data.items ?? []).filter((p) => p.status === "PENDING").map((p) => p.itemId)),
+    [favPrices.data],
+  );
+  const showFavorites = favOnly && favorites.length > 0;
   const items = data?.items ?? [];
-  const listed = items.find((item) => item.itemId === selected);
+  const shownItems = showFavorites ? (favRows ?? []) : items;
+  const listed = shownItems.find((item) => item.itemId === selected);
+  // The picked row's own tab and tier in 즐겨찾기만 (its rows come from every tab).
+  const activeFavorite = favorites.find((f) => f.itemId === (listed ?? shownItems[0])?.itemId);
   const favorite = !listed ? favorites.find((f) => f.itemId === selected) : undefined;
   // A starred item outside the current page still opens its history.
   const active: BoardItem | undefined =
@@ -806,7 +975,7 @@ function MarketContent({
           changeDay: null,
           changeWeek: null,
         } as BoardItem)
-      : items[0]);
+      : shownItems[0]);
   const chartRange: ChartRange =
     active && chart && (chart.item == null || chart.item === active.itemId) ? chart.range : 30;
   const pages = data ? Math.min(10, Math.ceil(data.totalItems / data.pageSize)) : 1;
@@ -838,8 +1007,13 @@ function MarketContent({
     if (value) params.set("range", value);
     follow(params);
   }
-  // Another item opens on 30일; the open one keeps its range.
-  const choose = (item: BoardItem) => show(item.itemId, item.itemId === active?.itemId ? chartRange : 30);
+  // Another item opens on 30일; the open one keeps its range. Focus goes to its detail's title (#1357).
+  const [focusItem, setFocusItem] = useState<number | null>(null);
+  const focused = useCallback(() => setFocusItem(null), []);
+  const choose = (item: BoardItem) => {
+    show(item.itemId, item.itemId === active?.itemId ? chartRange : 30);
+    setFocusItem(item.itemId);
+  };
 
   return (
     <div className={quote.page}>
@@ -877,6 +1051,12 @@ function MarketContent({
             // the shown item's favourite in view (no first-paint script: storage, browser only).
             <OverflowRow reveal="[aria-pressed=true]" revealKey={active?.itemId} revealScript={false}>
               <ul className={styles.favorites} aria-label="즐겨찾기 품목">
+                {/* 즐겨찾기만 (Wave C #22): the board shows only these items, priced in one request. */}
+                <li>
+                  <button type="button" className={styles.favOnly} aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>
+                    즐겨찾기만
+                  </button>
+                </li>
                 {favorites.map((f) => (
                   <li key={f.itemId}>
                     <button
@@ -904,11 +1084,13 @@ function MarketContent({
                 <Detail
                   key={active.itemId}
                   item={active}
-                  tier={favorite ? favorite.tier : tier}
-                  tab={favorite ? favorite.tab : query.tab}
+                  tier={favorite ? favorite.tier : showFavorites ? (activeFavorite?.tier ?? null) : tier}
+                  tab={favorite ? favorite.tab : showFavorites ? (activeFavorite?.tab ?? query.tab) : query.tab}
                   outside={!!favorite}
                   picked={chartRange}
                   onRange={(range) => show(active.itemId, range)}
+                  focusNow={focusItem === active.itemId}
+                  onFocused={focused}
                 />
               ) : !data && !failure ? (
                 // Board still loading: hold the detail panel height (it sits above
@@ -924,11 +1106,18 @@ function MarketContent({
               <div className={styles.boardHead} data-fp-whole="">
                 {/* Drawn anew per kind: its text changes in place otherwise and
                     counts as moving (A7). */}
-                <h2 id="board-heading" key={`${data?.tabLabel ?? currentTab?.label}-${data?.totalItems}`}>
+                {showFavorites ? (
+                  <h2 id="board-heading" tabIndex={-1} key={`favorites-${favPicked.length}`}>
+                    {"즐겨찾기 시세 "}
+                    <small>{`${favPicked.length}종`}</small>
+                  </h2>
+                ) : (
+                <h2 id="board-heading" tabIndex={-1} key={`${data?.tabLabel ?? currentTab?.label}-${data?.totalItems}`}>
                   {`${data?.tabLabel ?? currentTab?.label ?? "시세"} 시세 `}
                   {data && <small>{`${data.totalItems}종`}</small>}
                 </h2>
-                <div className={styles.sorts} role="group" aria-label="정렬">
+                )}
+                <div className={styles.sorts} role="group" aria-label="정렬" hidden={showFavorites}>
                   {SORTS.map((s) => (
                     <button
                       key={s.id}
@@ -944,6 +1133,7 @@ function MarketContent({
               </div>
               {/* Searches the open tab; tab, tier and sort stay and apply to
                   the results, a new search starts at page 1 (#1115). */}
+              {!showFavorites && (
               <BoardSearch
                 key={searchKey}
                 value={query.q}
@@ -954,7 +1144,8 @@ function MarketContent({
                     : null
                 }
               />
-              {(currentTab
+              )}
+              {!showFavorites && (currentTab
                 ? currentTab.defaultTier != null
                 : TAB_FALLBACK.some((t) => t.tab === query.tab && t.tiered)) && (
                 <div className={styles.tiers} role="group" aria-label="티어">
@@ -972,7 +1163,7 @@ function MarketContent({
               )}
               {/* 각인서 by grade (user 11-12): only when the api answers the filter (it echoes
                   `grade`); an older api never shows a filter it would ignore. */}
-              {query.tab === "ENGRAVING_BOOK" && gradeReady && (
+              {!showFavorites && query.tab === "ENGRAVING_BOOK" && gradeReady && (
                 <div className={styles.tiers} role="group" aria-label="등급">
                   {([null, ...BOOK_GRADES] as const).map((g) => (
                     <button
@@ -986,7 +1177,7 @@ function MarketContent({
                   ))}
                 </div>
               )}
-              {(query.sort === "rise" || query.sort === "fall") && data && (
+              {!showFavorites && (query.sort === "rise" || query.sort === "fall") && data && (
                 <p className={styles.note}>
                   분류 전체를 스캔해 정렬해요(최대 3분 지연)
                   {!data.complete && " · 품목이 많아 일부 품목만 정렬했어요"}
@@ -1000,8 +1191,37 @@ function MarketContent({
                   board, as the rows are: a note or the tier row coming and
                   going above it then adds a new box instead of moving this one
                   (a7-controls, 정렬/상승 and tab presses). */}
-              <div key={JSON.stringify(query)} ref={heldRef} style={held ? { minHeight: held } : undefined}>
-              {failure && !data ? (
+              <div key={showFavorites ? "favorites" : JSON.stringify(query)} ref={heldRef} style={held ? { minHeight: held } : undefined}>
+              {showFavorites ? (
+                // 즐겨찾기만: the starred items from one batch request (no pages: at most 50).
+                favPrices.error && !favRows ? (
+                  <Problem failure={failureOf(favPrices.error) ?? { code: "LOST_ARK_API_ERROR", status: 502 }} onRetry={() => void favPrices.refetch()} />
+                ) : !favRows ? (
+                  <ul className={styles.rows} aria-busy="true">
+                    <li className={styles.srOnly} role="status">
+                      시세를 불러오고 있어요
+                    </li>
+                    {Array.from({ length: Math.min(favPicked.length, 10) }, (_, i) => (
+                      <li key={i} className={styles.skeletonRow} aria-hidden="true">
+                        <i />
+                        <span />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <BoardRows
+                    key="favorites"
+                    listRef={fade}
+                    items={favRows}
+                    tier={null}
+                    activeId={active?.itemId}
+                    starred={starred}
+                    onChoose={choose}
+                    pending={pendingProps(favPrices)}
+                    gathering={gathering}
+                  />
+                )
+              ) : failure && !data ? (
                 <Problem
                   failure={failure}
                   onRetry={() => {
@@ -1044,7 +1264,7 @@ function MarketContent({
                   pending={pendingProps(board)}
                 />
               )}
-              {pages > 1 && (
+              {!showFavorites && pages > 1 && (
                 <nav className={styles.pages} aria-label="페이지">
                   {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
                     <button

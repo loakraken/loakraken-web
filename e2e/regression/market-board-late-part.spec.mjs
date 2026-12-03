@@ -32,7 +32,8 @@ const partsArriving = (page) =>
     };
   });
 
-for (const width of [320, 1280])
+// 860 · 861: the one-column / two-column edge (#1356 codex P3, #1357).
+for (const width of [320, 860, 861, 1280])
   test(`@A7 ${width} 시세: 나중에 온 부분이 먼저 그려진 표·상세를 밀지 않는다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await watchShifts(page);

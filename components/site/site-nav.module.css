@@ -266,7 +266,12 @@ a.groupLink:focus-visible {
   pointer-events: auto;
 }
 
-/* Mobile */
+/* Mobile (SiteMenu: its own part of the header, after the theme button). Not positioned, so the sheet still hangs
+   from the header's bottom edge. */
+.menuRoot {
+  display: flex;
+  align-items: center;
+}
 .menuButton {
   display: none;
   place-items: center;

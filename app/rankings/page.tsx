@@ -19,13 +19,13 @@ import {
 } from "@/lib/tools/flags";
 import { efficiencyKey, parseEfficiencyQuery, parseRankingQuery } from "@/lib/stats/rankings";
 import { getEfficiencyRanking } from "@/lib/stats/server";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "랭킹",
-  description:
-    "LOAKraken이 확인한 로스트아크 캐릭터의 전투력·아이템 레벨 랭킹이에요. 서버·직업·역할로 걸러 보고, 상위 백분위와 티어를 확인하세요.",
-  alternates: { canonical: "/rankings" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "로스트아크 전투력 랭킹",
+  description: "LOAKraken이 확인한 로스트아크 캐릭터의 전투력·아이템 레벨 랭킹이에요. 서버·직업·역할로 걸러 보고, 상위 백분위와 티어를 확인하세요.",
+  path: "/rankings",
+});
 
 export default async function RankingsPage({
   searchParams,

@@ -9,6 +9,7 @@ import { noteDate } from "@/components/news/dev-notes";
 import home from "@/components/home/home.module.css";
 import styles from "@/components/news/dev-notes.module.css";
 import { getDevNote } from "@/lib/dev-notes/server";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 // The notes ship with the image and are read per request (a few small files).
 export const dynamic = "force-dynamic";
@@ -19,12 +20,18 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const note = getDevNote((await params).slug);
   if (!note) return NOT_FOUND_METADATA;
   const path = `/news/dev-notes/${note.slug}`;
-  return {
-    // "%s | LOAKraken" from the root layout completes it.
+  // The tab title as it is (absolute): a note's title often names the site already, so no ' | LOAKraken' (Wave C #11).
+  // The share card keeps the note's own title (an article).
+  const base = pageMetadata({
     title: `${note.title} · 개발자 노트`,
+    absolute: true,
     ...(note.summary && { description: note.summary }),
-    alternates: { canonical: path },
+    path,
+  });
+  return {
+    ...base,
     openGraph: {
+      ...base.openGraph,
       type: "article",
       title: note.title,
       url: path,

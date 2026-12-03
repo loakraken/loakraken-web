@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, CloseCircle, Menu } from "@/components/ui/icons";
-import { NAV_SECTIONS, sectionOf, type NavFlags, type NavLink } from "./nav-data";
+import { NAV_SECTIONS, describedLink, sectionOf, type NavFlags, type NavLink } from "./nav-data";
 import { useNavFlags, visible } from "./nav-flags";
 import styles from "./site-nav.module.css";
 
@@ -22,7 +22,9 @@ function Entry({ link, onNavigate }: { link: NavLink & { href: string }; onNavig
 
 // The flyout is closed while the flags load (nav-flags.ts), so nothing shifts.
 const live = (links: NavLink[], flags: NavFlags) =>
-  links.filter((link): link is NavLink & { href: string } => !!link.href && visible(link, flags));
+  links
+    .filter((link): link is NavLink & { href: string } => !!link.href && visible(link, flags))
+    .map((link) => describedLink(link, flags));
 const planned = (links: NavLink[]) => links.filter((link) => !link.href).map((link) => link.label);
 
 const columns = (count: number) =>
@@ -62,11 +64,9 @@ export function SiteNav() {
     else setPinned(false);
   }, []);
   const [instant, setInstant] = useState(false);
-  const [sheet, setSheet] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
   const triggers = useRef(new Map<string, HTMLElement>());
-  const menuButton = useRef<HTMLButtonElement>(null);
 
   const close = useCallback(() => {
     clearTimeout(timer.current);
@@ -74,13 +74,11 @@ export function SiteNav() {
   }, [setOpen]);
 
   useEffect(() => {
-    if (!open && !sheet) return;
+    if (!open) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (open) triggers.current.get(open)?.focus();
-      if (sheet) menuButton.current?.focus();
+      triggers.current.get(open)?.focus();
       setOpen(null);
-      setSheet(false);
     };
     const onPointer = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(null);
@@ -91,14 +89,7 @@ export function SiteNav() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
     };
-  }, [open, sheet, setOpen]);
-
-  useEffect(() => {
-    document.documentElement.style.overflow = sheet ? "hidden" : "";
-    return () => {
-      document.documentElement.style.overflow = "";
-    };
-  }, [sheet]);
+  }, [open, setOpen]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -263,7 +254,41 @@ export function SiteNav() {
         onPointerEnter={leave}
         onPointerDown={close}
       />
+    </div>
+  );
+}
 
+/**
+ * The phone menu (900px and under): a button at the bar's right end and one full-screen sheet with every section.
+ * Its own part of the page, after the theme button (SiteHeader), so the keyboard reaches it where it is drawn — last
+ * (#1358: inside SiteNav it came right after the logo while drawn at the far right).
+ */
+export function SiteMenu() {
+  const id = useId();
+  const flags = useNavFlags();
+  const [sheet, setSheet] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      menuButton.current?.focus();
+      setSheet(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sheet]);
+
+  useEffect(() => {
+    document.documentElement.style.overflow = sheet ? "hidden" : "";
+    return () => {
+      document.documentElement.style.overflow = "";
+    };
+  }, [sheet]);
+
+  return (
+    <div className={styles.menuRoot}>
       <button
         ref={menuButton}
         type="button"

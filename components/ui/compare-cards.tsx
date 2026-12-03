@@ -71,7 +71,7 @@ function CompareCards({ label, rows, cards, className }: CompareCardsProps) {
           // On a mouse, a card's link or button reached by keyboard rests clear of the ‹ › buttons
           // (OverflowRow). Phones have no buttons, and the padding would also move the snap point there.
           "pointer-fine:scroll-px-10",
-          "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)",
+          "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)",
           className
         )}
       >

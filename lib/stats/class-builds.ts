@@ -10,6 +10,54 @@ type Schemas = components["schemas"];
 export type ClassBuildsEnvelope = Schemas["ApiResponseClassBuildsResponse"];
 export type ClassBuilds = Schemas["ClassBuildsResponse"];
 export type ClassBuildHidden = Schemas["ClassBuildHidden"];
+export type ClassBuildDetails = Schemas["ClassBuildDetails"];
+
+/** A core's own name: what follows '<kind>의 <slot> 코어 : ' in the official name (the slot is the section's title). */
+export const coreOwnName = (name: string) => name.replace(/^.*?:\s*/, "");
+
+/** "질서의 해 코어": a core slot's section title, from the api's kind and position (api #1283, details.arkGridCores). */
+export const coreSlotTitle = (slot: { kind: string; position: string }) => `${slot.kind}의 ${slot.position} 코어`;
+
+/**
+ * One core combination (api #1283 arkGridCoreCombos.cells[].cores: the 6 slots in 질서 해·달·별, 혼돈 해·달·별 order,
+ * null = an empty slot) as one line: "질서 A · B · C / 혼돈 D · 없음 · F"; every slot empty → "코어 없음".
+ */
+export function coreComboLabel(cores: readonly (string | null)[]): string {
+  if (cores.every((core) => core == null)) return "코어 없음";
+  const part = (from: number) =>
+    cores
+      .slice(from, from + 3)
+      .map((core) => (core == null ? "없음" : coreOwnName(core)))
+      .join(" · ");
+  return `질서 ${part(0)} / 혼돈 ${part(3)}`;
+}
+// --- 스킬 (PM 총괄 12-02 (c)): details.skills · skillDetails -----------------------------------------
+
+export type ClassBuildSkillDetail = Schemas["ClassBuildSkillDetail"];
+type TripodCell = Schemas["ClassBuildTripodCell"];
+
+/** The skill named in the address (`?skill=`): only compared with the answer's skill names, never sent to the api. */
+export function parseSkillParam(value: string | null | undefined): string | undefined {
+  const skill = value?.trim();
+  return skill && skill.length <= 40 ? skill : undefined;
+}
+
+/** The skill to show: the address's when this answer has it, else the first (the most picked, skills.cells order). */
+export const pickSkill = (details: readonly ClassBuildSkillDetail[], wanted: string | undefined) =>
+  details.find((detail) => detail.skill === wanted) ?? details[0];
+
+/**
+ * A skill's tripods grouped by tier as the api sends them, in tier order ('1단계', '2단계', …; any tier number the api
+ * adds reads the same way), a cell with no tier last as '단계 정보 없음'. Each group keeps the api's cell order.
+ */
+export function tripodTiers(cells: readonly TripodCell[]): { title: string; cells: TripodCell[] }[] {
+  const tiers = [...new Set(cells.map((cell) => cell.tier))].sort((a, b) => (a == null ? 1 : b == null ? -1 : a - b));
+  return tiers.map((tier) => ({
+    title: tier == null ? "단계 정보 없음" : `${tier}단계`,
+    cells: cells.filter((cell) => cell.tier === tier),
+  }));
+}
+
 /** One character's cells in the statistics (api #498): the same item names and keys. */
 export type ClassBuildCellsEnvelope = Schemas["ApiResponseClassBuildCellsResponse"];
 export type ClassBuildCellsResult = Schemas["ClassBuildCellsResponse"];

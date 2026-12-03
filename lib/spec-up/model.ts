@@ -33,6 +33,26 @@ export const SORTS = [
 export type Sort = (typeof SORTS)[number]["id"];
 /** The list a dealer sees first (the tab's first request); sent explicitly, not the api's own default. */
 export const DEFAULT_SORT: Sort = "DELTA";
+
+/**
+ * Whether the api ranked this row under the answer's sort: its SpecUpService.hasRankKey, mirrored (F1, PM 총괄 ·
+ * PM-프론트 #2231 P1, 12-02). DELTA (전투력 증가, the default): every row (an OK row always has its Δ; no tail).
+ * EFFICIENCY: a 1만G당 전투력. KRAKEN: a 10만G당 점수 (group ①). A sort the web does not know yet: every row, as the
+ * list was numbered before. Rows without the key are the api's tail after the ranked ones and get no rank number.
+ */
+export function hasRankKey(
+  sort: string | null | undefined,
+  row: { combatPowerPer10kGold?: number | null; krakenScorePer100kGold?: number | null },
+): boolean {
+  switch (sort) {
+    case "EFFICIENCY":
+      return row.combatPowerPer10kGold != null;
+    case "KRAKEN":
+      return row.krakenScorePer100kGold != null;
+    default:
+      return true;
+  }
+}
 export const isSort = (value: unknown): value is Sort => SORTS.some((s) => s.id === value);
 /** An OK cost of 0: shown "추가 비용 없음", its per-gold figure not worked out (PM-프론트 10-18). */
 export const isFreeCost = (cost: { status: string; amount?: number | null } | null | undefined) =>

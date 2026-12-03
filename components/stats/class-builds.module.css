@@ -130,6 +130,48 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+/* 스킬별 트라이포드 · 룬 (PM 총괄 12-02 (c)): the skill list, then every skill's panel in one grid cell with only the
+   chosen one visible, so the card is the tallest skill's height whichever is chosen. */
+.skillPick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.skillPick [data-slot="select"] {
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+.skillPanels {
+  display: grid;
+}
+.skillPanels > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.skillPanels > :not([data-shown]) {
+  visibility: hidden;
+}
+.sub {
+  margin-top: 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 700;
+}
+.sub + .bars {
+  margin-top: 6px;
+}
 @media (max-width: 480px) {
   .bars li {
     grid-template-columns: minmax(0, 1fr) 4.5em 4em;
@@ -377,6 +419,14 @@
   color: var(--muted-foreground);
   font-size: 12px;
   white-space: nowrap;
+}
+/* The hint alone (nothing fixed) wraps inside the bar's 44px instead of running past a phone's edge: the empty bar never
+   scrolls, so no text sits where a keyboard cannot scroll to it (a11y audit 12-02, axe scrollable-region-focusable). */
+.fixHint {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.4;
 }
 
 /* 이 세팅을 쓰는 상위 30명: fixed column widths so another list never moves the columns. */

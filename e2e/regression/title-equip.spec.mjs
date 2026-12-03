@@ -33,6 +33,10 @@ test("통계 칭호 탭: 비율 표·서버 바꾸기·장착만 안내 @regress
   await expect(plain.locator("[class*=titleName]")).toHaveAttribute("data-grade", "unknown");
   // Summary line, and compare with a stored day (contract v1.2).
   await expect(page.getByText(/^칭호 6종/)).toBeVisible();
+  // PM 총괄 12-02 (walk 2 P3): the note names the rosters this table counts; the cards above keep the page's characters (명).
+  const basis = page.getByRole("region", { name: "집계 기준 안내" });
+  await expect(basis).toContainText("집계 대상 1,240개 원정대");
+  await expect(basis).toContainText("표본이 30개 원정대 미만인 항목은 참고값으로 보여요.");
   await chooseOption(page, page.getByRole("combobox", { name: "비교" }), "2026. 11. 07");
   await expect(table.locator("thead")).toContainText("2026. 11. 07 대비");
   await expect(first).toContainText("+4.84%p");
@@ -72,6 +76,7 @@ test("통계 칭호 탭: 비율 표·서버 바꾸기·장착만 안내 @regress
   await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
   await expect(page).toHaveURL(/server=/);
   await expect(page.getByText(/표본 30개 원정대 미만이라 참고값/)).toBeVisible();
+  await expect(basis).toContainText("집계 대상 24개 원정대");
   await page.waitForTimeout(800);
   const aboveAfter = await above();
   expect(
@@ -116,6 +121,36 @@ for (const width of [320, 1280])
     expect(held, "기준일 목록 요청을 붙잡았는지").toBeGreaterThan(0);
     const moved = await shiftsSince(page);
     expect(moved.all, `기준일 목록이 온 뒤 흔들림 (${moved.moved})`).toBe(0);
+  });
+
+// Wave B (PM 총괄 11-09): while 비교 can't open (one stored day), a line under the controls says why, in normal text.
+// Its room is held from the start (the days answer late, held 800 ms here): the second sentence moves nothing.
+for (const width of [320, 360, 1280])
+  test(`칭호 탭: 기록이 하루뿐이면 비교를 못 여는 이유가 보이고, 흔들림 0 @${width} @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 480 ? 2000 : 900 });
+    await watchShifts(page);
+    await page.route(
+      (url) => url.pathname === "/api/titles/equipped/dates",
+      async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        const data = (json.envelope ?? json).data;
+        data.dates = data.dates.slice(0, 1);
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route.fulfill({ response, json });
+      },
+    );
+    await gotoReady(page, "/stats?tab=titles");
+    const hint = page.getByText(/^날짜 기록은 하루에 한 번 쌓여요\./);
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveText("날짜 기록은 하루에 한 번 쌓여요. 비교는 이틀째부터 할 수 있어요.");
+    const compare = page.getByRole("combobox", { name: "비교" });
+    await expect(compare).toBeDisabled();
+    await expect(compare).toHaveAccessibleDescription("날짜 기록은 하루에 한 번 쌓여요. 비교는 이틀째부터 할 수 있어요.");
+    await expect(page.getByRole("combobox", { name: "기준일" })).toBeEnabled();
+    await page.waitForTimeout(400);
+    const moved = await shiftsSince(page);
+    expect(moved.all, `기록 날짜가 온 뒤 흔들림 (${moved.moved})`).toBe(0);
   });
 
 // #1411 P3: on a phone the change under each name answers late ('-' → '+4.84%p')
