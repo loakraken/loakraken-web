@@ -75,6 +75,32 @@ const COPY = [
   ["/contact", `문의${SUFFIX}`, "LOAKraken 문의 메일과 개인정보 요청 방법을 안내해요."],
 ];
 
+/**
+ * The title as the server sent it (what search and share cards read). The live tab title can differ by design: the
+ * market board puts the open item's price in it (K36), so reading document.title there raced the item (QA, v0.3.19 RC).
+ */
+const servedTitle = async (response) => {
+  const raw = (await response.text()).match(/<title[^>]*>([^<]*)<\/title>/)?.[1];
+  if (raw == null) return null;
+  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  return raw.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, code) =>
+    code[0] === "#"
+      ? String.fromCodePoint(code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1)))
+      : (named[code.toLowerCase()] ?? whole),
+  );
+};
+
+/** The market board's live tab title is the open item's price by design (pinned by market-tab-title.spec). */
+const pricedTab = (route) => new URL(route, "http://x").pathname === "/market";
+
+/** The head as the page shows it, its title as the server sent it; every other route's tab title must match it. */
+async function served(page, response, route, wrong) {
+  const live = await head(page);
+  const title = await servedTitle(response);
+  if (!pricedTab(route) && live.title !== title) wrong.push(`${route} tab title: ${live.title} ≠ ${title}`);
+  return { ...live, title };
+}
+
 const head = (page) =>
   page.evaluate(() => {
     const meta = (key) =>
@@ -115,7 +141,7 @@ test("정한 문구: 화면 제목 · 바꾼 설명이 정한 글자 그대로(�
       wrong.push(`${route}: ${response?.status()}`);
       continue;
     }
-    const h = await head(page);
+    const h = await served(page, response, route, wrong);
     if (h.title !== title) wrong.push(`${route} title: ${h.title}`);
     if (h.ogTitle !== title || h.twitterTitle !== title) wrong.push(`${route} card title: ${h.ogTitle} / ${h.twitterTitle}`);
     if (description !== null && (h.description !== description || h.ogDescription !== description || h.twitterDescription !== description))
@@ -130,7 +156,7 @@ test("모든 화면: 공유 카드는 그 화면의 제목 · 설명, 정식 주
   for (const route of ROUTES) {
     const response = await page.goto(route);
     expect(response?.status(), route).toBe(200);
-    const h = await head(page);
+    const h = await served(page, response, route, wrong);
     const path = new URL(route, "http://x").pathname;
     // A dev note is an article: its card carries the note's own title (the tab adds ' · 개발자 노트').
     const article = path.startsWith("/news/dev-notes/");
