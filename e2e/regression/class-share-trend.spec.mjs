@@ -61,7 +61,9 @@ for (const width of [320, 1280])
     // The chart names its classes (not colour alone). A line wears its class's 직업군 colour (the legend above means
     // the same), and classes of one group differ by dash: 슬레이어 · 버서커 · 홀리나이트 are all 전사.
     await expect(trend(page).getByRole("img", { name: /홀리나이트/ })).toBeVisible();
-    const looks = await trend(page).evaluate((root) => {
+    await expect(picker(page).filter({ hasText: "바드" })).toHaveAttribute("style", /--group-mage\b/);
+    await expect(picker(page).filter({ hasText: "버서커" })).toHaveAttribute("style", /--group-warrior\b/);
+    const looks =await trend(page).evaluate((root) => {
       const ink = (token) => {
         const probe = document.createElement("i");
         probe.style.color = `var(${token})`;
