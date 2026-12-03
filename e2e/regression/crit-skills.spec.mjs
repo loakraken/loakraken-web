@@ -130,7 +130,8 @@ test("320: 정렬은 한 select로(카드), 같은 규칙 @regression", async ({
   const choose = async (label) => {
     await select.click();
     await page.getByRole("option", { name: label, exact: true }).click();
-    await expect(select).toHaveText(new RegExp(label.replace(/[()]/g, "\\$&")));
+    // 정규식 특수 문자는 백슬래시까지 모두 이스케이프한다(괄호만 막으면 CodeQL 'Incomplete string escaping').
+    await expect(select).toHaveText(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   };
   await choose("쿨타임 짧은 순");
   await expect(names(page)).toHaveText(["회전 베기", "급소 찌르기", LONG, "돌진"]);
