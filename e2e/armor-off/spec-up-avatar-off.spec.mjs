@@ -8,4 +8,7 @@ test("아바타 등급 스위치가 꺼지면 스펙업 목록에 아바타 줄�
   await expect(table.locator("tbody tr").first()).toBeVisible();
   await expect(table.getByText(/무기 아바타|하의 아바타/)).toHaveCount(0);
   await expect(page.getByText("아바타는 부위와 모양마다 값이 달라 비용을 셈하지 않았어요.")).toHaveCount(0);
+  // The left-out rows are not a reorder (PM-프론트 #2314 P2): no '시세 갱신 전 순서' line, in the caption or above the table.
+  await expect(page.getByText(/시세 갱신 전 순서/)).toHaveCount(0);
+  await expect(table).not.toHaveAccessibleName(/시세 갱신 전 순서/);
 });
