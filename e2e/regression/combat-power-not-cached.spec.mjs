@@ -185,8 +185,10 @@ for (const width of [320, 1280])
     const read = page.waitForResponse((r) => r.url().includes("/api/characters?"));
     await page.getByRole("button", { name: "다시 불러오기" }).click();
     await read;
-    const said = page.getByRole("status").filter({ hasText: "캐릭터 장비가 바뀌어 바꾼 항목 1개를 뺐어요." });
+    const said = page.getByRole("status").filter({ hasText: "캐릭터 정보가 바뀌어 바꾼 항목 1개를 뺐어요." });
     await expect(said).toBeVisible();
+    // Every edit dropped: said once, in the room the old rows keep (not blank), not also in the notice slot.
+    await expect(page.getByText("캐릭터 정보가 바뀌어 바꾼 항목 1개를 뺐어요.", { exact: true })).toHaveCount(1);
     // Held, not a flash; and the dropped edit is never asked on the new data.
     await page.waitForTimeout(1_000);
     await expect(said).toBeVisible();

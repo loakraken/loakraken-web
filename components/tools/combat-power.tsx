@@ -1498,6 +1498,8 @@ export function CombatPowerSimulator({
     setSeen(worked);
   }
   const droppedLine = dropped && dropped.edits === edits ? droppedNotice(dropped.count) : null;
+  // Every edit dropped: the line sits in the room the old rows keep (else blank), not also in the notice slot.
+  const allDropped = !!droppedLine && changes.length === 0;
   // 바꿔 본 젬 순위 (ARK_GEM_SIM): every gem swap that differs from the gem worn and the api takes, each computed on
   // its own; debounced as the simulator's own changes are.
   const swaps = useMemo<GemSwap[]>(
@@ -1537,6 +1539,7 @@ export function CombatPowerSimulator({
   // never shown, not even dimmed — '—' until this data's own answer (계산 검증 on #2306: 7,216.25 for 57 ms).
   const foreign = simulation.isPlaceholderData && !!data && simulation.data?.data.fetchedAt !== data.fetchedAt;
   const result = changes.length > 0 && !foreign ? (simulation.data?.data ?? null) : null;
+  const lineInRoom = allDropped && foreign && !!simulation.data;
   // 이 상태 고정 (N36): the edit set at the press, kept for this character only (another character drops it; a reload
   // drops it with the edits). Its value is the api's own, asked as the simulator asks it — the same key, so the
   // answer on screen when pinned is the one the pin reads.
@@ -1735,7 +1738,7 @@ export function CombatPowerSimulator({
                 one line or three, moves what is below. */}
             <div className={styles.noteSlot}>
               <p className={styles.toolbarNote} role="status">
-                {droppedLine ?? notice}
+                {(lineInRoom ? null : droppedLine) ?? notice}
               </p>
               {NOTICE_SIZERS.map((text) => (
                 <span key={text} className={styles.noteSizer} aria-hidden="true">
@@ -1757,8 +1760,15 @@ export function CombatPowerSimulator({
               // The old data's rows keep their room while this data's answer loads, unseen and out of reach (#2306).
               foreign &&
               simulation.data && (
-                <div className={styles.heldList} aria-hidden="true" inert>
-                  <ChangeList data={simulation.data.data} values={shownOptions.data.polishValues} />
+                <div className={styles.heldRoom}>
+                  <div className={styles.heldList} aria-hidden="true" inert>
+                    <ChangeList data={simulation.data.data} values={shownOptions.data.polishValues} />
+                  </div>
+                  {lineInRoom && (
+                    <p className={styles.heldLine} role="status">
+                      {droppedLine}
+                    </p>
+                  )}
                 </div>
               )
             )}
