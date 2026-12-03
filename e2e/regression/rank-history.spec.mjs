@@ -39,7 +39,8 @@ const CASES = [
         expect(ys.at(-1)).toBeLessThan(ys[0]);
         await expect(region(page, label).locator("figure p")).toHaveText(`최근 집계 ${today()}`);
         // Ticks read 'N위', whole ranks only.
-        const ticks = await chart.locator("text").allInnerTexts();
+        // SVG text has no innerText: its text content.
+        const ticks = await chart.locator("text").allTextContents();
         expect(ticks.filter((t) => t.endsWith("위")).every((t) => /^[\d,]+위$/.test(t)), ticks.join(" ")).toBe(true);
       }
     },
@@ -110,6 +111,8 @@ for (const width of [320, 1280])
 for (const width of [320, 1280])
   test(`${width} 전투력 → 아이템 레벨: 그 기준의 순위로 바뀌고 아무것도 움직이지 않는다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    // The recorder starts with a page load: before it.
+    await watchShifts(page);
     await gotoReady(page, characterPath("상세", "stats"));
     await expect(cells(page, "전체 순위").first()).toHaveText("1,500위");
     const control = page.getByRole("radiogroup", { name: "순위 기준" });
@@ -120,7 +123,6 @@ for (const width of [320, 1280])
       await held;
       await route.continue();
     });
-    await watchShifts(page);
     const asked = page.waitForRequest((r) => r.url().includes("/api/characters/rank-history"));
     const titles = region(page, "칭호 기록");
     const before = await titles.boundingBox();
