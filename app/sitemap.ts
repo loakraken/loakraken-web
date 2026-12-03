@@ -7,7 +7,9 @@ import {
   isCritSpeedEnabled,
   isHellRewardEnabled,
   isRefiningToolEnabled,
+  pausedTools,
 } from "@/lib/tools/flags";
+import { pausedPaths } from "@/lib/paused-tools";
 import { devNoteList } from "@/lib/dev-notes/files";
 
 // Per request, like robots.txt; character pages are unbounded and not listed.
@@ -24,6 +26,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // 2부 switches (on unless off).
     !isRefiningToolEnabled() && "/tools/refining",
     !isAccessoryBoardEnabled() && "/market/accessories",
+    // WEB_PAUSED_TOOLS (2부 day): the tools listed there.
+    ...pausedPaths(pausedTools()),
   ].filter(Boolean);
   const pages: MetadataRoute.Sitemap = SITEMAP_PATHS.filter((path) => !hidden.includes(path)).map((path) => ({
     url: `${url}${path === "/" ? "" : path}`,
