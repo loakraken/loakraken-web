@@ -110,12 +110,13 @@ for (const width of [320, 1280])
 for (const width of [320, 1280])
   test(`${width}: 다 빼면 같은 칸에 '골라 주세요', 오류 없이 다시 고를 수 있고 흔들림 0 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
     await openClasses(page);
     await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
     const pressed = picker(page).and(page.locator('[aria-pressed="true"]'));
     await expect(pressed).toHaveCount(5);
     await trend(page).evaluate((el) => el.scrollIntoView({ block: "start" }));
-    await watchShifts(page);
+    await page.waitForTimeout(600);
     const mark = await shiftMark(page);
     for (const name of ["바드", "블래스터", "소울이터", "기상술사", "슬레이어"]) await picker(page).filter({ hasText: name }).click();
     await expect(pressed).toHaveCount(0);
