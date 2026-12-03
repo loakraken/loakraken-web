@@ -49,8 +49,27 @@ for (const width of [320, 1280])
     await expect(pressed).toHaveCount(8);
     // The chart names its classes (not colour alone).
     await expect(trend(page).getByRole("img", { name: /홀리나이트/ })).toBeVisible();
+    // A day chip asks for its own answer; until it lands the last chart stays, dimmed and busy, and nothing moves.
+    let releaseWeek;
+    const heldWeek = new Promise((r) => (releaseWeek = r));
+    await page.route(/\/api\/stats\/class-share-trend\?days=7(&|$)/, async (route) => {
+      await heldWeek;
+      await route.continue();
+    });
+    const askedWeek = page.waitForRequest((r) => r.url().includes("/api/stats/class-share-trend?days=7"));
+    const chipMark = await shiftMark(page);
     await trend(page).getByRole("group", { name: "기간" }).getByRole("button", { name: "7일" }).click();
+    await askedWeek;
     await expect(trend(page).getByRole("group", { name: "기간" }).getByRole("button", { name: "7일" })).toHaveAttribute("aria-pressed", "true");
+    const busy = trend(page).locator('[aria-busy="true"]');
+    await expect(busy).toHaveCount(1);
+    await expect(busy.getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
+    releaseWeek();
+    await expect(busy).toHaveCount(0);
+    await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
+    await page.waitForTimeout(600);
+    const chipShifts = await shiftsSince(page, chipMark);
+    expect(chipShifts.all, `기간 칩으로 흔들림 (${chipShifts.moved})`).toBe(0);
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
