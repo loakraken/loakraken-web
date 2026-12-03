@@ -423,6 +423,22 @@
   white-space: nowrap;
   color: var(--muted-foreground);
 }
+/* The mark: shown, with an empty alternative so it is not read as a shape (the words below are read instead). The
+   first declaration is for a browser without the alternative syntax. */
+.change::before {
+  content: attr(data-mark);
+  content: attr(data-mark) / "";
+}
+/* The words: read aloud, visually hidden (as .srOnly). */
+.change[data-words]::after {
+  content: attr(data-words);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .change[data-direction="up"] {
   color: var(--gain, var(--foreground));
 }

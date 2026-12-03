@@ -12,6 +12,10 @@ export function RankNumber({ rank }: { rank: number | null | undefined }) {
  * '▼2', '–' (same), '새' (not ranked yesterday). The line is held on every view the api compares (decided from the
  * request), blank until the answer says something, so nothing moves when it arrives; inside the row's own 44px, so
  * no row grows. Read as words, not arrows.
+ *
+ * The mark and the words are drawn by the element's own ::before / ::after from its data attributes, never as text in
+ * the cell: the rank cell's text stays the rank number alone (what the podium marks, copying and the table checks read).
+ * ::before is the visible mark with an empty alternative; ::after is the words, visually hidden but read aloud.
  */
 export function RankChange({ change }: { change: number | "new" | null }) {
   const [mark, words, direction] =
@@ -24,10 +28,5 @@ export function RankChange({ change }: { change: number | "new" | null }) {
           : change < 0
             ? [`▼${whole(-change)}`, `어제보다 ${whole(-change)}계단 내려감`, "down"]
             : ["–", "어제와 같음", "same"];
-  return (
-    <span className={styles.change} data-direction={direction} data-rank-change="">
-      <span aria-hidden="true">{mark}</span>
-      {words && <span className={styles.srOnly}>{words}</span>}
-    </span>
-  );
+  return <span className={styles.change} data-direction={direction} data-rank-change="" data-mark={mark} data-words={words || undefined} />;
 }
