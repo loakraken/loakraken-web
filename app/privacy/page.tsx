@@ -141,6 +141,7 @@ export default function PrivacyPage() {
               `마지막으로 확인된 날부터 1년 동안 다시 확인되지 않으면 삭제. 삭제를 요청하면 ${REQUEST_DAYS}일 안에 삭제`,
             ],
             ["캐릭터 조회수(일별)", "1년"],
+            ["캐릭터별 일별 순위 기록", "35일"],
             ["시세 알림 구독 정보·조건", "알림을 끄거나 브라우저가 구독을 없애면 즉시 삭제. 90일 동안 쓰지 않으면 자동 삭제"],
             [
               "원정대 불러오기 '불러온 적 있음' 표시(처리정지 캐릭터 포함, 이름을 되돌릴 수 없게 바꾼 값만, 게임 정보 없음)",
@@ -151,9 +152,10 @@ export default function PrivacyPage() {
         <ul>
           <li>파기 방법: 전자 파일은 복구할 수 없는 방식으로 삭제합니다.</li>
           <li>
-            데이터베이스 백업은 암호화해 외부 저장소(Cloudflare R2)에 <strong>30일</strong> 보관한 뒤 자동 삭제합니다. 그래서
-            삭제를 요청하면 서비스에서는 {REQUEST_DAYS}일 안에 지워지지만, <strong>백업에는 최대 30일 동안 남을 수 있습니다.</strong>{" "}
-            백업을 복구하면 삭제 요청을 다시 적용합니다.
+            데이터베이스 백업은 매일 암호화해 외부 저장소(Cloudflare R2)에 <strong>30일</strong> 보관한 뒤 자동 삭제합니다.
+            서버 안에도 같은 백업의 사본(<strong>7일</strong>)과 서비스를 새 버전으로 바꾸기 직전에 만드는 사본(<strong>30일</strong>)이
+            있고, 기간이 지나면 자동 삭제합니다. 그래서 삭제를 요청하면 서비스에서는 {REQUEST_DAYS}일 안에 지워지지만,{" "}
+            <strong>백업에는 최대 30일 동안 남을 수 있습니다.</strong> 백업을 복구하면 삭제 요청을 다시 적용합니다.
           </li>
         </ul>
 
@@ -165,8 +167,12 @@ export default function PrivacyPage() {
           label="위탁과 국외 이전"
           head={["수탁자", "위탁 업무", "국외 이전"]}
           rows={[
-            ["Porkbun LLC (미국)", "문의 메일 수신·보관(메일 호스팅)", <strong key="p">있음. 아래 표 참고</strong>],
-            ["Amazon Web Services(AWS Lightsail, 서울 리전)", "서비스 서버·데이터베이스 운영", <Pending key="a" value={AWS_TRANSFER} />],
+            ["Porkbun LLC (미국)", "문의 메일 수신·보관(메일 호스팅)", <strong key="p">있음 (미국). 아래 상세 참고</strong>],
+            [
+              "Amazon Web Services(AWS Lightsail, 서울 리전)",
+              "서비스 서버 운영(데이터 저장 포함)",
+              <Pending key="a" value={AWS_TRANSFER} />,
+            ],
             [
               "Cloudflare, Inc. (미국)",
               <>
@@ -174,14 +180,14 @@ export default function PrivacyPage() {
                 30일)
               </>,
               <>
-                <strong>있음.</strong> 프록시는 전 세계 Cloudflare 네트워크에서 처리. R2는 아시아·태평양 위치 힌트만 있고{" "}
+                <strong>있음 (미국 등).</strong> 프록시는 전 세계 Cloudflare 네트워크에서 처리. R2는 아시아·태평양 위치 힌트만 있고{" "}
                 <strong>저장 국가 보장 없음</strong>
               </>,
             ],
             [
               "브라우저 회사 푸시 서비스(Google·Mozilla·Microsoft·Apple 등, 이용자가 쓰는 브라우저에 따라 정해짐)",
               "시세 알림 전달",
-              <strong key="w">있음. 아래 상세 참고</strong>,
+              <strong key="w">있음 (미국 등). 아래 상세 참고</strong>,
             ],
           ]}
         />
@@ -234,6 +240,10 @@ export default function PrivacyPage() {
               </li>
               <li>랭킹, 인기 검색, 통계, 길드별 목록, 검색어 자동완성, 검색 엔진 노출에서 제외합니다.</li>
               <li>
+                이미 만든 날짜별 직업 비율 통계 수치(캐릭터 수 합계이며, 캐릭터 수가 5보다 적은 칸은 저장하지 않음)는 처리정지
+                뒤에도 다시 계산하지 않습니다. 처리정지 뒤 새로 만드는 통계에서는 제외합니다.
+              </li>
+              <li>
                 다만 누군가 서비스에서 그 캐릭터 이름을 직접 검색하면, 공식 Open API가 공개하는 현재 정보는 공식 전투정보실과
                 마찬가지로 표시됩니다. 이때 같은 요청이 몰리지 않도록 최대 5분 동안 임시로 보관한 뒤 자동으로 지우며, 기록으로
                 남기지 않습니다.
@@ -251,7 +261,12 @@ export default function PrivacyPage() {
         <ul>
           <li>접속 IP는 원본을 저장하지 않고 해시합니다.</li>
           <li>모든 통신은 HTTPS로 암호화합니다.</li>
-          <li>데이터베이스와 캐시는 외부에서 접근할 수 없게 하고, 운영 비밀값(API 키)은 서버의 비밀 파일로만 관리합니다.</li>
+          <li>
+            서버는 접속 보호 서비스(Cloudflare)를 거친 접속만 받습니다. 데이터베이스와 캐시는 외부에서 접근할 수 없는 내부
+            망에만 두고, 운영 비밀값(API 키)은 서버의 비밀 파일로만 관리합니다.
+          </li>
+          <li>서버 관리는 관리자만, 허용한 접속 경로로만 합니다.</li>
+          <li>외부에 보관하는 데이터베이스 백업은 암호화한 뒤 보냅니다.</li>
         </ul>
 
         <h2>8. 쿠키 등 자동 수집 장치</h2>
