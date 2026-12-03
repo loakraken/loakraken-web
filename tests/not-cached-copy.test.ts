@@ -19,10 +19,10 @@ test("simulator: not cached reads 'old, the button reads it again'; changed targ
   assert.deepEqual(combatPowerFailureCopy({ code: "CHANGE_TARGET_NOT_FOUND" }), MOVED);
 });
 
-test("gem ranking: not cached has its own line (no 다시 불러오기 there); changed target as the simulator", () => {
+test("gem ranking: not cached reads as the simulator (its card has its own 다시 불러오기); changed target too", () => {
   assert.deepEqual(gemRankingFailureCopy({ code: "CHARACTER_NOT_CACHED" }), {
     title: OLD,
-    text: "캐릭터 정보를 다시 받은 뒤 순위를 계산해 주세요.",
+    text: "다시 불러오기를 누르면 캐릭터 정보를 다시 받아 계산해요.",
   });
   assert.deepEqual(gemRankingFailureCopy({ code: "CHANGE_TARGET_NOT_FOUND" }), MOVED);
 });

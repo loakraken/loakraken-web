@@ -1741,7 +1741,13 @@ export function CombatPowerSimulator({
                   }
                 />
                 {/* M49 phase 2 (GEM_RANKING, web #1969): the api's 젬 가공 순위, under the user's own swaps. */}
-                {rankingOn && current.arkGems.length > 0 && <GemProcessingRanking name={name} fetchedAt={data.fetchedAt} />}
+                {rankingOn && current.arkGems.length > 0 && (
+                <GemProcessingRanking
+                  name={name}
+                  fetchedAt={data.fetchedAt}
+                  reread={() => character.refetch().then((read) => (read.isError ? null : (read.data?.data.fetchedAt ?? null)))}
+                />
+              )}
               </>
             }
           />

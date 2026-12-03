@@ -146,8 +146,6 @@ export function gemRankingFailureCopy(error: { code: string }) {
     return { title: "지금은 계산하는 사람이 많아요", text: "잠시 뒤 다시 계산해 주세요. 다시 계산할 수 있을 때까지 단추에 남은 시간이 보여요." };
   if (error.code === "INVALID_REQUEST")
     return { title: "값을 확인해 주세요", text: "초기화권 가격은 1,000만 골드, 페온 1개 골드는 10만 골드까지 넣을 수 있어요." };
-  // No 다시 불러오기 here: the ranking's own line (PM 총괄 12-04), same title as the simulator's.
-  if (error.code === "CHARACTER_NOT_CACHED")
-    return { title: combatPowerFailureCopy(error).title, text: "캐릭터 정보를 다시 받은 뒤 순위를 계산해 주세요." };
+  // CHARACTER_NOT_CACHED: the simulator's line — the card has its own 다시 불러오기 (PM-프론트 on #2306).
   return combatPowerFailureCopy(error);
 }
