@@ -32,7 +32,7 @@ const api = {
   // 통계 '휘장' (Wave C #19), off unless exactly "on" everywhere; the armor-off server leaves it unset (emblems-off.spec).
   EMBLEM_STATS: process.env.EMBLEM_STATS ?? "on",
   // 스펙업 아바타 등급 줄 (api #1313), off unless exactly "on" everywhere; the armor-off server leaves it unset
-  // (spec-up-avatar-off.spec).
+  // (spec-up-avatar-off.spec). Its costs (api #1315) show under the same switch (spec-up-avatar-cost.spec).
   SPEC_UP_AVATAR_GRADE: process.env.SPEC_UP_AVATAR_GRADE ?? "on",
   DEV_NOTES_DIR: fileURLToPath(new URL("./support/dev-notes", import.meta.url)),
 };

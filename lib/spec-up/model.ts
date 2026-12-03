@@ -263,6 +263,33 @@ export function costPriceNote(
 }
 
 /**
+ * 아바타 비용 (api #1315, PM 총괄 12-04): an avatar row bought at the cheapest 거래소 listing of its class, part and grade
+ * (AVATAR_BUY, status OK with an amount; the api's sentence says the worn avatar is not subtracted) shows its gold with
+ * this line under it, as a gem cost's price time.
+ */
+export const AVATAR_BUY = "AVATAR_BUY";
+export const AVATAR_BUY_LINE = "거래소 최저가 구매 기준";
+export const avatarBuyLine = (candidate: { kind: string; cost?: { status: string; code: string; amount?: number | null } | null }) =>
+  candidate.kind === AVATAR_GRADE_KIND && candidate.cost?.code === AVATAR_BUY && candidate.cost.status === "OK" && candidate.cost.amount != null
+    ? AVATAR_BUY_LINE
+    : null;
+
+/**
+ * The words of a cost with no figure (any status but an OK amount): 시세 대기 (PENDING), 비용 미확인 (UNKNOWN), and '—' for a
+ * status this build does not know (the api's field is an open string, api #1315: a new value never breaks the row).
+ * An avatar row (api #1315) says 확인 중 while its price is pending (never a number) and 매물 없음 when no listing was found
+ * (AVATAR_NO_LISTING).
+ */
+export function costWords(candidate: { kind: string; cost: { status: string; code: string } }): string {
+  const { status, code } = candidate.cost;
+  const avatar = candidate.kind === AVATAR_GRADE_KIND;
+  if (status === "PENDING") return avatar ? "확인 중" : "시세 대기";
+  if (status === "UNKNOWN") return avatar && code === "AVATAR_NO_LISTING" ? "매물 없음" : "비용 미확인";
+  if (status === "OK") return "비용 미확인";
+  return "—";
+}
+
+/**
  * CHARACTER_NOT_CACHED on the character page: the page shows the character, but
  * the backend's copy of it ran out while the page stayed open, so "load it first"
  * read as wrong (user 11-08). `again` is what to do after 갱신 ("열어", "찾아").

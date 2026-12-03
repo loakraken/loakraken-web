@@ -44,6 +44,8 @@ import {
   splitKrakenCandidates,
   withAvatarRows,
   costPriceNote,
+  avatarBuyLine,
+  costWords,
   costRoom,
   gemTarget,
   koreanGold,
@@ -125,6 +127,8 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
   const note = now == null ? null : costPriceNote(cost, now);
   // A core gem swap's 페온, not in its gold (api #1261): a line under the amount, drawn with the row.
   const pheon = pheonText(cost?.pheonCount);
+  // An avatar bought at the cheapest 거래소 listing (api #1315): a line under the gold, drawn with the row.
+  const buy = avatarBuyLine(candidate);
   if (!cost)
     return (
       <td data-cell="cost" data-label="기대 비용">
@@ -148,26 +152,28 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
         // minute's refresh does not widen the column or the phone card (A7).
         data-room={cost.unit === "GOLD" ? costRoom(cost.amount) : undefined}
         data-stale={note?.stale || undefined}
-        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${pheon ? ` · ${pheon}` : ""}${note ? ` · ${note.text}` : ""}`}
+        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${buy ? ` · ${buy}` : ""}${pheon ? ` · ${pheon}` : ""}${note ? ` · ${note.text}` : ""}`}
       >
         {/* Right-aligned text rewritten in place starts elsewhere and counts as
             moving (A7): a new amount draws new text. */}
         <ChangeMark key={cost.amount} pulse={pulse}>
           {cost.unit === "GOLD" ? `${koreanGold(cost.amount)}G` : `${cost.amount.toLocaleString("ko-KR")} ${cost.unit}`}
         </ChangeMark>
+        {buy && <small className={styles.specUpCostTime}>{buy}</small>}
         {pheon && <small className={styles.specUpCostTime}>{pheon}</small>}
         {note && <small className={styles.specUpCostTime}>{note.text}</small>}
       </td>
     );
+  const words = costWords({ kind: candidate.kind, cost });
   return (
     // The phone label only where the text does not already say 비용 ('기대 비용 비용 미확인', QA v0.3.15 RC P3-2).
     <td
       data-cell="cost"
-      data-label={cost.status === "PENDING" ? "기대 비용" : undefined}
+      data-label={/비용/.test(words) ? undefined : "기대 비용"}
       className={styles.specUpMuted}
       title={cost.basis}
     >
-      {cost.status === "PENDING" ? "시세 대기" : "비용 미확인"}
+      {words}
     </td>
   );
 }

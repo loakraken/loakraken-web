@@ -707,8 +707,25 @@ export async function specUp({ req, url, send }) {
     // 하의 희귀), one a part per higher grade (영웅 · 전설), after the other OK rows: cost not confirmed
     // (AVATAR_COST_UNCONFIRMED, no amount), no per-gold figure, no Δ크라켄 and no score reason code, change with part ·
     // grade (part is sent on these rows only). The web shows them only with SPEC_UP_AVATAR_GRADE on.
+    // '아바타비용' (api #1315, synthetic values): the same four rows with the api's avatar costs — 무기 영웅 bought at the
+    // cheapest 거래소 listing (AVATAR_BUY, OK, gold, per-gold figure, price time) and ranked first under 효율; 무기 전설 price
+    // pending (PRICE_PENDING, no amount); 하의 영웅 no listing (AVATAR_NO_LISTING, UNKNOWN); 하의 전설 bought (ranked second).
+    const AVATAR_BUY_BASIS = "거래소에서 같은 직업 · 부위 · 등급의 가장 싼 아바타를 살 때의 값이에요. 지금 입은 아바타 값은 빼지 않았어요.";
+    const avatarCost = (row) => {
+      const buy = (amount, per10k) => ({
+        ...row,
+        combatPowerPer10kGold: per10k,
+        cost: { unit: "GOLD", amount, status: "OK", code: "AVATAR_BUY", basis: AVATAR_BUY_BASIS, priceObservedAt: "2026-10-11T07:00:00Z", stale: false },
+      });
+      // Per-gold figures agree with the row (Δ ÷ gold × 10,000): 3.1 ÷ 31 → 1,000; 2.1 ÷ 42 → 500.
+      if (row.id === "AVATAR_GRADE:WEAPON:HERO") return buy(31, 1000);
+      if (row.id === "AVATAR_GRADE:BOTTOM:LEGENDARY") return buy(42, 500);
+      if (row.id === "AVATAR_GRADE:WEAPON:LEGENDARY")
+        return { ...row, cost: { ...row.cost, status: "PENDING", code: "PRICE_PENDING", basis: "아바타 거래소 시세를 확인하고 있어요." } };
+      return { ...row, cost: { ...row.cost, status: "UNKNOWN", code: "AVATAR_NO_LISTING", basis: "거래소에 같은 등급 아바타 매물이 없어 비용을 셈하지 않았어요." } };
+    };
     const withAvatarGradeRows = (envelope) => {
-      if (who !== AVATAR_NAME) return envelope;
+      if (who !== AVATAR_NAME && who !== "아바타비용") return envelope;
       const gem = envelope.data.candidates.find((c) => c.status === "OK" && c.kind === "GEM_LEVEL");
       const row = (part, label, from, to, grade, dcp) => ({
         ...structuredClone(gem),
@@ -744,6 +761,14 @@ export async function specUp({ req, url, send }) {
       ];
       const ok = envelope.data.candidates.filter((c) => c.status === "OK");
       const rest = envelope.data.candidates.filter((c) => c.status !== "OK");
+      if (who === "아바타비용") {
+        // Priced rows rank first (the largest per-gold figures in the list, so the api puts them ahead of every
+        // other row under 효율); the two without a figure go after the other OK rows, as before.
+        const costed = rows.map(avatarCost);
+        const priced = costed.filter((c) => c.combatPowerPer10kGold != null);
+        envelope.data.candidates = [...priced, ...ok, ...costed.filter((c) => c.combatPowerPer10kGold == null), ...rest];
+        return envelope;
+      }
       envelope.data.candidates = [...ok, ...rows, ...rest];
       return envelope;
     };
