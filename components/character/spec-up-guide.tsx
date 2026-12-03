@@ -46,6 +46,7 @@ import {
   costPriceNote,
   avatarBuyLine,
   avatarScoreNote,
+  buildDrop,
   costWords,
   costRoom,
   gemTarget,
@@ -86,12 +87,6 @@ import { pheonText, rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format
 
 /** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
 const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
-/**
- * The drop line's rows: a 크라켄 점수 that goes down, except a core gem swap's (CORE_GEM_SWAP_EXPECTED), whose drop can come
- * from the swapped gem's options leaving, not a build switch; the basis under the table says so (PM 총괄 12-02).
- */
-const buildDrop = (c: Candidate) =>
-  c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && c.cost?.code !== "CORE_GEM_SWAP_EXPECTED";
 
 function failureCopy(code: string) {
   switch (code) {

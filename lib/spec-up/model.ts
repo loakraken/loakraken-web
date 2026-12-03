@@ -275,6 +275,18 @@ export const avatarBuyLine = (candidate: { kind: string; cost?: { status: string
     : null;
 
 /**
+ * Core gem-swap costs (api #1267; the supporter's own since api #1321): the row's Δ is an expected value over the new gem's
+ * outcomes, and its drop can come from the swapped gem's options leaving, not a build switch.
+ */
+export const CORE_GEM_SWAP_CODES: readonly string[] = ["CORE_GEM_SWAP_EXPECTED", "CORE_GEM_SWAP_EXPECTED_SUPPORT"];
+/**
+ * The '빌드가 바뀌어' drop line's rows: a 크라켄 점수 that goes down, except a core gem swap's, whose drop can come from the
+ * swapped gem's options leaving; the basis under the table says so (PM 총괄 12-02).
+ */
+export const buildDrop = (c: { deltaKrakenScore?: number | null; cost?: { code: string } | null }) =>
+  c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && !CORE_GEM_SWAP_CODES.includes(c.cost?.code ?? "");
+
+/**
  * An avatar row with no 크라켄 점수 because the two readers of the worn avatar's % disagree (api #1319,
  * KRAKEN_SCORE_AVATAR_MISMATCH): a short plain line under the target on the 크라켄 list (PM 총괄 12-04). Any other reason
  * code, known or not, adds nothing: the row is the plain '—' tail row.
