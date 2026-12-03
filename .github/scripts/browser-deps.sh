@@ -16,12 +16,13 @@
 # - Before the retry, whatever the cut-off try left running is stopped and the dpkg lock is free (see release_apt).
 # - What apt downloaded this time goes back to ~/apt-archives for the cache step to save.
 #
-# Worst case inside the step's 7-minute cap: 2 x (150 + 10) s tries + 20 s lock wait + 30 s dpkg + 10 s pause.
+# Worst case inside the step's 7-minute cap (420 s): 2 x (150 + 10) s tries + 15 s lock wait + 2 s after a kill
+# + 25 s dpkg --configure + 30 s reinstall + 5 s pause = 397 s.
 set -uo pipefail
 mode=$1
 browser=$2
 TRY_SECONDS=${TRY_SECONDS:-150}
-LOCK_WAIT=${LOCK_WAIT:-20}
+LOCK_WAIT=${LOCK_WAIT:-15}
 CACHE=$HOME/apt-archives
 ARCHIVES=/var/cache/apt/archives
 
@@ -43,8 +44,10 @@ apt_left() {
 # A try cut off by timeout can leave apt-get running: sudo starts it outside the try's process group, so the
 # timeout's signal never reaches it, and it keeps the dpkg lock. #2315 run 47213290245, shard 4: try 2 then failed
 # at once on "dpkg frontend lock was locked by /usr/bin/apt-get process with pid 2466" and the job ended with no
-# real retry. So: ask what is left to stop, wait for it (bounded), kill it if it won't, then finish dpkg's half-done
-# work so the retry starts from a free lock.
+# real retry. So: ask what is left to stop, wait for it (bounded), kill it if it won't, then repair what it left so
+# the retry starts from a free lock and a sound dpkg state: dpkg --configure -a finishes unpacked packages, and a
+# package a killed dpkg left half-unpacked (reinstreq) is reinstalled by name, which --configure -a can't do (and
+# plain 'apt-get -f install' exits 0 leaving it broken; checked on apt 2.7 / ubuntu 24.04).
 release_apt() {
   local left waited=0
   left=$(apt_left)
@@ -64,7 +67,14 @@ release_apt() {
     sleep 2
   fi
   echo "apt stopped after ${waited} s"
-  sudo timeout 30 dpkg --configure -a || true
+  sudo timeout 25 dpkg --configure -a || true
+  local broken
+  broken=$(dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package}\n' 2>/dev/null | awk '$1 ~ /[HR]/ { print $2 }' | tr '\n' ' ')
+  if [ -n "${broken// /}" ]; then
+    echo "reinstalling what the cut-off try left half-unpacked: $broken"
+    # shellcheck disable=SC2086
+    sudo timeout 30 apt-get install -f -y --reinstall $broken || true
+  fi
 }
 
 # Keep what apt downloads (some images clean the archive folder after each install), and let apt wait briefly for
@@ -90,7 +100,7 @@ for attempt in 1 2; do
     release_apt
     # A mirror mid-sync answers 'Unable to locate package'; give it a moment. The retry's own apt-get update
     # (run by 'playwright install-deps') fetches a fresh index.
-    sleep 10
+    sleep 5
   fi
 done
 
