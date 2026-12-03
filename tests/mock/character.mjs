@@ -154,6 +154,26 @@ export async function characterRoster({ req, url, send }) {
     }));
     return send({ code: "CHARACTER_HISTORY_SUCCESS", message: "성공", data: { characterName: who, serverName: url.searchParams.get("serverName"), points } });
   }
+  // 순위 기록 (api #1307): built days only, date-ascending, KST days ending today. '기록없음' (new / excluded /
+  // unknown: the same 200 with no points), '기록하나' (one day), '순위기록오류' (503). Everyone else: 35 days with
+  // two days missing (12 and 25 days ago: no snapshot), ranks going up over the window; 아이템 레벨 its own numbers.
+  if (url.pathname === "/api/v1/characters/rank-history") {
+    const who = url.searchParams.get("characterName");
+    const metric = url.searchParams.get("metric") || "COMBAT_POWER";
+    if (!["COMBAT_POWER", "ITEM_LEVEL"].includes(metric) || !who || !url.searchParams.get("serverName"))
+      return send({ code: "INVALID_REQUEST", message: "bad" }, 400);
+    if (who === "순위기록오류") return send({ code: "STATS_UNAVAILABLE", message: "unavailable" }, 503);
+    const kstDay = (back) => new Date(Date.now() + 9 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
+    const il = metric === "ITEM_LEVEL";
+    const days = who === "기록없음" ? [] : who === "기록하나" ? [0] : Array.from({ length: 35 }, (_, i) => 34 - i).filter((back) => back !== 12 && back !== 25);
+    const points = days.map((back) => ({
+      date: kstDay(back),
+      rankAll: (il ? 1800 : 1500) + back * 37,
+      rankServer: (il ? 160 : 120) + back * 4,
+      rankClass: (il ? 70 : 42) + back * 2,
+    }));
+    return send({ code: "CHARACTER_RANK_HISTORY_SUCCESS", message: "성공", data: { metric, days: 35, points } });
+  }
   // Name autocomplete (backend #372): names starting with q, item level order, max 8.
   if (url.pathname === "/api/v1/characters/suggest") {
     const q = (url.searchParams.get("q") ?? "").trim();

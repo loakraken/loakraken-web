@@ -9,6 +9,7 @@ import {
   type PointerEvent,
 } from "react";
 import { niceTicks, valueAt, type Step } from "@/lib/character/history";
+import { RANK_DAY, rankText, rankTicks } from "@/lib/character/rank-history";
 import { kstClockText } from "@/lib/time/kst-clock";
 import styles from "./history-chart.module.css";
 
@@ -31,13 +32,19 @@ const stamp = { format: (at: number | Date) => kstClockText(at) };
  * reading back) in the window's direction colour. It stays a STEP line: a
  * level or a combat power holds between two checks, so a smoothed curve would
  * draw values that were never there.
+ *
+ * `rank` (순위 기록, api #1307): one value per KST day, 1 = top. The axis is flipped (1위 at the top, so a better
+ * rank reads as going up and takes the up colour), values read 'N위' on whole-number ticks, the line breaks over a
+ * day with no record (nothing drawn for it), and the readout names the day only ('최근 집계 12월 3일').
  */
 export function HistoryChart({
   label,
   steps,
+  rank = false,
 }: {
   label: string;
   steps: Step[];
+  rank?: boolean;
 }) {
   const id = useId();
   // Draw at the real width so axis text keeps its intended size.
@@ -56,25 +63,41 @@ export function HistoryChart({
     const t0 = steps[0].t;
     const t1 = Math.max(steps.at(-1)!.t, t0 + 60_000);
     const values = steps.map((s) => s.v);
-    const ticks = niceTicks(Math.min(...values), Math.max(...values));
+    const ticks = (rank ? rankTicks : niceTicks)(Math.min(...values), Math.max(...values));
     const v0 = ticks[0];
     const v1 = ticks.at(-1)!;
     const x = (t: number) =>
       PAD.left + ((t - t0) / (t1 - t0)) * (W - PAD.left - PAD.right);
-    const y = (v: number) =>
-      H - PAD.bottom - ((v - v0) / (v1 - v0 || 1)) * (H - PAD.top - PAD.bottom);
+    const share = (v: number) => ((v - v0) / (v1 - v0 || 1)) * (H - PAD.top - PAD.bottom);
+    const y = (v: number) => (rank ? PAD.top + share(v) : H - PAD.bottom - share(v));
     let line = `M${x(steps[0].t)},${y(steps[0].v)}`;
     for (let i = 1; i < steps.length; i++)
-      line += ` H${x(steps[i].t)} V${y(steps[i].v)}`;
+      line +=
+        rank && steps[i].t - steps[i - 1].t > RANK_DAY
+          ? ` M${x(steps[i].t)},${y(steps[i].v)}`
+          : ` H${x(steps[i].t)} V${y(steps[i].v)}`;
     return { t0, t1, ticks, x, y, line };
-  }, [steps, W]);
+  }, [steps, W, rank]);
   const { t0, t1, ticks, x, y, line } = geometry;
   const last = steps.at(-1)!;
   // Crosshair snaps to observation times so readers land on real data.
   const stops = steps.map((s) => s.t);
   const active = hover ?? null;
   const activeValue = active != null ? valueAt(steps, active) : null;
-  const direction = last.v > steps[0].v ? "up" : last.v < steps[0].v ? "down" : "flat";
+  // A rank goes up as its number goes down.
+  const better = rank ? steps[0].v - last.v : last.v - steps[0].v;
+  const direction = better > 0 ? "up" : better < 0 ? "down" : "flat";
+  const text = rank ? rankText : fmt;
+  const when = rank ? (t: number) => day.format(t) : stamp.format;
+  // A day with no record on either side draws no line: a dot keeps it visible.
+  const lone = rank
+    ? steps.filter(
+        (s, i) =>
+          (i === 0 || s.t - steps[i - 1].t > RANK_DAY) &&
+          (i === steps.length - 1 || steps[i + 1].t - s.t > RANK_DAY) &&
+          s !== last,
+      )
+    : [];
 
   function onMove(event: PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -129,7 +152,7 @@ export function HistoryChart({
               textAnchor="end"
               dominantBaseline="middle"
             >
-              {fmt(tick)}
+              {text(tick)}
             </text>
           </g>
         ))}
@@ -145,6 +168,9 @@ export function HistoryChart({
           {day.format(t1)}
         </text>
         <path d={line} className={`${styles.line} k-draw`} pathLength={1} />
+        {lone.map((s) => (
+          <circle key={s.t} cx={x(s.t)} cy={y(s.v)} r={2.5} className={styles.dot} />
+        ))}
         <circle cx={x(last.t)} cy={y(last.v)} r={4.5} className={styles.dot} />
         {active != null && activeValue != null && (
           <g aria-hidden="true">
@@ -167,11 +193,11 @@ export function HistoryChart({
       <p id={`${id}-readout`} className={styles.readout} aria-live="polite">
         {active != null && activeValue != null ? (
           <>
-            <strong>{fmt(activeValue)}</strong> {stamp.format(active)}
+            <strong>{text(activeValue)}</strong> {when(active)}
           </>
         ) : (
           <>
-            최근 확인 {stamp.format(last.t)}
+            {rank ? "최근 집계" : "최근 확인"} {when(last.t)}
           </>
         )}
       </p>
