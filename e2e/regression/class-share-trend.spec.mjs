@@ -58,9 +58,27 @@ for (const width of [320, 1280])
     await expect(ninth).toHaveAttribute("aria-disabled", "true");
     await ninth.click({ force: true });
     await expect(pressed).toHaveCount(8);
-    // The chart names its classes (not colour alone); the 8th, grey slot is also dashed.
+    // The chart names its classes (not colour alone). A line wears its class's 직업군 colour (the legend above means
+    // the same), and classes of one group differ by dash: 슬레이어 · 버서커 · 홀리나이트 are all 전사.
     await expect(trend(page).getByRole("img", { name: /홀리나이트/ })).toBeVisible();
-    await expect(trend(page).locator("path[data-dashed]")).toHaveCount(1);
+    const looks = await trend(page).evaluate((root) => {
+      const ink = (token) => {
+        const probe = document.createElement("i");
+        probe.style.color = `var(${token})`;
+        root.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      };
+      const of = (name) => {
+        const path = root.querySelector(`path[data-class="${name}"]`);
+        return { stroke: getComputedStyle(path).stroke, dash: path.getAttribute("stroke-dasharray") ?? "" };
+      };
+      return { mage: ink("--group-mage"), warrior: ink("--group-warrior"), bard: of("바드"), w: ["슬레이어", "버서커", "홀리나이트"].map(of) };
+    });
+    expect(looks.bard.stroke, "바드는 마법사 색").toBe(looks.mage);
+    for (const w of looks.w) expect(w.stroke, "전사 색").toBe(looks.warrior);
+    expect(new Set(looks.w.map((w) => w.dash)).size, "같은 직업군은 점선 모양이 다름").toBe(3);
     // A day chip asks for its own answer; until it lands the last chart stays, dimmed and busy, and nothing moves.
     let releaseWeek;
     const heldWeek = new Promise((r) => (releaseWeek = r));
@@ -85,27 +103,66 @@ for (const width of [320, 1280])
     if (width === 320) await expectNoHorizontalOverflow(page);
   });
 
-test("기록이 하루뿐이면 '이틀 이상 쌓이면 보여 드려요', 고르기 없음 @regression", async ({ page }) => {
-  await page.route("**/api/stats/class-share-trend*", (route) =>
-    route.fulfill({
-      json: {
-        ok: true,
-        envelope: {
-          code: "STATS_CLASS_SHARE_TREND_SUCCESS",
-          message: "",
-          data: { days: 30, dates: [{ date: "2026-12-02", population: 10, classes: [{ className: "바드", characters: 10, dealers: null, supports: null, share: 100 }] }] },
-        },
-      },
-    }),
-  );
+const oneDay = {
+  ok: true,
+  envelope: {
+    code: "STATS_CLASS_SHARE_TREND_SUCCESS",
+    message: "",
+    data: { days: 30, dates: [{ date: "2026-12-02", population: 10, classes: [{ className: "바드", characters: 10, dealers: null, supports: null, share: 100 }] }] },
+  },
+};
+
+// Under two days the picker stays ('—', nothing to pick): it was there before the answer, so leaving would move the
+// page under it (PM-프론트 #2304 P3-3).
+for (const width of [320, 1280])
+  test(`${width}: 기록이 하루뿐이면 '이틀 이상 쌓이면 보여 드려요', 고르기는 '—'로 남고 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let release;
+    const held = new Promise((r) => (release = r));
+    await page.route("**/api/stats/class-share-trend*", async (route) => {
+      await held;
+      await route.fulfill({ json: oneDay });
+    });
+    await watchShifts(page);
+    const asked = page.waitForRequest((r) => r.url().includes("/api/stats/class-share-trend"));
+    await openClasses(page);
+    await expect(trend(page).getByText("직업 비율 추이를 불러오고 있어요.")).toBeVisible();
+    await asked;
+    // The picker's end and what follows it in view (a move out of view is not counted; at 320 the picker is tall).
+    await trend(page)
+      .getByRole("list", { name: /그릴 직업/ })
+      .evaluate((list) => list.lastElementChild.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(600);
+    const mark = await shiftMark(page);
+    release();
+    await expect(trend(page)).toContainText("기록이 이틀 이상 쌓이면 보여 드려요.");
+    await page.waitForTimeout(600);
+    const landed = await shiftsSince(page, mark);
+    expect(landed.all, `하루뿐인 답이 와서 흔들림 (${landed.moved})`).toBe(0);
+    await expect(picker(page).first()).toBeVisible();
+    await expect(picker(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
+    await expect(picker(page).filter({ hasText: "바드" })).toHaveAttribute("aria-disabled", "true");
+    await expect(picker(page).filter({ hasText: "바드" })).toContainText("—");
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
+test("추이를 못 불러오면 탭의 오류 상자(다시 시도)로, 다시 시도하면 그린다 @regression", async ({ page }) => {
+  let fail = true;
+  await page.route("**/api/stats/class-share-trend*", async (route) => {
+    if (!fail) return route.continue();
+    await route.fulfill({ status: 503, json: { ok: false, error: { code: "STATS_UNAVAILABLE", status: 503 } } });
+  });
   await openClasses(page);
-  await expect(trend(page)).toContainText("기록이 이틀 이상 쌓이면 보여 드려요.");
-  await expect(trend(page).getByRole("list", { name: /그릴 직업/ })).toHaveCount(0);
+  const retry = trend(page).getByRole("button", { name: "다시 시도" });
+  await expect(retry).toBeVisible();
+  fail = false;
+  await retry.click();
+  await expect(trend(page).getByRole("img", { name: /직업 비율 추이/ })).toBeVisible();
 });
 
 test("api에 추이 경로가 아직 없으면(404) 차트를 빼고 오류를 보이지 않는다 @regression", async ({ page }) => {
   await page.route("**/api/stats/class-share-trend*", (route) =>
-    route.fulfill({ status: 404, json: { ok: false, error: { code: "NOT_FOUND", status: 404 } } }),
+    route.fulfill({ status: 404, json: { ok: false, error: { code: "RESOURCE_NOT_FOUND", status: 404 } } }),
   );
   const answered = page.waitForResponse((r) => r.url().includes("/api/stats/class-share-trend"));
   await openClasses(page);

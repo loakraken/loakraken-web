@@ -2,7 +2,16 @@
 // 처음 그릴 직업은 그 값이 큰 5개, 이틀 이상 있어야 그림. 검사기는 계약 그대로(api의 모양).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultTrendClasses, isTrendDays, latestShare, trendReady, trendSeries, type ClassShareTrend } from "../lib/stats/class-share-trend";
+import { CLASS_GROUPS, classColor, classesOfGroup } from "../lib/stats/class-groups";
+import {
+  defaultTrendClasses,
+  isTrendDays,
+  latestShare,
+  trendLineStyle,
+  trendReady,
+  trendSeries,
+  type ClassShareTrend,
+} from "../lib/stats/class-share-trend";
 import { isClassShareTrendEnvelope, requestClassShareTrend } from "../lib/stats/class-share-trend.backend";
 
 const cls = (className: string, share: number | null) => ({ className, characters: share == null ? null : 10, dealers: null, supports: null, share });
@@ -39,11 +48,24 @@ test("drawn from two built days; only the chips' day counts are asked for", () =
   assert.equal(isTrendDays(31), false);
 });
 
-test("an api without the endpoint stays 404 (the screen leaves the chart out), not a 502", async () => {
+test("an api without the endpoint (its missing-path code) stays 404 with that code, not a 502", async () => {
   const absent = await requestClassShareTrend(30, "http://api.test", {
-    fetcher: (async () => Response.json({ code: "NOT_FOUND", message: "x" }, { status: 404 })) as typeof fetch,
+    fetcher: (async () => Response.json({ code: "RESOURCE_NOT_FOUND", message: "x" }, { status: 404 })) as typeof fetch,
   });
-  assert.deepEqual(absent.ok ? null : absent.error, { code: "NOT_FOUND", status: 404 });
+  assert.deepEqual(absent.ok ? null : absent.error, { code: "RESOURCE_NOT_FOUND", status: 404 });
+});
+
+test("a line wears its class's group colour and a dash fixed per class: one group's classes never share a dash", () => {
+  assert.equal(trendLineStyle("바드").colour, classColor("바드"));
+  const warriors = classesOfGroup("전사").map((name) => trendLineStyle(name));
+  assert.equal(new Set(warriors.map((w) => w.colour)).size, 1);
+  assert.equal(new Set(warriors.map((w) => w.dash)).size, warriors.length);
+  for (const group of CLASS_GROUPS) {
+    const dashes = classesOfGroup(group).map((name) => trendLineStyle(name).dash);
+    assert.equal(new Set(dashes).size, dashes.length, group);
+  }
+  // The same class, the same look, whatever else is picked.
+  assert.deepEqual(trendLineStyle("버서커"), trendLineStyle("버서커"));
 });
 
 test("the validator takes the api's answer", () => {

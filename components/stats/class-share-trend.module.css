@@ -41,7 +41,8 @@
   position: relative;
   height: 220px;
 }
-.box > p {
+.box > p,
+.box > .held {
   display: grid;
   place-items: center;
   height: 100%;
@@ -77,9 +78,6 @@
   stroke: var(--line);
   stroke-width: 2;
 }
-.line[data-dashed] {
-  stroke-dasharray: 6 4;
-}
 .dot {
   fill: var(--line);
 }
@@ -111,7 +109,20 @@
 }
 .picker button[aria-pressed="true"] {
   border-color: var(--line, var(--foreground));
-  box-shadow: inset 4px 0 0 var(--line, var(--foreground));
+}
+/* The legend mark: the line's colour and dash when picked, a hairline otherwise (one size, so nothing moves). */
+.swatch {
+  flex: none;
+  width: 18px;
+  height: 4px;
+  overflow: visible;
+}
+.swatch line {
+  stroke: var(--hairline);
+  stroke-width: 2;
+}
+.picker button[aria-pressed="true"] .swatch line {
+  stroke: var(--line);
 }
 .picker button[aria-disabled="true"] {
   opacity: 0.55;

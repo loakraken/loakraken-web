@@ -2,6 +2,7 @@
 // built is simply absent; a class's share is null where its cell was under 5 (drawn as a gap, never a 0).
 // Validation and the request live in class-share-trend.backend.ts (server only).
 import type { components } from "../api/stats-class-share-trend-schema";
+import { CLASS_NAMES, classColor, classGroup } from "./class-groups";
 
 type Schemas = components["schemas"];
 export type ClassShareTrendEnvelope = Schemas["ApiResponseStatsClassShareTrendResponse"];
@@ -49,3 +50,14 @@ export function defaultTrendClasses(series: TrendSeries[], count = TREND_DEFAULT
 
 /** Whether the answer can draw a line at all: two built days or more. */
 export const trendReady = (trend: ClassShareTrend) => trend.dates.length >= 2;
+
+// A line wears its class's 직업군 colour (the same meaning as the legend and bars above it) and a dash fixed by the
+// class's place in its group (the filters' order), so two classes of one group are told apart and nothing a pick
+// does ever repaints another line. The largest group has 6 classes.
+const DASHES = ["", "6 4", "2 3", "10 3 2 3", "1 5", "14 4"] as const;
+
+export function trendLineStyle(className: string): { colour: string; dash: string } {
+  const group = classGroup(className);
+  const place = CLASS_NAMES.filter((name) => classGroup(name) === group).indexOf(className);
+  return { colour: classColor(className), dash: DASHES[Math.max(0, place) % DASHES.length] };
+}

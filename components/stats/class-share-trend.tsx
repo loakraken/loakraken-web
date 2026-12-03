@@ -2,9 +2,10 @@
 
 // 직업 비율 추이 (api #1287, PM 총괄 12-02): each built day's class shares from LOAKraken's daily snapshots, on the 인구
 // tab's 직업별 view. The 5 largest latest shares at first, up to 8 picked; a day not built is skipped, a class's null
-// share (a cell under 5) is a gap with '—' in the reading. Lines take the site's 8 class-group colours in pick order,
-// with a legend naming each (never colour alone). The box holds its height in every state, so nothing below moves.
-import { useMemo, useState, useCallback, type CSSProperties } from "react";
+// share (a cell under 5) is a gap with '—' in the reading. A line wears its class's 직업군 colour (as the legend and bars
+// above) and a dash fixed per class, with a legend naming each (never colour alone). The box holds its height in every
+// state and the picker is there from the first paint to the last, so nothing below moves.
+import { useMemo, useState, useCallback, type CSSProperties, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useChartScrub, ChartCrosshair, ChartTooltip } from "@/components/ui/chart-scrub";
 import { fetchClassShareTrend, isAbsent } from "@/lib/stats/client";
@@ -15,6 +16,7 @@ import {
   TREND_MAX_CLASSES,
   defaultTrendClasses,
   latestShare,
+  trendLineStyle,
   trendReady,
   trendSeries,
   type TrendDays,
@@ -23,7 +25,6 @@ import styles from "./class-share-trend.module.css";
 
 const H = 220;
 const PAD = { top: 12, right: 12, bottom: 24, left: 40 };
-const COLOURS = ["warrior", "martial", "hunter", "mage", "assassin", "specialist", "guardian", "other"].map((g) => `var(--group-${g})`);
 const share = (v: number) => `${v.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
 const day = (iso: string) => {
   const [, m, d] = iso.split("-").map(Number);
@@ -33,12 +34,17 @@ const day = (iso: string) => {
 /**
  * `classes`: the 직업별 list drawn just above (the population answer, already here), in its order — the picker is
  * there before the trend arrives and never reorders, so the answer moves nothing (each button's share slot is fixed).
+ * `problem`: the tab's own error box (message, retry and the 429 countdown).
  */
-export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
+export function ClassShareTrend({
+  classes,
+  problem,
+}: {
+  classes: readonly string[];
+  problem: (error: unknown, retry: () => void) => ReactNode;
+}) {
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND_DAYS);
-  // Colour slots: a class keeps its slot (its colour) while picked; unpicking leaves a hole the next pick fills, so the
-  // other lines never repaint.
-  const [slots, setSlots] = useState<(string | null)[] | null>(null);
+  const [picked, setPicked] = useState<string[] | null>(null);
   const query = useQuery({
     queryKey: ["class-share-trend", days],
     queryFn: ({ signal }) => fetchClassShareTrend(days, signal),
@@ -49,8 +55,9 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
   });
   const trend = query.data?.data;
   const series = useMemo(() => (trend ? trendSeries(trend) : []), [trend]);
-  const current = slots ?? defaultTrendClasses(series);
-  const shown = current.filter((n): n is string => n != null);
+  // Under two built days there is nothing to draw: the picker stays (same buttons, '—'), none can be picked.
+  const ready = trend ? trendReady(trend) : false;
+  const shown = ready ? (picked ?? defaultTrendClasses(series)) : [];
   // The tab's own class order, then any class only the trend names (none expected).
   const order = useMemo(() => [...classes, ...series.map((s) => s.className).filter((n) => !classes.includes(n))], [classes, series]);
   const latestOf = (name: string) => {
@@ -58,18 +65,10 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
     return s ? latestShare(s) : null;
   };
   const toggle = (name: string) =>
-    setSlots((now) => {
-      const list = [...(now ?? current)];
-      const at = list.indexOf(name);
-      if (at >= 0) {
-        list[at] = null;
-        return list;
-      }
-      if (list.filter((n) => n != null).length >= TREND_MAX_CLASSES) return now;
-      const hole = list.indexOf(null);
-      if (hole >= 0) list[hole] = name;
-      else list.push(name);
-      return list;
+    setPicked((now) => {
+      const list = now ?? shown;
+      if (list.includes(name)) return list.filter((n) => n !== name);
+      return list.length >= TREND_MAX_CLASSES ? list : [...list, name];
     });
 
   // An api without the endpoint (the web out before api #1287): the chart is left out, not shown as an error.
@@ -91,47 +90,52 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
       {/* A day chip keeps the last chart until the new answer: dimmed (as the other stats boxes) and busy meanwhile. */}
       <div className={styles.box} data-stale={query.isPlaceholderData || undefined} aria-busy={query.isPlaceholderData || undefined}>
         {query.isError && !trend ? (
-          <p className={styles.muted} role="status">직업 비율 추이를 불러오지 못했어요.</p>
+          <div className={styles.held}>{problem(query.error, () => query.refetch())}</div>
         ) : !trend ? (
           <p className={styles.muted} role="status">
             직업 비율 추이를 불러오고 있어요.
           </p>
-        ) : !trendReady(trend) ? (
+        ) : !ready ? (
           <p className={styles.muted}>기록이 이틀 이상 쌓이면 보여 드려요.</p>
         ) : (
-          <TrendChart series={series.filter((s) => shown.includes(s.className))} slots={current} />
+          <TrendChart series={series.filter((s) => shown.includes(s.className))} />
         )}
       </div>
-      {/* Hidden only when the answer has under two days (nothing to draw); before the answer it is there, so it never appears late. */}
-      {!(trend && !trendReady(trend)) && (
+      {/* There from before the answer to every answer (under two days too, then '—' and nothing to pick), so it never
+          appears or leaves late. */}
         <ul className={styles.picker} aria-label={`그릴 직업(${TREND_MAX_CLASSES}개까지)`}>
           {order.map((name) => {
             const on = shown.includes(name);
             const full = !on && shown.length >= TREND_MAX_CLASSES;
+            const closed = Boolean(trend) && !ready;
             const latest = latestOf(name);
+            const line = trendLineStyle(name);
             return (
               <li key={name}>
                 <button
                   type="button"
                   aria-pressed={on}
-                  aria-disabled={full || undefined}
-                  title={full ? `${TREND_MAX_CLASSES}개까지 고를 수 있어요` : undefined}
-                  onClick={() => !full && trend && toggle(name)}
-                  style={on ? ({ "--line": COLOURS[current.indexOf(name)] } as CSSProperties) : undefined}
+                  aria-disabled={full || closed || undefined}
+                  title={closed ? "기록이 이틀 이상 쌓이면 고를 수 있어요" : full ? `${TREND_MAX_CLASSES}개까지 고를 수 있어요` : undefined}
+                  onClick={() => !full && ready && toggle(name)}
+                  style={on ? ({ "--line": line.colour } as CSSProperties) : undefined}
                 >
+                  {/* The line's own look (colour and dash) as its legend mark; bare while not picked, same size. */}
+                  <svg className={styles.swatch} viewBox="0 0 18 4" aria-hidden="true">
+                    <line x1="0" x2="18" y1="2" y2="2" strokeDasharray={line.dash || undefined} />
+                  </svg>
                   {name}
-                  <small>{!trend ? "\u00a0" : latest == null ? "—" : share(latest)}</small>
+                  <small>{!trend ? "\u00a0" : !ready || latest == null ? "—" : share(latest)}</small>
                 </button>
               </li>
             );
           })}
         </ul>
-      )}
     </section>
   );
 }
 
-function TrendChart({ series, slots }: { series: ReturnType<typeof trendSeries>; slots: readonly (string | null)[] }) {
+function TrendChart({ series }: { series: ReturnType<typeof trendSeries> }) {
   const [W, setW] = useState(600);
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -162,9 +166,7 @@ function TrendChart({ series, slots }: { series: ReturnType<typeof trendSeries>;
     });
     return d;
   };
-  const colour = (name: string) => COLOURS[slots.indexOf(name)];
-  // The last slot is the grey one (no hue of its own): its line is also dashed, so it is not told by colour alone.
-  const dashed = (name: string) => slots.indexOf(name) === COLOURS.length - 1;
+  const colour = (name: string) => trendLineStyle(name).colour;
   return (
     <div ref={measure} className={styles.chart}>
       <svg
@@ -190,7 +192,12 @@ function TrendChart({ series, slots }: { series: ReturnType<typeof trendSeries>;
         </text>
         {series.map((s) => (
           <g key={s.className} style={{ "--line": colour(s.className) } as CSSProperties}>
-            <path d={path(s.points)} className={styles.line} data-dashed={dashed(s.className) || undefined} />
+            <path
+              d={path(s.points)}
+              className={styles.line}
+              data-class={s.className}
+              strokeDasharray={trendLineStyle(s.className).dash || undefined}
+            />
             {/* A point alone between gaps is drawn as a dot, so it is not lost. */}
             {s.points.map((p, i) =>
               p.share != null && s.points[i - 1]?.share == null && s.points[i + 1]?.share == null ? (

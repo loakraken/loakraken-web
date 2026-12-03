@@ -19,8 +19,9 @@ export const isClassShareTrendEnvelope = (value: unknown): value is ClassShareTr
 
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
-  // 404: the api has no such endpoint yet (the web out before api #1287) - the screen leaves the chart out.
-  404: ["NOT_FOUND"],
+  // 404: the api has no such endpoint yet (the web out before api #1287; its missing-path code) - the screen leaves the
+  // chart out.
+  404: ["RESOURCE_NOT_FOUND"],
   503: ["STATS_UNAVAILABLE"],
 };
 
