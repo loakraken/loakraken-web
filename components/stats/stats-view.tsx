@@ -53,6 +53,7 @@ import {
 import { PopulationTab } from "./population-tab";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { ClassIcon } from "./class-icon";
 import { CompositionBlock } from "./composition";
 import { BasisNote } from "./basis-note";
@@ -1166,6 +1167,7 @@ export function StatsView({
   titles = true,
   population = false,
   emblems = false,
+  filling = false,
 }: {
   initial: StatsQuery;
   initialTab: Tab;
@@ -1175,6 +1177,8 @@ export function StatsView({
   population?: boolean;
   /** EMBLEM_STATS on this deployment (server flag, fail-closed): the '휘장' tab. */
   emblems?: boolean;
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
 }) {
   // The tabs this deployment shows (server flags).
   const shown = (id: Tab) => (titles || id !== "titles") && (population || id !== "population") && (emblems || id !== "emblems");
@@ -1247,6 +1251,7 @@ export function StatsView({
           <p className={styles.kicker}>통계</p>
           <h1 id="stats-heading">캐릭터 통계</h1>
           <p>LOAKraken이 확인한 캐릭터로 직업·전투력·서버 분포를 보여줘요.</p>
+          {filling && <EraFillingNote />}
         </section>
 
         <PillTabs

@@ -25,6 +25,7 @@ import {
 } from "@/lib/stats/collectible-ranking";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { RankPodium } from "./rank-podium";
 import { RankNumber } from "./rank-number";
 import { rankingColumns } from "./ranking-columns";
@@ -47,9 +48,12 @@ const CHARACTER_COLUMNS = rankingColumns([3.5, 14, 6, 6.5, 8, 9]);
 export function CollectibleRankingsView({
   initial,
   types,
+  filling = false,
 }: {
   initial: CollectibleQuery;
   types: readonly RankingType[];
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState<CollectibleQuery>(initial);
@@ -92,6 +96,7 @@ export function CollectibleRankingsView({
           <p className={styles.kicker}>수집품</p>
           <h1 id="rankings-heading">랭킹</h1>
           <p>LOAKraken이 확인한 원정대를 수집품 진행도 순으로 보여줘요.</p>
+          {filling && <EraFillingNote />}
         </section>
         <RankingTypeTabs value="collectibles" types={types} />
 

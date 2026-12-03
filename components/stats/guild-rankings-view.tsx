@@ -25,6 +25,7 @@ import {
 } from "@/lib/stats/guild-ranking";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { BasisNote } from "./basis-note";
 import { PopularGuilds } from "./popular-guilds";
 import { RankPodium } from "./rank-podium";
@@ -48,11 +49,14 @@ export function GuildRankingsView({
   initial,
   types,
   popular = false,
+  filling = false,
 }: {
   initial: GuildQuery;
   types: readonly RankingType[];
   /** POPULAR_GUILDS on this deployment (server flag): the 인기 길드 card. */
   popular?: boolean;
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState<GuildQuery>(initial);
@@ -125,6 +129,7 @@ export function GuildRankingsView({
           <h1 id="rankings-heading">랭킹</h1>
           {/* Drawn anew per 기준: its words rewritten in place counted as moving (A7). */}
           <p key={query.sort}>LOAKraken이 확인한 길드원으로 길드를 묶어 {sortLabel} 순으로 보여줘요.</p>
+          {filling && <EraFillingNote />}
         </section>
         <RankingTypeTabs value="guilds" types={types} />
 

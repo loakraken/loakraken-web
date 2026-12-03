@@ -56,6 +56,16 @@ export function isBraceletSimEnabled(env: Env = process.env) {
 }
 
 /**
+ * 2부 day (api loakraken/loakraken#1325, PM 총괄 12-04): the api starts a new data era, so the rankings and stats fill
+ * up again as characters are seen. While `ERA_FILLING_NOTICE` is exactly `on` (case and spaces as the other switches,
+ * every host) /rankings and /stats say so in one line. Fail-closed: unset or any other value shows nothing.
+ * 배포·운영 turns it on in the 2부-day step and off about a week later.
+ */
+export function isEraFillingNoticeEnabled(env: Env = process.env) {
+  return env.ERA_FILLING_NOTICE?.trim().toLowerCase() === "on";
+}
+
+/**
  * The crit-speed tool (치적·뭉가·음돌). Open on production since v0.3.16 (계산 검증 M40 PASS on api #1077, the
  * deploy sheet sets CRIT_SPEED_TOOL=on with the api's CRIT_SPEED_ENABLED). `CRIT_SPEED_TOOL=on|off` overrides;
  * otherwise it is hidden only where SITE_URL names the production host, so local, e2e and staging keep it.

@@ -106,6 +106,17 @@ test("bracelet simulator: fail-closed, shown only when BRACELET_SIM is exactly o
   }
 });
 
+test("2부 filling notice: fail-closed, shown only when ERA_FILLING_NOTICE is exactly on, on every host", async () => {
+  const { isEraFillingNoticeEnabled } = await import("../lib/tools/flags");
+  const hosts = [undefined, "https://staging.loakraken.gg", "https://loakraken.gg", "https://www.loakraken.gg/"];
+  for (const SITE_URL of hosts) {
+    for (const ERA_FILLING_NOTICE of [undefined, "", "off", "yes", "true", "1", "onn"])
+      assert.equal(isEraFillingNoticeEnabled({ SITE_URL, ERA_FILLING_NOTICE }), false, `${SITE_URL} ${String(ERA_FILLING_NOTICE)}`);
+    assert.equal(isEraFillingNoticeEnabled({ SITE_URL, ERA_FILLING_NOTICE: "on" }), true, `${SITE_URL} on`);
+    assert.equal(isEraFillingNoticeEnabled({ SITE_URL, ERA_FILLING_NOTICE: " ON " }), true, "case and spaces as the other switches");
+  }
+});
+
 // 2부 (notice 13608, PM 총괄 12-01): live pages, so on unless the switch is exactly off, on every host.
 test("2부 page switches: REFINING_TOOL and ACCESSORY_BOARD are on unless exactly off, on every host", async () => {
   const { isRefiningToolEnabled, isAccessoryBoardEnabled } = await import("../lib/tools/flags");

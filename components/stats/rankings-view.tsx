@@ -19,6 +19,7 @@ import { MAX_PAGE, PAGE_SIZE, arkPassiveHeader, arkPassiveLabel, arkPassiveNumbe
 import type { WebRemovable } from "@/lib/removed-kinds";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { LevelPresets } from "./level-presets";
 import { RankPodium } from "./rank-podium";
 import { RankNumber } from "./rank-number";
@@ -58,11 +59,14 @@ export function RankingsView({
   initial,
   types,
   removed = NO_REMOVED,
+  filling = false,
 }: {
   initial: RankingQuery;
   types: readonly RankingType[];
   /** WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop their numbers from the 아크 패시브 column; its width stays. */
   removed?: readonly WebRemovable[];
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState<RankingQuery>(initial);
@@ -153,6 +157,7 @@ export function RankingsView({
           <p className={styles.kicker}>캐릭터</p>
           <h1 id="rankings-heading">랭킹</h1>
           <p>LOAKraken이 확인한 캐릭터를 {metricLabel} 순으로 보여줘요.</p>
+          {filling && <EraFillingNote />}
         </section>
         {types.length > 1 && <RankingTypeTabs value="character" types={types} />}
 
