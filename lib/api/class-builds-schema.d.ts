@@ -179,6 +179,8 @@ export interface components {
             combatPowerMax: number | null;
             /** @description 원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만 */
             representativeOnly: boolean;
+            classNames?: string[] | null;
+            guild?: string | null;
         };
         /** @description 수집 범위. 표본이 어디까지 모였는지 보여 줍니다. */
         StatsCoverageResponse: {
@@ -306,6 +308,89 @@ export interface components {
             hidden: components["schemas"]["ClassBuildHidden"];
             cells: components["schemas"]["ClassBuildNameCell"][];
         };
+        /** @description 장비 요약 v2(코어 이름·스킬 상세 저장) 표본으로만 센 항목. status가 COLLECTING이면(v2 표본 30명 미만) 목록이 모두 비어 있고 detailedSamples·coverage만 의미가 있습니다 */
+        ClassBuildDetails: {
+            /**
+             * Format: int64
+             * @description 표본 가운데 코어 이름·스킬 상세가 있는 캐릭터 수
+             * @example 412
+             */
+            detailedSamples: number;
+            coverage: number | null;
+            /**
+             * @description detailedSamples 30 이상이면 READY
+             * @enum {string}
+             */
+            status: "COLLECTING" | "READY";
+            /** @description 질서·혼돈 × 해·달·별 6칸(이 순서). COLLECTING이면 빈 목록 */
+            arkGridCores: components["schemas"]["ClassBuildCoreSection"][];
+            /** @description 코어 조합: 6칸 코어 이름(arkGridCores와 같은 칸 순서)이 모두 같은 캐릭터 수. 등급은 보지 않는다. 5명 미만 조합은 cells에 없고 hidden에 합쳐진다. 기타(상위 칸 밖) = known − cells count 합. COLLECTING이면 빈 칸 */
+            arkGridCoreCombos: components["schemas"]["ClassBuildCoreComboSection"];
+            /** @description 스킬별 채용(레벨 2 이상) 캐릭터 수(여러 스킬에 셈) */
+            skills: components["schemas"]["ClassBuildNameSection"];
+            /** @description skills.cells에 든 스킬마다 트라이포드·룬 분포(skills.cells 순서) */
+            skillDetails: components["schemas"]["ClassBuildSkillDetail"][];
+        };
+        /** @description 코어 한 칸. cells.name은 코어 이름, known은 그 칸 코어 이름을 읽은 캐릭터 수 */
+        ClassBuildCoreSection: {
+            /** @enum {string} */
+            kind: "질서" | "혼돈";
+            /** @enum {string} */
+            position: "해" | "달" | "별";
+            /** Format: int64 */
+            known: number;
+            hidden: components["schemas"]["ClassBuildHidden"];
+            cells: components["schemas"]["ClassBuildNameCell"][];
+        };
+        /** @description known: 코어를 읽은 v2 표본 수(조합의 분모) */
+        ClassBuildCoreComboSection: {
+            /** Format: int64 */
+            known: number;
+            hidden: components["schemas"]["ClassBuildHidden"];
+            cells: components["schemas"]["ClassBuildCoreComboCell"][];
+        };
+        ClassBuildCoreComboCell: {
+            /**
+             * @description 6칸 코어 이름(질서 해·달·별, 혼돈 해·달·별 순). 빈 칸은 null
+             * @example [
+             *       "질서의 해 코어 : 예시",
+             *       null,
+             *       null,
+             *       null,
+             *       null,
+             *       null
+             *     ]
+             */
+            cores: (string | null)[];
+            /** Format: int64 */
+            count: number;
+            /** @description known 대비 %, 소수 둘째 자리 */
+            share: number;
+        };
+        /** @description users: 그 스킬을 레벨 2 이상 올린 캐릭터 수(트라이포드·룬의 분모) */
+        ClassBuildSkillDetail: {
+            skill: string;
+            /** Format: int64 */
+            users: number;
+            /** @description 선택한 트라이포드(한 캐릭터가 단계마다 하나씩 여러 칸에 듦) */
+            tripods: components["schemas"]["ClassBuildTripodSection"];
+            /** @description 룬 이름별 인원. 룬을 안 낀 사용자는 분모(known)에만 듦 */
+            runes: components["schemas"]["ClassBuildNameSection"];
+        };
+        ClassBuildTripodSection: {
+            /** Format: int64 */
+            known: number;
+            hidden: components["schemas"]["ClassBuildHidden"];
+            cells: components["schemas"]["ClassBuildTripodCell"][];
+        };
+        ClassBuildTripodCell: {
+            tier: number | null;
+            name: string;
+            /** Format: int64 */
+            count: number;
+            /** @description known 대비 %, 소수 둘째 자리 */
+            share: number;
+        };
         /** @description 공통 오류 응답. HTTP 상태와 업무 코드를 함께 확인합니다. */
         ErrorResponse: {
             /** @example INVALID_REQUEST */
@@ -344,7 +429,7 @@ export interface components {
             source: "LIVE_CACHE" | "STORED_OBSERVATION";
             /** @description 이 캐릭터 값이 조건(직업·아이템 레벨·최근 확인 기간·전투력 관측)에 맞는가. 실제 집계 포함 여부는 뜻하지 않음 */
             inSample: boolean;
-            /** @description inSample=false인 까닭(여러 개 가능, 맞으면 빈 목록). OTHER_CLASS: 요청 직업과 다름, ITEM_LEVEL_OUT_OF_RANGE: 아이템 레벨 범위 밖, NOT_RECENT: activeDays 안에 확인 안 됨, NO_COMBAT_POWER: 전투력 관측 없음. 문자열이며 값이 늘 수 있음 */
+            /** @description inSample=false인 이유(여러 개 가능, 맞으면 빈 목록). OTHER_CLASS: 요청 직업과 다름, ITEM_LEVEL_OUT_OF_RANGE: 아이템 레벨 범위 밖, NOT_RECENT: activeDays 안에 확인 안 됨, NO_COMBAT_POWER: 전투력 관측 없음. 문자열이며 값이 늘 수 있음 */
             reasons: string[];
             conditions: components["schemas"]["ClassBuildCellsConditions"];
             cells: components["schemas"]["ClassBuildCells"];
@@ -444,62 +529,6 @@ export interface components {
             /** @description 관측 전투력 */
             combatPower: number;
             observedAt: string | null;
-        };
-        /** @description 장비 요약 v2(코어 이름·스킬 상세 저장) 표본으로만 센 항목. status가 COLLECTING이면(v2 표본 30명 미만) 목록이 모두 비어 있고 detailedSamples·coverage만 의미가 있습니다 */
-        ClassBuildDetails: {
-            /**
-             * Format: int64
-             * @description 표본 가운데 코어 이름·스킬 상세가 있는 캐릭터 수
-             * @example 412
-             */
-            detailedSamples: number;
-            coverage: number | null;
-            /**
-             * @description detailedSamples 30 이상이면 READY
-             * @enum {string}
-             */
-            status: "COLLECTING" | "READY";
-            /** @description 질서·혼돈 × 해·달·별 6칸(이 순서). COLLECTING이면 빈 목록 */
-            arkGridCores: components["schemas"]["ClassBuildCoreSection"][];
-            /** @description 스킬별 채용(레벨 2 이상) 캐릭터 수(여러 스킬에 셈) */
-            skills: components["schemas"]["ClassBuildNameSection"];
-            /** @description skills.cells에 든 스킬마다 트라이포드·룬 분포(skills.cells 순서) */
-            skillDetails: components["schemas"]["ClassBuildSkillDetail"][];
-        };
-        /** @description 코어 한 칸. cells.name은 코어 이름, known은 그 칸 코어 이름을 읽은 캐릭터 수 */
-        ClassBuildCoreSection: {
-            /** @enum {string} */
-            kind: "질서" | "혼돈";
-            /** @enum {string} */
-            position: "해" | "달" | "별";
-            /** Format: int64 */
-            known: number;
-            hidden: components["schemas"]["ClassBuildHidden"];
-            cells: components["schemas"]["ClassBuildNameCell"][];
-        };
-        /** @description users: 그 스킬을 레벨 2 이상 올린 캐릭터 수(트라이포드·룬의 분모) */
-        ClassBuildSkillDetail: {
-            skill: string;
-            /** Format: int64 */
-            users: number;
-            /** @description 선택한 트라이포드(한 캐릭터가 단계마다 하나씩 여러 칸에 듦) */
-            tripods: components["schemas"]["ClassBuildTripodSection"];
-            /** @description 룬 이름별 인원. 룬을 안 낀 사용자는 분모(known)에만 듦 */
-            runes: components["schemas"]["ClassBuildNameSection"];
-        };
-        ClassBuildTripodSection: {
-            /** Format: int64 */
-            known: number;
-            hidden: components["schemas"]["ClassBuildHidden"];
-            cells: components["schemas"]["ClassBuildTripodCell"][];
-        };
-        ClassBuildTripodCell: {
-            tier: number | null;
-            name: string;
-            /** Format: int64 */
-            count: number;
-            /** @description known 대비 %, 소수 둘째 자리 */
-            share: number;
         };
     };
     responses: never;

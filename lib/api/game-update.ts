@@ -10,21 +10,31 @@ export const isGameUpdate = (code: string | null | undefined) => code === GAME_U
 
 /** The web's lines for this code, per surface (plain 해요체, the api's sentence as the base). */
 export const GAME_UPDATE_COPY = {
-  simulator: (changed: number) => `바꾼 ${changed}개 항목은 게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요.`,
-  specUp: "게임 업데이트로 바뀐 장비 정보라 아직 스펙업 후보를 계산하지 않아요.",
+  simulator: (changed: number) => `바꾼 ${changed}개 항목은 게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요.`,
+  specUp: "게임 업데이트로 바뀐 캐릭터 정보라 아직 스펙업 후보를 계산하지 않아요.",
   /** The sort bar's short note (the sentence above is read out with it). */
   specUpNote: "업데이트로 아직 계산 안 함",
-  gemRanking: "게임 업데이트로 바뀐 장비 정보라 아직 젬 가공 순위를 계산하지 않아요.",
+  gemRanking: "게임 업데이트로 바뀐 캐릭터 정보라 아직 젬 가공 순위를 계산하지 않아요.",
   /** 치명 · 신속 (crit-speed 422, api #1127): no numbers at all, so the whole result says it. */
   critSpeed: {
     title: "아직 계산하지 않아요",
-    text: "게임 업데이트로 바뀐 장비 정보라 아직 치명 · 신속을 계산하지 않아요.",
+    text: "게임 업데이트로 바뀐 캐릭터 정보라 아직 치명 · 신속을 계산하지 않아요.",
   },
   /** 원정대 영수증, one member (status UNAVAILABLE + unavailableReasonCode): the row's short word, then its sentence. */
   receiptRow: "업데이트로 계산 안 함",
-  receiptRowText: "게임 업데이트로 바뀐 장비 정보라 아직 이 캐릭터의 재련 비용을 계산하지 않아요.",
+  receiptRowText: "게임 업데이트로 정보가 바뀌어 아직 이 캐릭터의 재련 비용을 계산하지 않아요.",
   /** Every member held (CP_KILL_RECEIPT, or every raw failing): said once at the total, never '0 G'. */
-  receiptRoster: "게임 업데이트로 바뀐 장비 정보라 아직 원정대 재련 비용을 계산하지 않아요.",
+  receiptRoster: "게임 업데이트로 바뀐 캐릭터 정보라 아직 원정대 재련 비용을 계산하지 않아요.",
   /** The coverage line's count for held members, apart from the ones not found. */
   receiptCount: (n: number) => `업데이트로 계산 안 함 ${n}명`,
+  /** 팔찌 효율 · 아크 그리드 효율 (reasonCode on their real): the receipt row's word in place of '준비 중'. */
+  efficiency: "업데이트로 계산 안 함",
+  /**
+   * 크라켄 점수 banner (KrakenScoreResponse.reasonCode): the same word where the score goes, and behind ⓘ the
+   * sentence PM 총괄 set (11-29). Never 'refresh': a refresh brings the same answer while the guard holds.
+   */
+  kraken: {
+    value: "업데이트로 계산 안 함",
+    long: "게임 업데이트로 캐릭터 정보가 바뀌어 지금은 계산하지 않아요. 바뀐 정보를 확인하면 다시 보여 드려요.",
+  },
 } as const;

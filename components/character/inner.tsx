@@ -266,7 +266,7 @@ export function CollectiblesTab({ data }: { data: Character }) {
                 {data.decorations && (
                   <li className={styles.item}>
                     <div className={styles.itemText}>
-                      <strong>문장</strong>
+                      <strong>휘장</strong>
                       <Decorations decorations={data.decorations} />
                     </div>
                   </li>
@@ -288,11 +288,14 @@ export function CollectiblesTab({ data }: { data: Character }) {
                       {item.maxPoint != null && <small> / {number(item.maxPoint)}</small>}
                       <FpEnd />
                     </dd>
-                    <Bar
-                      value={ratio(item.point, item.maxPoint)}
-                      label={`${text(item.type)} 성향`}
-                      index={i}
-                    />
+                    {/* The bar in a <dd> of its own (a11y audit P3-4: a <dl> group holds only <dt> and <dd>). */}
+                    <dd className={styles.tendencyBar}>
+                      <Bar
+                        value={ratio(item.point, item.maxPoint)}
+                        label={`${text(item.type)} 성향`}
+                        index={i}
+                      />
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -400,7 +403,7 @@ export function AvatarsTab({ data }: { data: Character }) {
   );
 }
 
-/** 문장 pictures (and the 심볼 after them) at a fixed size; names as text. */
+/** 휘장 pictures (and the 문양 장식 after them; official terms, PM 총괄 12-02) at a fixed size; names as text. */
 function Decorations({ decorations }: { decorations: NonNullable<Character["decorations"]> }) {
   const { emblems, symbol } = decorationParts(decorations);
   return (
@@ -409,7 +412,7 @@ function Decorations({ decorations }: { decorations: NonNullable<Character["deco
       {symbol && (
         <>
           <span aria-hidden="true">·</span>
-          {symbol.kind === "text" ? `심볼 ${symbol.text}` : <Decoration part={symbol} />}
+          {symbol.kind === "text" ? `문양 장식 ${symbol.text}` : <Decoration part={symbol} />}
         </>
       )}
     </small>

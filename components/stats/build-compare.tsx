@@ -7,6 +7,10 @@ import { classBuildCellsKey, type BuildDays, type ClassBuildCellsEnvelope, type 
 import { fetchClassBuildCells, StatsQueryError } from "@/lib/stats/client";
 import styles from "./stats.module.css";
 import own from "./class-builds.module.css";
+import type { WebRemovable } from "@/lib/removed-kinds";
+
+/** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly WebRemovable[] = [];
 
 const percent = (value: number | null) =>
   value == null ? "-" : `${value.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -25,6 +29,7 @@ export function BuildCompare({
   activeDays,
   missing = false,
   builds,
+  removed = NO_REMOVED,
 }: {
   name: string;
   className: string;
@@ -32,6 +37,8 @@ export function BuildCompare({
   /** The page's server already found no record (404): said from the first HTML, not asked again. */
   missing?: boolean;
   builds: ClassBuilds;
+  /** WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop those trees' rows. */
+  removed?: readonly WebRemovable[];
 }) {
   const client = useQueryClient();
   const queryKey = classBuildCellsKey({ className, characterName: name, activeDays });
@@ -65,7 +72,7 @@ export function BuildCompare({
   const data = cells.data?.data;
   const otherClass = data?.reasons.includes("OTHER_CLASS");
   const mine = data && !otherClass ? data.cells : null;
-  const sections = compareBuild(builds, mine, data?.conditions.braceletItemLevelMin);
+  const sections = compareBuild(builds, mine, data?.conditions.braceletItemLevelMin, removed);
   const notCached = knownMissing || isNotCached(cells.error);
   const characterPath = `/character/${encodeURIComponent(name)}`;
   const waiting = notCached

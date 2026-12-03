@@ -41,6 +41,11 @@
   font-size: 14px;
   font-weight: 500;
 }
+/* A select takes its label's font (12px/600), as it always drew: the tool page base used to win here only by
+   loading later, so a reordered chunk turned it 14px/500 (#2135). Said here, it no longer depends on that order. */
+.filters [data-slot="select"] {
+  font: inherit;
+}
 .filters input:not([type="checkbox"]) {
   width: 110px;
   font-variant-numeric: tabular-nums;
@@ -147,10 +152,22 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
+/* The figure and its note in the <dd> (a11y audit P3-4): stacked with the card's own 2px gap, as when the note was the
+   card's next child. */
+.cards dd {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
 .cards small {
   color: var(--muted-foreground);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+/* Inside the <dd> the note would take the figure's weight and spacing: its own, as before. */
+.cards dd small {
+  font-weight: 400;
+  letter-spacing: normal;
 }
 .cards .unit {
   margin-left: 2px;
@@ -291,8 +308,8 @@
   border-radius: 10px;
   background: var(--background);
   color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
+  /* Its label's font, as it always drew (the tool page base won by load order; see .filters above). */
+  font: inherit;
 }
 .range {
   display: inline-flex;
@@ -717,6 +734,30 @@
   color: var(--link);
   text-decoration: none;
 }
+/* Phones and touch (QA live 11-28): a row with a character link is 44px high, so the link's 44px tap area (hit-44)
+   stays in its own row, not over the row below or the head above. */
+@media (max-width: 699px), (pointer: coarse) {
+  .table tr:has(.charLink) > td {
+    height: 44px;
+  }
+  /* A class row (#2018): 46px high with no padding above or below, so the link sits on the row's middle and its 44px
+     area stays inside the row. With the cells' 9px padding the link sat 3px above the middle and the area reached the
+     head cell above it (measured at 320 touch: row 380-426, link centre 400, head 344-379). */
+  .table tr:has(.classCell a) > td,
+  .table tr:has(.classCell a) > th {
+    height: 46px;
+    padding-top: 0;
+    padding-bottom: 0;
+    vertical-align: middle;
+  }
+  /* The class cell itself is a 44px box with its icon and name in the middle: as an inline box it sat on the cell's
+     text line, whose strut put it 3px above the middle (span 390-410 in a 380-426 row). */
+  .table .classCell:has(a) {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .charLink:hover {
     text-decoration: underline;
@@ -1040,7 +1081,14 @@
   flex: 1 0 100%;
   height: 6px;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  /* The track: a groove of the page's own tone in the panel (lighter in light,
+     darker in dark and dim), so every role and 직업군 bar is >= 3:1 against
+     it as well as against the panel (11-08, hues unchanged). That tone is only
+     ~1.05:1 from the panel and cannot go further without taking the light
+     theme's bars under 3:1, so the site's hairline rings it (~1.35:1 in every
+     theme): the empty part reads as a track; a bar covers the ring it fills. */
+  background: color-mix(in oklab, var(--background) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
 }
 .partBar i,
@@ -1110,6 +1158,19 @@
   align-items: center;
   gap: 8px 16px;
   margin: 0 0 10px;
+}
+/* Under 기준일 · 비교: one line wide, two on a phone, held from the start (its second sentence comes with the days). */
+.titleDayHint {
+  margin: -4px 0 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 1.5em;
+}
+@media (max-width: 520px) {
+  .titleDayHint {
+    min-height: 3em;
+  }
 }
 .titleDay {
   display: inline-flex;
@@ -1215,5 +1276,121 @@
   }
   .titleNumbers {
     display: block;
+  }
+}
+
+/* 휘장 (Wave C #19): one row per 휘장 — rank, its official icon (fixed 32px box, so a late image moves nothing), a
+   share bar, the share and the count; fixed columns, so another answer's numbers never move the rest. */
+.emblemList {
+  display: grid;
+  align-self: start;
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.emblemList li {
+  display: grid;
+  grid-template-columns: 2.5em 32px minmax(48px, 1fr) 5em 5em;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.emblemList b {
+  color: var(--muted-foreground);
+  font-weight: 600;
+  text-align: right;
+}
+.emblemIcon,
+.emblemIcon > img,
+.emblemIcon > span {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.emblemIcon > span {
+  background: var(--muted);
+}
+.emblemTrack {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--muted);
+}
+.emblemTrack i {
+  display: block;
+  height: 100%;
+  background: var(--link);
+  transform-origin: left center;
+}
+.emblemList [data-strong] {
+  font-weight: 600;
+}
+.emblemList small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+/* Share and count start at their columns' left edge: another answer's number of another width starts in the same
+   place (right-aligned, it would start elsewhere and count as moved; #2264 review, no remount). */
+@media (max-width: 480px) {
+  .emblemList li {
+    grid-template-columns: 2em 32px minmax(0, 1fr) 4.5em 4em;
+    gap: 8px;
+  }
+}
+
+/* #2264 review (reserve, never dodge): from the tab switch every block holds the answer's shape. The summary keeps its
+   line (two on a phone, where its numbers may wrap), the box is the api limit's rows (20 × 40px + 19 gaps of 6px) in
+   every state (loading, error, empty, list), and the foot line holds the hidden / short-sample sentences' lines. */
+.emblemSummary {
+  min-height: 1.5em;
+  line-height: 1.5;
+}
+.emblemBox {
+  /* One row that fills the held box: a message in it is centred both ways, the list keeps to the top. */
+  display: grid;
+  min-height: calc(20 * 40px + 19 * 6px);
+  margin-top: 12px;
+}
+/* An empty answer or a problem sits in the middle of the held box (PM 총괄 #2264): the box keeps its height. */
+.emblemBox > [data-centred] {
+  align-self: center;
+  justify-self: stretch;
+  text-align: center;
+}
+/* Loading → not-yet / empty reuse one line in one spot: a fixed-width line in the middle of the box whose text starts
+   at its left edge, so the first glyph never moves when the sentence changes (centred text of another length would
+   start elsewhere: Chrome counts that text as moved, #2264 review). */
+.emblemBox > p[data-centred] {
+  justify-self: center;
+  width: min(100%, 22em);
+  /* Two lines held (#2264 P3): a sentence that wraps at a larger font does not grow the line and lift its first glyph. */
+  min-height: 2lh;
+  text-align: left;
+}
+.emblemBox > [data-centred] > .problem {
+  justify-content: center;
+}
+.emblemFoot {
+  min-height: 3em;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+/* The basis note's room after a failed answer: held, unseen (nothing at the tab's end moves, #2274 review). */
+.unseen {
+  visibility: hidden;
+}
+@media (max-width: 480px) {
+  .emblemSummary {
+    min-height: 3em;
+  }
+  .emblemFoot {
+    min-height: 4.5em;
   }
 }

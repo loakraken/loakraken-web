@@ -120,6 +120,18 @@ export function maintenanceToday(notices: Notice[], now = Date.now()) {
   return notices.find((notice) => notice.maintenanceDate === today) ?? null;
 }
 
+/**
+ * The notices that can name a maintenance day: a 보상 (compensation) notice carries a date too (the api reads any
+ * '점검' title) but is about a past maintenance, not one that day, so it never counts (PM 총괄 12-02). The one rule
+ * for the home banner (upcomingMaintenance) and the character failure copy (maintenanceNoticeToday).
+ */
+export const maintenanceNotices = (notices: readonly Notice[]) => notices.filter((notice) => !notice.title.includes("보상"));
+
+/** Today's maintenance notice for a failure message (Wave C #20), 보상 notices left out. */
+export function maintenanceNoticeToday(notices: Notice[], now = Date.now()) {
+  return maintenanceToday(maintenanceNotices(notices), now);
+}
+
 /** Earliest upcoming time across a section (for the section countdown). */
 export function nextOf(items: { nextAt: string | null }[], now = Date.now()) {
   return (
@@ -157,7 +169,9 @@ export function dayLabel(iso: string, now = Date.now()) {
 export function upcomingMaintenance(notices: Notice[], now = Date.now()) {
   const today = kstDate(now);
   const tomorrow = kstDate(now + DAY);
-  const pick = (date: string) => notices.find((notice) => notice.maintenanceDate === date);
+  // 보상 notices never make a maintenance day (maintenanceNotices): a 보상-only day reads no '오늘 점검'.
+  const candidates = maintenanceNotices(notices);
+  const pick = (date: string) => candidates.find((notice) => notice.maintenanceDate === date);
   const todayNotice = pick(today);
   if (todayNotice) return { notice: todayNotice, when: "today" as const };
   const tomorrowNotice = pick(tomorrow);

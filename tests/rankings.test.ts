@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  arkPassiveHeader,
   arkPassiveLabel,
   arkPassiveNumbers,
+  arkPassiveSlots,
   efficiencyDefinition,
   efficiencySearch,
   estherText,
   parseEfficiencyQuery,
   parseRankingQuery,
+  rankingApiSearch,
   rankingSearch,
 } from "../lib/stats/rankings";
 import { isEfficiencyEnvelope, isRankingEnvelope, requestEfficiencyRanking, requestRankings } from "../lib/stats/rankings.backend";
@@ -38,6 +41,43 @@ test("ranking query: defaults, allow-list and a short shareable URL", () => {
     assert.equal(parseRankingQuery(new URLSearchParams(bad)), null, bad);
   assert.equal(rankingSearch({ metric: "COMBAT_POWER", page: 1 }).toString(), "");
   assert.equal(rankingSearch({ metric: "ITEM_LEVEL", page: 2, server: "아만" }).toString(), "server=%EC%95%84%EB%A7%8C&metric=ITEM_LEVEL&page=2");
+});
+
+test("직업군 (M19): the address keeps the group, the api gets its classes as className repeated; 직업 wins over it", async () => {
+  const q = parseRankingQuery(new URLSearchParams("classGroup=암살자"))!;
+  assert.equal(q.classGroup, "암살자");
+  assert.equal(rankingSearch(q).toString(), new URLSearchParams("classGroup=암살자").toString());
+  assert.deepEqual(rankingApiSearch(q).getAll("className"), ["블레이드", "데모닉", "리퍼", "소울이터"]);
+  assert.equal(rankingApiSearch(q).has("classGroup"), false);
+  // A class and a group in one (hand-made) link: the class, never both.
+  const both = parseRankingQuery(new URLSearchParams("classGroup=암살자&className=바드"))!;
+  assert.deepEqual([both.className, both.classGroup], ["바드", undefined]);
+  // A group we do not know (and '기타', which is no filter) is invalid.
+  for (const bad of ["classGroup=도적", "classGroup=기타"]) assert.equal(parseRankingQuery(new URLSearchParams(bad)), null, bad);
+  // The efficiency boards keep one class: a group in their address is dropped.
+  assert.equal(parseEfficiencyQuery(new URLSearchParams("type=bracelets&classGroup=헌터")).classGroup, undefined);
+  // The request: each class once, beside the other filters.
+  let seen: URL | undefined;
+  const fetcher = (async (input: URL) => {
+    seen = input;
+    return Response.json(fixture());
+  }) as unknown as typeof fetch;
+  await requestRankings({ metric: "COMBAT_POWER", page: 1, classGroup: "가디언나이트", server: "아만" }, "http://127.0.0.1:8080", { fetcher });
+  assert.deepEqual(seen?.searchParams.getAll("className"), ["가디언나이트"]);
+  assert.equal(seen?.searchParams.get("server"), "아만");
+});
+
+test("길드 (M19, api #1271): only with a server; kept in the address and sent as is; never on the efficiency boards", async () => {
+  const q = parseRankingQuery(new URLSearchParams("server=아만&guild=테스트길드"))!;
+  assert.equal(q.guild, "테스트길드");
+  assert.equal(rankingSearch(q).get("guild"), "테스트길드");
+  assert.equal(rankingApiSearch(q).get("guild"), "테스트길드");
+  // No server: the guild is dropped (the api would answer 400), the rest of the link stays.
+  const alone = parseRankingQuery(new URLSearchParams("guild=테스트길드&role=SUPPORT"))!;
+  assert.deepEqual([alone.guild, alone.role], [undefined, "SUPPORT"]);
+  // A name with a space or a symbol is no guild name: the link is invalid.
+  for (const bad of ["server=아만&guild=길 드", "server=아만&guild=<x>"]) assert.equal(parseRankingQuery(new URLSearchParams(bad)), null, bad);
+  assert.equal(parseEfficiencyQuery(new URLSearchParams("type=gems&server=아만&guild=테스트길드")).guild, undefined);
 });
 
 test("requests always send metric, page and size 50", async () => {
@@ -78,6 +118,24 @@ test("K32 row fields: the older sample without them still passes; text for the c
   assert.equal(arkPassiveLabel({ evolution: 140, enlightenment: 101, leap: 70 }), "진화 140, 깨달음 101, 도약 70");
   assert.equal(arkPassiveLabel({ evolution: null, enlightenment: 90, leap: null }), "진화 정보 없음, 깨달음 90, 도약 정보 없음");
   assert.equal(arkPassiveLabel(null), null);
+});
+
+test("2부 day (WEB_REMOVED_KINDS EVOLUTION / LEAP): the 아크 패시브 column drops those trees, 깨달음 always stays", () => {
+  const points = { evolution: 140, enlightenment: 101, leap: 70 };
+  // Nothing removed (and names that are not trees): the column as before.
+  for (const removed of [[], ["EQUIPMENT_QUALITY", "CUBE"]]) {
+    assert.equal(arkPassiveHeader(removed), "진화·깨달음·도약");
+    assert.equal(arkPassiveNumbers(points, removed), "140 · 101 · 70");
+  }
+  assert.equal(arkPassiveHeader(["EVOLUTION"]), "깨달음·도약");
+  assert.equal(arkPassiveNumbers(points, ["EVOLUTION"]), "101 · 70");
+  assert.equal(arkPassiveLabel(points, ["LEAP"]), "진화 140, 깨달음 101");
+  assert.equal(arkPassiveHeader(["EVOLUTION", "LEAP"]), "깨달음");
+  assert.deepEqual(arkPassiveSlots(["EVOLUTION", "LEAP"]), [["enlightenment", "깨달음"]]);
+  assert.equal(arkPassiveNumbers(points, ["EVOLUTION", "LEAP"]), "101");
+  assert.equal(arkPassiveLabel(points, ["EVOLUTION", "LEAP"]), "깨달음 101");
+  // Only a removed tree known: nothing to show, as when none is known.
+  assert.equal(arkPassiveNumbers({ evolution: 140, enlightenment: null, leap: null }, ["EVOLUTION", "LEAP"]), null);
 });
 
 const efficiencySample = () => {

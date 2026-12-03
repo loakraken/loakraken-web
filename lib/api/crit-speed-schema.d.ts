@@ -173,6 +173,17 @@ export interface components {
             /** @description 가정 출처 합(켠 치명타 피해 토글 등, 없으면 0) */
             assumed: number;
             skillLimited?: number | null;
+            /** @description 소속 스킬을 공식 자료로 가릴 수 없는 분류(포격 스킬, 핸드건 및 라이플 스킬)의 치명타 피해: 어느 스킬에도 넣지 않았고 condition에 이유를 담는다. 없으면 빈 목록 */
+            skillUnconfirmed?: components["schemas"]["CritSpeedSkillTripodResponse"][];
+            skillExcludedNote?: string | null;
+        };
+        CritSpeedSkillTripodResponse: {
+            name: string;
+            /** @description 증가 값(%): 치명타 적중률 행이면 적중률, 치명타 피해 행(damage*·skillUnconfirmed)이면 치명타 피해 */
+            value: number;
+            /** @description 공식 트라이포드 효과 문구 */
+            text: string;
+            condition?: string | null;
         };
         CritSpeedSpeedResponse: {
             swiftnessStat: number | null;
@@ -241,23 +252,24 @@ export interface components {
             effective: number | null;
             /** @description 합산한 트라이포드 */
             tripods: components["schemas"]["CritSpeedSkillTripodResponse"][];
-            /** @description 조건부 문구('…시', '…의 치명타 적중률')라 합산하지 않은 트라이포드 */
+            /** @description 조건부 문구라 합산하지 않은 트라이포드: 다른 대상의 치명타 적중률('…의 치명타 적중률', '스킬 및 스택트 효과의'는 제외), '…상태에서'·'…일 때', 스킬 밖 조건(생명력·파티). 스킬을 쓰는 방법으로 맞추는 '…시' 조건은 tripods에 condition과 함께 더한다 */
             conditional: components["schemas"]["CritSpeedSkillTripodResponse"][];
             /** @description 이 스킬에만 붙는 아크 패시브 노드 치명타 적중률 합(예: 관통 필살 → 적룡필살) */
             node: number;
             /** @description 합산한 스킬 한정 노드(공식 문구 포함) */
             nodes: components["schemas"]["CritSpeedSkillTripodResponse"][];
-            /** @description 이 스킬의 치명타 피해(%): 기본 치명타 피해(crit.damage.total) + 이 스킬에만 붙는 노드(예: 분노의 망치 → 해방 스킬) */
+            /** @description 이 스킬의 치명타 피해(%): 기본 치명타 피해 + 이 스킬에만 붙는 노드·코어(예: 분노의 망치 → 해방 스킬, 일격 → 방향성 공격 스킬) + damageTripod(트라이포드 문구를 못 읽었으면 트라이포드 몫 없이) */
             damage: number;
-            /** @description 합산한 스킬 한정 치명타 피해 노드(공식 문구 포함) */
+            /** @description 합산한 스킬 한정 치명타 피해 노드·코어(공식 문구 포함) */
             damageNodes: components["schemas"]["CritSpeedSkillTripodResponse"][];
-        };
-        CritSpeedSkillTripodResponse: {
-            name: string;
-            /** @description 치명타 적중률 증가(%) */
-            value: number;
-            /** @description 공식 트라이포드 효과 문구 */
-            text: string;
+            damageTripod?: number | null;
+            /** @description 합산한 트라이포드 치명타 피해(스킬을 쓰는 방법으로 맞추는 조건이면 condition, 보스 대상 가정은 그 가정). 없으면 빈 목록 */
+            damageTripods?: components["schemas"]["CritSpeedSkillTripodResponse"][];
+            /** @description 조건부라 합산하지 않은 트라이포드 치명타 피해(확률로 걸리는 효과, 다른 대상, '…상태에서'·'…일 때' 등). condition에 조건이 늘 있다 */
+            damageConditional?: components["schemas"]["CritSpeedSkillTripodResponse"][];
+            /** @description 이 스킬의 기본 치명타 피해(%): 200 + 관측 + 켠 자기 상태 가정(직업 상태·직업 버프·자기 상황 토글, 예: 단련·팔찌 8초). damage = damageBase + damageTripod(null이면 0) + damageNodes 값 합. 바깥 가정(crit.damage.skillExcludedNote)은 들지 않는다 */
+            damageBase?: number;
+            cooldownWithGemsSec?: number | null;
         };
         CritSpeedToggleResponse: {
             /** @description 요청 assumptions.toggles 키(노드·버프·트라이포드 이름). 한 key가 축마다 여러 행(예: 광기 ATTACK_SPEED·MOVE_SPEED, 폭주 CRIT·공이속)을 가질 수 있고, 요청 key 하나로 함께 켜고 끈다 */
@@ -346,7 +358,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description GAME_UPDATE_UNSUPPORTED: 게임 업데이트로 바뀐 장비 정보라 계산하지 않음(2부 대비 막기·끄기 스위치가 켜졌을 때만, 기본 꺼짐). 숫자를 내지 않는다 */
+            /** @description GAME_UPDATE_UNSUPPORTED: 게임 업데이트로 바뀐 캐릭터 정보라 계산하지 않음(2부 대비 막기·끄기 스위치가 켜졌을 때나 공식 정보 칸이 바뀐 형태로 와 비우고 읽었을 때만, 기본 꺼짐). 숫자를 내지 않는다 */
             422: {
                 headers: {
                     [name: string]: unknown;

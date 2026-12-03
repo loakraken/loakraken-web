@@ -79,7 +79,7 @@ export function PopularCard() {
           </ol>
         )}
       </div>
-      <p className={styles.note}>LOAKraken 검색 기준 · 같은 사람의 반복 검색은 하루 한 번만 셉니다.</p>
+      <p className={styles.note}>LOAKraken 검색 기준 · 같은 사람의 반복 검색은 하루 한 번만 세어요.</p>
     </section>
   );
 }

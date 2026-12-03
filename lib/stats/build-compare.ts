@@ -166,9 +166,25 @@ const cardLabel = (card: { set: string; pieces: number | null; awakening?: numbe
 /**
  * Every section the class statistics have, in their order, with my cells
  * beside them (null: not read, nothing compared). The bracelet is compared
- * only from the statistics' bracelet item level on, as it is counted.
+ * only from the statistics' bracelet item level on, as it is counted. On 2부
+ * day (WEB_REMOVED_KINDS EVOLUTION / LEAP) those trees' rows are not there;
+ * 깨달음's always is.
  */
 export function compareBuild(
+  builds: ClassBuilds,
+  mine: ClassBuildCells | null,
+  braceletItemLevelMin?: number | string | null,
+  removed: readonly string[] = [],
+): CompareSection[] {
+  const sections = allSections(builds, mine, braceletItemLevelMin);
+  if (!removed.includes("EVOLUTION") && !removed.includes("LEAP")) return sections;
+  return sections.filter(
+    (section) =>
+      !(section.id === "evolution" && removed.includes("EVOLUTION")) && !(section.id === "leap" && removed.includes("LEAP")),
+  );
+}
+
+function allSections(
   builds: ClassBuilds,
   mine: ClassBuildCells | null,
   braceletItemLevelMin?: number | string | null,

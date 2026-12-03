@@ -40,7 +40,8 @@
   font-variant-numeric: tabular-nums;
 }
 .field input:focus-visible {
-  outline: 3px solid var(--action);
+  /* --action is a tool page token (material-quote .page); the character page has none, so the ring vanished. */
+  outline: 3px solid var(--ring);
   outline-offset: 1px;
 }
 .field input[aria-invalid="true"] {
@@ -79,9 +80,52 @@
     filter: brightness(1.08);
   }
 }
+/* The answer's room (N1): the hidden 3-step skeleton sets the height from the first paint, and what shows is laid over
+   it, cut to it, so a press or a late answer never moves the lists below. '단계 모두 보기' (the user's tap) lets the
+   answer take its own height. */
 .result {
-  min-height: 1lh;
+  position: relative;
   margin-top: 8px;
+}
+.reserve {
+  visibility: hidden;
+}
+/* Cut to the room's height only: a sideways cut would clip the focus ring of a control at the left edge. */
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow-x: visible;
+  overflow-y: clip;
+}
+.result[data-expanded] .reserve {
+  display: none;
+}
+.result[data-expanded] .layer {
+  position: static;
+  overflow: visible;
+}
+/* Where a step's target is a 44px tap button (detail.module.css .specUpTargetInline, same query), the room's stand-in
+   rows are as tall, so a three-step answer fits it whole. */
+@media (max-width: 699px), (pointer: coarse) {
+  .skeleton .target {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+.showAll {
+  margin-top: 6px;
+  padding: 0;
+  color: var(--link);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .showAll:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 .answer[data-stale] {
   opacity: 0.6;
@@ -140,6 +184,15 @@
 .cost {
   text-align: right;
 }
+/* Phones and touch: a step's first line is 44px high, so its target (the step's detail) is a whole tap target of its
+   own box, never a 44px area reaching over the next step's (rows are 6px apart). The skeleton's rows are the same
+   list, so they hold the same height until the answer comes. */
+@media (max-width: 699px), (pointer: coarse) {
+  .steps li {
+    grid-template-rows: minmax(44px, auto);
+    align-items: center;
+  }
+}
 @media (max-width: 560px) {
   .steps li {
     grid-template-columns: 1.5rem minmax(0, 1fr) auto;
@@ -165,5 +218,13 @@
 @media (hover: hover) and (pointer: fine) {
   .note a:hover {
     text-decoration-thickness: 2px;
+  }
+}
+/* Phones and touch (#2018): the button is 44px high, a whole tap target, and the input grows with it so the two
+   still line up. */
+@media (max-width: 699px), (pointer: coarse) {
+  .form button,
+  .field input {
+    height: 44px;
   }
 }

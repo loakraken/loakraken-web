@@ -3,7 +3,19 @@
 // next, ranked by combat power per 10,000 gold (or by the gain alone). Every
 // number comes from the backend; candidates it could not compute fold into one
 // line per reason, and "적용해 보기" opens the simulator tab with the change.
-import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeMark, useChangedCells, type Pulse } from "@/components/ui/changed-cells";
@@ -11,7 +23,7 @@ import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import type { Character } from "@/lib/character/model";
-import { NO_EDITS } from "@/lib/combat-power/model";
+import { NO_EDITS, isCoreOpen } from "@/lib/combat-power/model";
 import { LIST_BUSY, SpecUpQueryError, fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import {
   SORTS,
@@ -20,13 +32,14 @@ import {
   keepOrder,
   candidateKindLabel,
   noCombatPower,
-  krakenRanked,
   KRAKEN_NOTE_ALL,
   guardedGuide,
   krakenUnavailableCopy,
   krakenUnavailableNote,
   isFreeCost,
+  FREE_CHANGE_LEAD,
   listChangeCopy,
+  listChangeNames,
   sortCaption,
   splitKrakenCandidates,
   costPriceNote,
@@ -36,6 +49,7 @@ import {
   DEFAULT_SORT,
   specUpQuery,
   groupStages,
+  hasRankKey,
   splitCandidates,
   armorHeldNotice,
   tryParam,
@@ -45,6 +59,17 @@ import {
 import { MINUTE, useClock } from "@/components/home/clock";
 import { pathSortsFor, type PathSort } from "@/lib/spec-up/path";
 import { oneOfCodec, useUrlState } from "@/lib/tools/url-state";
+import {
+  FREE_CURRENCIES,
+  freeCodec,
+  freeEcho,
+  freeParam,
+  parseFree,
+  saveFree,
+  savedFreeSnapshot,
+  subscribeSavedFree,
+  type FreeCurrency,
+} from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
 import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
@@ -53,9 +78,16 @@ import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expir
 import { Warning } from "@/components/ui/icons";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
+import { pheonText, rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format";
 
-const two = (value: number) =>
-  value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
+const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
+/**
+ * The drop line's rows: a 크라켄 점수 that goes down, except a core gem swap's (CORE_GEM_SWAP_EXPECTED), whose drop can come
+ * from the swapped gem's options leaving, not a build switch; the basis under the table says so (PM 총괄 12-02).
+ */
+const buildDrop = (c: Candidate) =>
+  c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && c.cost?.code !== "CORE_GEM_SWAP_EXPECTED";
 
 function failureCopy(code: string) {
   switch (code) {
@@ -90,6 +122,8 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
   // Gem costs carry their price time (api #759): a second line on every gem
   // row, fresh or not, so a refresh that turns one stale keeps the row's height.
   const note = now == null ? null : costPriceNote(cost, now);
+  // A core gem swap's 페온, not in its gold (api #1261): a line under the amount, drawn with the row.
+  const pheon = pheonText(cost?.pheonCount);
   if (!cost)
     return (
       <td data-cell="cost" data-label="기대 비용">
@@ -113,13 +147,14 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
         // minute's refresh does not widen the column or the phone card (A7).
         data-room={cost.unit === "GOLD" ? costRoom(cost.amount) : undefined}
         data-stale={note?.stale || undefined}
-        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${note ? ` · ${note.text}` : ""}`}
+        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${pheon ? ` · ${pheon}` : ""}${note ? ` · ${note.text}` : ""}`}
       >
         {/* Right-aligned text rewritten in place starts elsewhere and counts as
             moving (A7): a new amount draws new text. */}
         <ChangeMark key={cost.amount} pulse={pulse}>
           {cost.unit === "GOLD" ? `${koreanGold(cost.amount)}G` : `${cost.amount.toLocaleString("ko-KR")} ${cost.unit}`}
         </ChangeMark>
+        {pheon && <small className={styles.specUpCostTime}>{pheon}</small>}
         {note && <small className={styles.specUpCostTime}>{note.text}</small>}
       </td>
     );
@@ -154,19 +189,53 @@ const PATH_CHIP = { id: "PATH", label: "추천 순서" } as const;
 const VIEWS = [PATH_CHIP.id, ...SORTS.map((s) => s.id)] as const;
 const viewCodec = oneOfCodec<View>(VIEWS);
 
-export default function SpecUpGuide({ data, supporter = false }: { data: Character; supporter?: boolean }) {
+export default function SpecUpGuide({
+  data,
+  supporter = false,
+  firstFree: tabFree,
+}: {
+  data: Character;
+  supporter?: boolean;
+  /** The 재화 가치 the tab asked its first list with, kept since the tab opened (the key that list is under). */
+  firstFree?: readonly FreeCurrency[];
+}) {
   const name = data.characterName;
   const sortsId = useId();
   // For gem price times ("21:05 시세" / a date when not today).
   const now = useClock(MINUTE);
   const pathEnabled = useContext(SpecUpPathEnabled);
   const queryClient = useQueryClient();
+  // 재화 가치 (api #1162): materials the player already has, counted as 0 gold. In the address (replaceState: no
+  // remount, A7); a link's unknown group is dropped, none chosen = no param (the answer as without the feature).
+  const [free, setFree] = useUrlState<FreeCurrency[]>("free", [], freeCodec);
+  // The pressed chips show at once; the list follows when drawn (as the sort chips, #1852).
+  const [freeShown, pressFree] = useOptimistic(free);
+  // 저장한 선택 (row 8, presets): one chip set kept in this browser. Both buttons are always drawn, so reading storage
+  // only turns them on or off (nothing appears or moves).
+  const saved = useSyncExternalStore(subscribeSavedFree, savedFreeSnapshot, () => null);
+  const savedNow = saved != null && saved === (freeParam(freeShown) ?? "");
+  // What a press did, read out once. Each message is a new node (`n`), so the same words said again are read again
+  // (codex P3 on #2053: a second save within the 3 s was silent).
+  const [presetTold, setPresetTold] = useState<{ text: string; n: number }>({ text: "", n: 0 });
+  const tellPreset = (text: string) => setPresetTold((told) => ({ text, n: told.n + 1 }));
+  useEffect(() => {
+    if (!presetTold.text) return;
+    const timer = window.setTimeout(() => setPresetTold((told) => ({ ...told, text: "" })), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [presetTold]);
+  const presetWhyId = useId();
   // The tab's first answer (a supporter's is the scored list) is here before the guide mounts.
   // It says whether 추천 순서 by score runs for this character (supportOrderAvailable, api #971):
   // the web never asks the path with sort=KRAKEN to find out (백엔드 11-15).
+  // Read with the choice the tab opened with, as the tab keeps it (#2033): what runs does not depend on the choice,
+  // and a choice not asked for yet has no answer, which read as 'not available' until it came (the supporter's
+  // 추천 순서 and a KRAKEN rule went away and back). The tab's own kept value, not the address again: the address
+  // can change before the guide mounts (the 스펙업 tab link clicked while the first list loads drops `free`).
+  const [ownFirst] = useState(free);
+  const firstFree = tabFree ?? ownFirst;
   const first = queryClient.getQueryData<{
     data: { krakenRuleVersion?: unknown; krakenSortUnavailableReason?: unknown; supportOrderAvailable?: boolean };
-  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null))?.data;
+  }>(specUpQuery(name, data.fetchedAt, supporter ? "KRAKEN" : DEFAULT_SORT, supporter ? false : null, firstFree))?.data;
   const supportOrder = first?.supportOrderAvailable === true;
   // A supporter's 추천 순서 is the score one, so it exists only where that runs (PM 총괄 11-15:
   // their default once it is on).
@@ -218,9 +287,14 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       : null;
   const requestSort: Sort = sort === "KRAKEN" && krakenKnown === false ? "EFFICIENCY" : sort;
   const includeCooldownGems = requestSort === "KRAKEN" ? cooldown : null;
+  // The list is asked with the choice only while it is on screen (#2033): under 추천 순서 a press asks the path,
+  // not this hidden list (each costs a list seat); it follows once the list is shown again.
+  const [listAsked, setListAsked] = useState(free);
+  if (!pathShown && listAsked !== free) setListAsked(free);
+  const listAskFree = pathShown ? listAsked : free;
   const query = useQuery({
-    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems),
-    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems),
+    queryKey: specUpQuery(name, data.fetchedAt, requestSort, includeCooldownGems, listAskFree),
+    queryFn: ({ signal }) => fetchSpecUp(name, requestSort, signal, includeCooldownGems, listAskFree),
     staleTime: 60_000,
     // A new sort keeps the old list on screen until the new one arrives.
     placeholderData: keepPreviousData,
@@ -283,6 +357,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   // line for a moment, focus left on the pressed button. Not on the first list.
   const [told, setTold] = useState<string | null>(null);
   const [toldKey, setToldKey] = useState<string | null>(null);
+  // The chosen 재화 가치 names, read out in place of '고른 재료를' (#2033); the line itself stays short.
+  const [toldNames, setToldNames] = useState<string | null>(null);
   useEffect(() => {
     if (!told) return;
     const timer = window.setTimeout(() => setTold(null), 3_000);
@@ -290,15 +366,27 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   }, [told]);
   // One list = its sort and, for 크라켄 점수 정렬, whether 작열 gems are in (#908):
   // a different cooldown choice is a different list, not a reordered refresh.
-  const listKey = guide ? `${guide.sort}:${guide.sort === "KRAKEN" ? String(guide.cooldownGemsIncluded) : ""}` : null;
+  // The 재화 가치 the list was counted with: its own echo (api #1162), read as an open list (an unknown group is
+  // ignored). A different choice is a different list too.
+  const echo = guide?.freeCurrencies;
+  const listFree = useMemo(() => freeEcho(echo), [echo]);
+  const listKey = guide
+    ? `${guide.sort}:${guide.sort === "KRAKEN" ? String(guide.cooldownGemsIncluded) : ""}:${freeParam(listFree) ?? ""}`
+    : null;
   const krakenShown = guide?.sort === "KRAKEN";
   if (guide && listKey && !query.isPlaceholderData && toldKey !== listKey) {
     setToldKey(listKey);
-    if (toldKey !== null) setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded));
+    if (toldKey !== null) {
+      setTold(listChangeCopy(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
+      setToldNames(listChangeNames(toldKey, guide.sort, guide.cooldownGemsIncluded, listFree));
+    }
   }
   // Known before the press: the efficiency list already says why (the reason
   // does not depend on the sort), so the bar changes in the same frame (the pressed chip's sort).
-  const chipSort: Sort = chip === "PATH" ? (supporter ? "KRAKEN" : DEFAULT_SORT) : chip;
+  // Under 추천 순서 the bar's slot is its 기준 group's: no list sort there, so no cooldown toggle and no
+  // why-off note (a supporter's path is scored too, and the toggle drew over its 점수 효율, W-SO walk 12-01;
+  // the path request does not carry the cooldown choice).
+  const chipSort: Sort | null = chip === "PATH" ? null : chip;
   const offReason =
     chipSort === "KRAKEN" ? (krakenKnown === false ? "DISABLED" : (guide?.krakenSortUnavailableReason ?? null)) : null;
   const notice = krakenUnavailableCopy(offReason);
@@ -319,14 +407,21 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
     [guide, candidates, krakenShown],
   );
   const heldNotice = armorHeldNotice(folded);
-  // Under 크라켄 점수 the api ranks scored rows with and without combat power together (SpecUpService: ranked = OK or a
-  // Δ점수); how many shown have none, counted by the same test the 전투력 cell uses for its dash (noCombatPower). Not
-  // for a supporter, whose rows all have none (the role note says why).
+  // Under 크라켄 점수 the api ranks rows with and without combat power together (ranked = a 10만G당 점수, F1 12-02); how
+  // many shown have none, counted by the same test the 전투력 cell uses for its dash (noCombatPower). Not for a
+  // supporter, whose rows all have none (the role note says why). The cut note speaks of the top ranked rows ('위에서
+  // N개 … 그중'), so it counts those only: the tail after them is not in that N (F1 walk 12-02: 16 of the top 50, not
+  // the 31 shown in all).
   const noCp = krakenShown ? ok.filter(noCombatPower).length : 0;
   const noCpNote = noCp > 0 && noCp < ok.length;
-  // The rows the api counted in total that came back: under 크라켄 점수 also the OK rows with no Δ점수, which
-  // fold (빈 보석 칸, v0.3.15). Without them an uncut list read '41개 중 위에서 36개'.
-  const rankedShown = krakenShown ? candidates.filter(krakenRanked).length : ok.length;
+  const rankedOk = krakenShown ? ok.filter((c) => c.krakenScorePer100kGold != null) : [];
+  const noCpRanked = rankedOk.filter(noCombatPower).length;
+  const noCpRankedNote = noCpRanked > 0 && noCpRanked < rankedOk.length;
+  // Cut by the limit: the answer's own numbers, nothing counted here. total is the ranked rows before the limit cut
+  // (contract), limit the cut applied, so ranked rows shown = limit when cut. Rows the api adds after the ranked ones
+  // (OK rows with no sort key, e.g. a core row whose cost is unknown, F1 12-02) are in neither, and an older api counts
+  // them in both: the same answer either way (a web count of the rows read '41개 중 위에서 36개' or hid a real cut).
+  const cut = guide != null && guide.total > guide.limit;
   // One row per target, its other stages behind '자세히' (사용자 제보 #26).
   const groups = useMemo(() => groupStages(ok), [ok]);
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
@@ -356,9 +451,14 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
   // (the pressed chip), and while a new sort's answer is coming the list on screen is the same answer, so
   // its ~50 rows (each with its detail popover and query) are not drawn again before the first paint.
   const cooldownIncluded = guide?.cooldownGemsIncluded ?? null;
-  const rows = useMemo(
-    () =>
-      groups.flatMap((group, i) => {
+  const rows = useMemo(() => {
+    // 순위 = the place among the rows the api ranked under the answer's sort (hasRankKey, the api's own rule: every row
+    // under 전투력 증가, a 1만G당 figure under 효율, a 10만G당 점수 under 크라켄; F1 · #2231 P1, 12-02). The rows the api adds
+    // after them (no key: cost unknown, or no gain) get no number; a position number there would read as a rank. The
+    // cells beside say why, so the rank cell claims no reason.
+    let ranked = 0;
+    const ranks = groups.map((group) => (hasRankKey(guide?.sort, group.head) ? ++ranked : null));
+    return groups.flatMap((group, i) => {
         // One row per target (#26): its other stages open under it.
         const open = openGroups.has(group.head.id);
         // Closed stages stay in the table, collapsed: the columns keep
@@ -373,6 +473,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
           simulator &&
           !supporter &&
           c.kind !== "POLISH" &&
+          // A core the simulator keeps locked (the weapon core) opens nothing there: no button for its row.
+          (c.kind !== "ARK_GRID_CORE" || isCoreOpen(c.target)) &&
           editsFor(c.change, NO_EDITS, gearType, armor) != null &&
           c.change;
         return (
@@ -384,7 +486,18 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
             data-sub={sub || undefined}
             data-collapsed={collapsed || undefined}
           >
-            <td data-cell="rank">{sub ? <span className={styles.sr}>같은 대상</span> : i + 1}</td>
+            <td data-cell="rank">
+              {sub ? (
+                <span className={styles.sr}>같은 대상</span>
+              ) : ranks[i] != null ? (
+                ranks[i]
+              ) : (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className={styles.sr}>순위 없음</span>
+                </>
+              )}
+            </td>
             <td data-cell="kind">{candidateKindLabel(c)}</td>
             <th scope="row" data-cell="target">
               {/* The target opens the row's detail (시세·재련 재료·전후 능력치, #887). */}
@@ -393,7 +506,19 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
                 fetchedAt={data.fetchedAt}
                 candidate={c}
                 cooldownGemsIncluded={cooldownIncluded}
+                free={listFree}
               />
+              {/* Which gem swap a core row's cost and Δ assume (api #1267 coreGemSwap.label, the api's own sentence):
+                  part of what the row is, so it stays in the row header. Drawn with the row, so nothing moves. */}
+              {c.coreGemSwap?.label?.trim() && <small className={styles.specUpRowNote}>{c.coreGemSwap.label.trim()}</small>}
+              {/* A score that drops: the score engine judged another build after this step (PM 총괄 12-01, no build
+                  names). From the api's own Δ alone; drawn with the row, so nothing moves. Seen here, under the target;
+                  read once with the score instead (inside the row header it would be read again on every cell). */}
+              {krakenShown && buildDrop(c) && (
+                <small className={styles.specUpRowNote} aria-hidden="true">
+                  {KRAKEN_DROP_NOTE}
+                </small>
+              )}
               {!sub && group.more.length > 0 && (
                 <button
                   type="button"
@@ -422,25 +547,26 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
                 className={styles.specUpGain}
                 data-figure=""
               >
-                {c.deltaKrakenScore == null ? "—" : `+${two(c.deltaKrakenScore)}`}
+                {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
+                {buildDrop(c) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
-                {noCombatPower(c) ? "—" : `+${two(c.deltaCombatPower ?? 0)}`}
-                {c.deltaPercent != null && <small> ({c.deltaPercent.toFixed(3)}%)</small>}
+                {noCombatPower(c) ? "—" : signedTwo(c.deltaCombatPower ?? 0)}
+                {c.deltaPercent != null && <small> ({ratePercent(c.deltaPercent)})</small>}
               </td>
             )}
             <CostCell candidate={c} pulse={pulseOf(c.id, "cost")} now={now} />
             {krakenShown ? (
               <td data-cell="eff" data-label="10만G당" data-figure="">
                 <ChangeMark key={c.krakenScorePer100kGold ?? "none"} pulse={pulseOf(c.id, "eff")}>
-                  {c.krakenScorePer100kGold == null ? <NoFigure candidate={c} /> : two(c.krakenScorePer100kGold)}
+                  {c.krakenScorePer100kGold == null ? <NoFigure candidate={c} /> : rateTwo(c.krakenScorePer100kGold)}
                 </ChangeMark>
               </td>
             ) : (
               <td data-cell="eff" data-label="1만G당" data-figure="">
                 <ChangeMark key={c.combatPowerPer10kGold ?? "none"} pulse={pulseOf(c.id, "eff")}>
-                  {c.combatPowerPer10kGold == null ? <NoFigure candidate={c} /> : two(c.combatPowerPer10kGold)}
+                  {c.combatPowerPer10kGold == null ? <NoFigure candidate={c} /> : rateTwo(c.combatPowerPer10kGold)}
                 </ChangeMark>
               </td>
             )}
@@ -460,9 +586,8 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
           </tr>
         );
         });
-      }),
-    [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, krakenShown, pulseOf, now],
-  );
+      });
+  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, guide?.sort, pulseOf, now]);
 
   return (
     <SpecUpExpired.Provider value={expiry}>
@@ -573,11 +698,89 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
           </span>
         </span>
       </div>
+      {/* 재화 가치 (api #1162): eight fixed chips, so the row is the same from its first paint and a press changes no
+          width (only the pressed colours). Several can be on; none = every material at its price. */}
+      <div role="group" aria-label="0골드로 셀 재료" className={styles.specUpFree}>
+        <span className={styles.specUpFreeLabel} aria-hidden="true">
+          가진 재료는 0골드로
+        </span>
+        {FREE_CURRENCIES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="hit-44"
+            aria-pressed={freeShown.includes(item.id)}
+            onClick={() =>
+              startSwitch(() => {
+                const next = freeShown.includes(item.id)
+                  ? freeShown.filter((id) => id !== item.id)
+                  : [...freeShown, item.id];
+                pressFree(next);
+                setFree(next);
+              })
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {/* 저장한 선택: save this choice, or put the saved one back. Its own row under the chips (the chips stay the eight
+          toggles), both always drawn with the guide; each is off (aria-disabled, still focusable, with the reason as its
+          description) when it would do nothing: the choice on screen is already the saved one, or nothing is saved.
+          Being off is also what a sighted user sees after saving. */}
+      <div role="group" aria-label="저장한 선택" className={styles.specUpPreset}>
+        <button
+          type="button"
+          className="hit-44"
+          aria-disabled={savedNow || undefined}
+          aria-describedby={savedNow ? `${presetWhyId}-same` : undefined}
+          onClick={() => {
+            if (savedNow) return;
+            tellPreset(
+              saveFree(freeShown)
+                ? "지금 고른 재료를 이 브라우저에 저장했어요."
+                : "이 브라우저에서는 저장하지 못했어요. 저장이 막혀 있거나 공간이 없어요.",
+            );
+          }}
+        >
+          이 선택 저장
+        </button>
+        <button
+          type="button"
+          className="hit-44"
+          aria-disabled={saved == null || savedNow || undefined}
+          aria-describedby={saved == null ? `${presetWhyId}-none` : savedNow ? `${presetWhyId}-same` : undefined}
+          onClick={() => {
+            if (saved == null || savedNow) return;
+            const next = parseFree(saved);
+            // The list's status line says what it was counted again with (by name); 추천 순서 shows no such line, so
+            // there the load is said here (codex P2 on #2053).
+            if (pathShown) tellPreset("저장한 선택을 불러왔어요.");
+            startSwitch(() => {
+              pressFree(next);
+              setFree(next);
+            });
+          }}
+        >
+          저장한 선택 불러오기
+        </button>
+        {/* The reasons are read only as the off buttons' descriptions: hidden, so a screen reader does not also read
+            them as page text in the group (aria-describedby still reads a hidden element; codex P3 on #2053). */}
+        <span id={`${presetWhyId}-same`} hidden>
+          지금 고른 재료가 저장한 선택과 같아요.
+        </span>
+        <span id={`${presetWhyId}-none`} hidden>
+          저장한 선택이 아직 없어요.
+        </span>
+      </div>
+      <span className={styles.sr} role="status">
+        {presetTold.text && <span key={presetTold.n}>{presetTold.text}</span>}
+      </span>
       {/* The goal path, under the chips and above the lists (PM 총괄 11-03, B): the
           lists come later and nothing but the footer sits under them, so a
           short or long answer moves nothing (no blank floor). A combat-power
           path: not for a supporter. */}
-      {!supporter && <SpecUpGoal data={data} />}
+      {!supporter && <SpecUpGoal data={data} free={free} />}
       {/* Its own line, held before the answer arrives (CLS 0). */}
       <span className={styles.sr} role="status">
         {announce ? EXPIRED_LINE : ""}
@@ -596,7 +799,7 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
       </p>
 
       {pathShown ? (
-        <SpecUpPathList data={data} sort={pathSort} />
+        <SpecUpPathList data={data} sort={pathSort} free={free} />
       ) : (
       <div
         // Not a live region (#921): a new list would be read out whole. The
@@ -632,6 +835,14 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
             </>
           ) : sorted ? (
             "새 순서로 정렬했어요"
+          ) : told && toldNames && told.startsWith(FREE_CHANGE_LEAD) ? (
+            // One fixed 12px line: names do not fit it at 320, so they are only read out (two choices then sound
+            // different and each is told, #2033); what shows stays the short line.
+            <>
+              <span aria-hidden="true">{FREE_CHANGE_LEAD}</span>
+              <span className={styles.sr}>{toldNames}</span>
+              {told.slice(FREE_CHANGE_LEAD.length)}
+            </>
           ) : (
             (told ?? "")
           )}
@@ -693,13 +904,13 @@ export default function SpecUpGuide({ data, supporter = false }: { data: Charact
                 </table>
               </div>
             )}
-            {guide.total > rankedShown && (
+            {cut && (
               <p className={styles.muted}>
-                계산된 후보 {guide.total}개 중 위에서 {rankedShown}개를 보여 드려요.
-                {noCpNote && ` 그중 ${noCp}개는 전투력을 아직 계산하지 않았어요.`}
+                계산된 후보 {guide.total}개 중 위에서 {guide.limit}개를 보여 드려요.
+                {noCpRankedNote && ` 그중 ${noCpRanked}개는 전투력을 아직 계산하지 않았어요.`}
               </p>
             )}
-            {guide.total <= rankedShown && noCpNote && (
+            {!cut && noCpNote && (
               <p className={styles.muted}>
                 보여 드린 {ok.length}개 중 {noCp}개는 전투력을 아직 계산하지 않았어요.
               </p>

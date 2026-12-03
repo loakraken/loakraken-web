@@ -51,6 +51,18 @@ export default defineConfig({
       env: {
         LOAKRAKEN_API_ORIGIN: `http://127.0.0.1:${MOCK_PORT}`,
         ARMOR_CP_SIM: "off",
+        // 2부 page switches (on by default): their off screen is checked here too (armor-off/paused-pages.spec).
+        REFINING_TOOL: "off",
+        ACCESSORY_BOARD: "off",
+        // The 상급 · 특수 parts' own switches on (as in the main config), so their routes' 404 comes from REFINING_TOOL
+        // alone: with these off too, the 404 legs would pass even if a route forgot the master switch.
+        REFINING_ADVANCED: "on",
+        SPECIAL_STONE: "on",
+        // 2부 day (WEB_REMOVED_KINDS): the simulator's two kinds (armor-off/sim-removed-kinds.spec), the 길드 혈석 shop
+        // (shop-exchange-removed.spec) and the 진화 / 도약 / 장비 품질 columns (removed-columns.spec); the main server
+        // leaves it empty, so every other spec sees the pages as they are.
+        // SKILL_RUNE: 직업 통계's skill card without its 룬 part (skill-runes-removed.spec).
+        WEB_REMOVED_KINDS: "EQUIPMENT_QUALITY,POLISH,BLOODSTONE_SHOP,EVOLUTION,LEAP,SKILL_RUNE",
         E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "1",
         PORT: String(WEB_PORT),
       },

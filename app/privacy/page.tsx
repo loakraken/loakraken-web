@@ -14,21 +14,24 @@ import {
 } from "@/lib/legal";
 import { EmailLink } from "@/components/ui/email-link";
 import { FpEnd } from "@/components/ui/fp-end";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "개인정보 처리방침",
   description: "LOAKraken이 처리하는 개인정보와 보유 기간, 이용자의 권리와 요청 방법.",
-  alternates: { canonical: "/privacy" },
-};
+  path: "/privacy",
+});
 
 const Pending = ({ value }: { value: string | null }) =>
   value ?? <em className={styles.pending}>{PENDING_TEXT}</em>;
 
-function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
+function Table({ label, head, rows }: { label: string; head: string[]; rows: ReactNode[][] }) {
   return (
     // Drawn once whole (data-fp-whole, A7 rest sweep): an auto-layout table re-measured its columns as each later
-    // row arrived, so the rows already drawn moved.
-    <div className={styles.tableWrap} data-fp-whole="">
+    // row arrived, so the rows already drawn moved. A narrow screen scrolls the table sideways inside this box, so the
+    // box takes keyboard focus and is a named region (a11y audit P2-3, axe scrollable-region-focusable). Each has its
+    // own plain name (PM 총괄 12-02; the reader adds '영역' itself), so no two regions share one.
+    <div className={styles.tableWrap} role="region" aria-label={label} tabIndex={0} data-fp-whole="">
       <table>
         <thead>
           <tr>
@@ -58,8 +61,11 @@ const mail = (address: string) => <EmailLink address={address} />;
 export default function PrivacyPage() {
   return (
     <div className={styles.page}>
+      <a className={styles.skip} href="#legal-main">
+        본문으로 건너뛰기
+      </a>
       <SiteHeader />
-      <main className={styles.main}>
+      <main id="legal-main" className={styles.main}>
         <h1>개인정보 처리방침</h1>
         <p className={styles.lead}>
           LOAKraken(이하 &quot;서비스&quot;)은 「개인정보 보호법」에 따라 이용자의 개인정보를 보호합니다. 관련 고충을 신속하게
@@ -69,6 +75,7 @@ export default function PrivacyPage() {
 
         <h2>1. 처리하는 개인정보와 목적</h2>
         <Table
+          label="수집하는 항목과 목적"
           head={["구분", "항목", "목적"]}
           rows={[
             ["문의·요청 시", "이메일 주소, 문의 내용", "문의 답변"],
@@ -117,6 +124,7 @@ export default function PrivacyPage() {
 
         <h2>3. 보유 기간과 파기</h2>
         <Table
+          label="항목별 보유 기간"
           head={["항목", "보유 기간"]}
           rows={[
             ["문의 메일", INQUIRY_RETENTION],
@@ -156,6 +164,7 @@ export default function PrivacyPage() {
 
         <h2>5. 처리 위탁과 국외 이전</h2>
         <Table
+          label="위탁과 국외 이전"
           head={["수탁자", "위탁 업무", "국외 이전"]}
           rows={[
             ["Porkbun LLC (미국)", "문의 메일 수신·보관(메일 호스팅)", <strong key="p">있음 (미국). 아래 상세 참고</strong>],

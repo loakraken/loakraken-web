@@ -30,7 +30,17 @@ for (const scheme of ["light", "dark"])
       // The fixture's listed skill (테스트 스킬) carries all four gems.
       const row = page.getByRole("listitem").filter({ hasText: "테스트 스킬" }).getByLabel("보석", { exact: true }).first();
       await expect(row.locator("> span")).toHaveText(["10겁", "8작", "6겁", "7작"]);
-      await expect(page.getByRole("group", { name: "보석으로 거르기" })).toContainText("겁화만");
+      const filter = page.getByRole("group", { name: "보석으로 거르기" });
+      await expect(filter).toContainText("겁화만");
+      // Codex v0.3.9 #1: a narrow screen wrapped '겁화만 0' mid-word ('겁화 / 만 0'). Each chip is one line now (the row wraps whole chips).
+      const chipLines = await filter.getByRole("button").evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          return [button.textContent, new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size];
+        }),
+      );
+      expect(chipLines.filter(([, lines]) => lines !== 1), "두 줄로 꺾인 칩").toEqual([]);
       // The 요약 panel at the top counts every equipped gem, the same numbers as the 전투 tab (v0.3.3).
       const head = page.getByRole("region", { name: "요약", exact: true });
       await expect(head.getByRole("definition").last()).toHaveText("겁화 2 · 작열 2 · 미장착 7");

@@ -86,7 +86,7 @@ export function PopularGuilds({ server }: { server?: string }) {
         )}
       </div>
       <p className={home.note}>
-        LOAKraken 검색 기준 · 길드원 캐릭터 조회를 합한 순위예요. 같은 사람의 반복 조회는 하루 한 번만 셉니다.
+        LOAKraken 검색 기준 · 길드원 캐릭터 조회를 합한 순위예요. 같은 사람의 반복 조회는 하루 한 번만 세어요.
       </p>
     </section>
   );

@@ -22,6 +22,7 @@ import { characterNameError, normalizeCharacterName } from "@/lib/character/mode
 import { cameFromHistory, clearHistoryMark } from "./history-mark";
 import styles from "./landing.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+import { startNavPending } from "@/components/site/nav-pending";
 
 const noSubscribe = () => () => {};
 // Platform is unknown during SSR; render the hint only after hydration to avoid a mismatch.
@@ -95,6 +96,7 @@ export function Hero({
       return;
     }
     setError(""); setSearching(true);
+    startNavPending(`/character/${encodeURIComponent(name)}`);
     router.push(`/character/${encodeURIComponent(name)}`);
   }
 
@@ -111,7 +113,7 @@ export function Hero({
         {/* /about only: one line naming the site with its Korean name (marketing spec 10-31). */}
         {!embedded && (
           <p className={`${styles.heroAbout} ${styles.heroEnter}`} {...entering}>
-            LOAKraken(로아크라켄)은 로스트아크 공식 Open API의 공개 정보로 캐릭터·시세·통계·성장 도구를 보여 주는 무료 팬 사이트입니다.
+            LOAKraken(로아크라켄)은 로스트아크 공식 Open API의 공개 정보로 캐릭터·시세·통계·성장 도구를 보여 주는 무료 팬 사이트예요.
           </p>
         )}
         {/* No frame around the bot (user, 11-01): it stands on a soft shadow. */}

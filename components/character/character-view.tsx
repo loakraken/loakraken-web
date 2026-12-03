@@ -24,6 +24,7 @@ import { positionOf } from "@/lib/character/detail";
 import {
   characterNameError,
   failureCopy,
+  MAINTENANCE_DAY_COPY,
   normalizeCharacterName,
   type Character,
   type QueryFailure,
@@ -35,10 +36,16 @@ import { CharacterBanner } from "./imagery";
 import { BannerRank } from "./banner-rank";
 import { BannerFavorite } from "./favorite";
 import { KrakenScoreStrip } from "./kraken-score-metric";
+import { useMaintenanceToday } from "./maintenance-day";
 import { Entrance } from "./entrance";
 import { kstTime, level, number, text } from "./parts";
 import { CritSpeedEnabled } from "./analysis-menu";
 import { GemRankingEnabled } from "@/components/tools/gem-processing-ranking";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
+import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
+
+/** No simulator kind removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly SimRemovable[] = [];
 import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
@@ -46,6 +53,7 @@ import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { BotNote } from "@/components/bot/bot-note";
+import { startNavPending } from "@/components/site/nav-pending";
 
 // The header search's result panel under this box (#1113), loaded on the
 // first focus so the page's first JS does not grow.
@@ -81,6 +89,7 @@ function SearchBox({ name }: { name: string }) {
       return;
     }
     setMoving(true);
+    startNavPending(`/character/${encodeURIComponent(normalized)}`);
     router.push(`/character/${encodeURIComponent(normalized)}`);
   }
   return (
@@ -322,7 +331,16 @@ function CharacterContent({
       : !refreshed
         ? initialError
         : undefined;
-  const copy = error ? failureCopy(error) : null;
+  // The official API's error on a maintenance day the official notices name (only when this page already holds
+  // them): its own copy and the notice (Wave C #20). Else the plain official-server copy.
+  const maintenanceNotice = useMaintenanceToday(now);
+  const maintenance = error?.code === "LOST_ARK_API_ERROR" ? maintenanceNotice : null;
+  const copy = maintenance ? MAINTENANCE_DAY_COPY : error ? failureCopy(error) : null;
+  const noticeLink = maintenance?.url && (
+    <a href={maintenance.url} target="_blank" rel="noreferrer" className={`${styles.ownKey} hit-44`}>
+      점검 공지 보기<span className="sr-only"> (새 창)</span>
+    </a>
+  );
   const limited = error?.code === RATE_LIMITED;
   // The site-wide share ran out (not this visitor's own): the user's own key
   // can still answer (BYOK, PM 총괄 placement).
@@ -403,6 +421,7 @@ function CharacterContent({
                 </div>
                 {limited && <RateLimitNote seconds={rateLimitSeconds} buttonCounts />}
                 {ownKey}
+                {noticeLink}
               </div>
             )}
             <Entrance tab={tab}>
@@ -449,6 +468,7 @@ function CharacterContent({
                 </BotNote>
                 {limited && <RateLimitNote seconds={rateLimitSeconds} buttonCounts />}
                 {ownKey}
+                {noticeLink}
               </div>
             )}
             <div className={styles.noData}>
@@ -482,6 +502,7 @@ export function CharacterView({
   critSpeed = true,
   guildTab = true,
   characterEfficiency = true,
+  simRemovedKinds = NO_REMOVED,
   ...props
 }: {
   name: string;
@@ -517,6 +538,8 @@ export function CharacterView({
   characterEfficiency?: boolean;
   /** BYOK on this deployment (server flag): the shared-quota notice links to /settings/api-key. */
   byok?: boolean;
+  /** WEB_REMOVED_KINDS on this deployment (server flag, 2부 day): the simulator kinds hidden in its tab. */
+  simRemovedKinds?: readonly SimRemovable[];
 }) {
   return (
     <ReceiptEnabled.Provider value={receipt}>
@@ -526,6 +549,7 @@ export function CharacterView({
           <ArmorSimEnabled.Provider value={armorSim}>
           <GemSimEnabled.Provider value={gemSim}>
           <GemRankingEnabled.Provider value={gemRanking}>
+          <SimRemovedKinds.Provider value={simRemovedKinds}>
           <SpecUpEnabled.Provider value={specUp}>
           <SpecUpPathEnabled.Provider value={specUpPath}>
             <ArmoryPageEnabled.Provider value={armoryPage}>
@@ -543,6 +567,7 @@ export function CharacterView({
             </ArmoryPageEnabled.Provider>
           </SpecUpPathEnabled.Provider>
           </SpecUpEnabled.Provider>
+          </SimRemovedKinds.Provider>
           </GemRankingEnabled.Provider>
           </GemSimEnabled.Provider>
           </ArmorSimEnabled.Provider>

@@ -2,6 +2,7 @@
 // the official combat power. The banner shows the score, the tier, how far
 // into the tier the character is and the points left to the next one.
 import type { components } from "../api/schema";
+import { GAME_UPDATE_COPY, isGameUpdate } from "../api/game-update";
 import { labelOf } from "../api/tolerant";
 
 export type KrakenScore = components["schemas"]["KrakenScoreResponse"];
@@ -41,6 +42,12 @@ const PENDING_REASONS: Record<string, KrakenPendingReason> = {
     short: "계산하지 못했어요",
     long: "점수를 계산하지 못했어요. 잠시 뒤 갱신해 주세요.",
   },
+  // api #1183: a part of the character the api could not read (SCORE_UNAVAILABLE before). No 'refresh': refreshing
+  // does not fix it (PM 총괄 11-30).
+  CHARACTER_DATA_UNREADABLE: {
+    short: "캐릭터 정보를 읽지 못했어요",
+    long: "캐릭터 정보를 읽지 못해 점수를 계산하지 않았어요.",
+  },
 };
 const UNKNOWN_REASON: KrakenPendingReason = {
   short: "지금은 보여 드릴 수 없어요",
@@ -52,6 +59,11 @@ export type KrakenScoreView =
   | { state: "hidden" }
   /** Sent but not computed, or a value the screen cannot trust: '준비 중' and why. */
   | { state: "pending"; reason: KrakenPendingReason }
+  /**
+   * The 2부 guard held it (UNSUPPORTED + GAME_UPDATE_UNSUPPORTED): '업데이트로 계산 안 함' where the score goes and
+   * the reason behind ⓘ, never '준비 중' nor a line that asks for a refresh.
+   */
+  | { state: "held"; value: string; long: string }
   | {
       state: "ready";
       score: string;
@@ -74,11 +86,13 @@ const two = (n: number) => n.toLocaleString("ko-KR", { minimumFractionDigits: 2,
 
 /**
  * What the banner shows. OK with a finite, non-negative score and a tier is
- * ready; UNSUPPORTED (any reason code, known or not) and anything odd is
- * pending, never a blank or a made-up number.
+ * ready; UNSUPPORTED with GAME_UPDATE_UNSUPPORTED is held (the 2부 guard);
+ * UNSUPPORTED with any other code (known or not) and anything odd is pending,
+ * never a blank or a made-up number.
  */
 export function krakenScoreView(value: KrakenScore | null | undefined): KrakenScoreView {
   if (!value || value.status === "DISABLED") return { state: "hidden" };
+  if (value.status === "UNSUPPORTED" && isGameUpdate(value.reasonCode)) return { state: "held", ...GAME_UPDATE_COPY.kraken };
   const { score, tier } = value;
   if (value.status !== "OK" || score == null || !Number.isFinite(score) || score < 0 || !tier)
     return {

@@ -313,6 +313,17 @@ test.describe("스펙업 가이드 @smoke", () => {
   });
 
   test("경로를 시뮬레이터에서 열면 받는 단계가 한꺼번에 들어간다(PM-프론트 20:28)", async ({ page }) => {
+    // CI 11-30 (develop run 46371846653, #2057 run 46386873913; never locally in 40 runs): the 바꾼 것 region never
+    // came, i.e. no simulation answer was drawn. On a miss the message says what the simulator showed and how each
+    // options / simulate request ended, so the next hit names the cause (a hung or failed request, or no changes sent).
+    const start = Date.now();
+    const calls = [];
+    const ms = () => `${Date.now() - start}ms`;
+    const watched = (url) => /\/api\/combat-power\/(options|simulate)/.test(url);
+    const short = (url) => url.replace(/^.*\/api\/combat-power\//, "").split("?")[0];
+    page.on("request", (r) => watched(r.url()) && calls.push(`${short(r.url())} 보냄 ${ms()}`));
+    page.on("response", (r) => watched(r.url()) && calls.push(`${short(r.url())} ${r.status()} ${ms()}`));
+    page.on("requestfailed", (r) => watched(r.url()) && calls.push(`${short(r.url())} 실패(${r.failure()?.errorText}) ${ms()}`));
     await page.goto(specUpListPath(NAME));
     const goal = page.getByRole("region", { name: "목표 전투력" });
     await goal.getByRole("textbox", { name: "목표 전투력" }).fill("12450");
@@ -321,7 +332,13 @@ test.describe("스펙업 가이드 @smoke", () => {
     await expect(page).toHaveURL(/tab=simulator/);
     const changes = page.getByRole("region", { name: "바꾼 것" });
     // 같은 보석 칸 8→9→10은 마지막 레벨 하나로, 무기 품질 90→100.
-    await expect(changes).toContainText("8 → 10");
+    try {
+      await expect(changes).toContainText("8 → 10");
+    } catch (error) {
+      const panel = page.getByRole("region", { name: "전투력 시뮬레이터" });
+      const shown = (await panel.count()) ? (await panel.innerText()).replace(/\s+/g, " ").slice(0, 300) : "패널 없음";
+      throw new Error(`${error.message}\n시뮬레이터에 보인 것: ${shown}\n요청: ${calls.join(" | ") || "없음"} (${ms()})`);
+    }
     await expect(changes).toContainText("90 → 100");
   });
 

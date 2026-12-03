@@ -40,6 +40,22 @@ test("the combat-power simulator stays findable behind its own flag (사용자 �
   assert.ok(tools?.match?.includes("/tools/combat-power"));
 });
 
+test("the bracelet simulator: one switch for the page list, the menu answer, search, its hub tab and the catalog", async () => {
+  const { visibleTools } = await import("../lib/tools/catalog");
+  assert.ok(withFlag("on", paths, "BRACELET_SIM").includes("/tools/bracelet"));
+  assert.ok(!withFlag("off", paths, "BRACELET_SIM").includes("/tools/bracelet"));
+  assert.equal((await withFlag("off", GET, "BRACELET_SIM").json()).braceletSim, false);
+  assert.equal((await withFlag("on", GET, "BRACELET_SIM").json()).braceletSim, true);
+  const tools = NAV_SECTIONS.find((section) => section.id === "tools");
+  assert.equal(tools?.search?.find((item) => item.href === "/tools/bracelet")?.flag, "braceletSim");
+  assert.equal(sectionOf("/tools/bracelet"), "tools");
+  // Flagged, so last: the tabs on screen never move when it joins.
+  assert.deepEqual(HUBS.growth.tabs.at(-1), { label: "팔찌 효과", href: "/tools/bracelet", flag: "braceletSim" });
+  const flags = { critSpeed: true, combatPower: true, accessorySearch: true, hellReward: true };
+  assert.ok(visibleTools({ ...flags, braceletSim: true }).some((tool) => tool.href === "/tools/bracelet"));
+  assert.ok(!visibleTools({ ...flags, braceletSim: false }).some((tool) => tool.href === "/tools/bracelet"));
+});
+
 test("the menu lists hubs only (user 11-01); every page left out is a tab of a listed hub and still searchable", () => {
   const rows = (id: string) =>
     NAV_SECTIONS.find((section) => section.id === id)!.groups.flatMap((group) => group.links).filter((link) => link.href);
@@ -81,4 +97,15 @@ test("the menu lists hubs only (user 11-01); every page left out is a tab of a l
   assert.equal(sectionOf("/market/accessory-search"), "market");
   assert.equal(sectionOf("/market/accessories/search"), "market");
   assert.equal(sectionOf("/tools/auction"), "tools");
+});
+
+test("the 레이드 hub names its 지옥 · 나락 tab only while that tab is on (QA v0.3.11)", async () => {
+  const { describedLink } = await import("../components/site/nav-data");
+  const tools = NAV_SECTIONS.find((section) => section.id === "tools");
+  const raid = tools?.groups.flatMap((group) => group.links).find((link) => link.label === "레이드");
+  assert.ok(raid);
+  assert.ok(!describedLink(raid, {}).description.includes("지옥"));
+  assert.ok(!describedLink(raid, { hellReward: false }).description.includes("지옥"));
+  assert.equal(describedLink(raid, { hellReward: true }).description, "보상표·더보기 손익·지옥과 나락 보상·경매 입찰가·기여도·컨닝페이퍼");
+  assert.ok(HUBS.raid.tabs.some((tab) => tab.href === "/tools/hell-reward" && tab.flag === "hellReward"));
 });

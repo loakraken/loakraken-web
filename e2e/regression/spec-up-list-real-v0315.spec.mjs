@@ -38,8 +38,13 @@ function footerOf(fixture) {
   const back = kraken ? data.candidates.filter((c) => c.status === "OK" || c.deltaKrakenScore != null).length : ranked.length;
   const noCp = kraken ? ranked.filter((c) => c.deltaCombatPower == null).length : 0;
   const note = noCp > 0 && noCp < ranked.length;
+  // Cut: '그중' is of the top ranked rows — those the api ranked under 크라켄 점수 (a 10만G당 점수, hasRankKey; #2231,
+  // F1 12-02). Rows with a Δ점수 but no 10만G당 점수 are the api's tail after them (#1275) and are not in it.
+  const keyed = kraken ? ranked.filter((c) => c.krakenScorePer100kGold != null) : [];
+  const keyedNoCp = keyed.filter((c) => c.deltaCombatPower == null).length;
+  const keyedNote = keyedNoCp > 0 && keyedNoCp < keyed.length;
   if (data.total > back)
-    return `계산된 후보 ${data.total}개 중 위에서 ${back}개를 보여 드려요.${note ? ` 그중 ${noCp}개는 전투력을 아직 계산하지 않았어요.` : ""}`;
+    return `계산된 후보 ${data.total}개 중 위에서 ${back}개를 보여 드려요.${keyedNote ? ` 그중 ${keyedNoCp}개는 전투력을 아직 계산하지 않았어요.` : ""}`;
   return note ? `보여 드린 ${ranked.length}개 중 ${noCp}개는 전투력을 아직 계산하지 않았어요.` : null;
 }
 
@@ -87,6 +92,10 @@ test("표본의 크라켄 점수 목록 문장 수가 정해진 경우를 모두
   expect(footers["실목록2-KRAKEN"]).toBe("계산된 후보 136개 중 위에서 50개를 보여 드려요.");
   expect(footers["실목록2전체-KRAKEN"]).toBe("보여 드린 131개 중 57개는 전투력을 아직 계산하지 않았어요.");
   expect(footers["실목록2-EFFICIENCY"]).toBe("계산된 후보 91개 중 위에서 50개를 보여 드려요.");
+  // 실목록4 at limit 50, cut (#2231): of the 26 rows the api ranked (a 10만G당 점수) none lacks combat power, so no '그중'.
+  // The old count said '그중 4개': rows 44 · 45 · 47 · 48 have a Δ점수 but no 10만G당 점수 — the api's tail after the ranked
+  // ones (#1275), not part of '위에서 50개's ranked rows.
+  expect(footers["실목록4-KRAKEN"]).toBe("계산된 후보 91개 중 위에서 50개를 보여 드려요.");
 });
 
 for (const width of [320, 1280]) {

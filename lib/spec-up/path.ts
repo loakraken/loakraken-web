@@ -165,8 +165,13 @@ export function pathTotal(path: SpecUpPath): { gold: number | null; unknownSteps
  * cost the whole range (rangeCost: refine and arm guard the sum of the stages, an engraving the book cost × levels,
  * a gem its target level's price as before). Accepted before #1019 ships (PM-프론트 11-20 22:53).
  */
-export const PATH_COST_RULES: ReadonlySet<string> = new Set(["spec-up-path-v6", "spec-up-path-v7"]);
-const JUMPS_RULE = "spec-up-path-v7";
+export const PATH_COST_RULES: ReadonlySet<string> = new Set(["spec-up-path-v6", "spec-up-path-v7", "spec-up-path-v8"]);
+const JUMPS_RULES: ReadonlySet<string> = new Set(["spec-up-path-v7", "spec-up-path-v8"]);
+/**
+ * v8 fills empty gem slots in the path with the same costs otherwise: an empty slot's gem is a market buy (never
+ * bound), so its first fill pays the whole price and a later step on that slot takes that price off.
+ */
+const FILL_RULE = "spec-up-path-v8";
 
 /**
  * The note under the path on how its step costs were counted, per order (PM 총괄 11-20 P1; api #993,
@@ -178,19 +183,30 @@ const JUMPS_RULE = "spec-up-path-v7";
  * Only an answer on that rule and one of those orders gets the per-step sentence (PM-프론트 #1793 P3): an answer
  * from another rule version or an order the web does not know says only what a step cost means.
  */
-export function pathCostNote(path: Pick<SpecUpPath, "sort" | "ruleVersion" | "steps">): string {
+export function pathCostNote(path: Pick<SpecUpPath, "sort" | "ruleVersion" | "steps">, removed: readonly string[] = []): string {
   const plain = "비용은 그 단계에서 더 드는 골드예요.";
   if (!PATH_COST_RULES.has(path.ruleVersion)) return plain;
+  // 2부 day (WEB_REMOVED_KINDS ABILITY_STONE, walk 2 F3): the stone is not named, as in the lead (pathScopeLead).
+  const stone = !removed.includes("ABILITY_STONE");
   // 전투력 우선 raises one level per step on every rule (api #1019 leaves DELTA at +1).
   if (path.sort === "DELTA") {
     const polish = path.steps.some((step) => step.kind === "POLISH");
-    return `비용은 그 단계에서 더 드는 골드이고, 보석·어빌리티 ${polish ? "스톤·장신구는" : "스톤은"} 같은 칸의 앞 단계 비용을 빼고 셌어요.`;
+    return `비용은 그 단계에서 더 드는 골드이고, ${topic(["보석", stone && "어빌리티 스톤", polish && "장신구"])} 같은 칸의 앞 단계 비용을 빼고 셌어요.`;
   }
   if (path.sort === "EFFICIENCY" || path.sort === "KRAKEN") {
-    const jumps = path.ruleVersion === JUMPS_RULE ? " 한 단계에 여러 레벨을 올리면 그 레벨까지 드는 비용을 한 번에 셌어요." : "";
-    return `${plain} 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, 귀속 보석·빈 칸 보석·거래할 수 없는 장신구·어빌리티 스톤은 단계마다 새 값을 다 셌어요.${jumps}`;
+    const jumps = JUMPS_RULES.has(path.ruleVersion) ? " 한 단계에 여러 레벨을 올리면 그 레벨까지 드는 비용을 한 번에 셌어요." : "";
+    if (path.ruleVersion === FILL_RULE)
+      return `${plain} 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, ${topic(["귀속 보석", "거래할 수 없는 장신구", stone && "어빌리티 스톤"])} 단계마다 새 값을 다 셌어요. 빈 칸에 처음 넣는 보석은 새 값을 다 세고, 그 칸의 다음 단계부터는 앞 단계 값을 뺐어요.${jumps}`;
+    return `${plain} 거래할 수 있는 보석·장신구는 같은 칸의 앞 단계 값을 빼고, ${topic(["귀속 보석", "빈 칸 보석", "거래할 수 없는 장신구", stone && "어빌리티 스톤"])} 단계마다 새 값을 다 셌어요.${jumps}`;
   }
   return plain;
+}
+
+/** 'A·B·C' with the topic particle its last word takes: 은 after a final consonant (스톤은), 는 after a vowel (장신구는). */
+function topic(names: readonly (string | false)[]): string {
+  const list = names.filter((name): name is string => !!name).join("·");
+  const code = list.charCodeAt(list.length - 1) - 0xac00;
+  return `${list}${code >= 0 && code < 11172 && code % 28 !== 0 ? "은" : "는"}`;
 }
 
 /**
@@ -223,8 +239,31 @@ export function pathCpStopNote(
   return why ? `${where} ${why}` : where;
 }
 
-/** Kinds every path takes; the lead line above the answer names only these (it shows before any answer). */
-export const PATH_SCOPE_LEAD = "보석·재련·상급 재련·품질·각인·완갑·어빌리티 스톤 단계를 다뤄요.";
+/**
+ * Kinds every path takes, in the lead's order, with the WEB_REMOVED_KINDS name that takes each out (2부 day: the update
+ * removes 상급 재련 · 품질 · 어빌리티 스톤, and the api leaves those steps out by the same names).
+ */
+const LEAD_KINDS = [
+  { name: "보석", removedBy: null },
+  { name: "재련", removedBy: null },
+  { name: "상급 재련", removedBy: "EQUIPMENT_ADVANCED_REFINE" },
+  { name: "품질", removedBy: "EQUIPMENT_QUALITY" },
+  { name: "각인", removedBy: null },
+  { name: "완갑", removedBy: null },
+  { name: "어빌리티 스톤", removedBy: "ABILITY_STONE" },
+] as const;
+
+/**
+ * The lead line above the answer (it shows before any answer): the kinds every path takes, built from what is still
+ * offered, so a 2부 day names none it removed (F2, PM 총괄 12-02). Nothing removed: '보석·재련·상급 재련·품질·각인·완갑·어빌리티
+ * 스톤 단계를 다뤄요.' as before.
+ */
+export function pathScopeLead(removed: readonly string[] = []): string {
+  const kinds = LEAD_KINDS.filter((kind) => kind.removedBy == null || !removed.includes(kind.removedBy));
+  return `${kinds.map((kind) => kind.name).join("·")} 단계를 다뤄요.`;
+}
+/** The lead with nothing removed (today's sentence). */
+export const PATH_SCOPE_LEAD = pathScopeLead();
 
 /** The two switch-gated kinds: the answer's field, the step kind that shows one in the path, and its name. */
 const SCOPE_KINDS = [
@@ -241,12 +280,18 @@ const SCOPE_KINDS = [
  * worth it) → nothing; (a) off, which is anything but true, a missing field (an api before them) included → '… 단계는
  * 아직 추천 순서에 넣지 않아요.' naming only the kinds that are off, with no reason (both are switch-gated now, so the old
  * reasons no longer hold). null when there is nothing to say (no element on screen).
+ * `removed` (WEB_REMOVED_KINDS, 2부 day): a kind the update removes is not named either way (the game no longer has it,
+ * so 'not yet' would promise it; F2, PM 총괄 12-02).
  */
-export function pathScopeNote(path: Pick<SpecUpPath, "steps" | "polishStepsConsidered" | "karmaStepsConsidered">): string | null {
+export function pathScopeNote(
+  path: Pick<SpecUpPath, "steps" | "polishStepsConsidered" | "karmaStepsConsidered">,
+  removed: readonly string[] = [],
+): string | null {
   const on = (kind: (typeof SCOPE_KINDS)[number]) => path[kind.field] === true;
-  const covered = SCOPE_KINDS.filter((kind) => on(kind) && path.steps.some((step) => step.kind === kind.step));
+  const kinds = SCOPE_KINDS.filter((kind) => !removed.includes(kind.step));
+  const covered = kinds.filter((kind) => on(kind) && path.steps.some((step) => step.kind === kind.step));
   // 깨달음 카르마 first in the 'not yet' sentence, as PM 총괄 worded it.
-  const off = SCOPE_KINDS.filter((kind) => !on(kind)).reverse();
+  const off = kinds.filter((kind) => !on(kind)).reverse();
   const parts = [
     covered.length > 0 ? `이 순서는 ${covered.map((kind) => kind.name).join("·")} 단계도 다뤄요.` : null,
     off.length > 0 ? `${off.map((kind) => kind.name).join(" · ")} 단계는 아직 추천 순서에 넣지 않아요.` : null,

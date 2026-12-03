@@ -20,10 +20,11 @@ import {
   PATH_KRAKEN_SORT,
   PATH_SORTS,
   extraCosts,
+  isPathSort,
   pathCostNote,
   pathCpStopNote,
   pathFigures,
-  PATH_SCOPE_LEAD,
+  pathScopeLead,
   pathScopeNote,
   pathTotal,
   stepCandidate,
@@ -33,10 +34,13 @@ import {
 } from "@/lib/spec-up/path";
 import { gearTypeOf, koreanGold, notCachedText, tryPathParam } from "@/lib/spec-up/model";
 import detail from "./detail.module.css";
+import { signedTwo } from "@/lib/spec-up/format";
 import styles from "./spec-up-path.module.css";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
+import { freeParam, knownFree, type FreeCurrency } from "@/lib/spec-up/free-currencies";
 
 const BUSY = "SPEC_UP_BUSY";
 
@@ -129,11 +133,25 @@ function Skeleton() {
   );
 }
 
-export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort }) {
+/** A path answer with the 재화 가치 it was asked with (its steps' details ask with the same, #2033). */
+async function fetchPathWithFree(
+  name: string,
+  sort: PathSort,
+  signal: AbortSignal,
+  free: readonly string[],
+): Promise<Awaited<ReturnType<typeof fetchSpecUpPath>> & { free: FreeCurrency[] }> {
+  const envelope = await fetchSpecUpPath(name, sort, signal, free);
+  return { ...envelope, free: knownFree(free) };
+}
+
+export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sort: PathSort; free?: readonly string[] }) {
   const name = data.characterName;
   const path = useQuery({
-    queryKey: ["spec-up-path", name, data.fetchedAt, sort],
-    queryFn: ({ signal }) => fetchSpecUpPath(name, sort, signal),
+    // 재화 가치 (api #1162): the list's choice; another choice is another answer.
+    queryKey: ["spec-up-path", name, data.fetchedAt, sort, freeParam(free)],
+    // The answer keeps the choice it was counted with, so its steps' details ask with that same choice, also while
+    // a new choice's answer loads and this one stays on screen (keepPreviousData below).
+    queryFn: ({ signal }) => fetchPathWithFree(name, sort, signal, free),
     // Same snapshot, prices and rule: the backend caches the answer for 10 minutes.
     staleTime: 600_000,
     // Another rule keeps the shown order until the new one arrives (A7).
@@ -149,6 +167,8 @@ export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort
   const limit = useRateLimit(path.error, [BUSY]);
   useMarkExpired(path.error);
   const { expired } = useContext(SpecUpExpired);
+  // WEB_REMOVED_KINDS (2부 day): the lead and the answer's scope note name no kind the update removes (F2).
+  const removed = useContext(SimRemovedKinds);
   const failure = path.error instanceof SpecUpQueryError ? path.error.info : path.error ? { code: "ERROR" } : null;
   const busy = path.isFetching || limit.seconds > 0;
   const answer = path.data?.data;
@@ -161,7 +181,7 @@ export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort
       </p>
       {/* The kinds every path takes (PM 총괄 11-01). 장신구 연마 and 깨달음 카르마 depend on api switches, so the answer's own
           note says whether this one takes them (pathScopeNote, PM 총괄 11-21). */}
-      <p className={styles.lead}>{PATH_SCOPE_LEAD}</p>
+      <p className={styles.lead}>{pathScopeLead(removed)}</p>
       {failure && !path.isFetching ? (
         <div className={detail.specUpFailure} role="alert">
           <p>{failureText(failure.code, "limit" in failure ? failure.limit : undefined)}</p>
@@ -174,7 +194,7 @@ export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort
           </button>
         </div>
       ) : answer ? (
-        <PathAnswer data={data} path={answer} stale={path.isPlaceholderData || expired} />
+        <PathAnswer data={data} path={answer} free={path.data?.free ?? NO_FREE} stale={path.isPlaceholderData || expired} />
       ) : (
         <>
           <p className={styles.summary} role="status">
@@ -187,7 +207,20 @@ export function SpecUpPathList({ data, sort }: { data: Character; sort: PathSort
   );
 }
 
-function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale: boolean }) {
+const NO_FREE: readonly FreeCurrency[] = [];
+
+function PathAnswer({
+  data,
+  path,
+  free,
+  stale,
+}: {
+  data: Character;
+  path: Path;
+  /** The 재화 가치 this answer was counted with (api #1162): its steps' details ask with it, so their cost matches. */
+  free: readonly FreeCurrency[];
+  stale: boolean;
+}) {
   const name = data.characterName;
   const [all, setAll] = useState(false);
   const steps = path.steps;
@@ -197,16 +230,19 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
   const { start, final } = figures;
   const total = pathTotal(path);
   const cpStop = pathCpStopNote(path);
-  const scope = pathScopeNote(path);
+  const removed = useContext(SimRemovedKinds);
+  const scope = pathScopeNote(path, removed);
   const sim = simulatorPath(steps, gearTypeOf(data), useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
   const simulator = useContext(SimulatorEnabled);
   // One list row per step, numbered by its order (user 11-08): a target's later
   // steps keep their own place instead of folding under the first one.
   const rows = useMemo(() => {
     const extras = extraCosts(steps);
-    return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step) }));
+    return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step), prev: i > 0 ? steps[i - 1] : null }));
   }, [steps]);
   const shown = all ? rows : rows.slice(0, PATH_FIRST_ROWS);
+  // The answer a row's step detail is asked from: its rule and its character and price times (api #1208).
+  const stepSource = isPathSort(path.sort) ? { sort: path.sort, fetchedAt: path.fetchedAt ?? null, pricesAt: path.pricesAt ?? null } : null;
 
   // Supporters, unjudged roles, no official combat power: no steps and the guide's reason.
   // No step but unpriced ones (QA 11-01 P3): the backend's "all picked" sentence read as
@@ -256,21 +292,33 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
           </caption>
           <Head name={figures.name} perGold={figures.perGold} />
           <tbody>
-            {shown.map(({ step, extra, candidate: c }) => {
+            {shown.map(({ step, extra, candidate: c, prev }) => {
               const f = stepFigures(step, figures.scored);
               return (
                 <tr key={c.id}>
                   <td data-cell="rank">{step.order}</td>
                   <td data-cell="kind">{stepKindLabel(c.kind)}</td>
                   <th scope="row" data-cell="target">
-                    {/* The target opens the row's detail, as in the list (시세·재료·전후 능력치). */}
-                    <SpecUpRowDetail characterName={name} fetchedAt={data.fetchedAt} candidate={c} />
+                    {/* The target opens this step's own detail (시세·재료·전후 능력치), counted after the earlier
+                        steps with this answer's own rule and 재화 가치 (api #1208). */}
+                    <SpecUpRowDetail
+                      characterName={name}
+                      fetchedAt={data.fetchedAt}
+                      candidate={c}
+                      free={free}
+                      step={stepSource ? { ...stepSource, order: step.order } : undefined}
+                      // api #1222: null except on a KRAKEN step that fills or raises an empty gem slot (absent before it).
+                      krakenScoreNote={step.krakenScoreNote ?? null}
+                      // The score before this step is the api's own value, never after − gain (each is rounded from
+                      // its own unrounded value, PM-프론트 #2172 P2): the step before's after, or the path's start.
+                      score={figures.scored ? { name: figures.name, ...f, before: prev ? (prev.krakenScoreAfter ?? null) : start } : null}
+                    />
                   </th>
                   <td data-cell="change">
                     {c.from} → {c.to}
                   </td>
                   <td data-cell="gain" data-label={figures.name} className={detail.specUpGain} data-figure="">
-                    {f.gain == null ? "—" : `+${two(f.gain)}`}
+                    {f.gain == null ? "—" : signedTwo(f.gain)}
                     {f.after != null && <small className={detail.specUpCostTime}>→ {two(f.after)}</small>}
                   </td>
                   <td data-cell="cost" data-label="추가 비용" data-figure="">
@@ -286,8 +334,6 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
           </tbody>
         </table>
       </div>
-      {/* PM 총괄 11-02: the card opens the candidate as it is now, not after the earlier steps. */}
-      <p className={styles.note}>줄을 눌러 보는 자세한 수치는 앞 단계를 올리기 전, 지금 장비 기준이에요.</p>
       {rows.length > PATH_FIRST_ROWS && (
         <button type="button" className={styles.more} aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? `앞 ${PATH_FIRST_ROWS}줄만 보기` : `${rows.length}줄 모두 보기`}
@@ -302,6 +348,7 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
             <Link
               href={`/character/${encodeURIComponent(name)}?${new URLSearchParams({ tab: "simulator", try: tryPathParam(sim.changes) })}`}
               scroll={false}
+              className="hit-44"
             >
               이 순서를 시뮬레이터에서 열기
             </Link>
@@ -313,7 +360,7 @@ function PathAnswer({ data, path, stale }: { data: Character; path: Path; stale:
       )}
       <p className={styles.note}>
         {/* How the costs were counted depends on the order (api #993, PM 총괄 11-20 P1): see pathCostNote. */}
-        {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path)}`}
+        {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path, removed)}`}
       </p>
       {/* Whether this answer takes 장신구 연마 · 깨달음 카르마 steps (api switches, both off on production). */}
       {scope && <p className={styles.note}>{scope}</p>}

@@ -5,7 +5,9 @@
 import { test, expect, characterPath, chooseOption, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
 
 const NAME = "방어구문열림";
-const TODAY = /무기 재련·업화 무기 상급 재련·아크 그리드 코어·아크 패시브 진화와\s*도약을 바꿀 수 있어요\. 방어구 재련·상급 재련·아크 패시브 깨달음·/;
+// This server also lists EVOLUTION / LEAP (WEB_REMOVED_KINDS, removed-columns.spec), so the open list ends at the cores;
+// the armour part (무기 재련 · 업화 무기 상급 재련 open, 방어구 재련 · 상급 재련 later) is what this spec pins.
+const TODAY = /무기 재련·업화 무기 상급 재련·아크 그리드 코어를\s*바꿀 수 있어요\. 방어구 재련·상급 재련·아크 패시브 깨달음·/;
 
 /** Every simulate body the page sends; none may carry armour 재련 or any 상급 재련 (index 0 is the weapon). */
 function watchBodies(page) {

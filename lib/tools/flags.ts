@@ -2,16 +2,25 @@
 // server-only env: the image is built once and promoted from staging to
 // production, so a build-time value could not tell the two apart.
 import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
+import { SIM_REMOVABLE } from "../combat-power/removed-kinds";
+import { parseWebRemovedKinds, unknownWebRemovedKinds, WEB_REMOVABLE } from "../removed-kinds";
 
 type Env = Record<string, string | undefined>;
 
 /**
- * The crit-speed tool stays hidden on production until every row is
- * re-verified. `CRIT_SPEED_TOOL=on|off` overrides; otherwise it is
- * hidden only where SITE_URL explicitly names the production host (www
- * included), so local, e2e and staging keep it. Production also sets
- * CRIT_SPEED_TOOL=off explicitly (PM-프론트 23:41).
+ * 2부 (official notice 13608): live pages the update takes the base of — 재련 기대 비용 (slot refining replaces it) and
+ * 장신구 시세 (built on 연마, which goes). On unless the switch is exactly `off` (case and spaces as the other switches),
+ * on every host; `off` shows the page's title and one line saying why instead (PausedPage), not indexed. Turned off
+ * on 2부 day with the api's change (PM 총괄 12-01).
  */
+export function isRefiningToolEnabled(env: Env = process.env) {
+  return env.REFINING_TOOL?.trim().toLowerCase() !== "off";
+}
+
+export function isAccessoryBoardEnabled(env: Env = process.env) {
+  return env.ACCESSORY_BOARD?.trim().toLowerCase() !== "off";
+}
+
 /**
  * T4 악세 경매 검색기 (N13, backend #431). The backend route exists only with
  * loakraken.features.auction-search on, so the screen stays hidden on
@@ -37,11 +46,36 @@ export function isHellRewardEnabled(env: Env = process.env) {
   return !isProductionHost(env.SITE_URL);
 }
 
+/**
+ * T4 팔찌 효과 시뮬레이터 (PM 총괄 11-30). Fail-closed, the rule for new calc screens (PM 총괄 11-30): shown only
+ * when `BRACELET_SIM` is exactly `on` (case and spaces as the other switches), on every host. Unset or any other
+ * value hides it, staging included; e2e and staging set it explicitly.
+ */
+export function isBraceletSimEnabled(env: Env = process.env) {
+  return env.BRACELET_SIM?.trim().toLowerCase() === "on";
+}
+
+/**
+ * The crit-speed tool (치적·뭉가·음돌). Open on production since v0.3.16 (계산 검증 M40 PASS on api #1077, the
+ * deploy sheet sets CRIT_SPEED_TOOL=on with the api's CRIT_SPEED_ENABLED). `CRIT_SPEED_TOOL=on|off` overrides;
+ * otherwise it is hidden only where SITE_URL names the production host, so local, e2e and staging keep it.
+ */
 export function isCritSpeedEnabled(env: Env = process.env) {
   const flag = env.CRIT_SPEED_TOOL?.trim().toLowerCase();
   if (flag === "on") return true;
   if (flag === "off") return false;
   return !isProductionHost(env.SITE_URL);
+}
+
+/**
+ * 스킬별 치명타 적중률 in the crit-speed tool. The api already sends the rows, but M40 passed the tool without them
+ * ('per-skill rows are still outside this bar'), and 계산 검증 holds them until 백엔드's fix (11-30), so this switch fails
+ * closed: shown only where `CRIT_SPEED_SKILLS=on` exactly, on every host (staging too), and only where the tool
+ * itself is (PM-프론트, codex P2 on #2077). The e2e server sets it on.
+ */
+export function isCritSkillsEnabled(env: Env = process.env) {
+  if (!isCritSpeedEnabled(env)) return false;
+  return env.CRIT_SPEED_SKILLS?.trim().toLowerCase() === "on";
 }
 
 /**
@@ -295,6 +329,15 @@ export function isCharacterIndexingEnabled(env: Env = process.env) {
 }
 
 /**
+ * 휘장 장착 통계 (api #697 · #1291, PM 총괄 12-02 Wave C #19): the 통계 '휘장' tab and its route. Fail-closed: shown
+ * only where `EMBLEM_STATS` is exactly `on` (case and spaces as the other switches), on every host; unset or any other
+ * value hides the tab and the route answers 404. The e2e server sets it on.
+ */
+export function isEmblemStatsEnabled(env: Env = process.env) {
+  return env.EMBLEM_STATS?.trim().toLowerCase() === "on";
+}
+
+/**
  * Price alerts by web push (api #482·#486·#491, checklist M33). Off unless
  * `PRICE_ALERTS=on` — every deployment — until the privacy policy covers it
  * and the backend side is on (PM 총괄 10-14). Off: no page, no routes, no
@@ -341,4 +384,29 @@ function isProductionHost(value: string | undefined) {
   } catch {
     return false;
   }
+}
+
+let warnedUnknownKinds = false;
+
+/**
+ * 2부 day on the web (WEB_REMOVED_KINDS, comma separated, exact upper-case names as the api's #1252): what the update
+ * removes, each page hiding its part.
+ * Accepted (lib/removed-kinds): EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE (the
+ * api's names, #1252) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE. Empty or unset: nothing
+ * changes. Unknown names are ignored, with one console warning per server process (as the api ignores and warns);
+ * 깨달음 cannot be listed.
+ */
+export function webRemovedKinds(env: Env = process.env) {
+  const unknown = unknownWebRemovedKinds(env.WEB_REMOVED_KINDS);
+  if (unknown.length && !warnedUnknownKinds) {
+    warnedUnknownKinds = true;
+    console.warn(`WEB_REMOVED_KINDS: ignored unknown names ${unknown.join(", ")}; accepted: ${WEB_REMOVABLE.join(", ")}`);
+  }
+  return parseWebRemovedKinds(env.WEB_REMOVED_KINDS);
+}
+
+/** The simulator's part of WEB_REMOVED_KINDS (lib/combat-power/removed-kinds). */
+export function simRemovedKinds(env: Env = process.env) {
+  const listed = new Set<string>(webRemovedKinds(env));
+  return SIM_REMOVABLE.filter((kind) => listed.has(kind));
 }

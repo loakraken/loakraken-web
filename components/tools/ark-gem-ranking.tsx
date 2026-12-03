@@ -10,11 +10,26 @@
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { postSimulation } from "@/lib/combat-power/client";
-import { percentText, rankRows, rowOf, type GemSwap } from "@/lib/combat-power/gem-ranking";
+import { LONGEST_GEM_REASON, percentText, rankRows, rowOf, type GemSwap } from "@/lib/combat-power/gem-ranking";
 import { gemChange } from "@/lib/combat-power/model";
 import styles from "./combat-power.module.css";
 
-export function ArkGemRanking({ name, fetchedAt, swaps }: { name: string; fetchedAt: string; swaps: GemSwap[] }) {
+export function ArkGemRanking({
+  name,
+  fetchedAt,
+  swaps,
+  floor,
+}: {
+  name: string;
+  fetchedAt: string;
+  swaps: GemSwap[];
+  /**
+   * The tallest a first row can be (#2125 P3): this character's longest gem label and the widest gem text a swap can
+   * have. While the list has no row or one, a hidden row of these (with '계산하지 않음' and the longest reason line)
+   * holds the list's height, so the first swap's row fills it whatever its state, never grows it.
+   */
+  floor?: { label: string; to: string };
+}) {
   const queries = useQueries({
     queries: swaps.map((item) => {
       const change = gemChange(item.gem, item.swap);
@@ -41,14 +56,38 @@ export function ArkGemRanking({ name, fetchedAt, swaps }: { name: string; fetche
   const byKey = new Map(rows.map((row) => [row.key, row]));
   let rank = 0;
 
-  if (swaps.length === 0) return null;
+  if (swaps.length === 0 && !floor) return null;
+  // Held from the first paint (PM 총괄 12-01, F-C2): the card used to appear on the first swap and push every card under
+  // it. It is there with one line, and the first swap's row takes that line's place. Under both, while the list has no
+  // row or one, a hidden floor row (the tallest a row can be, #2125 P3: the longest label, the widest gem text, a reason
+  // line) holds the height, so neither a 'not computed' first row nor a long name at 320 makes the list taller.
+  const empty = swaps.length === 0;
+  const floored = !!floor && order.length <= 1;
   return (
     <section className={styles.card} aria-labelledby="cp-gem-ranking" aria-busy={!settled || undefined}>
       <header className={styles.cardHead}>
         <h2 id="cp-gem-ranking">바꿔 본 젬 순위</h2>
       </header>
       <p className={styles.none}>바꾼 젬을 하나씩 따로 계산해 전투력 증가율이 높은 순으로 보여 줘요.</p>
-      <ol className={styles.gemRanking} data-stale={!settled || undefined}>
+      <ol className={styles.gemRanking} data-stale={!settled || undefined} data-floor={floored || undefined}>
+        {floored && floor && (
+          <li className={styles.gemRankRow} data-floor-row="" aria-hidden="true">
+            <span className={styles.gemRank}>1</span>
+            <span className={styles.gemRankName}>
+              {floor.label}
+              <small className={styles.gemText}>{floor.to}</small>
+            </span>
+            <span className={styles.gemRankValue}>
+              <span className={styles.pending}>계산하지 않음</span>
+            </span>
+            <small className={styles.why}>{LONGEST_GEM_REASON}</small>
+          </li>
+        )}
+        {empty && (
+          <li className={styles.gemRankRow} data-empty="">
+            <span className={styles.gemRankEmpty}>젬을 바꿔 보면 여기에 순위가 나와요.</span>
+          </li>
+        )}
         {order.map((key) => {
           const row = byKey.get(key);
           if (!row) return null;
@@ -63,6 +102,11 @@ export function ArkGemRanking({ name, fetchedAt, swaps }: { name: string; fetche
                 <small className={styles.gemText}>{row.to}</small>
               </span>
               <span className={styles.gemRankValue}>
+                {/* The widest value held under the shown one, so '계산 중' → '+1.23%' / '계산하지 않음' never moves the
+                    name column (#2125 P3 measurement). */}
+                <span className={`${styles.pending} ${styles.gemRankValueRoom}`} aria-hidden="true">
+                  계산하지 않음
+                </span>
                 {row.state === "OK" ? (
                   <b>{percentText(row.percent)}</b>
                 ) : row.state === "WAITING" ? (

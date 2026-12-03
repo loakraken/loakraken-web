@@ -127,7 +127,8 @@ button.orbStage:focus-visible { outline: 3px solid var(--ring); outline-offset: 
 /* The standalone page is always light, so the shared pill tabs keep the light
    site tokens there even under the dark theme (embedded, they follow it). */
 .panelSpace { min-height: 290px; padding-top: 26px; }
-.cockpitPanel { display: grid; grid-template-columns: 1.05fr 1fr 1.15fr; gap: 0; outline: 0; }
+/* No outline here: PillTabsPanel draws its focus ring (a11y audit P3-2); an unlayered outline: 0 beat it. */
+.cockpitPanel { display: grid; grid-template-columns: 1.05fr 1fr 1.15fr; gap: 0; }
 .equipmentOverview, .observationCard, .diagnosticCard { padding: 10px 26px; }
 .equipmentOverview { padding-left: 0; }
 .observationCard { border-inline: 1px solid var(--secondary); }

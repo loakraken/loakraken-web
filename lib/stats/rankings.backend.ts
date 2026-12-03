@@ -6,7 +6,7 @@ import contract from "../../contracts/rankings.openapi.json";
 import { backendUrl, requestBackend, type BackendResult } from "../api/backend";
 import { tolerantSchemas } from "../api/tolerant";
 import { lazyValidator } from "@/lib/api/lazy-validator";
-import { rankingSearch, PAGE_SIZE, EFFICIENCY_KINDS, type RankingEnvelope, type EfficiencyEnvelope, type RankingQuery, type EfficiencyKind, type EfficiencyQuery } from "./rankings";
+import { rankingApiSearch, rankingSearch, PAGE_SIZE, EFFICIENCY_KINDS, type RankingEnvelope, type EfficiencyEnvelope, type RankingQuery, type EfficiencyKind, type EfficiencyQuery } from "./rankings";
 
 /**
  * Fields added after the first ranking release (api #446·#449, K32/L37, and
@@ -59,7 +59,7 @@ export function requestRankings(
 ): Promise<BackendResult<RankingEnvelope>> {
   const url = backendUrl(origin, "/api/v1/rankings");
   if (url) {
-    const params = rankingSearch(query);
+    const params = rankingApiSearch(query);
     params.set("metric", query.metric);
     params.set("page", String(query.page));
     params.set("size", String(PAGE_SIZE));

@@ -16,7 +16,7 @@ import {
   type GemEdit,
 } from "../lib/combat-power/ark-gems";
 import { NO_EDITS, isCoreOpen, parseSimulateRequest, toChanges, type Current, type Simulation } from "../lib/combat-power/model";
-import { percentText, rankRows, rowOf, type GemSwap } from "../lib/combat-power/gem-ranking";
+import { API_GEM_REASONS, FAILED_TEXT, LONGEST_GEM_REASON, percentText, rankRows, rowOf, type GemSwap } from "../lib/combat-power/gem-ranking";
 import { applySaved, parseSaved, serializeSaved, type Identity } from "../lib/combat-power/history";
 
 // The shape real data has (원본 2026-10-17 g01): '질서의 젬 : 안정', options 공격력 · 아군 피해 강화 …
@@ -24,7 +24,8 @@ const gem = (index: number, type: string, options: [string, number][], extra: Re
   index,
   active: true,
   name: `${type === "안정" || type === "견고" || type === "불변" ? "질서" : "혼돈"}의 젬 : ${type}`,
-  gemPoint: 5,
+  // Real gems: the gem's own 젬 포인트 (11~20) is never the point it adds to its core (1~5).
+  gemPoint: 17,
   corePoint: 5,
   requiredWillpower: 4,
   willpowerEfficiency: 4,
@@ -47,6 +48,19 @@ test("currentGems: type from the name, 의지력 효율 from the tooltip or base
       ["4:0", "혼돈", "침식", 4],
     ],
   );
+});
+
+// QA v0.3.17 P2-1: real data (원본 g01: 젬 포인트 19, 질서 포인트 4, the api's '안정 4P') gave the select 19, so it
+// showed nothing and no edit went out. The swap's point is corePoint; gemPoint never stands in for it.
+test("currentGems: the point is the one the gem adds to its core (corePoint), never its own 젬 포인트", () => {
+  const real = [{ index: 0, name: "질서의 해 코어 : 살상연희", gems: [
+    gem(0, "안정", [["공격력", 1], ["아군 피해 강화", 5]], { gemPoint: 19, corePoint: 4 }),
+    gem(1, "안정", [["공격력", 2], ["추가 피해", 3]], { gemPoint: 14, corePoint: null }),
+    gem(2, "견고", [["보스 피해", 3], ["공격력", 2]], { gemPoint: 4, corePoint: 9 }),
+  ] }];
+  const gems = currentGems(real, isCoreOpen);
+  assert.deepEqual(gems.map((g) => [gemKey(g), g.edit.point]), [["0:0", 4]]);
+  assert.equal(gemEditError(gems[0].edit, "질서"), null);
 });
 
 const base: GemEdit = { gemType: "침식", willEfficiency: 4, point: 5, effects: [{ name: "추가 피해", level: 5 }, { name: "낙인력", level: 4 }] };
@@ -165,4 +179,13 @@ test("the gem table matches the api contract's own words (contract-first: one so
     assert.equal(GEM_BASE_WILL[match[2]], Number(match[3]), match[2]);
   }
   assert.equal(seen, 3, "three base 의지력 values");
+});
+
+// #2151 review P2: the ranking's held floor row carries the longest reason a row can show, so a 'not computed' first
+// row never wraps past it. Every api reason (mirrored in API_GEM_REASONS) and the web's own are no longer than it.
+test("순위 바닥 줄의 이유는 api · 웹이 보일 수 있는 이유 가운데 가장 길다", () => {
+  for (const reason of [...API_GEM_REASONS, WILL_SHORT_TEXT, FAILED_TEXT])
+    assert.ok(LONGEST_GEM_REASON.length >= reason.length, `더 긴 이유: ${reason}`);
+  assert.ok((API_GEM_REASONS as readonly string[]).includes(LONGEST_GEM_REASON), "지금은 api의 77자 문장(ARK_GRID_GEM_CORE_PARTIAL)");
+  assert.equal(LONGEST_GEM_REASON.length, 77);
 });

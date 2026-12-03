@@ -273,7 +273,7 @@ export function GuildRankingsView({
                       <th scope="row" className={styles.left}>
                         <Link
                           href={`/rankings?${guildSearch({ sort: query.sort, page: 1, server: row.serverName, guild: row.guildName })}`}
-                          className={styles.charLink}
+                          className={`${styles.charLink} hit-44`}
                           prefetch={false}
                         >
                           {row.guildName}
@@ -299,12 +299,12 @@ export function GuildRankingsView({
                         ) : row.combatPowerAvgTop === undefined ? (
                           "-"
                         ) : row.combatPowerAvgTop === null ? (
-                          <small>{GUILD_TOP_LEVEL} 이상 없음</small>
+                          <small>{whole(GUILD_TOP_LEVEL)} 이상 없음</small>
                         ) : (
                           <>
                             {fixed(row.combatPowerAvgTop)}
                             <small>
-                              {GUILD_TOP_LEVEL} 이상 {whole(row.combatPowerTopCount ?? 0)}명
+                              {whole(GUILD_TOP_LEVEL)} 이상 {whole(row.combatPowerTopCount ?? 0)}명
                             </small>
                           </>
                         )}

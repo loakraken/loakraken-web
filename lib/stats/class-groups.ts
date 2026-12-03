@@ -45,6 +45,14 @@ export const CLASS_NAMES: readonly string[] = Object.keys(GROUP_OF);
 export const classGroup = (className: string): ClassGroup =>
   Object.hasOwn(GROUP_OF, className) ? GROUP_OF[className] : "기타";
 
+/** A named group (not '기타'), for an address value. */
+export const isClassGroup = (value: string | null | undefined): value is (typeof CLASS_GROUPS)[number] =>
+  (CLASS_GROUPS as readonly string[]).includes(value ?? "");
+
+/** The classes of one group, in the filters' order (랭킹 직업군, M19: sent to the api as className repeated). */
+export const classesOfGroup = (group: (typeof CLASS_GROUPS)[number]): string[] =>
+  CLASS_NAMES.filter((name) => GROUP_OF[name] === group);
+
 // Each group's colour (globals.css --group-*, user 11-08): fixed per group, so
 // a filter that leaves fewer groups never repaints the rest.
 const GROUP_COLOR: Record<ClassGroup, string> = {

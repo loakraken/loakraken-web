@@ -5,6 +5,7 @@ import { GAME_UPDATE_COPY, isGameUpdate } from "../api/game-update";
 import type { components } from "../api/spec-up-schema";
 import type { Character } from "../character/model";
 import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
+import { freeNames, freeParam } from "./free-currencies";
 
 const isGrade = (value: unknown): value is Grade => (GRADES as readonly unknown[]).includes(value);
 
@@ -32,6 +33,26 @@ export const SORTS = [
 export type Sort = (typeof SORTS)[number]["id"];
 /** The list a dealer sees first (the tab's first request); sent explicitly, not the api's own default. */
 export const DEFAULT_SORT: Sort = "DELTA";
+
+/**
+ * Whether the api ranked this row under the answer's sort: its SpecUpService.hasRankKey, mirrored (F1, PM 총괄 ·
+ * PM-프론트 #2231 P1, 12-02). DELTA (전투력 증가, the default): every row (an OK row always has its Δ; no tail).
+ * EFFICIENCY: a 1만G당 전투력. KRAKEN: a 10만G당 점수 (group ①). A sort the web does not know yet: every row, as the
+ * list was numbered before. Rows without the key are the api's tail after the ranked ones and get no rank number.
+ */
+export function hasRankKey(
+  sort: string | null | undefined,
+  row: { combatPowerPer10kGold?: number | null; krakenScorePer100kGold?: number | null },
+): boolean {
+  switch (sort) {
+    case "EFFICIENCY":
+      return row.combatPowerPer10kGold != null;
+    case "KRAKEN":
+      return row.krakenScorePer100kGold != null;
+    default:
+      return true;
+  }
+}
 export const isSort = (value: unknown): value is Sort => SORTS.some((s) => s.id === value);
 /** An OK cost of 0: shown "추가 비용 없음", its per-gold figure not worked out (PM-프론트 10-18). */
 export const isFreeCost = (cost: { status: string; amount?: number | null } | null | undefined) =>
@@ -45,12 +66,38 @@ export const sortName = (sort: string) => {
 };
 export const sortCaption = sortName;
 
+/** The line for another 재화 가치 choice; the screen reader hears the chosen names in place of '고른 재료를'. */
+export const FREE_CHANGE_LINE = "고른 재료를 0골드로 세어 다시 정렬했어요";
+export const FREE_CHANGE_LEAD = "고른 재료를";
+
 /**
- * Told on the status line when another list has come (#921): the sort, or for
- * the same sort the cooldown-gem choice. Keys are "SORT:cooldown" (see the guide).
+ * The chosen names read out in that line (#2033: two choices then read differently), or null when the line is
+ * not the 재화 가치 one. Only read out: the line is one fixed 12px line, and names do not fit it at 320.
  */
-export function listChangeCopy(fromKey: string, sort: string, cooldownGemsIncluded: boolean | null | undefined): string {
-  if (fromKey.split(":")[0] === sort)
+export function listChangeNames(
+  fromKey: string,
+  sort: string,
+  cooldownGemsIncluded: boolean | null | undefined,
+  free: readonly string[] = [],
+): string | null {
+  return listChangeCopy(fromKey, sort, cooldownGemsIncluded, free) === FREE_CHANGE_LINE ? freeNames(free) || null : null;
+}
+
+/**
+ * Told on the status line when another list has come (#921): the sort, for the same sort the cooldown-gem choice,
+ * and for the same both the 재화 가치 choice (api #1162). Keys are "SORT:cooldown:free" (see the guide).
+ */
+export function listChangeCopy(
+  fromKey: string,
+  sort: string,
+  cooldownGemsIncluded: boolean | null | undefined,
+  free: readonly string[] = [],
+): string {
+  const [fromSort, fromCooldown] = fromKey.split(":");
+  const cooldownKey = sort === "KRAKEN" ? String(cooldownGemsIncluded) : "";
+  if (fromSort === sort && fromCooldown === cooldownKey)
+    return free.length ? FREE_CHANGE_LINE : "모든 재료를 시세로 세어 다시 정렬했어요";
+  if (fromSort === sort)
     return cooldownGemsIncluded ? "작열 보석을 넣어 다시 정렬했어요" : "작열 보석을 빼고 다시 정렬했어요";
   return `${sortName(sort)}으로 정렬했어요`;
 }
@@ -65,7 +112,9 @@ export const specUpQuery = (
   fetchedAt: string | null | undefined,
   sort: Sort,
   includeCooldownGems: boolean | null = null,
-) => ["spec-up", name, fetchedAt ?? null, sort, includeCooldownGems] as const;
+  // 재화 가치 (api #1162): another choice is another list, never a stale one from the last choice.
+  free: readonly string[] = [],
+) => ["spec-up", name, fetchedAt ?? null, sort, includeCooldownGems, freeParam(free)] as const;
 
 /**
  * Kinds the screen names. A kind the web does not know yet (the api adds kinds ahead of the web, PM 총괄 11-15)
@@ -243,13 +292,17 @@ export function keepOrder(list: Candidate[], ids: readonly string[] | null) {
  * one part's +19 / +20) as one row (사용자 제보 #26): the first stage in the list's
  * order heads the group, so the group takes the place of its best stage; the
  * other stages follow under it, in the same order. A candidate without a
- * change is a target of its own.
+ * change is a target of its own. A core is told by its slotIndex (api #1259: slot, index and name are null on a core
+ * row), so each core is its own target and its points are its stages (F1 12-02: all 16 core rows of 4 cores were
+ * one target before); a karma step by its tree.
  */
 export function groupStages(list: Candidate[]): { head: Candidate; more: Candidate[] }[] {
   const groups = new Map<string, { head: Candidate; more: Candidate[] }>();
   for (const c of list) {
     const ch = c.change;
-    const key = ch ? `${ch.kind}:${ch.slot ?? ""}:${ch.index ?? ""}:${ch.name ?? ""}` : `id:${c.id}`;
+    const key = ch
+      ? `${ch.kind}:${ch.slot ?? ""}:${ch.index ?? ""}:${ch.name ?? ""}:${ch.slotIndex ?? ""}:${ch.tree ?? ""}`
+      : `id:${c.id}`;
     const group = groups.get(key);
     if (group) group.more.push(c);
     else groups.set(key, { head: c, more: [] });
@@ -418,10 +471,24 @@ export function editsFor(
       return change.tree === KARMA_TREE && isKarmaLevel(change.karmaLevel)
         ? { ...base, karma: { ...base.karma, [KARMA_TREE]: change.karmaLevel } }
         : null;
+    // 아크 그리드 코어 (api #1259): one core's next threshold, as the simulator's own core edit (Edits.core[slotIndex] =
+    // {grade, point}; grade is the core's current one, a core row never changes it). Same Δ as the row (백엔드 12-01).
+    case "ARK_GRID_CORE":
+      return isCoreSlot(change.slotIndex) && isCorePoint(change.point) && isCoreGrade(change.grade)
+        ? { ...base, core: { ...base.core, [change.slotIndex]: { grade: change.grade, point: change.point } } }
+        : null;
     default:
       return null;
   }
 }
+
+/** The core grades and points the simulator edits (its options: coreGrades, corePointMax 20; 6 core slots). */
+const CORE_GRADES = ["영웅", "전설", "유물", "고대"] as const;
+const CORE_POINT_MAX = 20;
+const isCoreSlot = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < 6;
+const isCorePoint = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= CORE_POINT_MAX;
+const isCoreGrade = (value: unknown): value is string => (CORE_GRADES as readonly unknown[]).includes(value);
 
 const isKarmaLevel = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) <= KARMA_MAX;
@@ -499,6 +566,10 @@ function changeOf(value: unknown): SpecUpChange | null {
     ...(v.kind === "ARK_PASSIVE_POINT" && v.tree === KARMA_TREE && isKarmaLevel(v.karmaLevel)
       ? { tree: KARMA_TREE, karmaLevel: v.karmaLevel }
       : {}),
+    // 아크 그리드 코어 rows (api #1259): the core slot, its grade and the target point. Dropped, the row opened nothing.
+    ...(v.kind === "ARK_GRID_CORE" && isCoreSlot(v.slotIndex) && isCorePoint(v.point) && isCoreGrade(v.grade)
+      ? { slotIndex: v.slotIndex, point: v.point, grade: v.grade }
+      : {}),
   };
 }
 
@@ -535,7 +606,10 @@ export function krakenUnavailableCopy(reason: string | null | undefined): string
             ? "서포터의 크라켄 점수 (10만G당) 정렬은 준비 중이에요."
             : reason === "SCORE_UNAVAILABLE"
               ? "이 캐릭터의 크라켄 점수를 계산하지 못했어요."
-              : "지금은 크라켄 점수 (10만G당)으로 정렬할 수 없어요.";
+              : // api #1183: a part of the character the api could not read (PM 총괄 11-30).
+                reason === "CHARACTER_DATA_UNREADABLE"
+                ? "이 캐릭터의 정보를 읽지 못해 크라켄 점수를 계산하지 않았어요."
+                : "지금은 크라켄 점수 (10만G당)으로 정렬할 수 없어요.";
   return `${why} ${sortName("EFFICIENCY")}으로 보여 드려요.`;
 }
 
@@ -546,6 +620,7 @@ const KRAKEN_NOTES: Record<string, string> = {
   ROLE_UNKNOWN: "역할 확인 못 함",
   SUPPORTER_PENDING: "서포터 점수 준비 중",
   SCORE_UNAVAILABLE: "점수 계산 못 함",
+  CHARACTER_DATA_UNREADABLE: "캐릭터 정보 못 읽음",
 };
 const KRAKEN_NOTE_OTHER = "지금은 점수 정렬 불가";
 

@@ -273,7 +273,7 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
   test("읽지 못한 스탯은 이유를 보이고 그 축의 숫자는 숨긴다", async ({ page }) => {
     await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("치명못읽음");
     await page.getByRole("button", { name: "계산하기" }).click();
-    const crit = page.getByRole("region", { name: "치명타 적중률" });
+    const crit = page.getByRole("region", { name: "치명타 적중률", exact: true });
     await expect(crit).toContainText("치명 스탯을 읽지 못해 치명타 적중률을 계산하지 않았어요.");
     await expect(crit.getByText(/= 합계/)).toHaveCount(0);
     await expect(crit.getByText("뭉툭한 가시")).toHaveCount(0);
@@ -284,7 +284,7 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
     const speed = page.getByRole("region", { name: "공격·이동 속도" });
     await expect(speed).toContainText("신속 스탯을 읽지 못해 공격·이동 속도를 계산하지 않았어요.");
     await expect(speed.getByText("음속 돌파")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "치명타 적중률" }).getByText(/= 합계/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "치명타 적중률", exact: true }).getByText(/= 합계/)).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 
@@ -300,7 +300,7 @@ test.describe("치적·뭉가·음돌 @smoke", () => {
     await page.getByRole("button", { name: "계산하기" }).click();
     const alert = page.getByRole("alert").filter({ hasText: "아직 계산하지 않아요" });
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText("게임 업데이트로 바뀐 장비 정보라 아직 치명 · 신속을 계산하지 않아요.");
+    await expect(alert).toContainText("게임 업데이트로 바뀐 캐릭터 정보라 아직 치명 · 신속을 계산하지 않아요.");
     await expect(page.getByText("계산하지 못했어요")).toHaveCount(0);
   });
 });

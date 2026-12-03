@@ -224,6 +224,28 @@
   min-height: 100vh;
   min-height: 100svh;
 }
+/* A tab whose code is still on its way (tabs.tsx): the orb where the panel starts; the panel keeps its height. */
+/* A tab whose code did not come, even fetched again (tabs.tsx): one line and two buttons where the panel starts. */
+.tabCodeFailed {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: var(--muted-foreground);
+  font-size: var(--text-body);
+  text-align: center;
+}
+.tabCodeActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.tabCodeLoading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
 .layout {
   display: grid;
   gap: 20px;
@@ -267,8 +289,11 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* A link inside the meta line's text is told apart by more than its colour (WCAG 1.4.1, a11y sweep 12-01). */
 .panelMeta a {
   color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .muted {
   color: var(--muted-foreground);
@@ -942,6 +967,13 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+/* Fewer trees in the data (2부 day: 깨달음 alone): the row is theirs, no empty tracks beside them. */
+.points[data-trees="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.points[data-trees="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .points div {
   padding: 10px 12px;
   border-radius: 16px;
@@ -960,6 +992,12 @@
 .points small {
   color: var(--muted-foreground);
   font-size: 11px;
+}
+/* The note's own <dd> (a11y audit P3-4): the card's type, not the figure's, so its line is as before. */
+.points dd.pointNote {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
 }
 .tree h3 {
   margin: 14px 0 6px;
@@ -1462,6 +1500,12 @@
   place-items: center;
   height: 208px;
 }
+/* The line spans the box, centred by its text: a longer line in its place (loading → no record) moves no box.
+   (A shrink-wrapped centred line moved left when its text grew, 12-02.) */
+.chartHold > p {
+  width: 100%;
+  text-align: center;
+}
 .problem strong {
   display: block;
   font-size: 14px;
@@ -1471,6 +1515,19 @@
   margin-top: 4px;
   color: var(--muted-foreground);
   font-size: 14px;
+}
+/* A query's loading / problem / empty lines over the usual problem's invisible shape (#2243 review): the box is as
+   tall as the problem from the first paint, so a late problem moves nothing below. */
+.problemRoom {
+  display: grid;
+  align-items: start;
+}
+.problemRoom > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.problemRoom > [inert] {
+  visibility: hidden;
 }
 .tableWrap {
   margin-top: 12px;
@@ -1584,10 +1641,14 @@
 }
 .filterRow {
   display: flex;
+  /* A narrow screen wraps whole chips: shrunk chips broke '겁화만 0' into '겁화 / 만 0' (codex v0.3.9 #1). */
+  flex-wrap: wrap;
   gap: 6px;
   margin: 10px 0 12px;
 }
 .filterRow button {
+  flex: none;
+  white-space: nowrap;
   min-height: 30px;
   padding: 0 12px;
   border: 1px solid var(--secondary);
@@ -1661,6 +1722,12 @@
 }
 .tendencies .progress {
   grid-column: 1 / -1;
+}
+/* The bar's own <dd> (a11y audit P3-4) takes the row's full width, as the bar did. */
+.tendencies dd.tendencyBar {
+  grid-column: 1 / -1;
+  font-size: inherit;
+  font-weight: inherit;
 }
 .avatarList {
   display: grid;
@@ -2170,8 +2237,16 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
+.passiveColumns[data-trees="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.passiveColumns[data-trees="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 @media (max-width: 900px) {
-  .passiveColumns {
+  /* With the data-trees rules too: their attribute would outrank a bare class here (one column on a phone). */
+  .passiveColumns,
+  .passiveColumns[data-trees] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -2197,6 +2272,16 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+/* Phones and touch (QA live 11-28): each 24px icon carries the shared 44px tap area (hit-44), so the rows are 44px apart
+   and one row's area never lies over the next row's icon (at 30px apart it covered the lower part of it). */
+@media (max-width: 699px), (pointer: coarse) {
+  .passiveSummaryList {
+    gap: 0;
+  }
+  .passiveSummaryList li {
+    min-height: 44px;
+  }
 }
 .passiveSummaryList span {
   overflow: hidden;
@@ -2253,6 +2338,13 @@
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+/* A count that arrives after the page wakes (무력화, from the item tooltips): its room is held for two digits and '개',
+   and the text starts at the slot's left edge, so the placeholder turning into the number moves nothing (a right-aligned
+   text start would move). */
+.skillCounts dd.countSlot {
+  min-width: 4.5ch;
+  text-align: left;
 }
 .spRing {
   display: flex;
@@ -2457,6 +2549,83 @@
   border-color: var(--foreground);
   background: var(--foreground);
   color: var(--background);
+}
+/* 재화 가치 chips (api #1162): the sort chips' look, quieter (a filter, not the list's choice). Eight fixed chips that
+   wrap: the row is the same height from its first paint, and a press only changes colours, never width. 36px chips with
+   8px between rows: their 44px tap areas (hit-44) meet but never overlap a chip above or below. */
+.specUpFree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 6px;
+  /* Room under the rule buttons above (32px, so their hit-44 reaches 6px below) for the chips' own (4px above):
+     touching, they overlapped by up to about 8px at 320 (#2033). */
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+.specUpFreeLabel {
+  margin-right: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.specUpFree button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpFree button:active {
+  scale: var(--press-scale);
+}
+.specUpFree button[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.specUpFree button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+/* 저장한 선택 (row 8): two actions in their own row under the chips (the chips' 12px below them is this row's room
+   above). The chips' shape with a dashed edge, so they do not read as two more materials; never pressed, only on or
+   off. */
+.specUpPreset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin-bottom: 12px;
+}
+.specUpPreset button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px dashed var(--secondary);
+  border-radius: 980px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+.specUpPreset button:active {
+  scale: var(--press-scale);
+}
+.specUpPreset button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.specUpPreset button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.specUpPreset button[aria-disabled="true"]:active {
+  scale: none;
 }
 .specUpPrices {
   /* A fixed line, empty or not: with line-height normal the empty line was
@@ -2694,6 +2863,15 @@
   font-size: 11px;
   font-weight: 400;
 }
+/* A row's own short note under its target (a 크라켄 점수 that drops): wraps, never cut. */
+.specUpRowNote {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
 /* A last-known price (stale) is not today's: the amount is muted too. */
 .specUpTable [data-cell="cost"][data-stale] {
   color: var(--muted-foreground);
@@ -2828,6 +3006,17 @@
 .arkRealLines small {
   color: var(--muted-foreground);
   font-size: 12px;
+}
+/* The value side stays one piece (a line's Lv never wraps away from its percent at 320). */
+.arkRealLines li > span:last-child {
+  white-space: nowrap;
+}
+/* Row 6: what the lines are (each option alone), once under them. */
+.arkRealNote {
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
 }
 .arkEffGem {
   display: flex;
@@ -2975,6 +3164,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Reserved rows (web #2093 P3): what is shown and a hidden sizer share one grid cell, so the cell is as tall as the
+   taller of the two — the rows or the line arriving later move nothing below. */
+.shareSlot {
+  display: grid;
+}
+.shareSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.shareSlot > p {
+  margin: 0;
+}
+.shareSizer {
+  visibility: hidden;
 }
 .shareTrack {
   display: block;
@@ -3160,6 +3364,10 @@
   .specUpSorts {
     row-gap: 10px;
   }
+  /* Filter chips (30px, area 7px past each edge, a corner checked 6px out) wrap whole on a phone: rows 14px apart. */
+  .filterRow {
+    row-gap: 14px;
+  }
   .specUpBar {
     row-gap: 12px;
   }
@@ -3245,6 +3453,32 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--duration-fast) var(--ease-out);
+}
+/* The 목표 전투력 list's target: the row's own text as a button (no icon, no table width), so the row keeps its height. */
+.specUpTargetInline {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.specUpTargetInline:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.specUpTargetInline[data-loading] {
+  cursor: progress;
+  opacity: 0.6;
 }
 .specUpTargetButton:active {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
@@ -3378,5 +3612,33 @@
   }
   .panel[data-dense] > .panelHead {
     margin-bottom: 10px;
+  }
+}
+/* Phones and touch (#2018): a target button is at least 44px high, a whole tap target, with its icon and name in the
+   middle. A group head's '자세히 · 다른 단계 N개' under it gets its own 44px box right below (no shared margin), so
+   its centred 44px area no longer reaches up over the target's lower part (it covered about 13px, PM-프론트 11-29). */
+@media (max-width: 699px), (pointer: coarse) {
+  /* A row's text target (the goal steps): its own 44px box, filling the row's 44px first line. */
+  .specUpTargetInline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .specUpTargetButton {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 0;
+  }
+  .specUpMore {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
+  }
+  /* Its own 44px box is the tap area: the hit-44 + 4px (for a border it has not got) would reach 2px over the
+     target above. */
+  .specUpMore::after {
+    height: 100%;
   }
 }

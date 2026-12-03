@@ -16,7 +16,7 @@ test("스킬 카드에 보석 반영 쿨타임과 근거 툴팁 @regression", as
   await expect(cannon).toContainText("합성 포격 피해 28.00% 증가");
   const term = gravity.getByRole("button", { name: /^쿨타임/ });
   await term.focus();
-  await expect(page.locator("[data-slot=tooltip-content]")).toHaveText("공식 재사용 대기시간과 장착 보석의 재사용 대기시간 감소만 반영했습니다.");
+  await expect(page.locator("[data-slot=tooltip-content]")).toHaveText("공식 재사용 대기시간과 장착 보석의 재사용 대기시간 감소만 반영했어요.");
   // 값이 없는 스킬(기본 스킬)은 쿨타임 줄이 없다.
   const basic = page.locator("li").filter({ has: page.getByText("기본 스킬", { exact: true }) }).first();
   await expect(basic.getByRole("button", { name: /^쿨타임/ })).toHaveCount(0);

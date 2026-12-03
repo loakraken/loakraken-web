@@ -65,7 +65,7 @@ export function CharacterCockpit() {
                     <div className={styles.observationCard}>
                       <div className={styles.cardHeading}><span>확인 현황</span><InlineOrb state="connecting" /></div>
                       <div className={styles.observedCount}><strong>06</strong><span>/ 08 영역</span></div>
-                      <div className={styles.coverageBlocks} aria-label="8개 영역 중 6개 확인 예시">{Array.from({ length: 8 }, (_, i) => <i key={i} data-observed={i < 6} />)}</div>
+                      <div className={styles.coverageBlocks} role="img" aria-label="8개 영역 중 6개 확인 예시">{Array.from({ length: 8 }, (_, i) => <i key={i} data-observed={i < 6} />)}</div>
                       <ul className={styles.statusList}>
                         <li><span><TickCircle size={13} /> 장비 · 각인 · 보석</span><b>확인됨</b></li>
                         <li><span><MessageQuestion size={13} /> 아크 그리드</span><b>데이터 없음</b></li>
@@ -75,7 +75,7 @@ export function CharacterCockpit() {
                       <div className={styles.cardHeading}><span>다음으로 살펴볼 것</span><ExportCircle size={16} /></div>
                       <span className={styles.diagnosticLabel}><span /> 확인 필요</span>
                       <h4>9레벨 보석 {belowMaxGems.length}개,<br />다음 성장 후보예요.</h4>
-                      <p>{belowMaxGems.map((g) => `${g.skill} ${g.kind}`).join(" · ")}.<br />수치와 근거를 함께 살펴봅니다.</p>
+                      <p>{belowMaxGems.map((g) => `${g.skill} ${g.kind}`).join(" · ")}.<br />수치와 근거를 함께 살펴봐요.</p>
                       <a href="#evidence" className={styles.cardLink}>근거 보기 <ChevronRight size={14} /></a>
                     </div>
                   </> : <div className={styles.gemPanel}>
@@ -97,7 +97,7 @@ export function CharacterCockpit() {
                         <GameIcon src={g.icon} grade={g.level === 10 ? "고대" : "유물"} size={34} />
                         <b>{g.level}{g.kind === "겁화" ? "겁" : "작"}</b>
                       </li>)}</ul>
-                      <p className={styles.gemNote}><span className={styles.diagnosticLabel}><span /> 예시 점검</span> 9레벨 {belowMaxGems.length}개를 10레벨로 바꾸면 보석 평균이 10.0이 됩니다.</p>
+                      <p className={styles.gemNote}><span className={styles.diagnosticLabel}><span /> 예시 점검</span> 9레벨 {belowMaxGems.length}개를 10레벨로 바꾸면 보석 평균이 10.0이 돼요.</p>
                     </div>
                   </div>}
                 </PillTabsPanel>
@@ -110,7 +110,7 @@ export function CharacterCockpit() {
           <PillTab value="equipment">장비·보석</PillTab>
         </PillTabs>
       </div>
-      <div className={styles.cockpitFooter}><span><i /> 디자인 미리보기</span><span>실제 캐릭터 정보가 아닙니다</span></div>
+      <div className={styles.cockpitFooter}><span><i /> 디자인 미리보기</span><span>실제 캐릭터 정보가 아니에요</span></div>
     </div>
   );
 }

@@ -11,7 +11,7 @@
           "통계·랭킹"
         ],
         "summary": "랭킹",
-        "description": "전투력 또는 아이템 레벨 순위. 서버·직업·역할 등 필터로 범위를 정합니다. 동률은 같은 순위입니다. 50개 단위 페이지, 최대 10,000위까지. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE",
+        "description": "전투력 또는 아이템 레벨 순위. 서버·직업·역할 등 필터로 범위를 정합니다. 동률은 같은 순위입니다. 50개 단위 페이지, 최대 10,000위까지. classEngraving(직업 각인)을 주면 마지막으로 관측한 장비의 직업 각인이 그 값인 캐릭터만 순위·모집단(meta.population)에 넣습니다. className과 함께만 받고, 그 직업의 직업 각인(GET /api/v1/rankings/class-engravings)이 아니면 400 INVALID_REQUEST입니다. className을 여러 번 주면(className=A&className=B) 그 직업들 안에서 순위를 매깁니다(직업군). 이때 모두 알려진 직업이어야 하고(아니면 400 INVALID_REQUEST) classEngraving은 받지 않습니다(400). meta.conditions.classNames에 정렬한 목록이 있고 className은 null입니다. guild(길드 이름, 대소문자 구분 없음)는 server와 함께만 받고(아니면 400 INVALID_REQUEST) 그 길드 캐릭터만 순위에 넣으며, 이때 행마다 guildName이 붙습니다. 캐릭터의 길드는 마지막으로 조회·수집한 때의 공식 프로필 값입니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE",
         "operationId": "rankings",
         "parameters": [
           {
@@ -44,14 +44,20 @@
           {
             "name": "className",
             "in": "query",
-            "description": "직업명. 생략하면 전체",
+            "description": "직업명. 생략하면 전체. 여러 번 주면(className=A&className=B) 그 직업들 가운데에서 순위(직업군). 하나면 예전과 같고, 둘 이상이면 모두 알려진 직업이어야 한다(아니면 400 INVALID_REQUEST). 직업 각인(classEngraving)은 직업 하나일 때만",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "직업명. 생략하면 전체",
-              "maxLength": 32,
-              "minLength": 0,
-              "pattern": "[\\p{L}\\p{N}]+"
+              "type": "array",
+              "description": "직업명. 생략하면 전체. 여러 번 주면(className=A&className=B) 그 직업들 가운데에서 순위(직업군). 하나면 예전과 같고, 둘 이상이면 모두 알려진 직업이어야 한다(아니면 400 INVALID_REQUEST). 직업 각인(classEngraving)은 직업 하나일 때만",
+              "items": {
+                "type": "string",
+                "description": "직업명. 생략하면 전체. 여러 번 주면(className=A&className=B) 그 직업들 가운데에서 순위(직업군). 하나면 예전과 같고, 둘 이상이면 모두 알려진 직업이어야 한다(아니면 400 INVALID_REQUEST). 직업 각인(classEngraving)은 직업 하나일 때만",
+                "maxLength": 32,
+                "minLength": 0,
+                "pattern": "[\\p{L}\\p{N}]+"
+              },
+              "maxItems": 64,
+              "minItems": 0
             }
           },
           {
@@ -121,6 +127,19 @@
             }
           },
           {
+            "name": "guild",
+            "in": "query",
+            "description": "길드 이름(대소문자 구분 없음). 길드 이름은 서버마다 하나라 server와 함께만 받는다(아니면 400 INVALID_REQUEST). 캐릭터의 길드는 그 캐릭터를 마지막으로 조회·수집한 때의 공식 프로필 값이다. 주면 행에 guildName이 붙는다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "길드 이름(대소문자 구분 없음). 길드 이름은 서버마다 하나라 server와 함께만 받는다(아니면 400 INVALID_REQUEST). 캐릭터의 길드는 그 캐릭터를 마지막으로 조회·수집한 때의 공식 프로필 값이다. 주면 행에 guildName이 붙는다",
+              "maxLength": 64,
+              "minLength": 0,
+              "pattern": "\\s*[\\p{L}\\p{N}]+\\s*"
+            }
+          },
+          {
             "name": "metric",
             "in": "query",
             "description": "COMBAT_POWER(기본) 또는 ITEM_LEVEL",
@@ -155,6 +174,17 @@
               "format": "int32",
               "maximum": 100,
               "minimum": 1
+            }
+          },
+          {
+            "name": "classEngraving",
+            "in": "query",
+            "description": "직업 각인(공식 아크 패시브 칭호). className 필요. 공백은 비교하지 않습니다",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "minLength": 0
             }
           }
         ],
@@ -208,7 +238,7 @@
           "통계·랭킹"
         ],
         "summary": "팔찌 효율 랭킹",
-        "description": "팔찌 효율 %(지금 전투력이 팔찌를 뺀 전투력보다 몇 % 높은지) 순위. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE",
+        "description": "팔찌 효율 % 순위. 값의 정의는 ruleVersion으로 구분합니다: combat-power-sim-*는 지금 전투력이 팔찌를 뺀 전투력보다 몇 % 높은지, bracelet-real-*는 캐릭터 응답 braceletEfficiency.real.percent와 같은 값(팔찌 실 효율)입니다. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE",
         "operationId": "braceletRanking",
         "parameters": [
           {
@@ -392,7 +422,7 @@
           "통계·랭킹"
         ],
         "summary": "젬 효율 랭킹",
-        "description": "아크 그리드 젬 옵션 합계 효율 %(지금 전투력이 젬 옵션을 모두 뺀 전투력보다 몇 % 높은지, 코어 제외) 순위. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE",
+        "description": "아크 그리드 젬 효율 % 순위. 값의 정의는 ruleVersion으로 구분합니다: ark-grid-efficiency-*는 젬 옵션 합계 효율(지금 전투력이 젬 옵션을 모두 뺀 전투력보다 몇 % 높은지, 코어 제외), ark-grid-real-*는 캐릭터 응답 arkGridEfficiency.real.percent와 같은 값(젬 실 효율)입니다. 캐릭터 검색으로 장비를 관측한 딜러의 계산된 값만, 지금 계산 규칙 버전 값만 셉니다. 필터·페이지는 전투력 랭킹과 같습니다. 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE",
         "operationId": "arkGridGemRanking",
         "parameters": [
           {
@@ -724,70 +754,7 @@
           "server": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "string"
               },
               {
                 "type": "null"
@@ -797,73 +764,10 @@
           "role": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string",
-                                                    "enum": [
-                                                      "DEALER",
-                                                      "SUPPORT"
-                                                    ]
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": "string",
+                "enum": [
+                  "DEALER",
+                  "SUPPORT"
                 ]
               },
               {
@@ -874,70 +778,7 @@
           "className": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "string"
               },
               {
                 "type": "null"
@@ -955,70 +796,7 @@
           "itemLevelMax": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "number"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "number"
               },
               {
                 "type": "null"
@@ -1028,70 +806,7 @@
           "combatPowerMin": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "number"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "number"
               },
               {
                 "type": "null"
@@ -1101,70 +816,7 @@
           "combatPowerMax": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "number"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": "number"
               },
               {
                 "type": "null"
@@ -1174,6 +826,31 @@
           "representativeOnly": {
             "type": "boolean",
             "description": "원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만"
+          },
+          "classNames": {
+            "anyOf": [
+              {
+                "type": "array",
+                "description": "랭킹에 직업을 둘 이상 준 때만: 정렬·중복 없는 직업 이름(이때 className은 null). 직업이 하나거나 없으면 빠진다(응답이 예전과 같음)",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guild": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "랭킹에 길드(guild)를 준 때만: 요청한 길드 이름(앞뒤 공백 없음). 없으면 빠진다(응답이 예전과 같음)"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1324,11 +1001,26 @@
             ]
           },
           "imageUrl": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Official CDN portrait URL passed through by the API; absent on older responses. Hotlink only."
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "캐릭터 이미지 주소(공식 프로필 CharacterImage, 공식 이미지 서버 주소 그대로). 이미지는 저장하지 않고 주소만 줍니다. 받은 적이 없으면 null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guildName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "길드 필터(guild)를 줬을 때만: 그 캐릭터의 길드 이름(캐릭터를 마지막으로 조회·수집한 때의 공식 프로필 값). 필터가 없으면 빠진다(응답이 예전과 같음)"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1478,7 +1170,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "BRACELET(팔찌 효율) 또는 ARK_GRID_GEM(젬 옵션 합계 효율)",
+            "description": "BRACELET(팔찌 효율) 또는 ARK_GRID_GEM(젬 효율)",
             "enum": [
               "BRACELET",
               "ARK_GRID_GEM"
@@ -1486,7 +1178,8 @@
           },
           "ruleVersion": {
             "type": "string",
-            "description": "순위에 쓴 계산 규칙 버전. 이 버전으로 계산된 값만 셉니다"
+            "description": "순위에 쓴 계산 규칙 버전. 이 버전으로 계산된 값만 셉니다. 값의 정의도 이 버전으로 구분합니다(경로 설명)",
+            "example": "bracelet-real-v1"
           },
           "populationNote": {
             "type": "string",
@@ -1557,7 +1250,7 @@
           },
           "valuePercent": {
             "type": "number",
-            "description": "효율 %(소수 둘째 자리): 지금 전투력이 그 항목을 뺀 전투력보다 몇 % 높은지"
+            "description": "효율 %(소수 둘째 자리). 정의는 ruleVersion에 따릅니다(경로 설명)"
           },
           "observedAt": {
             "type": "string",
@@ -1593,11 +1286,15 @@
             ]
           },
           "imageUrl": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Official CDN portrait URL passed through by the API; absent on older responses. Hotlink only."
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "캐릭터 이미지 주소(공식 프로필 CharacterImage, 공식 이미지 서버 주소 그대로). 이미지는 저장하지 않고 주소만 줍니다. 받은 적이 없으면 null"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

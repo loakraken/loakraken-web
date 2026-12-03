@@ -7,9 +7,14 @@ export type NavLink = {
   href?: string;
   /** Shown only when this runtime flag is on (lib/tools/flags.ts, /api/flags). */
   flag?: NavFlag;
+  /** A fuller description, used while that flag is on (a hub that holds a flagged tab names it only then). */
+  flagged?: { flag: NavFlag; description: string };
 };
-export type NavFlag = "critSpeed" | "combatPower" | "accessorySearch" | "priceAlerts" | "hellReward";
+export type NavFlag = "critSpeed" | "combatPower" | "accessorySearch" | "priceAlerts" | "hellReward" | "braceletSim";
 export type NavFlags = Partial<Record<NavFlag, boolean>>;
+/** The entry's description under these flags: its fuller one while that flag is on. */
+export const describedLink = <L extends NavLink>(link: L, flags: NavFlags): L =>
+  link.flagged && flags[link.flagged.flag] === true ? { ...link, description: link.flagged.description } : link;
 export type NavSection = {
   id: string;
   label: string;
@@ -92,7 +97,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "성장 도구",
     // "/tools$": the tool list itself (exact; a bare prefix would also take the
     // tools filed under other menus, such as /tools/accessory-search).
-    match: ["/tools$", "/tools/combat-power", "/tools/refining", "/tools/crit-speed", "/tools/auction", "/tools/loa-shop", "/tools/abidos-craft", "/tools/life-energy", "/tools/shop-exchange", "/tools/raid-rewards", "/tools/more-reward", "/tools/hell-reward", "/tools/contribution", "/tools/raid-cheatsheet"],
+    match: ["/tools$", "/tools/combat-power", "/tools/refining", "/tools/crit-speed", "/tools/bracelet", "/tools/auction", "/tools/loa-shop", "/tools/abidos-craft", "/tools/life-energy", "/tools/shop-exchange", "/tools/raid-rewards", "/tools/more-reward", "/tools/hell-reward", "/tools/contribution", "/tools/raid-cheatsheet"],
     all: { label: "도구 전체 보기", description: "모든 성장 도구를 한눈에", href: "/tools" },
     // The three hubs by the job the user comes with (user 10-25: grow the
     // character, prepare the week's raids, earn or save gold); each tool is a
@@ -103,7 +108,13 @@ export const NAV_SECTIONS: NavSection[] = [
         title: "도구 묶음",
         links: [
           { label: "캐릭터 성장", description: "재련 기대 비용과 성장 계산", href: "/tools/refining" },
-          { label: "레이드", description: "보상표·더보기 손익·경매 입찰가·기여도·컨닝페이퍼", href: "/tools/raid-rewards" },
+          {
+            label: "레이드",
+            description: "보상표·더보기 손익·경매 입찰가·기여도·컨닝페이퍼",
+            href: "/tools/raid-rewards",
+            // QA v0.3.11: the hub's 지옥 · 나락 tab named too, while it is on ('과', PM 총괄: in a '·' list '지옥 · 나락' read as two).
+            flagged: { flag: "hellReward", description: "보상표·더보기 손익·지옥과 나락 보상·경매 입찰가·기여도·컨닝페이퍼" },
+          },
           { label: "골드 효율", description: "로아샵·아비도스 제작·생명의 기운·상점 교환", href: "/tools/loa-shop" },
         ],
       },
@@ -117,6 +128,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "전투력 시뮬레이터", description: "무엇을 바꾸면 전투력이 얼마나 오르는지", href: "/tools/combat-power", flag: "combatPower" },
       { label: "재련 기대 비용", description: "목표 단계까지 확률과 골드", href: "/tools/refining" },
       { label: "치적·뭉가·음돌", description: "치명·신속 목표까지 필요한 스탯", href: "/tools/crit-speed", flag: "critSpeed" },
+      { label: "팔찌 효과 시뮬레이터", description: "T4 팔찌 부여·변환을 공식 확률로", href: "/tools/bracelet", flag: "braceletSim" },
       { label: "레이드 보상표", description: "관문별 골드·더보기 비용", href: "/tools/raid-rewards" },
       { label: "더보기 손익", description: "관문마다 더보기가 남는지 지금 시세로", href: "/tools/more-reward" },
       { label: "지옥 · 나락 보상", description: "열쇠 단계별 고정 보상을 지금 시세로", href: "/tools/hell-reward", flag: "hellReward" },
@@ -233,6 +245,8 @@ export const HUBS: Record<HubId, { label: string; tabs: HubTab[] }> = {
       { label: "재련", href: "/tools/refining" },
       { label: "전투력 시뮬레이터", href: "/tools/combat-power", flag: "combatPower" },
       { label: "치적·뭉가·음돌", href: "/tools/crit-speed", flag: "critSpeed" },
+      // Flagged: last, so the tabs on screen never move when it joins.
+      { label: "팔찌 효과", href: "/tools/bracelet", flag: "braceletSim" },
     ],
   },
 };

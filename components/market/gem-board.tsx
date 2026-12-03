@@ -33,7 +33,7 @@ import {
   type GemKind,
   type GemPick,
 } from "@/lib/market/auction-gems";
-import { goldText } from "@/lib/market/board";
+import { goldText, spokenChange } from "@/lib/market/board";
 import { SUPPORT_CLASSES } from "@/lib/character/detail";
 import { boardRefresh } from "@/lib/market/refresh";
 import { ChangeMark, UpdateAnnouncer, useChangedCells, type Pulse } from "@/components/ui/changed-cells";
@@ -48,13 +48,18 @@ const count = (n: number | null | undefined) => (n == null ? "-" : n.toLocaleStr
 const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const endKst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
+const changeText = (rate: number) =>
+  `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""}${Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`;
+
 function Change({ rate }: { rate: number | null | undefined }) {
   if (rate == null) return <small className={styles.flat}>-</small>;
   const direction = rate > 0 ? "up" : rate < 0 ? "down" : undefined;
   return (
     <small className={styles.change} data-direction={direction}>
-      {/* One text node: arrow, number and % as three drew the arrow alone first (A7). */}
-      {`${rate > 0 ? "▲" : rate < 0 ? "▼" : ""}${Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`}
+      {/* One text node: arrow, number and % as three drew the arrow alone first (A7). Read as '상승 4.7%' (a11y
+          audit P3-9): the words are for screen readers only, the drawn text is hidden from them. */}
+      <span className="sr-only">{spokenChange(changeText(rate))}</span>
+      <span aria-hidden="true">{changeText(rate)}</span>
     </small>
   );
 }
@@ -94,7 +99,9 @@ function Cell({
           aria-pressed={picked}
           onClick={onPick}
           aria-label={`${cell.itemName} 매물 보기, ${staleAt}에 본 값`}
-          data-stale=""
+          // Its own name, not data-stale: the page's stats.main dims [data-stale] (old conditions while new ones load),
+          // which on top of the muted text left it at 2.21:1 (a11y sweep 12-01).
+          data-last-seen=""
         >
           <b>{gold(cell.minBuyPrice)}</b>
           <small className={styles.staleAt} title={`${staleAt}에 본 값이에요. 지금 값은 아직 읽지 못했어요.`}>
@@ -318,7 +325,8 @@ export function GemBoardView({
           // Drawn once whole (data-fp-whole): the columns and rows size from every cell, so a cell
           // that came later moved the ones already drawn (A7, gem-board:93 @320, :22 @360).
           <div data-fp-whole="">
-          <DataTable label="보석 시세" className={`${stats.table} ${styles.board}`} aria-busy={!data || undefined}>
+          {/* The table's region by its caption (a11y audit P3-6, landmark-unique: '보석 시세' was the hero's name too). */}
+          <DataTable label="4티어 보석 레벨별 즉시 구매 최저가" className={`${stats.table} ${styles.board}`} aria-busy={!data || undefined}>
             <caption className={stats.srOnly}>4티어 보석 레벨별 즉시 구매 최저가</caption>
             <thead>
               <tr>

@@ -4,12 +4,13 @@ import { connection } from "next/server";
 import { HellRewardTool } from "@/components/tools/hell-reward";
 import { NOT_FOUND_METADATA } from "@/lib/not-found-metadata";
 import { isHellRewardEnabled } from "@/lib/tools/flags";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-const metadata: Metadata = {
+const metadata: Metadata = pageMetadata({
   title: "지옥 · 나락 보상",
-  description: "지옥 · 나락 열쇠 단계별 고정 보상을 지금 거래소 시세와 직접 정한 값으로 매겨 단계마다 비교합니다.",
-  alternates: { canonical: "/tools/hell-reward" },
-};
+  description: "지옥 · 나락 열쇠 단계별 고정 보상을 지금 거래소 시세와 직접 정한 값으로 매겨 단계마다 비교해요.",
+  path: "/tools/hell-reward",
+});
 
 // Hidden by its switch: the 404's title, not this tool's name.
 export function generateMetadata(): Metadata {

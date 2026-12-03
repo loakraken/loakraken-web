@@ -5,12 +5,24 @@
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1.6;
+  /* Every digit one width: the held line's twin ('8,888,888명') is then truly the widest a count can be (#2274). */
+  font-variant-numeric: tabular-nums;
 }
 .note ul {
   display: grid;
   gap: 2px;
   margin: 4px 0 0;
   padding-left: 16px;
+}
+/* A held count line (#2274 review): the text and its unseen widest-value twin share one cell; the taller sets it. */
+.held {
+  display: grid;
+}
+.held > * {
+  grid-area: 1 / 1;
+}
+.sizer {
+  visibility: hidden;
 }
 .title {
   margin: 0;
@@ -29,6 +41,13 @@
   background: none;
   color: var(--muted-foreground);
   cursor: pointer;
+}
+/* Its 44px tap area (hit-44, phones and touch) lies over the row's later parts, e.g. the bar under 서포터 직업 딜러: above
+   them, or a tap there landed on the bar (QA live 11-28). */
+@media (max-width: 699px), (pointer: coarse) {
+  .info {
+    z-index: 1;
+  }
 }
 .info:focus-visible {
   outline: 3px solid var(--ring);

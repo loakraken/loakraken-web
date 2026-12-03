@@ -65,6 +65,25 @@ test("responses from a backend before the rollout fields still pass with neutral
   assert.equal(old.data.townName, null);
   assert.equal(old.data.coverage.avatars, "NOT_PROVIDED");
   assert.equal(old.data.analysis.position, null);
+  // An avatar without its 성향 list (required since api #1167, the net kept): it comes out with an empty
+  // list, and one that sent its list keeps it.
+  const avatarOld = full();
+  avatarOld.data.avatars[0].tendencies = [{ type: "지성", point: 5 }];
+  delete avatarOld.data.avatars[1].tendencies;
+  assert.equal(isCharacterEnvelope(avatarOld), true);
+  assert.deepEqual(avatarOld.data.avatars[1].tendencies, []);
+  assert.deepEqual(avatarOld.data.avatars[0].tendencies, [{ type: "지성", point: 5 }]);
+  // The roster's role (api #1201): an api before it sends none on the embedded siblings, read as not observed (null);
+  // a sent role is kept.
+  const siblingsOld = full();
+  siblingsOld.data.siblings = [
+    { ...siblingsOld.data.siblings[0] },
+    { ...siblingsOld.data.siblings[0], characterName: "역할있음", position: "SUPPORT" },
+  ];
+  delete siblingsOld.data.siblings[0].position;
+  assert.equal(isCharacterEnvelope(siblingsOld), true);
+  assert.equal(siblingsOld.data.siblings[0].position, null);
+  assert.equal(siblingsOld.data.siblings[1].position, "SUPPORT");
   const broken = full();
   broken.data.avatars = [{ name: "형식 오류" }];
   assert.equal(isCharacterEnvelope(broken), false, "present fields are still strict");
@@ -315,4 +334,24 @@ test("older responses without ark grid detail get rollout defaults", () => {
   assert.deepEqual(grid.slots[0].options, []);
   assert.equal(grid.slots[0].optionCount, 0);
   assert.equal(grid.slots[0].gems[0].requiredWillpower, null);
+});
+
+test("a gem option's level: ' Lv.N', or ' Lv.?' when the api could not read it (api #1156), never 'Lv.null'", async () => {
+  const { gemOptionLevel } = await import("../lib/character/model");
+  assert.equal(gemOptionLevel(3), " Lv.3");
+  assert.equal(gemOptionLevel(0), " Lv.0");
+  assert.equal(gemOptionLevel(null), " Lv.?");
+  assert.equal(gemOptionLevel(undefined), " Lv.?");
+  assert.ok(!`${gemOptionLevel(null)}`.includes("null"));
+});
+test("공식 API 오류는 '연결을 확인' 기본 문구가 아니라 공식 서버 문구, 점검일 문구는 지금 점검 중이라고 단정하지 않음 (Wave C #20)", async () => {
+  const { failureCopy, MAINTENANCE_DAY_COPY } = await import("../lib/character/model");
+  assert.deepEqual(failureCopy({ code: "LOST_ARK_API_ERROR", status: 502 }), {
+    title: "로스트아크 공식 서버가 응답하지 않았어요",
+    text: "잠시 뒤 다시 시도해 주세요.",
+  });
+  assert.doesNotMatch(failureCopy({ code: "LOST_ARK_API_ERROR", status: 502 }).text, /연결을 확인/);
+  assert.equal(MAINTENANCE_DAY_COPY.title, "오늘은 로스트아크 점검일이에요");
+  // The notices give the date only: never 'now in maintenance'.
+  assert.doesNotMatch(`${MAINTENANCE_DAY_COPY.title} ${MAINTENANCE_DAY_COPY.text}`, /점검 중이에요/);
 });
