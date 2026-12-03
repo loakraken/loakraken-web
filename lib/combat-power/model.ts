@@ -857,7 +857,13 @@ export function combatPowerFailureCopy(error: { code: string }) {
         title: "캐릭터를 찾지 못했어요",
         text: "이름을 한 번 더 확인하고 다시 검색해 볼까요?",
       };
+    // The backend's copy of the character ran out (5-min summary cache, or a deploy dropped it): nothing changed on
+    // the character, so not the 409 line (PM 총괄 12-04). The button reads the character again on a click.
     case "CHARACTER_NOT_CACHED":
+      return {
+        title: "캐릭터 정보를 받은 지 오래되었어요",
+        text: "다시 불러오기를 누르면 캐릭터 정보를 다시 받아 계산해요.",
+      };
     case "CHANGE_TARGET_NOT_FOUND":
       return {
         title: "캐릭터 정보가 바뀌었어요",

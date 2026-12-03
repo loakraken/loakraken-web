@@ -1571,6 +1571,18 @@ export function CombatPowerSimulator({
     // Options first: when the character failed too, one click brings both back (PM-프론트 P3 on #2270).
     if (options.error) void options.refetch();
     if (character.error) return reload();
+    // The backend's copy of the character ran out (404 CHARACTER_NOT_CACHED): asking the answer again only repeats the
+    // 404, so the click reads the character again (a user action, never automatic), edits kept (PM 총괄 12-04). New
+    // data brings a new fetchedAt and so new keys that ask on their own; the same data asks the failed keys again.
+    if (simulation.error instanceof CombatPowerQueryError && simulation.error.info.code === "CHARACTER_NOT_CACHED") {
+      const before = data?.fetchedAt;
+      void character.refetch().then((read) => {
+        if (read.isError || read.data?.data.fetchedAt !== before) return;
+        void simulation.refetch();
+        if (pinned.isError) void pinned.refetch();
+      });
+      return;
+    }
     if (simulation.error) void simulation.refetch();
   }
   const retrying = character.isFetching || options.isFetching || simulation.isFetching;
