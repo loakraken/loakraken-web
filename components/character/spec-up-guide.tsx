@@ -45,6 +45,7 @@ import {
   withAvatarRows,
   costPriceNote,
   avatarBuyLine,
+  avatarScoreNote,
   costWords,
   costRoom,
   gemTarget,
@@ -532,6 +533,12 @@ export default function SpecUpGuide({
                   {KRAKEN_DROP_NOTE}
                 </small>
               )}
+              {/* An avatar row whose score was left empty (api #1319): the same place and reading as the drop line. */}
+              {krakenShown && avatarScoreNote(c) && (
+                <small className={styles.specUpRowNote} aria-hidden="true">
+                  {avatarScoreNote(c)}
+                </small>
+              )}
               {!sub && group.more.length > 0 && (
                 <button
                   type="button"
@@ -562,6 +569,7 @@ export default function SpecUpGuide({
               >
                 {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
                 {buildDrop(c) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
+                {avatarScoreNote(c) && <span className={styles.sr}> {avatarScoreNote(c)}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">

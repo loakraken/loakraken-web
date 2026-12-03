@@ -764,7 +764,17 @@ export async function specUp({ req, url, send }) {
       if (who === "아바타비용") {
         // Priced rows rank first (the largest per-gold figures in the list, so the api puts them ahead of every
         // other row under 효율); the two without a figure go after the other OK rows, as before.
-        const costed = rows.map(avatarCost);
+        // Under 크라켄 점수 (api #1319): the priced rows carry a score too (Δk ÷ gold × 100,000: 4.2 ÷ 31, 2.0 ÷ 42) and rank
+        // first; 하의 영웅 (no listing) has no score with KRAKEN_SCORE_AVATAR_MISMATCH; 무기 전설 none and no reason.
+        const kraken = envelope.data.sort === "KRAKEN";
+        const scoreOf = { "AVATAR_GRADE:WEAPON:HERO": [4.2, 13548.39], "AVATAR_GRADE:BOTTOM:LEGENDARY": [2, 4761.9] };
+        const costed = rows.map(avatarCost).map((c) => {
+          if (!kraken) return c;
+          if (scoreOf[c.id]) return { ...c, deltaKrakenScore: scoreOf[c.id][0], krakenScorePer100kGold: scoreOf[c.id][1] };
+          if (c.id === "AVATAR_GRADE:BOTTOM:HERO")
+            return { ...c, krakenScoreReasonCode: "KRAKEN_SCORE_AVATAR_MISMATCH", krakenScoreReason: "아바타 효과 두 읽기가 맞지 않아 크라켄 점수를 매기지 않았어요." };
+          return c;
+        });
         const priced = costed.filter((c) => c.combatPowerPer10kGold != null);
         envelope.data.candidates = [...priced, ...ok, ...costed.filter((c) => c.combatPowerPer10kGold == null), ...rest];
         return envelope;

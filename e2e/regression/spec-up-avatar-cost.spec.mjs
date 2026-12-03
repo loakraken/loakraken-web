@@ -35,7 +35,30 @@ for (const width of [320, 1280])
     await expect(cost("무기 아바타", "전설")).toHaveText("확인 중");
     // No listing: its own short line.
     await expect(cost("하의 아바타", "영웅")).toHaveText("매물 없음");
-    // The api's sentences once under the table.
+    // The api's sentence once under the table.
     await expect(page.getByText("거래소에서 같은 직업 · 부위 · 등급의 가장 싼 아바타를 살 때의 값이에요. 지금 입은 아바타 값은 빼지 않았어요.")).toHaveCount(1);
+    if (width === 320) await expectNoHorizontalOverflow(page);
+  });
+
+for (const width of [320, 1280])
+  test(`${width}: 크라켄 점수 정렬(api #1319) — 값이 매겨진 아바타 줄은 순위, 점수가 비면 '—' 꼬리이고 수치 확인 불가만 한 줄 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${characterPath(NAME, "specup")}&sort=KRAKEN`);
+    const table = listTable(page);
+    await expandAll(page);
+    const row = (target, to) => table.locator("tbody tr").filter({ hasText: target }).filter({ hasText: `→ ${to}` });
+    const NOTE = "지금 아바타 수치를 확인할 수 없어 점수를 비워 뒀어요.";
+    // Scored: ranked by the score like any other row.
+    await expect(row("무기 아바타", "영웅").locator('[data-cell="rank"]')).toHaveText("1");
+    await expect(row("무기 아바타", "영웅").locator('[data-cell="gain"]')).toHaveText("+4.20");
+    // No score: in the table (not folded), no rank; the mismatch says why in one short line, seen under the target and
+    // read once with the score; the row with no reason has no line.
+    const mismatch = row("하의 아바타", "영웅");
+    const seen = mismatch.locator('[data-cell="target"]').getByText(NOTE, { exact: true });
+    await expect(seen).toBeVisible();
+    await expect(seen).toHaveAttribute("aria-hidden", "true");
+    await expect(mismatch.locator('[data-cell="gain"]')).toHaveText(`— ${NOTE}`);
+    await expect(row("무기 아바타", "전설").getByText(NOTE)).toHaveCount(0);
+    await expect(row("무기 아바타", "전설").locator('[data-cell="gain"]')).toHaveText("—");
     if (width === 320) await expectNoHorizontalOverflow(page);
   });

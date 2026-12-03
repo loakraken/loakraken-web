@@ -275,6 +275,18 @@ export const avatarBuyLine = (candidate: { kind: string; cost?: { status: string
     : null;
 
 /**
+ * An avatar row with no 크라켄 점수 because the two readers of the worn avatar's % disagree (api #1319,
+ * KRAKEN_SCORE_AVATAR_MISMATCH): a short plain line under the target on the 크라켄 list (PM 총괄 12-04). Any other reason
+ * code, known or not, adds nothing: the row is the plain '—' tail row.
+ */
+export const AVATAR_MISMATCH = "KRAKEN_SCORE_AVATAR_MISMATCH";
+export const AVATAR_MISMATCH_NOTE = "지금 아바타 수치를 확인할 수 없어 점수를 비워 뒀어요.";
+export const avatarScoreNote = (candidate: { kind: string; deltaKrakenScore?: number | null; krakenScoreReasonCode?: string | null }) =>
+  candidate.kind === AVATAR_GRADE_KIND && candidate.deltaKrakenScore == null && candidate.krakenScoreReasonCode === AVATAR_MISMATCH
+    ? AVATAR_MISMATCH_NOTE
+    : null;
+
+/**
  * The words of a cost with no figure (any status but an OK amount): 시세 대기 (PENDING), 비용 미확인 (UNKNOWN), and '—' for a
  * status this build does not know (the api's field is an open string, api #1315: a new value never breaks the row).
  * An avatar row (api #1315) says 확인 중 while its price is pending (never a number) and 매물 없음 when no listing was found
@@ -638,8 +650,9 @@ export function splitKrakenCandidates(list: Candidate[]) {
   // before a combat-power one (a supporter's UNSUPPORTED row carries both).
   return splitCandidates(
     list,
-    // 아바타 등급 rows (api #1313) have no score and no reason code (PM 총괄 12-04, option A): listed in the tail as the
-    // other rows with no sort key (F1: '—', 순위 없음), not folded as 'not computed'.
+    // 아바타 등급 rows (api #1313) without a score (PM 총괄 12-04, option A): listed in the tail as the other rows with no
+    // sort key (F1: '—', 순위 없음), not folded as 'not computed', whatever their score reason (api #1319: a known one adds
+    // its short line, avatarScoreNote; an unknown one is the plain '—' row). A priced one with a score (#1319) ranks.
     (c) => c.deltaKrakenScore != null || (c.kind === AVATAR_GRADE_KIND && c.status === "OK"),
     (c) => (c.krakenScoreReasonCode ? { code: c.krakenScoreReasonCode, reason: c.krakenScoreReason ?? KRAKEN_UNSCORED_REASON } : null),
   );
