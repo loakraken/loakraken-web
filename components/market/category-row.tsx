@@ -65,7 +65,7 @@ const item = cn(
   // The chosen item: the face on a 1px --input ring (3:1 edge, WCAG 1.4.11), as the pill tabs draw it.
   "aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_0_0_1px_var(--input)]",
   "dark:aria-[current=page]:bg-secondary",
-  "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)",
+  "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)",
   "[&_svg]:size-4 [&_svg]:shrink-0",
 );
 

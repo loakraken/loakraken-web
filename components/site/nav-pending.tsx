@@ -38,7 +38,13 @@ function movesToCharacter(event: MouseEvent) {
   return url.origin === window.location.origin && url.pathname.startsWith("/character/") && url.pathname !== window.location.pathname;
 }
 
-/** The longest the bar stays on its own: a move that never completes (offline, a failed fetch) never leaves it on. */
+/**
+ * The longest the bar stays on its own: a move that never completes (offline, a failed fetch) never leaves it on.
+ * It is also the backstop for a character link something else intercepts (a handler that calls preventDefault and
+ * does not move): that cannot be told apart from outside, since Next's own Link also prevents the browser's move and
+ * navigates later, in a transition, with no public "started" signal. None exists today (12-02); code that adds one
+ * should end the bar itself.
+ */
 const GIVE_UP_MS = 10_000;
 
 export function NavPending() {

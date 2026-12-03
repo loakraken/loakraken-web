@@ -1,6 +1,6 @@
 // Market item favourites (per browser), 품목 즐겨찾기: a starred
 // item stays one click away across category tabs.
-import { TAB_IDS, type TabId } from "./board";
+import { TAB_IDS, isTieredTab, type TabId } from "./board";
 
 export type FavoriteItem = {
   itemId: number;
@@ -32,7 +32,13 @@ const isFavorite = (value: unknown): value is FavoriteItem => {
 export function parseFavorites(raw: string | null): FavoriteItem[] {
   try {
     const value = JSON.parse(raw ?? "[]");
-    return Array.isArray(value) ? value.filter(isFavorite).slice(0, MARKET_FAVORITES_LIMIT) : [];
+    // A tier kept on a tab without tiers (an older save) reads as none (PM-프론트 P3 on #2262): the api refuses it.
+    return Array.isArray(value)
+      ? value
+          .filter(isFavorite)
+          .slice(0, MARKET_FAVORITES_LIMIT)
+          .map((f) => (f.tier != null && !isTieredTab(f.tab) ? { ...f, tier: null } : f))
+      : [];
   } catch {
     return [];
   }

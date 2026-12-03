@@ -579,10 +579,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 16px;
-  max-width: 1124px;
+  /* The banner's and the tab row's box (1180 + 28px), so its left edge is theirs (was 1124 + 20px: 20px inside at 1280). */
+  max-width: 1180px;
   margin: 14px auto 0;
-  padding: 0 20px;
+  padding: 0 28px;
   font-variant-numeric: tabular-nums;
+}
+/* The banner's sides at each width (imagery.module.css .bannerInner): 24px on tablets, 16px from 760 down. */
+@media (min-width: 761px) and (max-width: 920px) {
+  .krakenScore {
+    padding: 0 24px;
+  }
+}
+@media (max-width: 760px) {
+  .krakenScore {
+    padding: 0 16px;
+  }
 }
 /* The ⓘ (28px to press) sits in the label's 26px row without making it taller. */
 .krakenLabel {
@@ -686,7 +698,6 @@
     display: grid;
     grid-template-columns: auto 1fr;
     margin-top: 12px;
-    padding: 0 16px;
   }
   .krakenProgress {
     grid-column: 1 / -1;

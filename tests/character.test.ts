@@ -344,3 +344,14 @@ test("a gem option's level: ' Lv.N', or ' Lv.?' when the api could not read it (
   assert.equal(gemOptionLevel(undefined), " Lv.?");
   assert.ok(!`${gemOptionLevel(null)}`.includes("null"));
 });
+test("공식 API 오류는 '연결을 확인' 기본 문구가 아니라 공식 서버 문구, 점검일 문구는 지금 점검 중이라고 단정하지 않음 (Wave C #20)", async () => {
+  const { failureCopy, MAINTENANCE_DAY_COPY } = await import("../lib/character/model");
+  assert.deepEqual(failureCopy({ code: "LOST_ARK_API_ERROR", status: 502 }), {
+    title: "로스트아크 공식 서버가 응답하지 않았어요",
+    text: "잠시 뒤 다시 시도해 주세요.",
+  });
+  assert.doesNotMatch(failureCopy({ code: "LOST_ARK_API_ERROR", status: 502 }).text, /연결을 확인/);
+  assert.equal(MAINTENANCE_DAY_COPY.title, "오늘은 로스트아크 점검일이에요");
+  // The notices give the date only: never 'now in maintenance'.
+  assert.doesNotMatch(`${MAINTENANCE_DAY_COPY.title} ${MAINTENANCE_DAY_COPY.text}`, /점검 중이에요/);
+});

@@ -4,12 +4,13 @@ import styles from "@/components/legal/legal.module.css";
 import { ADAPTED, ASSETS, LIBRARIES, type Credit } from "@/lib/credits";
 import { OFFICIAL_API_URL } from "@/lib/legal";
 import { FpEnd } from "@/components/ui/fp-end";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "오픈 소스 라이선스",
   description: "LOAKraken이 쓰는 오픈 소스 라이브러리·글꼴·아이콘과 가져와 고친 화면 부품, 각 라이선스와 원본 링크.",
-  alternates: { canonical: "/credits" },
-};
+  path: "/credits",
+});
 
 /** An outside link: a new tab, said so to screen readers. */
 function Out({ href, children }: { href: string; children: React.ReactNode }) {
@@ -69,8 +70,11 @@ function CreditTable({ caption, rows }: { caption: string; rows: readonly Credit
 export default function CreditsPage() {
   return (
     <div className={styles.page}>
+      <a className={styles.skip} href="#legal-main">
+        본문으로 건너뛰기
+      </a>
       <SiteHeader />
-      <main className={styles.main}>
+      <main id="legal-main" className={styles.main}>
         <h1>오픈 소스 라이선스</h1>
         <p className={styles.lead}>
           LOAKraken은 아래 오픈 소스와 공개된 작업물로 만들었습니다. 라이선스 고지문 전문은 사이트 소스 코드에 함께 들어

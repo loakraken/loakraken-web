@@ -16,6 +16,8 @@ import { type GuildDetailQuery } from "./guild-detail";
 import { requestGuildDetail } from "./guild-detail.backend";
 import { type TitleEquipQuery } from "./title-equip";
 import { requestTitleDates, requestTitleEquip } from "./title-equip.backend";
+import { type EmblemEquipQuery } from "./emblem-equip";
+import { requestEmblemEquip } from "./emblem-equip.backend";
 import { type CollectibleQuery } from "./collectible-ranking";
 import { requestCollectibleRanking } from "./collectible-ranking.backend";
 import { requestGemLevels } from "./gem-levels.backend";
@@ -66,6 +68,10 @@ export function getClassBuildCells(query: ClassBuildCellsQuery, signal?: AbortSi
 
 export function getTitleEquip(query: TitleEquipQuery, signal?: AbortSignal) {
   return requestTitleEquip(query, process.env.LOAKRAKEN_API_ORIGIN, { signal });
+}
+
+export function getEmblemEquip(query: EmblemEquipQuery, signal?: AbortSignal) {
+  return requestEmblemEquip(query, process.env.LOAKRAKEN_API_ORIGIN, { signal });
 }
 
 export function getTitleDates(server: string | undefined, signal?: AbortSignal) {

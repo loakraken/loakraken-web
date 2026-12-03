@@ -34,6 +34,7 @@ import {
 import { collectibleSearch, type CollectibleQuery, type CollectibleRankingEnvelope } from "./collectible-ranking";
 import { populationSearch, type PopulationEnvelope } from "./population";
 import { classShareTrendSearch, type ClassShareTrendEnvelope, type TrendDays } from "./class-share-trend";
+import { emblemEquipSearch, type EmblemEquipEnvelope, type EmblemEquipQuery } from "./emblem-equip";
 
 export class StatsQueryError extends Error {
   info: BackendFailure;
@@ -64,6 +65,9 @@ export const fetchRankings = (query: RankingQuery, signal: AbortSignal) =>
 
 export const fetchTitleEquip = (query: TitleEquipQuery, signal: AbortSignal) =>
   call<TitleEquipEnvelope>(`/api/titles/equipped?${titleEquipSearch(query)}`, signal);
+
+export const fetchEmblemEquip = (query: EmblemEquipQuery, signal: AbortSignal) =>
+  call<EmblemEquipEnvelope>(`/api/emblems/equipped?${emblemEquipSearch(query)}`, signal);
 
 export const fetchTitleDates = (server: string | undefined, signal: AbortSignal) =>
   call<TitleSnapshotDatesEnvelope>(`/api/titles/equipped/dates${server ? `?${new URLSearchParams({ server })}` : ""}`, signal);

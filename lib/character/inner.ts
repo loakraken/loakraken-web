@@ -173,8 +173,8 @@ export type DecorationPart = { kind: "image"; url: string; alt: string } | { kin
 const isAddress = (value: string) => /^([a-z][a-z\d+.-]*:|\/\/)/i.test(value) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(value);
 
 /**
- * 문장·심볼: the official answer sends image addresses, so they are drawn as
- * pictures ('문장 1'·'문장 2'·'심볼'); a plain name stays text. An address from
+ * 휘장·문양 장식 (the official terms, PM 총괄 12-02): the official answer sends image addresses, so they are drawn as
+ * pictures ('휘장 1'·'휘장 2'·'문양 장식'); a plain name stays text. An address from
  * anywhere but the official image hosts is dropped, never shown as text.
  */
 export function decorationParts(decorations: Decorations) {
@@ -186,7 +186,7 @@ export function decorationParts(decorations: Decorations) {
     return url ? { kind: "image", url, alt } : null;
   };
   return {
-    emblems: decorations.emblems.map((value, i) => part(value, `문장 ${i + 1}`)).filter((p) => p !== null),
-    symbol: decorations.symbol ? part(decorations.symbol, "심볼") : null,
+    emblems: decorations.emblems.map((value, i) => part(value, `휘장 ${i + 1}`)).filter((p) => p !== null),
+    symbol: decorations.symbol ? part(decorations.symbol, "문양 장식") : null,
   };
 }

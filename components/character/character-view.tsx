@@ -24,6 +24,7 @@ import { positionOf } from "@/lib/character/detail";
 import {
   characterNameError,
   failureCopy,
+  MAINTENANCE_DAY_COPY,
   normalizeCharacterName,
   type Character,
   type QueryFailure,
@@ -35,6 +36,7 @@ import { CharacterBanner } from "./imagery";
 import { BannerRank } from "./banner-rank";
 import { BannerFavorite } from "./favorite";
 import { KrakenScoreStrip } from "./kraken-score-metric";
+import { useMaintenanceToday } from "./maintenance-day";
 import { Entrance } from "./entrance";
 import { kstTime, level, number, text } from "./parts";
 import { CritSpeedEnabled } from "./analysis-menu";
@@ -329,7 +331,16 @@ function CharacterContent({
       : !refreshed
         ? initialError
         : undefined;
-  const copy = error ? failureCopy(error) : null;
+  // The official API's error on a maintenance day the official notices name (only when this page already holds
+  // them): its own copy and the notice (Wave C #20). Else the plain official-server copy.
+  const maintenanceNotice = useMaintenanceToday(now);
+  const maintenance = error?.code === "LOST_ARK_API_ERROR" ? maintenanceNotice : null;
+  const copy = maintenance ? MAINTENANCE_DAY_COPY : error ? failureCopy(error) : null;
+  const noticeLink = maintenance?.url && (
+    <a href={maintenance.url} target="_blank" rel="noreferrer" className={`${styles.ownKey} hit-44`}>
+      점검 공지 보기<span className="sr-only"> (새 창)</span>
+    </a>
+  );
   const limited = error?.code === RATE_LIMITED;
   // The site-wide share ran out (not this visitor's own): the user's own key
   // can still answer (BYOK, PM 총괄 placement).
@@ -410,6 +421,7 @@ function CharacterContent({
                 </div>
                 {limited && <RateLimitNote seconds={rateLimitSeconds} buttonCounts />}
                 {ownKey}
+                {noticeLink}
               </div>
             )}
             <Entrance tab={tab}>
@@ -456,6 +468,7 @@ function CharacterContent({
                 </BotNote>
                 {limited && <RateLimitNote seconds={rateLimitSeconds} buttonCounts />}
                 {ownKey}
+                {noticeLink}
               </div>
             )}
             <div className={styles.noData}>

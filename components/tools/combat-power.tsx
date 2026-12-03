@@ -5,6 +5,7 @@ import { HubTabs } from "@/components/site/hub-tabs";
 import {
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -16,7 +17,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useIsFetching, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, FlashCircle, RotateLeft, UndoArrow } from "@/components/ui/icons";
 import { Select as ChoiceSelect } from "@/components/ui/select";
 import {
@@ -27,7 +28,8 @@ import {
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import {
   CombatPowerQueryError,
-  fetchOptions,
+  fetchOptionsWithin,
+  isTransient,
   postSimulation,
 } from "@/lib/combat-power/client";
 import {
@@ -105,6 +107,7 @@ import {
   combatPowerFailureCopy,
   gemLevel,
   hasComputed,
+  pinDelta,
   toChanges,
   type Current,
   type Edits,
@@ -1142,7 +1145,10 @@ function PointField({
             const over = Number(next) > max;
             setClamped(over);
             setDraft(over ? String(max) : next);
-            onChange(Math.min(Number(next), max));
+            // Only a new value is a step (PM-프론트 P3 on #1736): another digit at 70 held to 70 adds no history step,
+            // so 이전 never undoes nothing.
+            const applied = Math.min(Number(next), max);
+            if (applied !== value) onChange(applied);
           }}
           onBlur={() => setDraft(null)}
         />
@@ -1165,7 +1171,19 @@ function ResultBand({
   data,
   changed,
   stale,
+  pin,
+  canPin,
+  onPin,
+  onUnpin,
+  offline = false,
 }: {
+  /** No connection while these edits wait for their answer: '—' and the reason, never the last edits' numbers. */
+  offline?: boolean;
+  /** 이 상태 고정 (N36): null when nothing is pinned; delta null shows '—' (an answer left a change out, or is not in). */
+  pin: { delta: number | null } | null;
+  canPin: boolean;
+  onPin: () => void;
+  onUnpin: () => void;
   base: number | null;
   itemLevel: number | null;
   /**
@@ -1193,23 +1211,64 @@ function ResultBand({
         {changed > 0 ? "예상 전투력" : "전투력"}
       </p>
       <p className={styles.bandValue}>
-        {before == null ? "—" : power(computed && data.after != null ? data.after : before)}
+        {before == null || (offline && changed > 0) ? "—" : power(computed && data.after != null ? data.after : before)}
       </p>
       {/* Its own line, held from the start: beside the value it wrapped under
           it on the first change and pushed everything below 24px (A7). */}
       <p className={styles.bandDelta}>
+        {offline && changed > 0 && (
+          <>
+            <span className={styles.bandDeltaLabel}>지금 캐릭터보다 </span>—
+          </>
+        )}
         {computed && data.delta != null && (
-          <span className={data.delta >= 0 ? styles.gain : styles.loss}>
-            <span aria-hidden="true">{data.delta > 0 ? "▲ " : data.delta < 0 ? "▼ " : ""}</span>
-            {signed(data.delta)}
-            {data.deltaPercent != null &&
-              ` (${data.deltaPercent < 0 ? "−" : "+"}${Math.abs(data.deltaPercent).toFixed(3)}%)`}
-          </span>
+          <>
+            {/* Named once a pin can be beside it (N36): which start each line is from. */}
+            <span className={styles.bandDeltaLabel}>지금 캐릭터보다 </span>
+            <span className={data.delta >= 0 ? styles.gain : styles.loss}>
+              {/* The arrow in its own fixed slot and the number with its % as one text: a longer answer never
+                  starts any text elsewhere (two text nodes moved the %'s start, a 0.0002 entry at 320). */}
+              <span className={styles.bandArrow} aria-hidden="true">
+                {data.delta > 0 ? "▲ " : data.delta < 0 ? "▼ " : ""}
+              </span>
+              {`${signed(data.delta)}${
+                data.deltaPercent != null
+                  ? ` (${data.deltaPercent < 0 ? "−" : "+"}${Math.abs(data.deltaPercent).toFixed(3)}%)`
+                  : ""
+              }`}
+            </span>
+          </>
         )}
       </p>
+      {/* 고정한 상태보다 (N36): drawn on the pin's own tap and held while pinned; no % (a ratio would be worked out here). */}
+      {pin && (
+        <p className={styles.bandDelta}>
+          <span className={styles.bandDeltaLabel}>고정한 상태보다 </span>
+          {pin.delta == null ? (
+            "—"
+          ) : (
+            <span className={pin.delta > 0 ? styles.gain : pin.delta < 0 ? styles.loss : undefined}>
+              <span className={styles.bandArrow} aria-hidden="true">
+                {pin.delta > 0 ? "▲ " : pin.delta < 0 ? "▼ " : ""}
+              </span>
+              {pin.delta === 0 ? power(0) : signed(pin.delta)}
+            </span>
+          )}
+        </p>
+      )}
+      <button
+        type="button"
+        className={`${styles.pinButton} hit-44`}
+        aria-disabled={(!pin && !canPin) || undefined}
+        onClick={() => (pin ? onUnpin() : canPin && onPin())}
+      >
+        {pin ? "고정 풀기" : "이 상태 고정"}
+      </button>
       <p className={styles.bandNote}>
         {changed === 0
           ? "아래에서 값을 바꾸면 바로 다시 계산해요."
+          : offline
+            ? "인터넷 연결이 없어 바꾼 값을 아직 계산하지 못했어요. 연결되면 다시 계산해요."
           : guarded
             ? GAME_UPDATE_COPY.simulator(changed)
           : computed && data.delta === 0 && !data.partial
@@ -1377,14 +1436,22 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // Nothing is asked until the options are here (the refine range, below), so a lost options call must not leave the
+  // simulator waiting for good (armor-cp-gate CI, 12-02): each try ends by 15 s, a no-answer / 5xx is asked twice
+  // more, and a failure that stays shows the failure line, whose button asks again.
   const options = useQuery({
     queryKey: ["combat-power-options"],
-    queryFn: ({ signal }) => fetchOptions(signal),
+    queryFn: ({ signal }) => fetchOptionsWithin(signal, OPTIONS_TIMEOUT_MS),
     staleTime: Infinity,
-    retry: false,
+    retry: (count, error) => count < 2 && isTransient(error),
+    retryDelay: (attempt) => 1_000 * (attempt + 1),
   });
   const data = character.data?.data ?? initial ?? null;
   const optionData = options.data?.data ?? null;
+  // The editors are drawn from the options at low priority (perf pass 12-02): the options answer used to draw every
+  // editor — dozens of selects — in one task (~130 ms of Base UI work at 4× CPU), holding any tap made as it landed.
+  // A deferred value lets React draw them in slices between inputs; the loading line stays until they are ready.
+  const shownOptions = useDeferredValue(options.data);
   // WEB_REMOVED_KINDS (2부 day): provided by the tool page and the character page; empty by default.
   const removed = useContext(SimRemovedKinds);
   const current = useMemo(
@@ -1440,6 +1507,38 @@ export function CombatPowerSimulator({
     refetchOnWindowFocus: false,
   });
   const result = changes.length > 0 ? (simulation.data?.data ?? null) : null;
+  // 이 상태 고정 (N36): the edit set at the press, kept for this character only (another character drops it; a reload
+  // drops it with the edits). Its value is the api's own, asked as the simulator asks it — the same key, so the
+  // answer on screen when pinned is the one the pin reads.
+  const [pin, setPin] = useState<{ name: string; changes: typeof changes } | null>(null);
+  if (pin && pin.name !== name) setPin(null);
+  // Keyed on the character data the latest answer was worked out on: when the backend has read a newer cache (새로
+  // 갱신됐어요), the pinned edits are asked again on it, and the line waits ('—') until both answers are on the same data.
+  const version = result?.fetchedAt ?? data?.fetchedAt;
+  const pinned = useQuery({
+    queryKey: ["combat-power", name, version, pin?.changes],
+    queryFn: ({ signal }) => postSimulation({ characterName: name, changes: pin!.changes }, signal),
+    enabled: !!data && !!pin && pin.changes.length > 0,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
+  // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
+  // answer as before.
+  const offline = simulation.isPlaceholderData && simulation.fetchStatus === "paused";
+  // The answer is these edits' own (not a placeholder), and nothing newer is on its way: the pin line may use it.
+  const settled = changes === debounced && !simulation.isFetching && !simulation.isPlaceholderData;
+  // The character being read again (갱신, 다시 불러오기): the pinned answer may be on the old data — '—' until the new
+  // data and its pinned answer are both in (계산 검증 on 1bd3804a: a stale ▲ +111.50 for ~60 ms with no edits).
+  const rereading = useIsFetching({ queryKey: ["character", name] }) > 0;
+  const pinLine = pin
+    ? // The pinned answer as cached (no placeholder: its data is only ever this key's); a background refetch of the same
+      // edits keeps the line, a new key (갱신) waits for its own answer.
+      rereading
+      ? null
+      : pinDelta(settled ? result : null, changes.length > 0, pinned.data?.data ?? null, data?.fetchedAt ?? null)
+    : undefined;
   // 서포터·판정 불가(backend #332): every change comes back with this reason.
   const roleReason =
     result?.contributions.find((item) => item.reasonCode && ROLE_REASONS.has(item.reasonCode))?.basis ?? null;
@@ -1456,13 +1555,25 @@ export function CombatPowerSimulator({
           : character.error || simulation.error || options.error
             ? { code: "LOST_ARK_API_ERROR", status: 502 }
             : null;
-  const limit = useRateLimit(character.error ?? simulation.error);
+  // An options 429 waits out its time too (the button counts down), like the character's and the answer's.
+  const limit = useRateLimit(character.error ?? simulation.error ?? options.error);
   const waiting = limit.seconds > 0;
 
   function reload() {
     dispatch({ type: "reset" });
     void character.refetch();
   }
+
+  // The failure line's button asks again for what failed: the character (a fresh start, as before), else the options
+  // or the answer, keeping the edits (a 적용해 보기 change stays). Before, it only re-read the character, which on the
+  // character tab never brought failed options back.
+  function retry() {
+    // Options first: when the character failed too, one click brings both back (PM-프론트 P3 on #2270).
+    if (options.error) void options.refetch();
+    if (character.error) return reload();
+    if (simulation.error) void simulation.refetch();
+  }
+  const retrying = character.isFetching || options.isFetching || simulation.isFetching;
 
   function save() {
     const at = new Date();
@@ -1499,13 +1610,13 @@ export function CombatPowerSimulator({
           <button
             type="button"
             className={quote.outlinePill}
-            aria-disabled={character.isFetching || waiting || undefined}
-            onClick={() => !character.isFetching && !waiting && reload()}
+            aria-disabled={retrying || waiting || undefined}
+            onClick={() => !retrying && !waiting && retry()}
           >
-            다시 불러오기
+            {retryLabel(limit.seconds, "다시 불러오기")}
           </button>
         </div>
-      ) : data && current && options.data ? (
+      ) : data && current && shownOptions ? (
         <div className={styles.columns}>
           {/* Desktop: result on the left, sticky at the top. Phones: inputs
               first and the result pinned to the bottom, so nothing above
@@ -1525,9 +1636,14 @@ export function CombatPowerSimulator({
             base={data.combatPower}
             itemLevel={data.itemLevel ?? null}
             ark={ark}
-            data={result}
+            data={offline ? null : result}
+            offline={offline}
             changed={changes.length}
             stale={simulation.isFetching || changes !== debounced}
+            pin={pin ? { delta: pinLine ?? null } : null}
+            canPin={changes.length > 0 && settled}
+            onPin={() => setPin({ name, changes })}
+            onUnpin={() => setPin(null)}
           />
           <div className={styles.side}>
             {/* Drawn once whole (data-fp-whole): a button half-in sat on the first line, then wrapped when whole (1280). */}
@@ -1591,11 +1707,11 @@ export function CombatPowerSimulator({
                 </button>
               </p>
             )}
-            {result && <ChangeList data={result} values={options.data.data.polishValues} />}
+            {result && <ChangeList data={result} values={shownOptions.data.polishValues} />}
           </div>
           </div>
           <Editors
-            options={options.data.data}
+            options={shownOptions.data}
             current={current}
             edits={edits}
             setEdits={setEdits}
@@ -1634,6 +1750,9 @@ export function CombatPowerSimulator({
 /* Saved inputs: per browser, per character (L6). Read through the store
    so a save in another tab shows the load button here too. */
 const SAVED_EVENT = "loakraken:combat-power:saved";
+/** One options try ends by then (it is small and cached by the api); a stalled call is retried, not waited on. */
+const OPTIONS_TIMEOUT_MS = 15_000;
+
 const subscribeSaved = (callback: () => void) => {
   window.addEventListener(SAVED_EVENT, callback);
   window.addEventListener("storage", callback);
