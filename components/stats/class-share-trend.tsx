@@ -7,7 +7,7 @@
 import { useMemo, useState, useCallback, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useChartScrub, ChartCrosshair, ChartTooltip } from "@/components/ui/chart-scrub";
-import { fetchClassShareTrend } from "@/lib/stats/client";
+import { fetchClassShareTrend, isAbsent } from "@/lib/stats/client";
 import { niceTicks } from "@/lib/character/history";
 import {
   DEFAULT_TREND_DAYS,
@@ -60,6 +60,9 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
       if (list.includes(name)) return list.filter((n) => n !== name);
       return list.length >= TREND_MAX_CLASSES ? list : [...list, name];
     });
+
+  // An api without the endpoint (the web out before api #1287): the chart is left out, not shown as an error.
+  if (isAbsent(query.error) && !trend) return null;
 
   return (
     <section className={styles.trend} aria-labelledby="class-share-trend">

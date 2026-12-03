@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultTrendClasses, isTrendDays, latestShare, trendReady, trendSeries, type ClassShareTrend } from "../lib/stats/class-share-trend";
-import { isClassShareTrendEnvelope } from "../lib/stats/class-share-trend.backend";
+import { isClassShareTrendEnvelope, requestClassShareTrend } from "../lib/stats/class-share-trend.backend";
 
 const cls = (className: string, share: number | null) => ({ className, characters: share == null ? null : 10, dealers: null, supports: null, share });
 const trend: ClassShareTrend = {
@@ -37,6 +37,13 @@ test("drawn from two built days; only the chips' day counts are asked for", () =
   assert.equal(trendReady({ ...trend, dates: trend.dates.slice(0, 1) }), false);
   assert.equal(isTrendDays(30), true);
   assert.equal(isTrendDays(31), false);
+});
+
+test("an api without the endpoint stays 404 (the screen leaves the chart out), not a 502", async () => {
+  const absent = await requestClassShareTrend(30, "http://api.test", {
+    fetcher: (async () => Response.json({ code: "NOT_FOUND", message: "x" }, { status: 404 })) as typeof fetch,
+  });
+  assert.deepEqual(absent.ok ? null : absent.error, { code: "NOT_FOUND", status: 404 });
 });
 
 test("the validator takes the api's answer", () => {

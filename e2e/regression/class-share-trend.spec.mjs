@@ -91,6 +91,18 @@ test("기록이 하루뿐이면 '이틀 이상 쌓이면 보여 드려요', 고�
   await expect(trend(page).getByRole("list", { name: /그릴 직업/ })).toHaveCount(0);
 });
 
+test("api에 추이 경로가 아직 없으면(404) 차트를 빼고 오류를 보이지 않는다 @regression", async ({ page }) => {
+  await page.route("**/api/stats/class-share-trend*", (route) =>
+    route.fulfill({ status: 404, json: { ok: false, error: { code: "NOT_FOUND", status: 404 } } }),
+  );
+  const answered = page.waitForResponse((r) => r.url().includes("/api/stats/class-share-trend"));
+  await openClasses(page);
+  await answered;
+  await expect(panel(page).getByText("바드").first()).toBeVisible();
+  await expect(trend(page)).toHaveCount(0);
+  await expect(page.getByText("직업 비율 추이를 불러오지 못했어요.")).toHaveCount(0);
+});
+
 test("서버를 고른 직업별에는 추이를 그리지 않는다(전체 서버 값) @regression", async ({ page }) => {
   await gotoReady(page, `/stats?tab=population&server=${encodeURIComponent("루페온")}`);
   await panel(page).getByRole("group", { name: "전체 인구 보기" }).getByRole("button", { name: "직업별" }).click();
