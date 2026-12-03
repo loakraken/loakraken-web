@@ -36,7 +36,9 @@ const day = (iso: string) => {
  */
 export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND_DAYS);
-  const [picked, setPicked] = useState<string[] | null>(null);
+  // Colour slots: a class keeps its slot (its colour) while picked; unpicking leaves a hole the next pick fills, so the
+  // other lines never repaint.
+  const [slots, setSlots] = useState<(string | null)[] | null>(null);
   const query = useQuery({
     queryKey: ["class-share-trend", days],
     queryFn: ({ signal }) => fetchClassShareTrend(days, signal),
@@ -47,7 +49,8 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
   });
   const trend = query.data?.data;
   const series = useMemo(() => (trend ? trendSeries(trend) : []), [trend]);
-  const shown = picked ?? defaultTrendClasses(series);
+  const current = slots ?? defaultTrendClasses(series);
+  const shown = current.filter((n): n is string => n != null);
   // The tab's own class order, then any class only the trend names (none expected).
   const order = useMemo(() => [...classes, ...series.map((s) => s.className).filter((n) => !classes.includes(n))], [classes, series]);
   const latestOf = (name: string) => {
@@ -55,10 +58,18 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
     return s ? latestShare(s) : null;
   };
   const toggle = (name: string) =>
-    setPicked((now) => {
-      const list = now ?? shown;
-      if (list.includes(name)) return list.filter((n) => n !== name);
-      return list.length >= TREND_MAX_CLASSES ? list : [...list, name];
+    setSlots((now) => {
+      const list = [...(now ?? current)];
+      const at = list.indexOf(name);
+      if (at >= 0) {
+        list[at] = null;
+        return list;
+      }
+      if (list.filter((n) => n != null).length >= TREND_MAX_CLASSES) return now;
+      const hole = list.indexOf(null);
+      if (hole >= 0) list[hole] = name;
+      else list.push(name);
+      return list;
     });
 
   // An api without the endpoint (the web out before api #1287): the chart is left out, not shown as an error.
@@ -88,7 +99,7 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
         ) : !trendReady(trend) ? (
           <p className={styles.muted}>기록이 이틀 이상 쌓이면 보여 드려요.</p>
         ) : (
-          <TrendChart series={series.filter((s) => shown.includes(s.className))} shown={shown} />
+          <TrendChart series={series.filter((s) => shown.includes(s.className))} slots={current} />
         )}
       </div>
       {/* Hidden only when the answer has under two days (nothing to draw); before the answer it is there, so it never appears late. */}
@@ -106,7 +117,7 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
                   aria-disabled={full || undefined}
                   title={full ? `${TREND_MAX_CLASSES}개까지 고를 수 있어요` : undefined}
                   onClick={() => !full && trend && toggle(name)}
-                  style={on ? ({ "--line": COLOURS[shown.indexOf(name)] } as CSSProperties) : undefined}
+                  style={on ? ({ "--line": COLOURS[current.indexOf(name)] } as CSSProperties) : undefined}
                 >
                   {name}
                   <small>{!trend ? "\u00a0" : latest == null ? "—" : share(latest)}</small>
@@ -120,7 +131,7 @@ export function ClassShareTrend({ classes }: { classes: readonly string[] }) {
   );
 }
 
-function TrendChart({ series, shown }: { series: ReturnType<typeof trendSeries>; shown: string[] }) {
+function TrendChart({ series, slots }: { series: ReturnType<typeof trendSeries>; slots: readonly (string | null)[] }) {
   const [W, setW] = useState(600);
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -151,7 +162,9 @@ function TrendChart({ series, shown }: { series: ReturnType<typeof trendSeries>;
     });
     return d;
   };
-  const colour = (name: string) => COLOURS[shown.indexOf(name)];
+  const colour = (name: string) => COLOURS[slots.indexOf(name)];
+  // The last slot is the grey one (no hue of its own): its line is also dashed, so it is not told by colour alone.
+  const dashed = (name: string) => slots.indexOf(name) === COLOURS.length - 1;
   return (
     <div ref={measure} className={styles.chart}>
       <svg
@@ -177,11 +190,11 @@ function TrendChart({ series, shown }: { series: ReturnType<typeof trendSeries>;
         </text>
         {series.map((s) => (
           <g key={s.className} style={{ "--line": colour(s.className) } as CSSProperties}>
-            <path d={path(s.points)} className={styles.line} />
+            <path d={path(s.points)} className={styles.line} data-dashed={dashed(s.className) || undefined} />
             {/* A point alone between gaps is drawn as a dot, so it is not lost. */}
             {s.points.map((p, i) =>
               p.share != null && s.points[i - 1]?.share == null && s.points[i + 1]?.share == null ? (
-                <circle key={p.date} cx={x(i)} cy={y(p.share)} r={2.5} className={styles.dot} />
+                <circle key={p.date} cx={x(i)} cy={y(p.share)} r={4} className={styles.dot} />
               ) : null,
             )}
           </g>

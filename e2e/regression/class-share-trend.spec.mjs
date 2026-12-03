@@ -40,6 +40,17 @@ for (const width of [320, 1280])
     // The 5 largest latest shares in the mock's order.
     for (const name of ["바드", "블래스터", "소울이터", "기상술사", "슬레이어"])
       await expect(picker(page).filter({ hasText: name })).toHaveAttribute("aria-pressed", "true");
+    // A colour follows its class: unpicking one never repaints the others, and picking it again takes its slot back.
+    const blaster = picker(page).filter({ hasText: "블래스터" });
+    const blasterColour = await blaster.getAttribute("style");
+    const bard = picker(page).filter({ hasText: "바드" });
+    const bardColour = await bard.getAttribute("style");
+    await bard.click();
+    await expect(bard).toHaveAttribute("aria-pressed", "false");
+    await expect(blaster).toHaveAttribute("style", blasterColour);
+    await bard.click();
+    await expect(bard).toHaveAttribute("style", bardColour);
+    await expect(pressed).toHaveCount(5);
     // Up to 8: three more, then the rest cannot be pressed and say why.
     for (const name of ["도화가", "버서커", "홀리나이트"]) await picker(page).filter({ hasText: name }).click();
     await expect(pressed).toHaveCount(8);
@@ -47,8 +58,9 @@ for (const width of [320, 1280])
     await expect(ninth).toHaveAttribute("aria-disabled", "true");
     await ninth.click({ force: true });
     await expect(pressed).toHaveCount(8);
-    // The chart names its classes (not colour alone).
+    // The chart names its classes (not colour alone); the 8th, grey slot is also dashed.
     await expect(trend(page).getByRole("img", { name: /홀리나이트/ })).toBeVisible();
+    await expect(trend(page).locator("path[data-dashed]")).toHaveCount(1);
     // A day chip asks for its own answer; until it lands the last chart stays, dimmed and busy, and nothing moves.
     let releaseWeek;
     const heldWeek = new Promise((r) => (releaseWeek = r));

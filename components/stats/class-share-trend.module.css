@@ -77,6 +77,9 @@
   stroke: var(--line);
   stroke-width: 2;
 }
+.line[data-dashed] {
+  stroke-dasharray: 6 4;
+}
 .dot {
   fill: var(--line);
 }
