@@ -299,6 +299,10 @@
   color: var(--muted-foreground);
   font-size: 14px;
 }
+/* 기록 표: 첫 기록 / 최근 확인, a line each at every width (the held room is the same two lines). */
+.recordLine > span {
+  display: block;
+}
 
 /* Equipment */
 .equipGrid {
