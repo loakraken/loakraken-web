@@ -1494,6 +1494,23 @@
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 20px;
 }
+/* 순위 기록 (api #1307): the caption and the 전투력 · 아이템 레벨 switch on one row, the switch under the caption when
+   the row is too narrow (decided in CSS from the first paint: both are in the first HTML, nothing arrives later). */
+.rankHistory {
+  display: grid;
+  gap: 12px;
+}
+.rankHistoryBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.rankHistoryBar > p {
+  flex: 1 1 320px;
+  min-width: 0;
+}
 /* While the records load: the chart figure's height (history-chart). */
 .chartHold {
   display: grid;

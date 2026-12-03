@@ -338,6 +338,16 @@ export function isEmblemStatsEnabled(env: Env = process.env) {
 }
 
 /**
+ * 순위 기록 (api #1307, PM 총괄 12-03, v0.3.20): the character 통계 tab's daily rank charts and their route.
+ * Fail-closed: only where `RANK_HISTORY` is exactly `on` (case and spaces as the other switches), on every host; unset
+ * or any other value hides the section and the route answers 404 without asking the api. Turned on after the api
+ * with #1307 is live. The e2e server sets it on.
+ */
+export function isRankHistoryEnabled(env: Env = process.env) {
+  return env.RANK_HISTORY?.trim().toLowerCase() === "on";
+}
+
+/**
  * Price alerts by web push (api #482·#486·#491, checklist M33). Off unless
  * `PRICE_ALERTS=on` — every deployment — until the privacy policy covers it
  * and the backend side is on (PM 총괄 10-14). Off: no page, no routes, no
