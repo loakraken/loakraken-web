@@ -27,4 +27,7 @@ test("표본이 짧을 때 자리표시는 '스킬 · 트라이포드'", async (
   const upcoming = page.getByRole("list", { name: "표본이 모이면 보여 드릴 항목" });
   await expect(upcoming.getByRole("listitem").last()).toContainText("스킬 · 트라이포드");
   await expect(upcoming).not.toContainText("룬");
+  // CARD is listed on this server too (removed-columns.spec): no 카드 세트 placeholder either.
+  await expect(upcoming).not.toContainText("카드 세트");
+  await expect(upcoming).toContainText("피해 증가 보석");
 });

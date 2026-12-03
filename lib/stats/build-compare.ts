@@ -168,7 +168,7 @@ const cardLabel = (card: { set: string; pieces: number | null; awakening?: numbe
  * beside them (null: not read, nothing compared). The bracelet is compared
  * only from the statistics' bracelet item level on, as it is counted. On 2부
  * day (WEB_REMOVED_KINDS EVOLUTION / LEAP) those trees' rows are not there;
- * 깨달음's always is.
+ * 깨달음's always is. CARD (2부 extension) takes the 카드 세트 row out.
  */
 export function compareBuild(
   builds: ClassBuilds,
@@ -177,10 +177,12 @@ export function compareBuild(
   removed: readonly string[] = [],
 ): CompareSection[] {
   const sections = allSections(builds, mine, braceletItemLevelMin);
-  if (!removed.includes("EVOLUTION") && !removed.includes("LEAP")) return sections;
+  if (!removed.includes("EVOLUTION") && !removed.includes("LEAP") && !removed.includes("CARD")) return sections;
   return sections.filter(
     (section) =>
-      !(section.id === "evolution" && removed.includes("EVOLUTION")) && !(section.id === "leap" && removed.includes("LEAP")),
+      !(section.id === "evolution" && removed.includes("EVOLUTION")) &&
+      !(section.id === "leap" && removed.includes("LEAP")) &&
+      !(section.id === "cards" && removed.includes("CARD")),
   );
 }
 

@@ -62,7 +62,8 @@ export default defineConfig({
         // (shop-exchange-removed.spec) and the 진화 / 도약 / 장비 품질 columns (removed-columns.spec); the main server
         // leaves it empty, so every other spec sees the pages as they are.
         // SKILL_RUNE: 직업 통계's skill card without its 룬 part (skill-runes-removed.spec).
-        WEB_REMOVED_KINDS: "EQUIPMENT_QUALITY,POLISH,BLOODSTONE_SHOP,EVOLUTION,LEAP,SKILL_RUNE",
+        // ESTHER_WEAPON / CARD (2부 extension): the rankings' 에스더 무기 column and 직업 통계's 카드 세트 (removed-columns.spec).
+        WEB_REMOVED_KINDS: "EQUIPMENT_QUALITY,POLISH,BLOODSTONE_SHOP,EVOLUTION,LEAP,SKILL_RUNE,ESTHER_WEAPON,CARD",
         E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "1",
         PORT: String(WEB_PORT),
       },
