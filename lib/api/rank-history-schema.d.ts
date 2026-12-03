@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * 캐릭터 순위 기록
-         * @description 일별 스냅숏(매일 03:10 KST, 랭킹 기본 조건)에 남은 이 캐릭터의 날짜별 전체·서버·직업 순위입니다(오늘 포함 35일, 날짜순, 만든 날만). 처리정지 목록이 바뀌면 그 전에 만든 날은 반영될 때까지 빠집니다. 모르는 캐릭터·처리정지 캐릭터·기록이 없는 캐릭터는 모두 같은 빈 목록(200)입니다.
+         * @description 일별 스냅숏(매일 03:10 KST, 랭킹 기본 조건)에 남은 이 캐릭터의 날짜별 전체·서버·직업 순위입니다(오늘 포함 35일, 날짜순, 만든 날만). 처리정지 목록이 바뀌면 그 전에 만든 날은 반영될 때까지 빠집니다. 모르는 캐릭터·처리정지 캐릭터·기록이 없는 캐릭터는 모두 같은 빈 목록(200)입니다. 400 INVALID_REQUEST(이름·서버 빠짐·형식, metric 값), 400 INVALID_REQUEST·STATS_INVALID_RANGE·STATS_TOO_MANY_BINS, 503 STATS_UNAVAILABLE
          */
         get: operations["characterRankHistory"];
         put?: never;
@@ -122,7 +122,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseStatsRankHistoryResponse"];
                 };
             };
-            /** @description INVALID_REQUEST(이름·서버 빠짐·형식, metric 값) */
+            /** @description INVALID_REQUEST, STATS_INVALID_RANGE 또는 STATS_TOO_MANY_BINS */
             400: {
                 headers: {
                     [name: string]: unknown;

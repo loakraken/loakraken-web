@@ -38,7 +38,8 @@ export function isRankHistoryEnvelope(value: unknown): value is RankHistoryEnvel
 }
 
 const errorCodes: Record<number, readonly string[]> = {
-  400: ["INVALID_REQUEST"],
+  // The generated doc (api develop d5083749) lists the stats handler's shared 400 codes too.
+  400: ["INVALID_REQUEST", "STATS_INVALID_RANGE", "STATS_TOO_MANY_BINS"],
   503: ["STATS_UNAVAILABLE"],
 };
 
