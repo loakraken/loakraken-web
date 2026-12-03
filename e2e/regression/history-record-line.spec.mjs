@@ -13,7 +13,8 @@ for (const width of [320, 1280])
       await route.continue();
     });
     await page.goto(characterPath("상세", "stats"), { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("status").filter({ hasText: "기록을 불러오고 있어요." })).toBeVisible();
+    // Exactly the history's own line (the 칭호 기록 panel's says '칭호 기록을 불러오고 있어요').
+    await expect(page.getByRole("status").filter({ hasText: /^\s*기록을 불러오고 있어요\.$/ })).toBeVisible();
     const panel = page.getByRole("region", { name: "기록 표", exact: true });
     const before = (await panel.boundingBox()).height;
     release();
