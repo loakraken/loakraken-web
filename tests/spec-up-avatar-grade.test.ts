@@ -8,6 +8,7 @@ import { NO_EDITS } from "../lib/combat-power/model";
 import {
   candidateKindLabel,
   editsFor,
+  groupStages,
   hasRankKey,
   readTry,
   splitKrakenCandidates,
@@ -44,6 +45,19 @@ test("'적용해 보기': the row's part and grade become the simulator's own av
   // What a list row never sends opens nothing: ALL, NONE, a grade or part the web does not know, or none.
   for (const fields of [{ part: "ALL", grade: "HERO" }, { part: "TOP", grade: "NONE" }, { part: "TOP", grade: "RARE" }, { part: "LEG", grade: "HERO" }, { grade: "HERO" }, { part: "TOP" }])
     assert.equal(editsFor(change(fields), NO_EDITS), null, JSON.stringify(fields));
+});
+
+test("one row per part: a part's 영웅 and 전설 rows are one target, another part is its own", () => {
+  const row = (part: string, grade: string) =>
+    ({ id: `AVATAR_GRADE:${part}:${grade}`, kind: "AVATAR_GRADE", status: "OK", change: change({ part, grade }) }) as unknown as Candidate;
+  const groups = groupStages([row("WEAPON", "HERO"), row("WEAPON", "LEGENDARY"), row("BOTTOM", "HERO"), row("BOTTOM", "LEGENDARY")]);
+  assert.deepEqual(
+    groups.map((g) => [g.head.id, ...g.more.map((c) => c.id)]),
+    [
+      ["AVATAR_GRADE:WEAPON:HERO", "AVATAR_GRADE:WEAPON:LEGENDARY"],
+      ["AVATAR_GRADE:BOTTOM:HERO", "AVATAR_GRADE:BOTTOM:LEGENDARY"],
+    ],
+  );
 });
 
 test("?try= keeps the part and grade (the api's change, nulls and all)", () => {
