@@ -71,13 +71,16 @@ export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml =
     const known = new Set();
     // An element is known by its tag, class and text. Its text also holds what the client adds or changes inside it
     // (the search form around the client's Ctrl K; the schedule card's round texts, which follow the clock), so an
-    // element whose whole start tag (every attribute) and whose ancestors (tag, class, id up to the body) are found
-    // once in the server HTML and once in the page is the same element whatever its text: its start tag is a cut
-    // point too (#1566). Tag and class alone were not enough (#2374 review): /market's loading list and the rows'
-    // list share them and their place; their attributes differ (aria-busy alone; none or aria-busy with data-stale).
+    // element whose start tag and whose ancestors (tag, class, id up to the body) are found once in the server HTML
+    // and once in the page is the same element whatever its text: its start tag is a cut point too (#1566). Tag and
+    // class alone were not enough (#2374 review): /market's loading list and the rows' list share them and their
+    // place; their attributes differ (the loading list is aria-busy, the settled rows' list is not). The start tag
+    // leaves out style and data-* attributes: those are the state a client sets after waking (the hero search's
+    // border sets data-active, data-paused and its style), not what the element is.
     const own = (el) => `${el.tagName}|${el.getAttribute("class") ?? ""}|${el.id}`;
     const shape = (el) => {
-      const tag = [el.tagName, ...[...el.attributes].map((a) => `${a.name}=${a.value}`).sort()].join(" ");
+      const kept = [...el.attributes].filter((a) => a.name !== "style" && !a.name.startsWith("data-"));
+      const tag = [el.tagName, ...kept.map((a) => `${a.name}=${a.value}`).sort()].join(" ");
       const chain = [];
       for (let up = el.parentElement; up && up !== el.ownerDocument.body; up = up.parentElement) chain.push(own(up));
       return `${tag} < ${chain.join(" < ")}`;
