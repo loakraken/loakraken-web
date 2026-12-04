@@ -415,6 +415,12 @@
    at 320), and the CI fonts drew it 4px wider, so the bid button and the
    number cells also give up 20px of padding here (243 of 257px). */
 @media (max-width: 359px) {
+  /* Two 7-digit break-evens side by side ('8,364,150G' · '8,804,402G') needed
+     296.72 of 296px at 320 and widened every card by a fraction (#2354): one
+     step down here leaves about 40px. */
+  .headValue {
+    font-size: var(--text-heading);
+  }
   .table .copy svg {
     display: none;
   }
