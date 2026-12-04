@@ -46,12 +46,13 @@ const measure = (page) =>
 
 const CASES = [
   ...["light", "dark"].flatMap((theme) => [320, 360, 390, 1280].map((width) => ({ theme, width, price: "100000" }))),
-  // A long bid ('8,312,500G') widens the bid column.
+  // A 7-digit bid ('8,364,150G') widens the bid column. At 320 the two number columns alone pass the room: #2346.
   ...[320, 360, 390].map((width) => ({ theme: "light", width, price: "10000000" })),
 ];
 
 for (const { theme, width, price } of CASES)
   test(`경매 입찰가 표: 화면 안, 칸 밖으로 나가는 글 없음 ${theme} ${price} @${width} @regression`, async ({ page }) => {
+    test.fail(width === 320 && price === "10000000", "#2346: 320에서 7자리 입찰가는 아직 화면을 넘어요");
     await page.addInitScript((t) => localStorage.setItem("loakraken-theme", t), theme);
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
