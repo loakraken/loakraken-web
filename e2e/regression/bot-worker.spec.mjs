@@ -1,0 +1,137 @@
+// 봇 그리기를 worker로(성능): 마스코트 캔버스는 worker가 굽고 그린다(메인 스레드에서 굽기 ~130ms가 빠짐). 브라우저에
+// worker · OffscreenCanvas가 없으면 예전처럼 페이지에서 그린다. 두 길 모두
+//  - 같은 그림(줄인 동작의 정지 자세를 화면으로 찍어 비교), 같은 상자, 흔들림 0(320 · 768 · 1440, 홈 · 시세판);
+//  - 한 번 그릴 때마다 data-bot-draws가 하나 오른다(페이지에서 그리는 길에서 clearRect 수의 절반 — 라이브러리도 한 번 지움 —, worker 길에서는
+//    움직이는 동안 오르고 쉬면 멈춤). 그린 수를 보는 검사(bot-hero · bot-looks)가 이 수를 믿는다.
+import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { watchShifts, shiftsSince } from "../support/shifts.mjs";
+
+const hero = (page) => page.locator('section[aria-labelledby="hero-heading"]');
+const bot = (page) => hero(page).locator("[data-bot]");
+const canvas = (page) => bot(page).locator("canvas");
+const FALLBACK = () => { delete window.OffscreenCanvas; };
+
+/** Drawn in a worker: the canvas was handed over, so it has no context here. */
+const inWorker = (page) =>
+  canvas(page).evaluate((el) => {
+    try {
+      el.getContext("2d");
+      return false;
+    } catch {
+      return true;
+    }
+  });
+
+/** Two PNG screenshots compared in the page: share of pixels off by more than 16 in a channel, and of inked pixels. */
+const compare = (page, a, b) =>
+  page.evaluate(async ([a, b]) => {
+    const read = async (src) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${src}`;
+      await img.decode();
+      const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      return { w: img.width, h: img.height, d: g.getImageData(0, 0, img.width, img.height).data };
+    };
+    const [x, y] = [await read(a), await read(b)];
+    if (x.w !== y.w || x.h !== y.h) return { same: false, size: `${x.w}x${x.h} vs ${y.w}x${y.h}` };
+    let off = 0, inked = 0;
+    const n = x.w * x.h;
+    for (let p = 0; p < x.d.length; p += 4) {
+      const d = Math.max(Math.abs(x.d[p] - y.d[p]), Math.abs(x.d[p + 1] - y.d[p + 1]), Math.abs(x.d[p + 2] - y.d[p + 2]));
+      if (d > 16) off++;
+      // ink: away from the corner's colour (the hero background)
+      const e = Math.max(Math.abs(x.d[p] - x.d[0]), Math.abs(x.d[p + 1] - x.d[1]), Math.abs(x.d[p + 2] - x.d[2]));
+      if (e > 24) inked++;
+    }
+    return { same: true, off: off / n, inked: inked / n };
+  }, [a.toString("base64"), b.toString("base64")]);
+
+async function load(page, width, motion = "reduce") {
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: motion });
+  await gotoReady(page, "/");
+  await expect(canvas(page)).toHaveAttribute("data-bot-turn", /,/, { timeout: 15_000 });
+}
+
+test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
+  for (const width of [320, 768, 1440])
+    test(`@A7 홈 ${width}: worker와 페이지 길이 같은 그림 · 같은 상자, 흔들림 0`, async ({ page }) => {
+      await watchShifts(page);
+      await load(page, width);
+      expect(await inWorker(page), "worker가 그림").toBe(true);
+      await page.waitForTimeout(800);
+      const workerShifts = await shiftsSince(page, 0);
+      expect(workerShifts.all, workerShifts.moved).toBe(0);
+      const workerBox = { frame: await bot(page).boundingBox(), canvas: await canvas(page).boundingBox() };
+      const workerShot = await canvas(page).screenshot();
+
+      await page.addInitScript(FALLBACK);
+      await load(page, width);
+      expect(await inWorker(page), "페이지에서 그림").toBe(false);
+      await page.waitForTimeout(800);
+      const pageShifts = await shiftsSince(page, 0);
+      expect(pageShifts.all, pageShifts.moved).toBe(0);
+      expect({ frame: await bot(page).boundingBox(), canvas: await canvas(page).boundingBox() }).toEqual(workerBox);
+      const result = await compare(page, workerShot, await canvas(page).screenshot());
+      expect(result.same, result.size).toBe(true);
+      expect(result.inked, "봇이 그려져 있음").toBeGreaterThan(0.05);
+      expect(result.off, "두 길의 그림이 같음").toBeLessThan(0.01);
+    });
+
+  for (const width of [320, 1440])
+    test(`@A7 시세판 ${width}: worker와 페이지 길 모두 봇이 그려지고 흔들림 0`, async ({ page }) => {
+      await watchShifts(page);
+      for (const fallback of [false, true]) {
+        if (fallback) await page.addInitScript(FALLBACK);
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await gotoReady(page, "/market");
+        const drawn = page.locator("canvas[data-bot-turn]").first();
+        await expect(drawn).toBeAttached({ timeout: 15_000 });
+        await page.waitForTimeout(800);
+        const shifts = await shiftsSince(page, 0);
+        expect(shifts.all, `${fallback ? "페이지" : "worker"}: ${shifts.moved}`).toBe(0);
+        expect(Number(await drawn.getAttribute("data-bot-draws"))).toBeGreaterThan(0);
+      }
+    });
+
+  // 한 번 그리기 = 캔버스 지우기 두 번: 우리가 한 번(bot-mascot의 paint), 라이브러리가 그림 안에서 한 번 더(같은 크기,
+  // 1배 화면에서는 같은 인자라 둘을 가를 수 없다). 잠들어 멈추는 프레임은 두 번 그리므로(마지막 자세 + 멈춘 자세)
+  // 프레임 수가 아니라 지운 수로 센다.
+  test("한 번 그릴 때마다 data-bot-draws가 하나: 페이지 길에서 지운 수의 절반과 같다", async ({ page }) => {
+    await page.addInitScript(FALLBACK);
+    await load(page, 1280, "no-preference");
+    expect(await inWorker(page)).toBe(false);
+    const start = await canvas(page).evaluate((el) => {
+      window.__clears = 0;
+      const ctx = el.getContext("2d");
+      const clear = ctx.clearRect;
+      ctx.clearRect = function (...args) { window.__clears++; return clear.apply(this, args); };
+      return Number(el.dataset.botDraws);
+    });
+    // 포인터를 움직여 봇을 깨우고(프레임마다 그림), 쉬어 멈출 때까지 본다.
+    const area = await hero(page).boundingBox();
+    await page.mouse.move(area.x + 4, area.y + 40, { steps: 10 });
+    await page.mouse.move(area.x + area.width - 4, area.y + 40, { steps: 10 });
+    await expect(canvas(page)).toHaveAttribute("data-bot-loop", "parked", { timeout: 12_000 });
+    const clears = await page.evaluate(() => window.__clears);
+    expect(clears, "움직이는 동안 그림").toBeGreaterThan(40);
+    expect(Number(await canvas(page).getAttribute("data-bot-draws")) - start).toBe(clears / 2);
+  });
+
+  test("worker 길: 움직이는 동안 data-bot-draws가 오르고, 쉬면 멈춘다", async ({ page }) => {
+    await load(page, 1280, "no-preference");
+    expect(await inWorker(page)).toBe(true);
+    const area = await hero(page).boundingBox();
+    const before = Number(await canvas(page).getAttribute("data-bot-draws"));
+    await page.mouse.move(area.x + 4, area.y + 40, { steps: 10 });
+    await page.mouse.move(area.x + area.width - 4, area.y + 40, { steps: 10 });
+    await expect.poll(async () => Number(await canvas(page).getAttribute("data-bot-draws")) - before).toBeGreaterThan(20);
+    await expect(canvas(page)).toHaveAttribute("data-bot-loop", "parked", { timeout: 12_000 });
+    const parked = Number(await canvas(page).getAttribute("data-bot-draws"));
+    await page.waitForTimeout(1500);
+    expect(Number(await canvas(page).getAttribute("data-bot-draws"))).toBe(parked);
+  });
+});

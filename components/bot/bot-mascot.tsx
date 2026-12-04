@@ -42,10 +42,11 @@
 // face: working = answering, sleeping = idle.
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { BotAvatarPose, BotAvatarSim as Sim, BotAvatarDrawConfig } from "bot-avatars";
+import type { BotAvatarPose, BotAvatarSim as Sim } from "bot-avatars";
 import { BOT_NAMES, NO_WEAR, type BotState, type BotType, type BotWear } from "./bot-types";
+import { drawConfig, wearOf, type Lib } from "./bot-draw-config";
 
-export type Lib = typeof import("bot-avatars");
+export type { Lib } from "./bot-draw-config";
 let libPromise: Promise<Lib> | null = null;
 export const loadLib = () => (libPromise ??= import("bot-avatars"));
 
@@ -82,56 +83,40 @@ function loadLibLater(done: (lib: Lib) => void) {
 
 const STATE_WORDS: Record<BotState, string> = { default: "기다리는 중", working: "찾는 중", sleeping: "쉬는 중" };
 
-/** Plastic for every bot (user, 11-01): the plush pile is baked on idle time
- *  and swapped in after a smooth stand-in, which read as a glitch. */
-const DEPTH = 0.65;
-
-/**
- * The draw config the stock component builds for a type in plastic, from
- * public exports. Its form is baked here, synchronously, under the key the
- * renderer reads, so the first frame of a type is already the finished one:
- * no stand-in, no swap, nothing blank between two bots.
- */
-export function drawConfig(lib: Lib, type: BotType, theme: "light" | "dark", dpr: number, size: number, wear?: BotWear): BotAvatarDrawConfig {
-  const preset = lib.botAvatarPresets[type];
-  const brightness = preset.brightness ?? 1;
-  const saturation = preset.saturation ?? 1.5;
-  const color = brightness === 1 && saturation === 1
-    ? preset.color
-    : lib.shade(preset.color, (Math.min(2, Math.max(0, brightness)) - 1) * 0.35, (Math.min(1.5, Math.max(0, saturation)) - 1) * 0.5);
-  const parts = lib.botAvatarParts[type];
-  const path = new Path2D(lib.botAvatarShapes[type]);
-  lib.warmBotAvatarPlastic(type, path, size * dpr, DEPTH);
-  return {
-    path,
-    face: preset.face,
-    faceX: preset.faceX,
-    faceY: preset.faceY,
-    faceScale: preset.faceScale,
-    color,
-    ink: lib.autoInk(color),
-    shading: "plastic",
-    // The library's own plastic light (its defaults outside fabric).
-    shadow: 0.35,
-    highlight: 1.3,
-    light: 300,
-    rim: 0.5,
-    spread: 1.55,
-    depth: DEPTH,
-    roundness: 1,
-    typeKey: type,
-    ...(wear ? { wear: wearOf(wear) } : {}),
-    parts: parts ? parts.split(/(?=M)/).filter((d) => d.trim()).map((d) => new Path2D(d)) : undefined,
-    theme,
-    dpr,
-  };
+// One worker draws every mascot canvas (bot-draw.worker.ts), made on the first draw. null where a browser lacks
+// Worker, OffscreenCanvas or transferControlToOffscreen (or the worker can't start): the canvas is drawn here then.
+let drawer: Worker | null | undefined;
+const views = new WeakMap<HTMLCanvasElement, { id: number; fresh?: OffscreenCanvas }>();
+let nextView = 1;
+function offscreen(el: HTMLCanvasElement) {
+  if (drawer === undefined) {
+    try {
+      drawer =
+        typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in el
+          ? new Worker(new URL("./bot-draw.worker.ts", import.meta.url), { type: "module" })
+          : null;
+    } catch {
+      drawer = null;
+    }
+  }
+  if (!drawer) return null;
+  let view = views.get(el);
+  if (!view) {
+    view = { id: nextView++, fresh: el.transferControlToOffscreen() };
+    views.set(el, view);
+  }
+  return { worker: drawer, view };
+}
+/** The mascot is gone: the worker lets its canvas go. */
+function release(el: HTMLCanvasElement) {
+  const view = views.get(el);
+  if (!view || !drawer) return;
+  views.delete(el);
+  drawer.postMessage({ t: "drop", id: view.id });
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-
-/** The library's wear for our choice; the accessory colour is its default. */
-const wearOf = (wear: BotWear) => ({ ...wear, headphones: false, bowTie: false, color: "#27272b" });
 
 /** Pointer-like reach (-1 … 1) of a point from the head's centre, each axis
  *  on its own: the face reaches the rim as the point reaches the window's
@@ -289,6 +274,10 @@ export function BotMascot({
   const shown = useRef<BotType | null>(null);
 
   useEffect(() => loadLibLater(setLib), []);
+  useEffect(() => {
+    const el = canvas.current;
+    return () => { if (el) release(el); };
+  }, []);
 
   // The loop reads these each frame; a change is something to answer, so it
   // runs for a while. (Still, it is drawn again in its new pose instead.)
@@ -335,17 +324,36 @@ export function BotMascot({
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const over = lib.BOT_AVATAR_OVERSCAN;
     const px = Math.round(boxPx * over * dpr);
-    el.width = px;
-    el.height = px;
-    const ctx = el.getContext("2d");
-    if (!ctx) return;
-    const cfg = drawConfig(lib, type, theme, dpr, boxPx);
+    // Drawn in a worker where the browser can: baking the plastic form (~130 ms at 4× CPU on the home bot) and every
+    // frame leave the main thread. Here: the rig, the poses and the events, as before. Else drawn here, as before.
+    const off = offscreen(el);
+    let paint: (pose: BotAvatarPose) => void;
+    if (off) {
+      const { worker, view } = off;
+      // The canvas goes over once, with the first setup; a new body or size is a setup for the same canvas. The
+      // worker applies a setup with the next pose, in one task, so nothing blank is shown between two bodies.
+      const transfer = view.fresh;
+      view.fresh = undefined;
+      worker.postMessage({ t: "setup", id: view.id, canvas: transfer, type, theme, dpr, box: boxPx, px }, transfer ? [transfer] : []);
+      paint = (pose) => worker.postMessage({ t: "draw", id: view.id, pose: { ...pose }, wear: worn.current });
+    } else {
+      el.width = px;
+      el.height = px;
+      const ctx = el.getContext("2d");
+      if (!ctx) return;
+      const cfg = drawConfig(lib, type, theme, dpr, boxPx);
+      paint = (pose) => {
+        cfg.wear = wearOf(worn.current);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, px, px);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lib.drawBotAvatarFrame(ctx, boxPx, pose, cfg);
+      };
+    }
     const draw = (pose: BotAvatarPose) => {
-      cfg.wear = wearOf(worn.current);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, px, px);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      lib.drawBotAvatarFrame(ctx, boxPx, pose, cfg);
+      paint(pose);
+      // One per frame drawn (here or in the worker), for tests: a transferred canvas has no context to watch.
+      el.dataset.botDraws = String(Number(el.dataset.botDraws ?? 0) + 1);
       // Where it is looking, in tenths of a radian: written only when that
       // changes (a handful of times a turn), for tests and debugging.
       const turn = `${pose.yaw.toFixed(1)},${pose.pitch.toFixed(1)}`;
