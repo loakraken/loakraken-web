@@ -549,7 +549,11 @@
 }
 
 /* 표 보기: scrolls sideways in its own box; the name column stays put. */
+/* position: the cells' screen-reader text (.sr, absolute) is placed and
+   clipped inside this box; without it, it escaped the scroller and widened
+   the page at 320. */
 .tableWrap {
+  position: relative;
   overflow-x: auto;
   border-radius: var(--radius-xl);
   background: var(--card);
