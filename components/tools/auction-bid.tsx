@@ -335,7 +335,7 @@ function Strategies({ result }: { result: AuctionResult | null }) {
       </div>
       {/* Drawn once whole (data-fp-whole): the columns size from every row, so a row that came
           later moved the number cells already drawn (A7, user-checklist:119 /tools/auction @1280). */}
-      <div data-fp-whole="">
+      <div className={styles.tableBox} data-fp-whole="">
       <table className={styles.table}>
         <thead>
           <tr>

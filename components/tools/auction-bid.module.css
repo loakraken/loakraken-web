@@ -232,6 +232,15 @@
   margin-top: 0;
   font-size: var(--text-caption);
 }
+/* The table's box never takes its width from what is in it (#2362 CI, stats
+   sweep at 360): a first HTML cut inside the table (each row's 7-digit sizers
+   there, its last cells not yet) drew a table wider than the finished one, and
+   with CI's faces wider than its column, so the page's column grew 5px and the
+   summary above moved when the rest came. The finished table fits its column
+   at every width (auction-table-narrow). */
+.tableBox {
+  contain: inline-size;
+}
 .table {
   width: 100%;
   margin-top: var(--space-3);

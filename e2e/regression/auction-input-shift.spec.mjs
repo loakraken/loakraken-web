@@ -109,3 +109,33 @@ for (const { to, label, preempt, widths } of REFILLS)
     expect(await lines(), "추천 카드 설명 줄의 y · 높이").toEqual(linesBefore);
   });
 
+
+// CI #2362 (stats sweep, 360): a first HTML cut inside the table drew it wider than the finished table, and with CI's
+// faces wider than its column, so the page's column grew 5px and the summary above moved when the rest came. Local
+// faces stay under the column, so it is shown here with content wider than any face draws: whatever is in the table,
+// the column, the table's section and the summary keep their place and width.
+for (const width of [320, 360, 1280])
+  test(`경매 입찰가: 표 안이 표 칸보다 넓어도 화면 열 · 요약이 그대로 @${width} @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoReady(page, "/tools/auction");
+    const summary = page.getByRole("region", { name: "요약" });
+    const bids = page.getByRole("region", { name: "입찰가" });
+    await expect(summary).toHaveCount(1);
+    await expect(bids).toHaveCount(1);
+    const boxes = async () => {
+      const box = async (locator) =>
+        locator.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.x, r.y, r.width].map(Math.round).join(",");
+        });
+      return { summary: await box(summary), bids: await box(bids) };
+    };
+    const before = await boxes();
+    await bids.locator("tbody td").first().evaluate((cell) => {
+      const wide = document.createElement("span");
+      wide.setAttribute("data-zz-wide", "");
+      Object.assign(wide.style, { display: "inline-block", width: "600px" });
+      cell.append(wide);
+    });
+    expect(await boxes(), "요약 · 입찰가 칸의 x · y · 폭").toEqual(before);
+  });
