@@ -42,8 +42,11 @@ export function LevelCombatPowerChart({
         아이템 레벨별 전투력
       </h2>
       {!data ? (
-        // A real failure (not a missing endpoint): the retry box in the line's place.
-        <div className={gemStyles.lineBox}>{problem(levels.error, () => levels.refetch())}</div>
+        // A real failure (not a missing endpoint): the retry box in the line's place, in the same 200px slot, so the
+        // answer after 다시 시도 moves nothing under it (#2351: the bare 180px box grew by 20px).
+        <div className={gemStyles.lineSlot}>
+          <div className={gemStyles.lineBox}>{problem(levels.error, () => levels.refetch())}</div>
+        </div>
       ) : (
         // One box for the line (with its axes) or the table (scrolling inside it): 표로 보기 moves nothing under it (#957).
         <div className={gemStyles.lineSlot}>
@@ -104,10 +107,12 @@ export function LevelCombatPowerChart({
           )}
         </div>
       )}
+      {/* The same words before the answer (failed or loading), unseen: the note keeps its lines and the answer after
+          다시 시도 moves nothing under it (#2351: one blank line grew to two or three). */}
       <p className={styles.note}>
-        {data
-          ? `아이템 레벨 5 단위 구간마다 전투력 중앙값을 이었어요. ${minSample}명이 안 되는 구간은 점을 찍지 않고 축 위에 옅게 표시해요.`
-          : " "}
+        <span className={data ? undefined : styles.unseen} aria-hidden={data ? undefined : true}>
+          {`아이템 레벨 5 단위 구간마다 전투력 중앙값을 이었어요. ${minSample}명이 안 되는 구간은 점을 찍지 않고 축 위에 옅게 표시해요.`}
+        </span>
       </p>
     </section>
   );
