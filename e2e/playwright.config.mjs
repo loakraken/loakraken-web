@@ -31,6 +31,9 @@ const api = {
   CRIT_SPEED_SKILLS: process.env.CRIT_SPEED_SKILLS ?? "on",
   // 통계 '휘장' (Wave C #19), off unless exactly "on" everywhere; the armor-off server leaves it unset (emblems-off.spec).
   EMBLEM_STATS: process.env.EMBLEM_STATS ?? "on",
+  // 스펙업 아바타 등급 줄 (api #1313), off unless exactly "on" everywhere; the armor-off server leaves it unset
+  // (spec-up-avatar-off.spec).
+  SPEC_UP_AVATAR_GRADE: process.env.SPEC_UP_AVATAR_GRADE ?? "on",
   // 순위 기록 on the character 통계 tab (api #1307), off unless exactly "on" everywhere; the armor-off server leaves it
   // unset (rank-history-off.spec).
   RANK_HISTORY: process.env.RANK_HISTORY ?? "on",
