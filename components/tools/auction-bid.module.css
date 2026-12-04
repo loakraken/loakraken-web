@@ -358,11 +358,37 @@
   .strategyNote {
     display: none;
   }
+  /* The name, the 추천 badge and the help button go to the next line when the
+     column is narrow. Kept on one line, this row set the table's narrowest
+     width (100px of 295), and at 320 the table pushed the whole result column
+     past the screen (web #1176). */
+  .strategyName {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
   .copy {
     padding: 0 10px;
   }
   .bid {
     font-size: var(--text-body);
+  }
+}
+/* At 359px and below a 7-digit bid ('8,364,150G') and its profit pass the
+   table's room on their own (web #2346): the bid buttons drop the copy mark
+   (and the tick after a copy, so the width stays). The button still copies,
+   its name says so, the line above the table says so, and the status line
+   under it reports the copy. That alone left no room to spare (263 of 263px
+   at 320), and the CI fonts drew it 4px wider, so the bid button and the
+   number cells also give up 20px of padding here (243 of 257px). */
+@media (max-width: 359px) {
+  .table .copy svg {
+    display: none;
+  }
+  .table .copy {
+    padding: 0 6px;
+  }
+  .table .num {
+    padding-left: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
