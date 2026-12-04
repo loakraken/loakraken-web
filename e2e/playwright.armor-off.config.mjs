@@ -54,6 +54,7 @@ export default defineConfig({
         // 2부 page switches (on by default): their off screen is checked here too (armor-off/paused-pages.spec).
         REFINING_TOOL: "off",
         ACCESSORY_BOARD: "off",
+        GEM_BOARD: "off",
         // The 상급 · 특수 parts' own switches on (as in the main config), so their routes' 404 comes from REFINING_TOOL
         // alone: with these off too, the 404 legs would pass even if a route forgot the master switch.
         REFINING_ADVANCED: "on",

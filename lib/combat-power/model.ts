@@ -845,6 +845,30 @@ export function pinDelta(
   return Math.round((value - pinned.after) * 100) / 100;
 }
 
+/** What a change points at (not the value it asks for): the same edit on other character data has the same target. */
+const TARGET_FIELDS: Record<string, readonly string[]> = {
+  BRACELET_EFFECT: ["line"],
+  POLISH: ["index", "line"],
+};
+const ANY_TARGET = ["index", "slot", "slotIndex", "tree", "part", "line", "name"] as const;
+export function changeTarget(change: Change): string {
+  const record = change as unknown as Record<string, unknown>;
+  const fields = TARGET_FIELDS[change.kind] ?? ANY_TARGET;
+  return JSON.stringify([change.kind, ...fields.map((field) => record[field] ?? null)]);
+}
+
+/**
+ * How many of the changes worked out on the old character data have no change on the new data (the target is gone,
+ * or the character now has that value): a re-read never drops an edit silently (PM 총괄 12-04 on #2306).
+ */
+export function droppedChanges(before: readonly Change[], after: readonly Change[]): number {
+  const kept = new Set(after.map(changeTarget));
+  return before.filter((change) => !kept.has(changeTarget(change))).length;
+}
+
+// '정보' not '장비': the dropped edit can be a gem (PM-프론트 on #2306).
+export const droppedNotice = (count: number) => `캐릭터 정보가 바뀌어 바꾼 항목 ${count}개를 뺐어요.`;
+
 export function combatPowerFailureCopy(error: { code: string }) {
   switch (error.code) {
     case "INVALID_REQUEST":
@@ -857,7 +881,13 @@ export function combatPowerFailureCopy(error: { code: string }) {
         title: "캐릭터를 찾지 못했어요",
         text: "이름을 한 번 더 확인하고 다시 검색해 볼까요?",
       };
+    // The backend's copy of the character ran out (5-min summary cache, or a deploy dropped it): nothing changed on
+    // the character, so not the 409 line (PM 총괄 12-04). The button reads the character again on a click.
     case "CHARACTER_NOT_CACHED":
+      return {
+        title: "캐릭터 정보를 받은 지 오래되었어요",
+        text: "다시 불러오기를 누르면 캐릭터 정보를 다시 받아 계산해요.",
+      };
     case "CHANGE_TARGET_NOT_FOUND":
       return {
         title: "캐릭터 정보가 바뀌었어요",
