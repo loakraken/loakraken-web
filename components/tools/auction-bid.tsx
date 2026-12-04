@@ -406,10 +406,16 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                         formatSigned(SIZE.breakEven - SIZE.strategies[0].bid)
                       )}
                     </span>
-                    <span>
-                      {row ? formatSigned(row.saleProfit) : "—"}
-                      {row && row.saleProfit < 0 && <span className={styles.loss}> 손해</span>}
-                    </span>
+                    {/* The "—" and the number are two boxes in the held column, like the bid's held box and its
+                        button: the number comes in its place (the column measured equal before and after). */}
+                    {row ? (
+                      <span key="value">
+                        {formatSigned(row.saleProfit)}
+                        {row.saleProfit < 0 && <span className={styles.loss}> 손해</span>}
+                      </span>
+                    ) : (
+                      <span key="none">—</span>
+                    )}
                   </span>
                 </td>
               </tr>
