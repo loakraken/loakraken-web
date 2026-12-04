@@ -456,6 +456,12 @@
   color: var(--muted-foreground);
   font-size: 13px;
 }
+/* A link inside a muted line (the guild 0-row note): drawn as a link, as in .note. */
+.textLink {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .problem {
   display: flex;
   flex-wrap: wrap;
@@ -954,7 +960,7 @@
 .table[data-fixed] td:not(.left) {
   font-variant-numeric: tabular-nums;
 }
-/* The note over the table keeps two lines (three on a phone): its numbers
+/* The note over the table keeps two lines (four on a phone: at 320 the longest conditions with the under-sample tail take four, #2345): its numbers
    change with the filters, and a line break coming or going moved the table. */
 /* ranking pages only */
 .rankingNotice {
@@ -963,7 +969,7 @@
 }
 @media (max-width: 420px) {
   .rankingNotice {
-    min-height: 4.5em;
+    min-height: 6em;
   }
 }
 /* The guild notice holds one more line: who its combat power counts. */

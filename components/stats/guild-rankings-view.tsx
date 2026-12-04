@@ -205,7 +205,7 @@ export function GuildRankingsView({
             {data?.meta && <>
               {sampleText(data.meta, "guild")} · 공식 랭킹이 아니에요
               {!ready && (
-                <strong> · 표본 {data.meta.minSample}개 길드가 모이면 순위를 보여 드려요</strong>
+                <strong> · 표본이 {data.meta.minSample}개 길드보다 적어서 순위는 참고용이에요.</strong>
               )}
               {/* Who the combat power column counts, on a line of its own that
                   always holds one short line: the 전투력 평균 (every 기준 but 전투력

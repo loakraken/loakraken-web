@@ -183,8 +183,7 @@ export function RosterRankingsView({
               {!ready && (
                 <strong>
                   {" "}
-                  · 표본 {data.meta.minSample}개 원정대가 모이면 순위를 보여
-                  드려요
+                  · 표본이 {data.meta.minSample}개 원정대보다 적어서 순위는 참고용이에요.
                 </strong>
               )}
             </>}
