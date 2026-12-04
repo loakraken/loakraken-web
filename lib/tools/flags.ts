@@ -413,6 +413,24 @@ export function isSpecUpAvatarGradeEnabled(env: Env = process.env) {
   return env.SPEC_UP_AVATAR_GRADE?.trim().toLowerCase() === "on";
 }
 
+/**
+ * The three api pairs after 아바타 등급 in the 스펙업 list (PM 총괄 12-04), each its own fail-closed switch: on only where
+ * the variable is exactly `on` (case and spaces as the other switches), on every host; unset or any other value reads
+ * those rows as before the pair. Switch-on order: api → 계산 검증 → web. The e2e server sets all three on.
+ * - `SPEC_UP_AVATAR_COST` (api #1315): avatar costs in words (최저가 구매 기준 · 확인 중 · 매물 없음), and '—' for a cost
+ *   status this build does not know.
+ * - `SPEC_UP_AVATAR_SCORE` (api #1319): the short line on an avatar row whose 크라켄 점수 was left empty for a mismatch.
+ * - `SPEC_UP_SUPPORT_CORE_COST` (api #1321): a supporter core gem swap's lower score is not a '빌드가 바뀌어' drop.
+ */
+export function specUpParts(env: Env = process.env) {
+  const on = (value: string | undefined) => value?.trim().toLowerCase() === "on";
+  return {
+    avatarCost: on(env.SPEC_UP_AVATAR_COST),
+    avatarScore: on(env.SPEC_UP_AVATAR_SCORE),
+    supportCoreCost: on(env.SPEC_UP_SUPPORT_CORE_COST),
+  };
+}
+
 const PRODUCTION_HOST = new URL(PRODUCTION_URL).hostname;
 
 function isProductionHost(value: string | undefined) {

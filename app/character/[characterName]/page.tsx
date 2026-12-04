@@ -13,6 +13,7 @@ import {
   isSpecUpEnabled,
   isSpecUpPathEnabled,
   isSpecUpAvatarGradeEnabled,
+  specUpParts,
   isGuildTabEnabled,
   isRankHistoryEnabled,
   isTitleStatsEnabled,
@@ -125,6 +126,7 @@ export default async function CharacterPage({
         specUp={isSpecUpEnabled()}
         specUpPath={isSpecUpPathEnabled()}
         specUpAvatar={isSpecUpAvatarGradeEnabled()}
+        specUpParts={specUpParts()}
         titleStats={isTitleStatsEnabled()}
         critSpeed={isCritSpeedEnabled()}
         guildTab={isGuildTabEnabled()}

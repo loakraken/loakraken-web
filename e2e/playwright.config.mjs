@@ -32,8 +32,14 @@ const api = {
   // 통계 '휘장' (Wave C #19), off unless exactly "on" everywhere; the armor-off server leaves it unset (emblems-off.spec).
   EMBLEM_STATS: process.env.EMBLEM_STATS ?? "on",
   // 스펙업 아바타 등급 줄 (api #1313), off unless exactly "on" everywhere; the armor-off server leaves it unset
-  // (spec-up-avatar-off.spec). Its costs (api #1315) show under the same switch (spec-up-avatar-cost.spec).
+  // (spec-up-avatar-off.spec).
   SPEC_UP_AVATAR_GRADE: process.env.SPEC_UP_AVATAR_GRADE ?? "on",
+  // The later 스펙업 pairs, each off unless exactly "on" everywhere: 아바타 비용 (api #1315), the avatar score line (api #1319),
+  // the supporter core gem swap (api #1321). A run can set one off to see the rows as before the pair
+  // (spec-up-avatar-cost.spec @flag); the armor-off server leaves all three unset.
+  SPEC_UP_AVATAR_COST: process.env.SPEC_UP_AVATAR_COST ?? "on",
+  SPEC_UP_AVATAR_SCORE: process.env.SPEC_UP_AVATAR_SCORE ?? "on",
+  SPEC_UP_SUPPORT_CORE_COST: process.env.SPEC_UP_SUPPORT_CORE_COST ?? "on",
   // 순위 기록 on the character 통계 tab (api #1307), off unless exactly "on" everywhere; the armor-off server leaves it
   // unset (rank-history-off.spec).
   RANK_HISTORY: process.env.RANK_HISTORY ?? "on",

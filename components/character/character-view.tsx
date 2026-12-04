@@ -43,10 +43,11 @@ import { CritSpeedEnabled } from "./analysis-menu";
 import { GemRankingEnabled } from "@/components/tools/gem-processing-ranking";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
+import { NO_SPEC_UP_PARTS, type SpecUpParts as SpecUpPartsFlags } from "@/lib/spec-up/parts";
 
 /** No simulator kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
-import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
+import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpParts, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
 import styles from "./character.module.css";
@@ -498,6 +499,7 @@ export function CharacterView({
   specUp = true,
   specUpPath = true,
   specUpAvatar = false,
+  specUpParts = NO_SPEC_UP_PARTS,
   armoryPage = true,
   titleStats = true,
   critSpeed = true,
@@ -530,6 +532,8 @@ export function CharacterView({
   specUpPath?: boolean;
   /** SPEC_UP_AVATAR_GRADE on this deployment (server flag, fail-closed): 아바타 등급 rows in the 스펙업 list. */
   specUpAvatar?: boolean;
+  /** SPEC_UP_AVATAR_COST · SPEC_UP_AVATAR_SCORE · SPEC_UP_SUPPORT_CORE_COST (server flags, fail-closed): api #1315 · #1319 · #1321 in the 스펙업 list. */
+  specUpParts?: SpecUpPartsFlags;
   /** ARMORY_PAGE on this deployment (server flag). */
   armoryPage?: boolean;
   /** TITLE_STATS on this deployment (server flag): roster title shares. */
@@ -559,6 +563,7 @@ export function CharacterView({
           <SpecUpEnabled.Provider value={specUp}>
           <SpecUpPathEnabled.Provider value={specUpPath}>
           <SpecUpAvatarEnabled.Provider value={specUpAvatar}>
+          <SpecUpParts.Provider value={specUpParts}>
             <ArmoryPageEnabled.Provider value={armoryPage}>
               <TitleStatsEnabled.Provider value={titleStats}>
                 <CritSpeedEnabled.Provider value={critSpeed}>
@@ -574,6 +579,7 @@ export function CharacterView({
                 </CritSpeedEnabled.Provider>
               </TitleStatsEnabled.Provider>
             </ArmoryPageEnabled.Provider>
+          </SpecUpParts.Provider>
           </SpecUpAvatarEnabled.Provider>
           </SpecUpPathEnabled.Provider>
           </SpecUpEnabled.Provider>

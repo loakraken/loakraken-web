@@ -77,7 +77,7 @@ import {
 } from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
-import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpPathEnabled } from "./tabs";
+import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpParts, SpecUpPathEnabled } from "./tabs";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expired";
 import { Warning } from "@/components/ui/icons";
@@ -124,7 +124,8 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
   // A core gem swap's 페온, not in its gold (api #1261): a line under the amount, drawn with the row.
   const pheon = pheonText(cost?.pheonCount);
   // An avatar bought at the cheapest 거래소 listing (api #1315): a line under the gold, drawn with the row.
-  const buy = avatarBuyLine(candidate);
+  const parts = useContext(SpecUpParts);
+  const buy = avatarBuyLine(candidate, parts);
   if (!cost)
     return (
       <td data-cell="cost" data-label="기대 비용">
@@ -160,7 +161,7 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
         {note && <small className={styles.specUpCostTime}>{note.text}</small>}
       </td>
     );
-  const words = costWords({ kind: candidate.kind, cost });
+  const words = costWords({ kind: candidate.kind, cost }, parts);
   return (
     // The phone label only where the text does not already say 비용 ('기대 비용 비용 미확인', QA v0.3.15 RC P3-2).
     <td
@@ -398,6 +399,8 @@ export default function SpecUpGuide({
   // Filtered once: the order kept, the 'new order' check and '새 순서로 보기' all read this list, never the api's whole one
   // (PM-프론트 #2314 P2: with the switch off the check compared the two and the line stuck).
   const avatarRows = useContext(SpecUpAvatarEnabled);
+  // The three later pairs (api #1315 · #1319 · #1321), each its own switch (SpecUpParts).
+  const parts = useContext(SpecUpParts);
   const answered = useMemo(() => (guide ? withAvatarRows(guide.candidates, avatarRows) : []), [guide, avatarRows]);
   const answeredIds = useMemo(() => answered.map((c) => c.id), [answered]);
   const candidates = useMemo(
@@ -523,15 +526,15 @@ export default function SpecUpGuide({
               {/* A score that drops: the score engine judged another build after this step (PM 총괄 12-01, no build
                   names). From the api's own Δ alone; drawn with the row, so nothing moves. Seen here, under the target;
                   read once with the score instead (inside the row header it would be read again on every cell). */}
-              {krakenShown && buildDrop(c) && (
+              {krakenShown && buildDrop(c, parts) && (
                 <small className={styles.specUpRowNote} aria-hidden="true">
                   {KRAKEN_DROP_NOTE}
                 </small>
               )}
               {/* An avatar row whose score was left empty (api #1319): the same place and reading as the drop line. */}
-              {krakenShown && avatarScoreNote(c) && (
+              {krakenShown && avatarScoreNote(c, parts) && (
                 <small className={styles.specUpRowNote} aria-hidden="true">
-                  {avatarScoreNote(c)}
+                  {avatarScoreNote(c, parts)}
                 </small>
               )}
               {!sub && group.more.length > 0 && (
@@ -563,8 +566,8 @@ export default function SpecUpGuide({
                 data-figure=""
               >
                 {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
-                {buildDrop(c) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
-                {avatarScoreNote(c) && <span className={styles.sr}> {avatarScoreNote(c)}</span>}
+                {buildDrop(c, parts) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
+                {avatarScoreNote(c, parts) && <span className={styles.sr}> {avatarScoreNote(c, parts)}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
@@ -603,7 +606,7 @@ export default function SpecUpGuide({
         );
         });
       });
-  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, guide?.sort, pulseOf, now]);
+  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, guide?.sort, pulseOf, now, parts]);
 
   return (
     <SpecUpExpired.Provider value={expiry}>

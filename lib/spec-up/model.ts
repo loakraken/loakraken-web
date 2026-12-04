@@ -6,6 +6,7 @@ import type { components } from "../api/spec-up-schema";
 import type { Character } from "../character/model";
 import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
 import { freeNames, freeParam } from "./free-currencies";
+import type { SpecUpParts } from "./parts";
 
 const isGrade = (value: unknown): value is Grade => (GRADES as readonly unknown[]).includes(value);
 
@@ -265,47 +266,66 @@ export function costPriceNote(
 /**
  * 아바타 비용 (api #1315, PM 총괄 12-04): an avatar row bought at the cheapest 거래소 listing of its class, part and grade
  * (AVATAR_BUY, status OK with an amount; the api's sentence says the worn avatar is not subtracted) shows its gold with
- * this line under it, as a gem cost's price time.
+ * this line under it, as a gem cost's price time. Only with the avatarCost switch.
  */
 export const AVATAR_BUY = "AVATAR_BUY";
 export const AVATAR_BUY_LINE = "거래소 최저가 구매 기준";
-export const avatarBuyLine = (candidate: { kind: string; cost?: { status: string; code: string; amount?: number | null } | null }) =>
-  candidate.kind === AVATAR_GRADE_KIND && candidate.cost?.code === AVATAR_BUY && candidate.cost.status === "OK" && candidate.cost.amount != null
+export const avatarBuyLine = (
+  candidate: { kind: string; cost?: { status: string; code: string; amount?: number | null } | null },
+  parts: SpecUpParts,
+) =>
+  parts.avatarCost &&
+  candidate.kind === AVATAR_GRADE_KIND &&
+  candidate.cost?.code === AVATAR_BUY &&
+  candidate.cost.status === "OK" &&
+  candidate.cost.amount != null
     ? AVATAR_BUY_LINE
     : null;
 
 /**
- * Core gem-swap costs (api #1267; the supporter's own since api #1321): the row's Δ is an expected value over the new gem's
- * outcomes, and its drop can come from the swapped gem's options leaving, not a build switch.
+ * Core gem-swap costs (api #1267; the supporter's own since api #1321, with the supportCoreCost switch): the row's Δ is an
+ * expected value over the new gem's outcomes, and its drop can come from the swapped gem's options leaving, not a build
+ * switch.
  */
-export const CORE_GEM_SWAP_CODES: readonly string[] = ["CORE_GEM_SWAP_EXPECTED", "CORE_GEM_SWAP_EXPECTED_SUPPORT"];
+export const CORE_GEM_SWAP_CODE = "CORE_GEM_SWAP_EXPECTED";
+export const CORE_GEM_SWAP_SUPPORT_CODE = "CORE_GEM_SWAP_EXPECTED_SUPPORT";
 /**
  * The '빌드가 바뀌어' drop line's rows: a 크라켄 점수 that goes down, except a core gem swap's, whose drop can come from the
  * swapped gem's options leaving; the basis under the table says so (PM 총괄 12-02).
  */
-export const buildDrop = (c: { deltaKrakenScore?: number | null; cost?: { code: string } | null }) =>
-  c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && !CORE_GEM_SWAP_CODES.includes(c.cost?.code ?? "");
+export const buildDrop = (c: { deltaKrakenScore?: number | null; cost?: { code: string } | null }, parts: SpecUpParts) => {
+  const code = c.cost?.code;
+  const swap = code === CORE_GEM_SWAP_CODE || (parts.supportCoreCost && code === CORE_GEM_SWAP_SUPPORT_CODE);
+  return c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && !swap;
+};
 
 /**
  * An avatar row with no 크라켄 점수 because the two readers of the worn avatar's % disagree (api #1319,
- * KRAKEN_SCORE_AVATAR_MISMATCH): a short plain line under the target on the 크라켄 list (PM 총괄 12-04). Any other reason
- * code, known or not, adds nothing: the row is the plain '—' tail row.
+ * KRAKEN_SCORE_AVATAR_MISMATCH): a short plain line under the target on the 크라켄 list (PM 총괄 12-04), only with the
+ * avatarScore switch. Any other reason code, known or not, adds nothing: the row is the plain '—' tail row.
  */
 export const AVATAR_MISMATCH = "KRAKEN_SCORE_AVATAR_MISMATCH";
 export const AVATAR_MISMATCH_NOTE = "지금 아바타 수치를 확인할 수 없어 점수를 비워 뒀어요.";
-export const avatarScoreNote = (candidate: { kind: string; deltaKrakenScore?: number | null; krakenScoreReasonCode?: string | null }) =>
-  candidate.kind === AVATAR_GRADE_KIND && candidate.deltaKrakenScore == null && candidate.krakenScoreReasonCode === AVATAR_MISMATCH
+export const avatarScoreNote = (
+  candidate: { kind: string; deltaKrakenScore?: number | null; krakenScoreReasonCode?: string | null },
+  parts: SpecUpParts,
+) =>
+  parts.avatarScore &&
+  candidate.kind === AVATAR_GRADE_KIND &&
+  candidate.deltaKrakenScore == null &&
+  candidate.krakenScoreReasonCode === AVATAR_MISMATCH
     ? AVATAR_MISMATCH_NOTE
     : null;
 
 /**
- * The words of a cost with no figure (any status but an OK amount): 시세 대기 (PENDING), 비용 미확인 (UNKNOWN), and '—' for a
- * status this build does not know (the api's field is an open string, api #1315: a new value never breaks the row).
- * An avatar row (api #1315) says 확인 중 while its price is pending (never a number) and 매물 없음 when no listing was found
- * (AVATAR_NO_LISTING).
+ * The words of a cost with no figure (any status but an OK amount): 시세 대기 (PENDING), else 비용 미확인. With the
+ * avatarCost switch (api #1315): '—' for a status this build does not know (the api's field is an open string: a new value
+ * never breaks the row), and an avatar row says 확인 중 while its price is pending (never a number) and 매물 없음 when no
+ * listing was found (AVATAR_NO_LISTING).
  */
-export function costWords(candidate: { kind: string; cost: { status: string; code: string } }): string {
+export function costWords(candidate: { kind: string; cost: { status: string; code: string } }, parts: SpecUpParts): string {
   const { status, code } = candidate.cost;
+  if (!parts.avatarCost) return status === "PENDING" ? "시세 대기" : "비용 미확인";
   const avatar = candidate.kind === AVATAR_GRADE_KIND;
   if (status === "PENDING") return avatar ? "확인 중" : "시세 대기";
   if (status === "UNKNOWN") return avatar && code === "AVATAR_NO_LISTING" ? "매물 없음" : "비용 미확인";
