@@ -456,6 +456,12 @@
   color: var(--muted-foreground);
   font-size: 13px;
 }
+/* A link inside a muted line (the guild 0-row note): drawn as a link, as in .note. */
+.textLink {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .problem {
   display: flex;
   flex-wrap: wrap;

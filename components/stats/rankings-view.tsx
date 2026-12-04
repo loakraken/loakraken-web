@@ -336,7 +336,7 @@ export function RankingsView({
                   {types.includes("guilds") && (
                     <>
                       {" "}
-                      이름 일부로 찾으려면 <Link href="/rankings?type=guilds">길드 랭킹</Link>에서 찾아보세요.
+                      이름 일부로 찾으려면 <Link href="/rankings?type=guilds" className={styles.textLink}>길드 랭킹</Link>에서 찾아보세요.
                     </>
                   )}
                 </p>

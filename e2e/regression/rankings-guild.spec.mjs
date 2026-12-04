@@ -122,6 +122,8 @@ test("길드 이름으로 0명이면 이름 전체를 쓰라고 하고 길드 �
   await expect(page.getByText("조건에 맞는 캐릭터가 없어요.")).toHaveCount(0);
   const link = note.getByRole("link", { name: "길드 랭킹" });
   await expect(link).toHaveAttribute("href", "/rankings?type=guilds");
+  // Drawn as a link (underlined), not as the grey line around it.
+  await expect(link).toHaveCSS("text-decoration-line", "underline");
   await link.click();
   await expect(page).toHaveURL(/[?&]type=guilds(&|$)/);
   await expect(page.getByRole("searchbox", { name: "길드 찾기" })).toBeVisible();
