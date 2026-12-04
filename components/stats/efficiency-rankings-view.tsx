@@ -28,6 +28,7 @@ import {
 } from "@/lib/stats/rankings";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { LevelPresets } from "./level-presets";
 import { RankPodium } from "./rank-podium";
 import { RankNumber } from "./rank-number";
@@ -57,10 +58,13 @@ export function EfficiencyRankingsView({
   kind,
   initial,
   types,
+  filling = false,
 }: {
   kind: EfficiencyKind;
   initial: EfficiencyQuery;
   types: readonly RankingType[];
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
 }) {
   const router = useRouter();
   const meta = EFFICIENCY_KINDS[kind];
@@ -124,6 +128,7 @@ export function EfficiencyRankingsView({
           <h1 id="rankings-heading">{meta.value} 랭킹</h1>
           {/* What the value means follows the answer's ruleVersion, under the table. */}
           <p>{kind === "bracelets" ? "팔찌 효율이 높은 순으로 보여줘요." : "아크 그리드 젬 효율이 높은 순으로 보여줘요."}</p>
+          {filling && <EraFillingNote what="순위" />}
         </section>
         {types.length > 1 && <RankingTypeTabs value={kind} types={types} />}
 

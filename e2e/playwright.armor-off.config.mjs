@@ -64,6 +64,8 @@ export default defineConfig({
         // leaves it empty, so every other spec sees the pages as they are.
         // SKILL_RUNE: 직업 통계's skill card without its 룬 part (skill-runes-removed.spec).
         WEB_REMOVED_KINDS: "EQUIPMENT_QUALITY,POLISH,BLOODSTONE_SHOP,EVOLUTION,LEAP,SKILL_RUNE",
+        // 2부 day: the 'records are filling up' line on the rankings and stats (armor-off/era-filling-notice.spec).
+        ERA_FILLING_NOTICE: "on",
         E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "1",
         PORT: String(WEB_PORT),
       },
