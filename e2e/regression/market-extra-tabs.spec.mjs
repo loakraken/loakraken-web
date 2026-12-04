@@ -28,7 +28,7 @@ for (const width of [1280, 390, 320])
   });
 
 // The row is one fixed list (codex #1597 P2-2): while the api's tab list has not arrived (slow or failed) it
-// already holds every category it will show, the same as after, so nothing is put in front of 보석 · 장신구 later.
+// already holds every category it will show, the same as after, so nothing is put in front of any category later.
 // Every api in service opens 아바타 (api #873, master since 11-09), so the earlier stand-in eight are gone;
 // 장비 상자 is never in the row (the api's list leaves it out).
 test("시세 분류: 탭 목록을 기다리는 동안에도 같은 11개 줄, 목록이 와도 그대로 @regression", async ({ page }) => {
@@ -48,7 +48,8 @@ test("시세 분류: 탭 목록을 기다리는 동안에도 같은 11개 줄, �
   const tabs = page.getByRole("navigation", { name: "시세 분류" }).getByRole("link");
   await expect(tabs).toHaveCount(11);
   const before = await tabs.allTextContents();
-  expect(before.slice(-3)).toEqual(["아바타", "보석", "장신구"]);
+  expect(before.slice(0, 3)).toEqual(["재련 재료", "보석", "장신구"]);
+  expect(before.at(-1)).toBe("아바타");
   const width = await page.getByRole("navigation", { name: "시세 분류" }).locator("ul").evaluate((el) => el.offsetWidth);
   const arrived = page.waitForResponse("**/api/markets/tabs*");
   release();

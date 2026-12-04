@@ -1,5 +1,5 @@
-// 회귀(사용자 11-12): 보석 · 장신구는 따로 된 위 탭이 아니라 거래소 분류와 같은 한 줄(재련 재료 … + 보석 + 장신구)에
-// 있다. 거래소 분류는 그 자리에서 바뀌고, 보석 · 장신구는 자기 주소로 간다. 보석 · 장신구 화면에서도 같은 줄이
+// 회귀(사용자 11-12): 보석 · 장신구는 따로 된 위 탭이 아니라 거래소 분류와 같은 한 줄에 있다. 순서(사용자 12-05)는
+// 재련 재료 · 보석 · 장신구 · 나머지 거래소 분류여서, 휴대폰에서도 넘기지 않고 보석 · 장신구가 보인다. 거래소 분류는 그 자리에서 바뀌고, 보석 · 장신구는 자기 주소로 간다. 보석 · 장신구 화면에서도 같은 줄이
 // 보이고(그 분류가 고른 상태), 거래소 분류를 누르면 시세 화면이 그 분류로 열린다. 위 탭은 '품목 시세' 하나가
 // 세 화면을 맡는다. 첫 그림 흔들림 0, 320에서 넘침 없음.
 // codex #1597: 줄의 항목은 갈 곳의 링크(새 탭으로 열기·링크 복사·스크립트 전에도 동작), 서버와 브라우저가 같은
@@ -10,10 +10,10 @@ import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 const row = (page) => page.getByRole("navigation", { name: "시세 분류" });
 const hub = (page) => page.getByRole("navigation", { name: "시세 화면" });
 // 장비 상자 is never in the row: the api's tab list leaves it out (PM 총괄 11-14).
-const ROW = ["재련 재료", "재련 추가 재료", "아크 그리드 재료", "무기 진화 재료", "각인서", "생활", "전투 용품", "요리", "아바타", "보석", "장신구"];
+const ROW = ["재련 재료", "보석", "장신구", "재련 추가 재료", "아크 그리드 재료", "무기 진화 재료", "각인서", "생활", "전투 용품", "요리", "아바타"];
 
 for (const width of [320, 1280])
-  test(`${width}: 보석 · 장신구가 시세 분류 줄 끝에 있고, 세 화면을 오간다 @regression`, async ({ page }) => {
+  test(`${width}: 보석 · 장신구가 시세 분류 줄의 재련 재료 다음에 있고, 세 화면을 오간다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
     await gotoReady(page, "/market");
@@ -61,7 +61,7 @@ test("분류는 링크: Ctrl로 누르면 새 탭에서 열리고 이 화면은 
   await other.close();
 });
 
-// The chosen item, where it sits in the row: a late one (요리 · 보석 · 장신구) is past the right edge at 320.
+// The chosen item, where it sits in the row: a late one (요리) is past the right edge at 320; 보석 · 장신구 are early.
 const PAGES = [
   ["/market?tab=FOOD", "요리"],
   ["/market/gems", "보석"],
