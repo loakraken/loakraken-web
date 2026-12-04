@@ -389,11 +389,11 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                     </span>
                   </span>
                 </td>
+                {/* data-sign is there before a result too (empty): the cell is bold from the first frame, so
+                    its width does not change when the numbers come (#2354). */}
                 <td
                   className={styles.num}
-                  data-sign={
-                    row ? Math.sign(row.saleProfit) : undefined
-                  }
+                  data-sign={row ? Math.sign(row.saleProfit) : ""}
                 >
                   <span className={styles.stack}>
                     <span data-hidden="" aria-hidden="true">
