@@ -82,7 +82,7 @@ export function EfficiencyRankingsView({
   // 2부 hold (CP_KILL_CARD, api #1333): no sample line, no count, no '조건에 맞는 캐릭터가 없어요' — the game-update
   // notice instead. A missing field is today's answer.
   const held = efficiencyHeld(data);
-  const pages = data ?Math.max(1, Math.min(MAX_PAGE, Math.ceil(data.meta.population / PAGE_SIZE))) : 1;
+  const pages = data ? Math.max(1, Math.min(MAX_PAGE, Math.ceil(data.meta.population / PAGE_SIZE))) : 1;
 
   function apply(next: EfficiencyQuery) {
     latest.current = next;
