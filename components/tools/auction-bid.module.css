@@ -487,6 +487,11 @@
   margin-top: var(--space-1);
   font-size: var(--text-caption);
 }
+/* Even digits, so the hidden 7-digit answer holds room for any 7-digit one (#2354). */
+.pickNote,
+.pickAlt {
+  font-variant-numeric: tabular-nums;
+}
 .pickAlt b {
   font-variant-numeric: tabular-nums;
 }
