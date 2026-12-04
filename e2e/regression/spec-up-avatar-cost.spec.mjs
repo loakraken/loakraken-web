@@ -78,9 +78,10 @@ test("1280: 아바타 비용 스위치 꺼짐 — 이 짝 전 말 그대로(최�
   await expandAll(page);
   const row = (target, to) => table.locator("tbody tr").filter({ hasText: target }).filter({ hasText: `→ ${to}` });
   const cost = (target, to) => row(target, to).locator('[data-cell="cost"]');
-  await expect(cost("무기 아바타", "영웅")).toHaveText("31G");
+  // The gold and its price time (as on develop), without the buy line.
+  await expect(cost("무기 아바타", "영웅")).toContainText("31G");
   await expect(row("무기 아바타", "영웅").locator('[data-cell="rank"]')).toHaveText("1");
-  await expect(cost("하의 아바타", "전설")).toHaveText("42G");
+  await expect(cost("하의 아바타", "전설")).toContainText("42G");
   await expect(cost("무기 아바타", "전설")).toHaveText("시세 대기");
   await expect(cost("하의 아바타", "영웅")).toHaveText("비용 미확인");
   await expect(table.getByText("거래소 최저가 구매 기준")).toHaveCount(0);
