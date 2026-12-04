@@ -242,6 +242,7 @@ export interface components {
             size: number;
             /** @description 효율 높은 순. 전체 순위 대상 수는 meta.population */
             rows: components["schemas"]["StatsEfficiencyRankedCharacterResponse"][];
+            unavailableReasonCode?: string | null;
         };
         StatsEfficiencyRankedCharacterResponse: {
             /**
