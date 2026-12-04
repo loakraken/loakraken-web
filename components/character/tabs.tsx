@@ -2735,7 +2735,11 @@ function PowerLine({
   if (ready && record?.previousEra)
     return (
       <>
-        <span className={styles.siblingPower}>전투력 — · 개편 전 정보예요.</span>
+        <span className={styles.siblingPower}>
+          {/* A bare dash reads as nothing: '없음' for screen readers (as the rankings' '순위 없음'). */}
+          전투력 <span aria-hidden="true">—</span>
+          <span className={styles.srOnly}>없음</span> · 개편 전 정보예요.
+        </span>
         <span className={styles.siblingBest}>불러오기를 누르면 새로 받아요.</span>
       </>
     );
