@@ -456,6 +456,12 @@
   color: var(--muted-foreground);
   font-size: 13px;
 }
+/* A link inside a muted line (the guild 0-row note): drawn as a link, as in .note. */
+.textLink {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .problem {
   display: flex;
   flex-wrap: wrap;
@@ -532,6 +538,12 @@
   color: var(--link);
   font-size: 11px;
   font-weight: 700;
+}
+/* The bars or the table in one box of the bars' height (#957): the table scrolls inside it (DataTable fill, header
+   row on top in the page colour), so 표로 보기 ↔ 그래프로 보기 moves nothing under it. */
+.viewSlot {
+  height: 200px;
+  --table-bg: var(--background);
 }
 /* One column per bar, set from the bar count on the list itself (--bins):
    a page arriving in parts drew the first bars before the rest, each wide,
@@ -948,7 +960,7 @@
 .table[data-fixed] td:not(.left) {
   font-variant-numeric: tabular-nums;
 }
-/* The note over the table keeps two lines (three on a phone): its numbers
+/* The note over the table keeps two lines (four on a phone: at 320 the longest conditions with the under-sample tail take four, #2345): its numbers
    change with the filters, and a line break coming or going moved the table. */
 /* ranking pages only */
 .rankingNotice {
@@ -957,7 +969,7 @@
 }
 @media (max-width: 420px) {
   .rankingNotice {
-    min-height: 4.5em;
+    min-height: 6em;
   }
 }
 /* The guild notice holds one more line: who its combat power counts. */
