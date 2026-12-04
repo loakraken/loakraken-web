@@ -109,3 +109,44 @@ for (const [name, leave] of [
     else await expect(field, `${name} 뒤 칸이 포커스를 다시 가져감`).not.toBeFocused();
   });
 }
+
+// #1577: a letter typed while the code loads picks an item at once, as the full select's closed trigger does: '5' is
+// 5단계, and '1' then '0' is one word, 10단계 (not 1단계, then 0단계). The pick stays once the code is here, the list
+// stays closed and focus stays on the field.
+for (const [keys, want] of [
+  [["5"], "5단계"],
+  [["1", "0"], "10단계"],
+]) {
+  test(`처음 쓰는 Select: 코드를 기다리는 중 '${keys.join("")}' 입력 → ${want}(코드가 와도 그대로) @regression`, async ({ page }) => {
+    await gotoReady(page, "/tools/hell-reward");
+    const field = page.getByRole("combobox", { name: "클리어 단계" });
+    await expect(field).toHaveText("0단계");
+    const chunks = await slowChunks(page);
+    await field.focus();
+    for (const key of keys) await page.keyboard.press(key);
+    // Before the code: the light button shows the pick already.
+    await expect(field).toHaveText(want);
+    await chunks.arrived();
+    await expect(page.getByRole("combobox", { name: "클리어 단계" })).toHaveText(want);
+    await expect(page.getByRole("combobox", { name: "클리어 단계" })).toBeFocused();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`[?&]stage=${want.replace("단계", "")}(&|$)`));
+  });
+}
+
+// #1577 (2): focus only (no key), then a press on an empty part of the page while the code loads. Focus goes to the
+// page and the field must not take it back when the code arrives.
+test("처음 쓰는 Select: 코드를 기다리는 중 빈 곳 누르기 → 코드가 와도 칸이 포커스를 가져가지 않는다 @regression", async ({ page }) => {
+  await gotoReady(page, "/tools/hell-reward");
+  const field = page.getByRole("combobox", { name: "클리어 단계" });
+  await expect(field).toBeVisible();
+  const chunks = await slowChunks(page);
+  await field.focus();
+  // An empty spot: the page's left margin beside the main column, at the field's height.
+  const box = await field.boundingBox();
+  await page.mouse.click(2, box.y + box.height / 2);
+  expect(await focused(page), "빈 곳을 누른 뒤 포커스").toBe("BODY");
+  await chunks.arrived();
+  expect(await focused(page), "코드가 온 뒤 포커스").toBe("BODY");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+});

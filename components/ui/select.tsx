@@ -46,9 +46,21 @@ function Select<V extends string | number>(props: SelectProps<V>) {
   // Set just before the swap: the light button's blur as React removes it is
   // not the user leaving.
   const swapping = React.useRef(false)
+  // Letters typed before the full select is here pick an item right away
+  // (#1577), as its closed trigger does once loaded: one word while the keys
+  // come within 750ms, the same letter again moves on to the next match, and
+  // disabled items are skipped. Before, those letters were lost.
+  const typed = React.useRef({ text: "", at: 0 })
   const want = (mode: "rest" | "open") => {
     setFull((was) => (mode === "open" ? "open" : (was ?? "rest")))
     const swap = (Full: Full) => {
+      // Not in the middle of a typed word: the full select would start a new
+      // one with the next letter.
+      const wait = typed.current.at + 750 - performance.now()
+      if (wait > 0) {
+        setTimeout(() => swap(Full), wait)
+        return
+      }
       swapping.current = true
       setLoaded({ Full })
     }
@@ -75,6 +87,23 @@ function Select<V extends string | number>(props: SelectProps<V>) {
     }
   }, [pending])
   const label = items.find((item) => item.value === value)?.label
+  const typeahead = (key: string) => {
+    const now = performance.now()
+    const text = (now - typed.current.at < 750 ? typed.current.text : "") + key.toLocaleLowerCase()
+    typed.current = { text, at: now }
+    const repeat = [...text].every((letter) => letter === text[0])
+    const find = repeat ? text[0] : text
+    const current = items.findIndex((item) => item.value === value)
+    // A first or repeated letter starts after the chosen item; a longer word may keep it.
+    const from = repeat ? current + 1 : current
+    for (let step = 0; step < items.length; step += 1) {
+      const item = items[(((from + step) % items.length) + items.length) % items.length]
+      const name = typeof item.label === "string" || typeof item.label === "number" ? String(item.label) : ""
+      if (item.disabled || !name.toLocaleLowerCase().startsWith(find)) continue
+      if (item.value !== value) props.onValueChange(item.value)
+      return
+    }
+  }
 
   const light = (
     // A closed select-only combobox: its listbox does not exist until the full
@@ -110,6 +139,9 @@ function Select<V extends string | number>(props: SelectProps<V>) {
           want("open")
         } else if (event.key === "Escape") {
           setFull((was) => (was === "open" ? "rest" : was))
+        } else if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          event.preventDefault()
+          typeahead(event.key)
         }
       }}
     >
