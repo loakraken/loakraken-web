@@ -2,6 +2,7 @@
 // characters LOAKraken has observed. Hidden characters are never listed.
 
 import type { components } from "../api/rankings-schema";
+import { isGameUpdate } from "../api/game-update";
 
 import { conditionsKey, parseStatsQuery, statsSearch, type Metric, type StatsQuery } from "./model";
 import { classesOfGroup, isClassGroup, type CLASS_GROUPS } from "./class-groups";
@@ -13,6 +14,14 @@ export type RankedCharacter = Schemas["StatsRankedCharacterResponse"];
 export type EfficiencyEnvelope = Schemas["ApiResponseStatsEfficiencyRankingResponse"];
 export type EfficiencyRanking = Schemas["StatsEfficiencyRankingResponse"];
 export type EfficiencyRow = Schemas["StatsEfficiencyRankedCharacterResponse"];
+
+/**
+ * A 팔찌 · 젬 효율 랭킹 the 2부 hold emptied (CP_KILL_CARD, api #1333: unavailableReasonCode GAME_UPDATE_UNSUPPORTED,
+ * rows empty, population 0). Only that exact code; a missing field (an api before #1333, or the switch off) is
+ * today's answer, so the screen is unchanged.
+ */
+export const efficiencyHeld = (ranking: Pick<EfficiencyRanking, "unavailableReasonCode"> | null | undefined) =>
+  isGameUpdate(ranking?.unavailableReasonCode);
 
 export const PAGE_SIZE = 50;
 export const MAX_PAGE = 200;
