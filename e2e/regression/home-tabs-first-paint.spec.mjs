@@ -1,6 +1,6 @@
 // 홈 '인기 검색 캐릭터' · '인기 길드' 카드 머리: 첫 HTML이 어디서 끊겨 그려져도 기간 단추 묶음이 움직이지 않는다. 끊긴 곳이
 // 단추 앞이면 묶음이 빈 상자(6×6)로 머리 끝에 그려졌다가 단추가 오며 왼쪽으로 자랐다(360, 7일 주소 0.0014, CI에서 가끔).
-// 홈 첫 화면 판(home-first-paint-sweep)은 첫 화면만 보므로, 두 카드를 화면으로 가져와 그 안을 모든 곳에서 끊어 본다.
+// 320 · 360 · 1280. 홈 첫 화면 판(home-first-paint-sweep)은 첫 화면만 보므로, 두 카드를 화면으로 가져와 그 안을 모든 곳에서 끊어 본다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
 
@@ -9,7 +9,7 @@ const CARDS = [
   { name: "인기 길드 7일", root: 'section[aria-labelledby="popular-guilds-heading"]|인기 길드', path: "/?guildPeriod=7d" },
 ];
 
-for (const width of [360, 1280])
+for (const width of [320, 360, 1280])
   for (const card of CARDS)
     test(`@A7 홈 ${width} ${card.name}: 첫 HTML이 카드 안 어디서 끊겨도 머리의 기간 단추가 움직이지 않는다 @regression`, async ({ page }) => {
       test.slow();
