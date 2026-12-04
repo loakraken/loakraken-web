@@ -3,7 +3,7 @@ import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query
 import { StatsView } from "@/components/stats/stats-view";
 import { getEmblemEquip, getStats } from "@/lib/stats/server";
 import { emblemEquipQuery } from "@/lib/stats/emblem-equip";
-import { isEmblemStatsEnabled, isPopulationStatsEnabled, isTitleStatsEnabled } from "@/lib/tools/flags";
+import { isEmblemStatsEnabled, isEraFillingNoticeEnabled, isPopulationStatsEnabled, isTitleStatsEnabled } from "@/lib/tools/flags";
 import {
   DISTRIBUTION_WIDTH,
   distributionKey,
@@ -81,7 +81,7 @@ export default async function StatsPage({
   // StatsView follows initialTab itself, so a menu link to another tab opens it.
   return (
     <HydrationBoundary state={dehydrate(client)}>
-      <StatsView initial={query} initialTab={tab} titles={titles} population={population} emblems={emblems} />
+      <StatsView initial={query} initialTab={tab} titles={titles} population={population} emblems={emblems} filling={isEraFillingNoticeEnabled()} />
     </HydrationBoundary>
   );
 }

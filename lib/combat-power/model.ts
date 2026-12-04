@@ -873,7 +873,8 @@ export function droppedChanges(before: readonly Change[], after: readonly Change
   return before.filter((change) => !kept.has(changeTarget(change))).length;
 }
 
-export const droppedNotice = (count: number) => `캐릭터 장비가 바뀌어 바꾼 항목 ${count}개를 뺐어요.`;
+// '정보' not '장비': the dropped edit can be a gem (PM-프론트 on #2306).
+export const droppedNotice = (count: number) => `캐릭터 정보가 바뀌어 바꾼 항목 ${count}개를 뺐어요.`;
 
 export function combatPowerFailureCopy(error: { code: string }) {
   switch (error.code) {

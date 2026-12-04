@@ -20,6 +20,7 @@ import {
   MAX_PAGE,
   PAGE_SIZE,
   efficiencyDefinition,
+  efficiencyHeld,
   efficiencyKey,
   efficiencySearch,
   type EfficiencyKind,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/stats/rankings";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { LevelPresets } from "./level-presets";
 import { RankPodium } from "./rank-podium";
 import { RankNumber } from "./rank-number";
@@ -34,6 +36,7 @@ import { rankingColumns } from "./ranking-columns";
 import { BasisNote } from "./basis-note";
 import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
 import { BotNote } from "@/components/bot/bot-note";
+import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 
 const SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
 
@@ -55,10 +58,13 @@ export function EfficiencyRankingsView({
   kind,
   initial,
   types,
+  filling = false,
 }: {
   kind: EfficiencyKind;
   initial: EfficiencyQuery;
   types: readonly RankingType[];
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
 }) {
   const router = useRouter();
   const meta = EFFICIENCY_KINDS[kind];
@@ -77,6 +83,9 @@ export function EfficiencyRankingsView({
   });
   const limit = useRateLimit(list.error);
   const data = list.data?.data;
+  // 2부 hold (CP_KILL_CARD, api #1333): no sample line, no count, no '조건에 맞는 캐릭터가 없어요' — the game-update
+  // notice instead. A missing field is today's answer.
+  const held = efficiencyHeld(data);
   const pages = data ? Math.max(1, Math.min(MAX_PAGE, Math.ceil(data.meta.population / PAGE_SIZE))) : 1;
 
   function apply(next: EfficiencyQuery) {
@@ -119,6 +128,7 @@ export function EfficiencyRankingsView({
           <h1 id="rankings-heading">{meta.value} 랭킹</h1>
           {/* What the value means follows the answer's ruleVersion, under the table. */}
           <p>{kind === "bracelets" ? "팔찌 효율이 높은 순으로 보여줘요." : "아크 그리드 젬 효율이 높은 순으로 보여줘요."}</p>
+          {filling && <EraFillingNote what="순위" />}
         </section>
         {types.length > 1 && <RankingTypeTabs value={kind} types={types} />}
 
@@ -189,7 +199,8 @@ export function EfficiencyRankingsView({
           {...(data ? pendingProps(list) : { "aria-hidden": true })}
         >
           {/* Fixed words first, as on the character ranking (A7, #594). */}
-          {data && (
+          {data && held && <>공식 랭킹이 아니에요 · {GAME_UPDATE_COPY.efficiencyRanking.short}</>}
+          {data && !held && (
             <>
               공식 랭킹이 아니에요 · {sampleText(data.meta)}
               {data.meta.sampleStatus !== "READY" && <strong> · 아직 표본을 모으고 있어요</strong>}
@@ -208,6 +219,10 @@ export function EfficiencyRankingsView({
           ) : !data ? (
             <p className={styles.muted} role="status">
               랭킹을 불러오고 있어요…
+            </p>
+          ) : held ? (
+            <p className={styles.muted} role="status">
+              {GAME_UPDATE_COPY.efficiencyRanking.text(meta.value)}
             </p>
           ) : data.rows.length === 0 ? (
             <BotNote mood="puzzled">
@@ -294,7 +309,8 @@ export function EfficiencyRankingsView({
         {data && <p className={styles.note}>{efficiencyDefinition(kind, data.ruleVersion)}</p>}
         {data && <p className={styles.note}>{data.populationNote}</p>}
         <p className={styles.note}>티어(이 순위에서 상위 몇 %인지): {TIER_LEGEND}</p>
-        {data && <BasisNote basis={data.meta} />}
+        {/* Held: the basis would read '집계 대상 0명'; nothing was counted, so it is left out. */}
+        {data && !held && <BasisNote basis={data.meta} />}
       </main>
     </div>
   );

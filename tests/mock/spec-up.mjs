@@ -1,7 +1,7 @@
 // Synthetic backend for e2e: spec-up (split from tests/mock-backend.mjs, web mock split 12-01).
 import { existsSync, readFileSync } from "node:fs";
 import { ADVANCED_REFINE_BASIS, counts, goalBusyOnce, read } from "./state.mjs";
-import { ARMOR_GATE_NAMES, ARMOR_OPEN, ARMOR_RESIDUAL_CODE, ARMOR_RESIDUAL_TEXT, GUARDED, GUARD_CODE, GUARD_TEXT, UPGRADE_WEAPON, withSimulatorGear } from "./gear.mjs";
+import { ARMOR_GATE_NAMES, ARMOR_OPEN, AVATAR_NAME, ARMOR_RESIDUAL_CODE, ARMOR_RESIDUAL_TEXT, GUARDED, GUARD_CODE, GUARD_TEXT, UPGRADE_WEAPON, withSimulatorGear } from "./gear.mjs";
 import { NEXT } from "./next.mjs";
 
 /** Segment 'specUp' of the mock's handler (moved as is from tests/mock-backend.mjs). */
@@ -703,6 +703,50 @@ export async function specUp({ req, url, send }) {
       } else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
       return envelope;
     };
+    // '아바타등급' (api #1313, synthetic values): the api's avatar-grade rows for the mock's avatars (무기 덧입기만 없음 ·
+    // 하의 희귀), one a part per higher grade (영웅 · 전설), after the other OK rows: cost not confirmed
+    // (AVATAR_COST_UNCONFIRMED, no amount), no per-gold figure, no Δ크라켄 and no score reason code, change with part ·
+    // grade (part is sent on these rows only). The web shows them only with SPEC_UP_AVATAR_GRADE on.
+    const withAvatarGradeRows = (envelope) => {
+      if (who !== AVATAR_NAME) return envelope;
+      const gem = envelope.data.candidates.find((c) => c.status === "OK" && c.kind === "GEM_LEVEL");
+      const row = (part, label, from, to, grade, dcp) => ({
+        ...structuredClone(gem),
+        id: `AVATAR_GRADE:${part}:${grade}`,
+        kind: "AVATAR_GRADE",
+        target: `${label} 아바타`,
+        from,
+        to,
+        deltaCombatPower: dcp,
+        deltaPercent: null,
+        combatPowerPer10kGold: null,
+        deltaKrakenScore: null,
+        krakenScorePer100kGold: null,
+        krakenScoreReasonCode: null,
+        krakenScoreReason: null,
+        gemType: null,
+        change: { kind: "AVATAR_GRADE", slot: null, index: null, level: null, refine: null, quality: null, name: null, grade, part },
+        cost: {
+          unit: "GOLD",
+          amount: null,
+          status: "UNKNOWN",
+          code: "AVATAR_COST_UNCONFIRMED",
+          basis: "아바타는 부위와 모양마다 값이 달라 비용을 셈하지 않았어요.",
+          priceObservedAt: null,
+          stale: null,
+        },
+      });
+      const rows = [
+        row("WEAPON", "무기", "없음", "영웅", "HERO", 3.1),
+        row("WEAPON", "무기", "없음", "전설", "LEGENDARY", 6.2),
+        row("BOTTOM", "하의", "희귀", "영웅", "HERO", 1.05),
+        row("BOTTOM", "하의", "희귀", "전설", "LEGENDARY", 2.1),
+      ];
+      const ok = envelope.data.candidates.filter((c) => c.status === "OK");
+      const rest = envelope.data.candidates.filter((c) => c.status !== "OK");
+      envelope.data.candidates = [...ok, ...rows, ...rest];
+      return envelope;
+    };
     if (url.searchParams.get("sort") === "KRAKEN") {
       const off = who === "스펙업점수꺼짐" || who === "서포터옛응답";
       const kraken = specUp(off ? "character-spec-up-kraken-unavailable.json" : "character-spec-up-kraken.json");
@@ -715,7 +759,7 @@ export async function specUp({ req, url, send }) {
       if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
         Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
       if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
-      return send(withTailRows(withCoreRows(kraken)));
+      return send(withAvatarGradeRows(withTailRows(withCoreRows(kraken))));
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
     if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who?.startsWith("실표본")) envelope.data.supportOrderAvailable = true;
@@ -849,7 +893,7 @@ export async function specUp({ req, url, send }) {
       envelope.data.candidates = [...ok, ...envelope.data.candidates.filter((c) => c.status !== "OK")];
     }
     if (freeEchoOf()) envelope.data.freeCurrencies = freeEchoOf();
-    return send(withTailRows(withCoreRows(envelope)));
+    return send(withAvatarGradeRows(withTailRows(withCoreRows(envelope))));
   }
   return NEXT;
 }

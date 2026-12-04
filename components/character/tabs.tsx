@@ -387,6 +387,8 @@ export const SimulatorEnabled = createContext(true);
 export const KarmaSimEnabled = createContext(false);
 /** ARMOR_CP_SIM (server flag): armour 재련 · 상급 재련 in the simulator, and spec-up armour steps opening in it. */
 export const ArmorSimEnabled = createContext(false);
+/** SPEC_UP_AVATAR_GRADE (server flag, fail-closed): 아바타 등급 rows in the 스펙업 list (api #1313). */
+export const SpecUpAvatarEnabled = createContext(false);
 /** ARK_GEM_SIM (server flag): 아크 그리드 젬 바꾸기 and 바꿔 본 젬 순위 in the simulator (api #1079). */
 export const GemSimEnabled = createContext(false);
 /** TITLE_STATS (server flag): the equip share beside each roster title. */
@@ -3138,11 +3140,24 @@ function HeldHistoryPanels({ line }: { line: (index: number) => ReactNode }) {
           </button>
         }
       >
-        <p className={styles.muted} aria-hidden="true">
-          &nbsp;
-        </p>
+        <RecordLine />
       </Panel>
     </>
+  );
+}
+
+/**
+ * 기록 표's line: 첫 기록 and 최근 확인 each on its own line at every width, and the held room the same two lines, so
+ * the answer moves nothing whatever the width. As one line it fit at 1280 but wrapped to two at 320 over a one-line
+ * hold, and everything below moved 20px when the records came in (out of view, so CLS never saw it; #2310 probe).
+ */
+function RecordLine({ first, last }: { first?: string; last?: string }) {
+  const held = first == null;
+  return (
+    <p className={`${styles.muted} ${styles.recordLine}`} aria-hidden={held || undefined}>
+      <span>{held ? " " : `첫 기록 ${first}`}</span>
+      <span>{held ? " " : `최근 확인 ${last}`}</span>
+    </p>
   );
 }
 
@@ -3254,12 +3269,7 @@ export function StatsTab({ data }: { data: Character }) {
               </button>
             }
           >
-            {first && (
-              <p className={styles.muted}>
-                첫 기록 {kstTime(first.observedAt)} · 최근 확인{" "}
-                {kstTime(points.at(-1)!.lastConfirmedAt)}
-              </p>
-            )}
+            {first && <RecordLine first={kstTime(first.observedAt)} last={kstTime(points.at(-1)!.lastConfirmedAt)} />}
             {table && (
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
