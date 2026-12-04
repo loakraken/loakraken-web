@@ -14,7 +14,7 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
 import { HelpInfo } from "@/components/stats/basis-note";
 import { useTallest } from "@/components/ui/use-tallest";
-import { PAUSED_TEXT } from "@/components/site/paused-page";
+import { PAUSED_TEXT } from "@/lib/paused-tools";
 
 const NOTE =
   "LOAKraken에서 검색된 원정대 캐릭터의 장착 카드를 기록해요. 이후 각성을 올렸다면 그 캐릭터를 다시 검색하면 갱신돼요.";

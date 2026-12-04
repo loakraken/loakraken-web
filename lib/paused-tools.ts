@@ -4,6 +4,13 @@
 // site menu, and its own web routes answer 404, so nothing reaches the api or the official API. Routes other pages also
 // use (the market prices) stay open. An empty list changes nothing.
 
+/**
+ * What a page the 2부 update changed shows while its switch is off (official notice 13608, PM 총괄 12-01). Here, not in
+ * PausedPage: the character page's card panel shows it too, and importing PausedPage there put its header and its CSS
+ * module (shared by the tool pages) into the character page, which merged the simulator tab's CSS into the first load.
+ */
+export const PAUSED_TEXT = "2부 업데이트로 바뀐 기능이라 지금은 보여 드리지 않아요.";
+
 /** Each pausable tool: its page (null: a panel inside the character page) and the title its paused page keeps. */
 export const PAUSABLE_TOOLS = {
   "material-quote": { path: "/market/quote", title: "재료 구매 견적" },
