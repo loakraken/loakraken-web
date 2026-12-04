@@ -69,10 +69,11 @@ export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml =
     // such as a loading screen, cannot be compared with a second fetch of the page).
     const server = new DOMParser().parseFromString(serverHtml ? await (await fetch(location.href)).text() : "", "text/html");
     const known = new Set();
-    // An element is known by its tag, class and text. Its text also holds what the client adds inside it (the
-    // search form around the client's Ctrl K), so an element whose tag and class are found once in the server HTML
-    // and once in the page is the same element whatever its text: its start tag is a cut point too (#1566).
-    const shape = (el) => `${el.tagName}|${el.getAttribute("class") ?? ""}`;
+    // An element is known by its tag, class and text. Its text also holds what the client adds or changes inside it
+    // (the search form around the client's Ctrl K; the schedule card's round texts, which follow the clock), so an
+    // element whose tag, class and id are found once in the server HTML and once in the page is the same element
+    // whatever its text: its start tag is a cut point too (#1566).
+    const shape = (el) => `${el.tagName}|${el.getAttribute("class") ?? ""}|${el.id}`;
     const count = (doc) => {
       const seen = new Map();
       for (const el of doc.body.querySelectorAll("*")) seen.set(shape(el), (seen.get(shape(el)) ?? 0) + 1);
