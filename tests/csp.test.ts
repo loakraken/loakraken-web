@@ -11,6 +11,8 @@ test("CSP in production: scripts by nonce only, no inline or eval", () => {
   const policy = contentSecurityPolicy("abc123", false);
   assert.equal(directive(policy, "script-src"), "script-src 'self' 'nonce-abc123' 'strict-dynamic'");
   assert.equal(directive(policy, "connect-src"), "connect-src 'self'");
+  // The bot's drawing worker: same-origin only, never blob: or another host.
+  assert.equal(directive(policy, "worker-src"), "worker-src 'self'");
   for (const part of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"])
     assert.ok(policy.includes(part), part);
   assert.ok(sources(policy, "img-src").some((source) => source === "https://cdn-lostark.game.onstove.com"), directive(policy, "img-src"));

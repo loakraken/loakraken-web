@@ -14,7 +14,8 @@ import {
   BOT_GLASSES, BOT_HATS, BOT_NAMES, BOT_TYPES, GLASSES_NAMES, HAT_NAMES,
   type BotType, type BotWear,
 } from "./bot-types";
-import { drawConfig, loadLib } from "./bot-mascot";
+import { loadLib } from "./bot-mascot";
+import { drawConfig } from "./bot-draw-config";
 import { useChosenBot, useChosenWear } from "./use-chosen-bot";
 import styles from "./bot-picker.module.css";
 
