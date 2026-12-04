@@ -31,7 +31,7 @@ test.describe("목 응답 계약 @regression", () => {
     expect(await response.json()).toMatchObject({ ok: false, error: { code: "INVALID_API_RESPONSE" } });
   });
 
-  test("원정대·이력·조회수·카드 기록·인기 검색·순위·칭호·통계·랭킹 응답이 계약 검증을 통과한다", async ({ request }) => {
+  test("원정대·이력·조회수·카드 기록·인기 검색·순위·칭호·통계·직업 비율 추이·랭킹 응답이 계약 검증을 통과한다", async ({ request }) => {
     for (const path of [
       `/api/characters/siblings?${q({ characterName: "상세" })}`,
       `/api/characters/history?${q({ characterName: "상세", serverName: "아만" })}`,
@@ -50,6 +50,8 @@ test.describe("목 응답 계약 @regression", () => {
       // 분포는 화면이 보내는 매개변수(지표·구간 폭)가 있어야 한다.
       `/api/stats/distribution?${q({ metric: "COMBAT_POWER", width: "100", percentileOf: "3000" })}`,
       `/api/stats/distribution?${q({ metric: "ITEM_LEVEL", width: "5" })}`,
+      // 직업 비율 추이(api #1287): 화면의 기간 칩 넷.
+      ...["7", "30", "90", "365"].map((days) => `/api/stats/class-share-trend?${q({ days })}`),
       "/api/rankings",
       `/api/rankings?${q({ metric: "ITEM_LEVEL", page: "2" })}`,
       "/api/rankings/collectibles",

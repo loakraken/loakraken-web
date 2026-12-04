@@ -129,6 +129,7 @@ export interface components {
              * @example CHARACTER
              */
             populationUnit: string;
+            previousSnapshotDate?: string | null;
         };
         /** @description 정규화한 조건(기본값 포함) */
         StatsConditionsResponse: {
@@ -187,6 +188,7 @@ export interface components {
             estherWeapon: components["schemas"]["StatsEstherWeaponResponse"] | null;
             imageUrl?: string | null;
             guildName?: string | null;
+            previousRank?: number | null;
         };
         StatsArkPassivePointsResponse: {
             evolution: number | null;
@@ -278,7 +280,7 @@ export interface operations {
             query?: {
                 /** @description 서버명. 생략하면 전체 */
                 server?: string;
-                /** @description DEALER 또는 SUPPORT. 생략하면 전체 */
+                /** @description DEALER 또는 SUPPORT. 생략하면 전체. 캐릭터의 관측 역할(행의 position, 원정대 목록 역할과 같은 값)로 거른다. 역할 기록이 없는 캐릭터는 role을 주면 빠진다. 직업(className 여러 개)·길드와 함께 쓸 수 있다. 다른 값은 400 INVALID_REQUEST */
                 role?: "DEALER" | "SUPPORT";
                 /** @description 직업명. 생략하면 전체. 여러 번 주면(className=A&className=B) 그 직업들 가운데에서 순위(직업군). 하나면 예전과 같고, 둘 이상이면 모두 알려진 직업이어야 한다(아니면 400 INVALID_REQUEST). 직업 각인(classEngraving)은 직업 하나일 때만 */
                 className?: string[];
