@@ -121,6 +121,41 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
     expect(Number(await canvas(page).getAttribute("data-bot-draws")) - start).toBe(clears / 2);
   });
 
+  // worker가 막히거나(보안 정책 등) 오류로 멈추거나 답하지 않으면: 캔버스는 넘어가지 않고 페이지에서 그린다. 캔버스는 worker가
+  // 준비됐다고 알린 뒤에만 넘기므로 빈 봇이 남지 않는다. 가짜 Worker는 메시지를 받으면 던진다(넘기려 하면 시험이 깨짐).
+  for (const [name, fake] of [
+    ["오류", () => {
+      window.Worker = class extends EventTarget {
+        constructor() { super(); setTimeout(() => this.dispatchEvent(new Event("error")), 50); }
+        postMessage() { throw new Error("worker에 보냄"); }
+        terminate() {}
+      };
+    }],
+    ["답 없음", () => {
+      window.Worker = class extends EventTarget {
+        postMessage() { throw new Error("worker에 보냄"); }
+        terminate() {}
+      };
+    }],
+  ])
+    test(`worker가 시작하지 못하면(${name}) 페이지에서 그린다, 흔들림 0`, async ({ page }) => {
+      test.setTimeout(60_000);
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.addInitScript(fake);
+      await watchShifts(page);
+      await load(page, 1280);
+      // 답 없음은 기다린 뒤(10초) 페이지에서 그린다.
+      await expect.poll(async () => Number(await canvas(page).getAttribute("data-bot-draws")), { timeout: 20_000 }).toBeGreaterThan(0);
+      expect(await inWorker(page), "페이지에서 그림").toBe(false);
+      const shot = await canvas(page).screenshot();
+      const result = await compare(page, shot, shot);
+      expect(result.inked, "봇이 그려져 있음").toBeGreaterThan(0.05);
+      const shifts = await shiftsSince(page, 0);
+      expect(shifts.all, shifts.moved).toBe(0);
+      expect(errors).toEqual([]);
+    });
+
   test("worker 길: 움직이는 동안 data-bot-draws가 오르고, 쉬면 멈춘다", async ({ page }) => {
     await load(page, 1280, "no-preference");
     expect(await inWorker(page)).toBe(true);

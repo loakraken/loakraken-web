@@ -63,3 +63,6 @@ self.onmessage = (event: MessageEvent<Setup | Draw | Drop>) => {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   lib.drawBotAvatarFrame(ctx as unknown as CanvasRenderingContext2D, view.box, m.pose, cfg);
 };
+
+// Loaded and run: the page may hand canvases over now (until this, it draws them itself).
+self.postMessage({ t: "ready" });

@@ -84,35 +84,65 @@ function loadLibLater(done: (lib: Lib) => void) {
 const STATE_WORDS: Record<BotState, string> = { default: "기다리는 중", working: "찾는 중", sleeping: "쉬는 중" };
 
 // One worker draws every mascot canvas (bot-draw.worker.ts), made on the first draw. null where a browser lacks
-// Worker, OffscreenCanvas or transferControlToOffscreen (or the worker can't start): the canvas is drawn here then.
+// Worker, OffscreenCanvas or transferControlToOffscreen, or the worker did not start: the canvas is drawn here then.
+// A canvas goes over only once the worker has said it is ready (its code loaded and ran): a canvas handed to a
+// worker that never runs could not be drawn by anyone, so until then nothing is handed over.
 let drawer: Worker | null | undefined;
+let starting: Promise<Worker | null> | undefined;
+const READY_MS = 10_000;
 const views = new WeakMap<HTMLCanvasElement, { id: number; fresh?: OffscreenCanvas }>();
 let nextView = 1;
-function offscreen(el: HTMLCanvasElement) {
-  if (drawer === undefined) {
-    try {
-      drawer =
-        typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in el
-          ? new Worker(new URL("./bot-draw.worker.ts", import.meta.url), { type: "module" })
-          : null;
-    } catch {
-      drawer = null;
-    }
+/** The ready worker, null (draw here), or a promise of one of those while the worker starts. */
+function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null> {
+  if (drawer !== undefined) return drawer;
+  if (!(typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in el)) {
+    return (drawer = null);
   }
-  if (!drawer) return null;
+  starting ??= new Promise((done) => {
+    let worker: Worker | undefined;
+    let timer = 0;
+    const settle = (ok: boolean) => {
+      if (drawer !== undefined) return;
+      clearTimeout(timer);
+      if (!ok) worker?.terminate();
+      drawer = ok && worker ? worker : null;
+      done(drawer);
+    };
+    try {
+      worker = new Worker(new URL("./bot-draw.worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      settle(false);
+      return;
+    }
+    // Blocked (CSP), failed to load or to run, or no word in time: the page draws, as before.
+    worker.addEventListener("error", () => settle(false));
+    worker.addEventListener("message", (event: MessageEvent<{ t?: string }>) => {
+      if (event.data?.t === "ready") settle(true);
+    });
+    timer = window.setTimeout(() => settle(false), READY_MS);
+  });
+  return starting;
+}
+function viewOf(el: HTMLCanvasElement) {
   let view = views.get(el);
   if (!view) {
     view = { id: nextView++, fresh: el.transferControlToOffscreen() };
     views.set(el, view);
   }
-  return { worker: drawer, view };
+  return view;
 }
-/** The mascot is gone: the worker lets its canvas go. */
+/**
+ * The mascot is gone: the worker lets its canvas go. Looked at a task later, and only for a canvas no longer in
+ * the page: dev StrictMode runs the cleanup and then the effects again on the same canvas, which can be handed over
+ * only once, so it keeps its view.
+ */
 function release(el: HTMLCanvasElement) {
-  const view = views.get(el);
-  if (!view || !drawer) return;
-  views.delete(el);
-  drawer.postMessage({ t: "drop", id: view.id });
+  setTimeout(() => {
+    const view = views.get(el);
+    if (el.isConnected || !view || !drawer) return;
+    views.delete(el);
+    drawer.postMessage({ t: "drop", id: view.id });
+  }, 0);
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -326,34 +356,54 @@ export function BotMascot({
     const px = Math.round(boxPx * over * dpr);
     // Drawn in a worker where the browser can: baking the plastic form (~130 ms at 4× CPU on the home bot) and every
     // frame leave the main thread. Here: the rig, the poses and the events, as before. Else drawn here, as before.
-    const off = offscreen(el);
-    let paint: (pose: BotAvatarPose) => void;
-    if (off) {
-      const { worker, view } = off;
+    const there = (worker: Worker) => {
+      const view = viewOf(el);
       // The canvas goes over once, with the first setup; a new body or size is a setup for the same canvas. The
       // worker applies a setup with the next pose, in one task, so nothing blank is shown between two bodies.
       const transfer = view.fresh;
       view.fresh = undefined;
       worker.postMessage({ t: "setup", id: view.id, canvas: transfer, type, theme, dpr, box: boxPx, px }, transfer ? [transfer] : []);
-      paint = (pose) => worker.postMessage({ t: "draw", id: view.id, pose: { ...pose }, wear: worn.current });
-    } else {
+      return (pose: BotAvatarPose) => worker.postMessage({ t: "draw", id: view.id, pose: { ...pose }, wear: worn.current });
+    };
+    const here = () => {
       el.width = px;
       el.height = px;
       const ctx = el.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) return null;
       const cfg = drawConfig(lib, type, theme, dpr, boxPx);
-      paint = (pose) => {
+      return (pose: BotAvatarPose) => {
         cfg.wear = wearOf(worn.current);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, px, px);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         lib.drawBotAvatarFrame(ctx, boxPx, pose, cfg);
       };
-    }
-    const draw = (pose: BotAvatarPose) => {
-      paint(pose);
+    };
+    let paint: ((pose: BotAvatarPose) => void) | null = null;
+    // While the worker starts (the first mascot of a visit only): the last pose waits and is drawn when it is
+    // ready, or here if it never is.
+    let waiting: BotAvatarPose | null = null;
+    let gone = false;
+    const put = (pose: BotAvatarPose) => {
+      paint?.(pose);
       // One per frame drawn (here or in the worker), for tests: a transferred canvas has no context to watch.
       el.dataset.botDraws = String(Number(el.dataset.botDraws ?? 0) + 1);
+    };
+    const got = drawerFor(el);
+    if (got instanceof Promise) {
+      void got.then((worker) => {
+        if (gone) return;
+        paint = worker ? there(worker) : here();
+        if (paint && waiting) put(waiting);
+        waiting = null;
+      });
+    } else {
+      paint = got ? there(got) : here();
+      if (!paint) return;
+    }
+    const draw = (pose: BotAvatarPose) => {
+      if (paint) put(pose);
+      else waiting = { ...pose };
       // Where it is looking, in tenths of a radian: written only when that
       // changes (a handful of times a turn), for tests and debugging.
       const turn = `${pose.yaw.toFixed(1)},${pose.pitch.toFixed(1)}`;
@@ -401,7 +451,7 @@ export function BotMascot({
     if (stillState) {
       const at = target();
       draw(at ? lookPose(lib.restPose(stillState), at.x, at.y, looked) : lib.restPose(stillState));
-      return;
+      return () => { gone = true; };
     }
 
     const sim: Sim = new lib.BotAvatarSim(Math.random(), live.current.state);
@@ -579,6 +629,7 @@ export function BotMascot({
       window.addEventListener("pointerout", away, { passive: true });
     }
     return () => {
+      gone = true;
       cancelAnimationFrame(raf);
       wake.current = () => {};
       hop.current = () => {};
