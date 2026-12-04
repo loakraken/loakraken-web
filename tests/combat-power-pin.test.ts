@@ -69,6 +69,17 @@ test("고정한 상태보다 stays '—' when the left-out changes differ, or an
   assert.equal(pinDelta(leftOutSim(4034.11, [ARMOUR]), true, { ...pinned, after: null } as Simulation), null);
 });
 
+test("고정한 상태보다 stays '—' when a left-out change is an ark grid gem swap (its 'to' does not name the will efficiency)", () => {
+  // Two swaps that differ only in will efficiency, both WILL_SHORT, read the same (kind, target, from, to).
+  const swap = { kind: "ARK_GRID_GEM", target: "질서 해 2번 젬", from: "견고 5P", to: "견고 5P 공격력·보스 피해", status: "UNSUPPORTED", delta: null, reasonCode: "ARK_GRID_WILL_SHORT" };
+  assert.equal(pinDelta(leftOutSim(4034.11, [swap, gem("7", 34.11)]), true, leftOutSim(4000, [swap])), null);
+  // Only on one side: '—' as before.
+  assert.equal(pinDelta(leftOutSim(4034.11, [ARMOUR, gem("7", 34.11)]), true, leftOutSim(4000, [ARMOUR, swap])), null);
+  // A computed gem swap (OK with a value) does not block the gap of the armour left out on both sides.
+  const counted = { ...swap, status: "OK", delta: 12.5, reasonCode: null };
+  assert.equal(pinDelta(leftOutSim(4046.61, [ARMOUR, counted, gem("7", 34.11)]), true, leftOutSim(4000, [ARMOUR])), 46.61);
+});
+
 test("고정한 상태보다 is '—' when an answer left a change out, is held, or is not in", () => {
   const partial = sim(4050, { partial: true });
   const held = sim(4050, { contributions: [{ status: "OK", delta: 50 }, { status: "UNSUPPORTED", delta: null }] } as Partial<Simulation>);

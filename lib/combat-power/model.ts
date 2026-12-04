@@ -864,8 +864,18 @@ export function pinDelta(
   if (!edited) return fullyComputed(pinned) && pinned.before != null ? Math.round((pinned.before - pinned.after) * 100) / 100 : null;
   // `partial` with no left-out row says the answer left out something it does not name: not comparable.
   const named = (data: Simulation) => !data.partial || leftOut(data).length > 0;
+  // A left-out ark grid gem swap is not fully named by (kind, target, from, to): its `to` leaves out the will
+  // efficiency, so two different swaps (both WILL_SHORT) would read the same. Fail closed (#2343 review P3).
+  const unnamedGem = (data: Simulation) =>
+    data.contributions.some((item) => (item.status !== "OK" || item.delta == null) && item.kind === "ARK_GRID_GEM");
   const same =
-    now != null && now.after != null && named(now) && named(pinned) && leftOut(now).join("\n") === leftOut(pinned).join("\n");
+    now != null &&
+    now.after != null &&
+    named(now) &&
+    named(pinned) &&
+    !unnamedGem(now) &&
+    !unnamedGem(pinned) &&
+    leftOut(now).join("\n") === leftOut(pinned).join("\n");
   const value = same ? now.after : null;
   if (value == null) return null;
   return Math.round((value - pinned.after) * 100) / 100;
