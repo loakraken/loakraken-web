@@ -154,33 +154,39 @@ test("표본이 30명보다 적으면 순위는 참고용이라고 말하고 줄
 });
 
 // #2345 review: the COLLECTING line is longer than the old one. At 320 with the longest conditions the api can name
-// (period, both levels, server, role, representative only, a 7-digit count), the notice keeps the same height in READY
-// and COLLECTING, and the table under it does not move.
-test("320: 가장 긴 조건에서도 표본이 적을 때와 찼을 때 안내 줄 높이가 같고 표가 움직이지 않는다 @regression", async ({ page }) => {
-  let status = "READY";
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.route((url) => url.pathname === "/api/rankings", async (route) => {
-    const response = await route.fetch();
-    const json = await response.json();
-    const meta = json.envelope.data.meta;
-    meta.sampleStatus = status;
-    meta.population = 1234567;
-    meta.conditions = { ...meta.conditions, activeDays: 90, itemLevelMin: 1640, itemLevelMax: 1720, server: "아브렐슈드", role: "SUPPORT", representativeOnly: true };
-    await route.fulfill({ response, json });
-  });
-  const measure = async () => {
-    const notice = page.locator("main p", { hasText: "공식 랭킹이 아니에요" });
-    await expect(notice).toContainText("1,234,567명");
-    return page.evaluate(() => {
-      const p = [...document.querySelectorAll("main p")].find((el) => el.textContent.includes("공식 랭킹이 아니에요"));
-      const table = document.querySelector("main table");
-      return { notice: Math.round(p.getBoundingClientRect().height), tableTop: Math.round(table.getBoundingClientRect().top + scrollY) };
+// (period, both levels, server, role, representative only, a 7-digit count), each ranking tab's notice keeps the same
+// height in READY and COLLECTING, and the table under it does not move.
+const NOTICE_LISTS = [
+  { name: "캐릭터", path: "/rankings", api: "/api/rankings", tail: "표본이 30명보다 적어서 순위는 참고용이에요." },
+  { name: "길드", path: "/rankings?type=guilds", api: "/api/rankings/guilds", tail: "표본이 30개 길드보다 적어서 순위는 참고용이에요." },
+  { name: "원정대", path: "/rankings?type=roster", api: "/api/rankings/rosters", tail: "표본이 30개 원정대보다 적어서 순위는 참고용이에요." },
+  { name: "수집품", path: "/rankings?type=collectibles", api: "/api/rankings/collectibles", tail: "표본이 30개 원정대보다 적어서 순위는 참고용이에요." },
+];
+for (const list of NOTICE_LISTS)
+  test(`320 ${list.name} 랭킹: 가장 긴 조건에서도 표본이 적을 때와 찼을 때 안내 줄 높이가 같고 표가 움직이지 않는다 @regression`, async ({ page }) => {
+    let status = "READY";
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.route((url) => url.pathname === list.api, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const meta = json.envelope.data.meta;
+      meta.sampleStatus = status;
+      meta.population = 1234567;
+      meta.conditions = { ...meta.conditions, activeDays: 90, itemLevelMin: 1640, itemLevelMax: 1720, server: "아브렐슈드", role: "SUPPORT", representativeOnly: true };
+      await route.fulfill({ response, json });
     });
-  };
-  await gotoReady(page, "/rankings");
-  const ready = await measure();
-  status = "COLLECTING";
-  await page.reload();
-  await expect(page.getByText("표본이 30명보다 적어서 순위는 참고용이에요.", { exact: false })).toBeVisible();
-  expect(await measure(), "표본이 적을 때 안내 줄 높이 · 표 자리").toEqual(ready);
-});
+    const measure = async () => {
+      await expect(page.locator("main p", { hasText: "공식 랭킹이 아니에요" })).toContainText("1,234,567");
+      return page.evaluate(() => {
+        const p = [...document.querySelectorAll("main p")].find((el) => el.textContent.includes("공식 랭킹이 아니에요"));
+        const table = document.querySelector("main table");
+        return { notice: Math.round(p.getBoundingClientRect().height), tableTop: Math.round(table.getBoundingClientRect().top + scrollY) };
+      });
+    };
+    await gotoReady(page, list.path);
+    const ready = await measure();
+    status = "COLLECTING";
+    await page.reload();
+    await expect(page.getByText(list.tail, { exact: false })).toBeVisible();
+    expect(await measure(), "표본이 적을 때 안내 줄 높이 · 표 자리").toEqual(ready);
+  });
