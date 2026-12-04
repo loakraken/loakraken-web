@@ -19,6 +19,12 @@ type DataTableProps = React.ComponentProps<"table"> & {
    * colour (--table-bg, default --card) so rows do not show through.
    */
   stickyFirst?: boolean
+  /**
+   * Fill the parent's height and scroll the rows inside it, the header row staying on top: a table shown in place
+   * of a chart keeps the chart's box, so switching between the two moves nothing under them (/stats 표로 보기,
+   * #957). The parent sets the height.
+   */
+  fill?: boolean
 }
 
 function useOverflowX<T extends HTMLElement>() {
@@ -27,7 +33,9 @@ function useOverflowX<T extends HTMLElement>() {
   React.useEffect(() => {
     const element = ref.current
     if (!element) return
-    const update = () => setOverflowing(element.scrollWidth > element.clientWidth + 1)
+    // Either way: a filled table (fill) scrolls down inside its box too.
+    const update = () =>
+      setOverflowing(element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1)
     update()
     const observer = new ResizeObserver(update)
     observer.observe(element)
@@ -37,7 +45,7 @@ function useOverflowX<T extends HTMLElement>() {
   return [ref, overflowing] as const
 }
 
-function DataTable({ label, stickyFirst = false, className, ...props }: DataTableProps) {
+function DataTable({ label, stickyFirst = false, fill = false, className, ...props }: DataTableProps) {
   const [ref, overflowing] = useOverflowX<HTMLDivElement>()
   return (
     <div
@@ -46,7 +54,7 @@ function DataTable({ label, stickyFirst = false, className, ...props }: DataTabl
       role="region"
       aria-label={label}
       tabIndex={overflowing ? 0 : undefined}
-      className="max-w-full min-w-0 overflow-x-auto rounded-(--radius-sm)"
+      className={cn("max-w-full min-w-0 overflow-x-auto rounded-(--radius-sm)", fill && "h-full overflow-y-auto overscroll-y-contain")}
     >
       <table
         className={cn(
@@ -64,6 +72,8 @@ function DataTable({ label, stickyFirst = false, className, ...props }: DataTabl
           "[&_tr:is([data-current],[aria-current=true])]:bg-[color-mix(in_oklab,var(--primary)_6%,transparent)]",
           "[&_tr:is([data-current],[aria-current=true])>:first-child]:shadow-[inset_3px_0_0_var(--ring)]",
           "[&_tr[data-optimal]_:is(th,td)]:font-semibold",
+          // The header row stays over the rows it names (its own colour, so rows do not show through).
+          fill && "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-2 [&_thead_th]:bg-(--table-bg,var(--card))",
           stickyFirst && [
             "[&_:is(th,td):first-child]:sticky [&_:is(th,td):first-child]:left-0 [&_:is(th,td):first-child]:z-1",
             "[&_:is(th,td):first-child]:bg-(--table-bg,var(--card)) [&_:is(th,td):first-child]:shadow-[1px_0_0_var(--border)]",
