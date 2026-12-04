@@ -6,6 +6,8 @@ import { test } from "@playwright/test";
  * Cut after every start tag and every text node inside `root` (first screen, nodes the server HTML holds),
  * append the rest back in page order, and report what moved. `rootSelector` is "selector|text it contains"
  * (or null for the page); `countIn` limits what counts to the root's parts matching that selector.
+ * `skipped` lists the first-screen nodes left out as not in the server HTML (drawn by the client alone), so a
+ * spec can say which those are and fail when another one is left out (#1566).
  */
 export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml = true } = {}) =>
   page.evaluate(async ([rootSelector, countIn, serverHtml]) => {
@@ -67,17 +69,34 @@ export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml =
     // such as a loading screen, cannot be compared with a second fetch of the page).
     const server = new DOMParser().parseFromString(serverHtml ? await (await fetch(location.href)).text() : "", "text/html");
     const known = new Set();
+    // An element is known by its tag, class and text. Its text also holds what the client adds inside it (the
+    // search form around the client's Ctrl K), so an element whose tag and class are found once in the server HTML
+    // and once in the page is the same element whatever its text: its start tag is a cut point too (#1566).
+    const shape = (el) => `${el.tagName}|${el.getAttribute("class") ?? ""}`;
+    const count = (doc) => {
+      const seen = new Map();
+      for (const el of doc.body.querySelectorAll("*")) seen.set(shape(el), (seen.get(shape(el)) ?? 0) + 1);
+      return seen;
+    };
+    const serverShapes = count(server);
+    const liveShapes = count(document);
+    const inServer = (n) =>
+      known.has(sign(n)) || (n.nodeType === 1 && serverShapes.get(shape(n)) === 1 && liveShapes.get(shape(n)) === 1);
     const serverWalker = server.createTreeWalker(server.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let n = serverWalker.nextNode(); n; n = serverWalker.nextNode()) known.add(sign(n));
     const nodes = [];
+    const skipped = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (n.nodeType === 3 && !n.textContent.trim()) continue;
-      if (serverHtml && !known.has(sign(n))) continue;
       const el = n.nodeType === 1 ? n : n.parentElement;
       if (!el || el.closest("svg,script,style,canvas")) continue;
       const r = el.getBoundingClientRect();
       if (r.top > innerHeight || r.bottom < 0 || r.width === 0) continue;
+      if (serverHtml && !inServer(n)) {
+        skipped.push(label(n));
+        continue;
+      }
       nodes.push(n);
     }
     // Blocks drawn in another order than the HTML's (#1772; crit-speed 11-19, 0.503 at 360): when a flex or grid
@@ -116,7 +135,7 @@ export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml =
       });
     const cuttable = (n) => {
       if (n.nodeType === 3 && !n.textContent.trim()) return false;
-      if (serverHtml && !known.has(sign(n))) return false;
+      if (serverHtml && !inServer(n)) return false;
       const el = n.nodeType === 1 ? n : n.parentElement;
       return !!el && !el.closest("svg,script,style,canvas");
     };
@@ -190,7 +209,7 @@ export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml =
         );
       }
     }
-    return { probed: nodes.length, added, ms: Math.round(performance.now() - started), value: +value.toFixed(7), moved };
+    return { probed: nodes.length, added, ms: Math.round(performance.now() - started), value: +value.toFixed(7), moved, skipped };
     }
   }, [rootSelector, countIn, serverHtml]).then((cut) => {
     // A probe that added cuts for a reordered block: its count and time on the test itself (an annotation, in the
