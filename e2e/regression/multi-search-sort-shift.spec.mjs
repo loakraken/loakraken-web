@@ -23,6 +23,9 @@ test("멀티서치: 정렬 머리글을 세 번 눌러도 줄 순서만 바뀌�
   await watchShifts(page);
   await gotoReady(page, "/multi-search?names=비교1,비교2,비교3");
   await expect(table(page)).toContainText("1,717.5");
+  // Every row answered (a row still loading changes height when it lands): the first boxes are taken after.
+  await expect(table(page).locator("tbody tr")).toHaveCount(3);
+  await expect(table(page).locator("tbody tr[aria-busy]")).toHaveCount(0);
   const header = table(page).getByRole("columnheader", { name: "보석" });
   const before = await boxes(page);
   const orders = [await order(page)];
