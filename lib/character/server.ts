@@ -15,6 +15,7 @@ import { requestCharacter } from "./upstream";
 import { requestPopular } from "./popular";
 import { requestSuggest } from "./suggest";
 import { requestRank } from "./rank.backend";
+import { requestRankHistory } from "./rank-history.backend";
 import { requestArmoryPage } from "./armory-page";
 import { requestCollectibleOwnership, requestCollectibleStanding } from "./collectible-standing.backend";
 import { requestReceipt } from "./receipt.backend";
@@ -79,6 +80,10 @@ export function getHistory(name: string, server: string, signal?: AbortSignal) {
   return requestHistory(name, server, process.env.LOAKRAKEN_API_ORIGIN, {
     signal,
   });
+}
+
+export function getRankHistory(name: string, server: string, metric: string | null, signal?: AbortSignal) {
+  return requestRankHistory(name, server, metric, process.env.LOAKRAKEN_API_ORIGIN, { signal });
 }
 
 export function getCollectibleStanding(name: string, signal?: AbortSignal) {

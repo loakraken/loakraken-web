@@ -46,7 +46,7 @@ import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
 
 /** No simulator kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
-import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
+import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
 import styles from "./character.module.css";
@@ -502,6 +502,7 @@ export function CharacterView({
   titleStats = true,
   critSpeed = true,
   guildTab = true,
+  rankHistory = false,
   characterEfficiency = true,
   simRemovedKinds = NO_REMOVED,
   ...props
@@ -537,6 +538,8 @@ export function CharacterView({
   critSpeed?: boolean;
   /** GUILD_TAB on this deployment (server flag): the guild tab. */
   guildTab?: boolean;
+  /** RANK_HISTORY on this deployment (server flag, fail-closed): the 통계 tab's 순위 기록 (api #1307). */
+  rankHistory?: boolean;
   /** CHARACTER_EFFICIENCY on this deployment (server flag): 아크 그리드·팔찌 효율 rows. */
   characterEfficiency?: boolean;
   /** BYOK on this deployment (server flag): the shared-quota notice links to /settings/api-key. */
@@ -560,11 +563,13 @@ export function CharacterView({
               <TitleStatsEnabled.Provider value={titleStats}>
                 <CritSpeedEnabled.Provider value={critSpeed}>
                   <GuildTabEnabled.Provider value={guildTab}>
+                    <RankHistoryEnabled.Provider value={rankHistory}>
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
                       <LandingMotion>
                         <CharacterContent {...props} />
                       </LandingMotion>
                     </CharacterEfficiencyEnabled.Provider>
+                    </RankHistoryEnabled.Provider>
                   </GuildTabEnabled.Provider>
                 </CritSpeedEnabled.Provider>
               </TitleStatsEnabled.Provider>
