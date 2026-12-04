@@ -373,6 +373,16 @@
     font-size: var(--text-body);
   }
 }
+/* At 359px and below a 7-digit bid ('8,364,150G') and its profit pass the
+   table's room on their own (web #2346): the bid buttons drop the copy mark
+   (and the tick after a copy, so the width stays). The button still copies,
+   its name says so, the line above the table says so, and the status line
+   under it reports the copy. */
+@media (max-width: 359px) {
+  .table .copy svg {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .copy {
     transition: none;

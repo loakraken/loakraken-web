@@ -1,6 +1,7 @@
 // 회귀(web #1176): 경매 입찰가 계산의 입찰가 표가 휴대폰 폭에서 화면을 넘지 않고, 칸의 글이 칸 밖으로 나가지 않는다.
 // 전략 칸(이름 · 추천 · 도움말)이 한 줄로만 놓여 표의 가장 좁은 폭이 295px이었고, 320에서는 표가 결과 칸 전체를
-// 화면 밖(문서 폭 347)으로 밀었다. 지금은 좁을 때 그 줄이 다음 줄로 내려간다.
+// 화면 밖(문서 폭 347)으로 밀었다. 지금은 좁을 때 그 줄이 다음 줄로 내려간다. 7자리 입찰가(#2346)는 359px 이하에서
+// 입찰가 단추의 복사 표시를 숨겨 맞춘다: 단추 이름은 그대로 '… 복사', 누름 자리 44px, 표 위 안내 줄도 그대로.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
@@ -46,13 +47,12 @@ const measure = (page) =>
 
 const CASES = [
   ...["light", "dark"].flatMap((theme) => [320, 360, 390, 1280].map((width) => ({ theme, width, price: "100000" }))),
-  // A 7-digit bid ('8,364,150G') widens the bid column. At 320 the two number columns alone pass the room: #2346.
+  // A 7-digit bid ('8,364,150G') widens the bid column (#2346).
   ...[320, 360, 390].map((width) => ({ theme: "light", width, price: "10000000" })),
 ];
 
 for (const { theme, width, price } of CASES)
   test(`경매 입찰가 표: 화면 안, 칸 밖으로 나가는 글 없음 ${theme} ${price} @${width} @regression`, async ({ page }) => {
-    test.fail(width === 320 && price === "10000000", "#2346: 320에서 7자리 입찰가는 아직 화면을 넘어요");
     await page.addInitScript((t) => localStorage.setItem("loakraken-theme", t), theme);
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
@@ -67,4 +67,14 @@ for (const { theme, width, price } of CASES)
     expect(m.docW, "문서 폭").toBeLessThanOrEqual(width);
     expect(m.tableRight, "표는 카드 안").toBeLessThanOrEqual(m.room + 0.5);
     expect(m.cut, "칸 밖으로 나간 글").toEqual([]);
+    // The bid buttons still say they copy, and are 44px to touch on phones; the line above the table stays.
+    const bids = page.locator("main table tbody").getByRole("button", { name: /입찰가 [\d,]+G 복사$/ });
+    await expect(bids).toHaveCount(6);
+    await expect(page.getByText("입찰가를 누르면 복사돼요")).toBeVisible();
+    if (width < 700) {
+      const taps = await bids.evaluateAll((all) => all.map((b) => parseFloat(getComputedStyle(b, "::after").height)));
+      for (const h of taps) expect(h, "누름 자리 높이").toBeGreaterThanOrEqual(44);
+    }
+    await expect(bids.first().locator("svg")).toHaveCount(1);
+    expect(await bids.first().locator("svg").isVisible(), "복사 표시").toBe(width > 359);
   });
