@@ -41,10 +41,11 @@ for (const width of [1280, 360]) {
     await expect(rows(page).locator("[data-starred]")).toHaveCount(1);
 
     // Another category and back: the mark comes back with the row.
-    const tabs = page.getByRole("navigation", { name: "시세 분류" }).getByRole("link");
-    await tabs.nth(1).click();
-    await expect(tabs.nth(1)).toHaveAttribute("aria-current", "page");
-    await tabs.nth(0).click();
+    // Exchange tabs, by name (the row's order changes, #2335): both switch in place.
+    const tab = (name) => page.getByRole("navigation", { name: "시세 분류" }).getByRole("link", { name, exact: true });
+    await tab("재련 추가 재료").click();
+    await expect(tab("재련 추가 재료")).toHaveAttribute("aria-current", "page");
+    await tab("재련 재료").click();
     const again = rows(page).filter({ hasText: name }).first();
     await expect(mark(again)).toBeVisible();
 
