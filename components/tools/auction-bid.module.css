@@ -100,6 +100,10 @@
   color: var(--muted-foreground);
   font-size: var(--text-body);
 }
+.empty[data-hidden],
+.badge[data-hidden] {
+  visibility: hidden;
+}
 
 .output {
   display: grid;
@@ -369,6 +373,15 @@
   .copy {
     transition: none;
   }
+}
+/* The bid button's place before a result: same box, no frame, no icon shown. */
+.copyEmpty,
+.copyEmpty:hover {
+  border-color: transparent;
+  background: transparent;
+}
+.copyEmpty svg {
+  visibility: hidden;
 }
 
 .partySegment {

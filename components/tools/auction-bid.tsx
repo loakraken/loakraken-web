@@ -300,7 +300,12 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                 <th scope="row">
                   <span className={styles.strategyName}>
                     {text.name}
-                    {row && id === "breakEven" && <span className={styles.badge}>추천</span>}
+                    {/* Kept in place before a result (hidden), so the name column does not widen when it comes (#2354). */}
+                    {id === "breakEven" && (
+                      <span className={styles.badge} data-hidden={row ? undefined : ""} aria-hidden={row ? undefined : true}>
+                        추천
+                      </span>
+                    )}
                     <FormulaTip label={text.name} formula={text.formula} />
                   </span>
                   <span className={styles.strategyNote}>{text.note}</span>
@@ -323,13 +328,15 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                       )}
                     </button>
                   ) : (
-                    <span className={styles.bid}>—</span>
-                  )}
-                  {row && (
-                    <span className={styles.share}>
-                      1인 {formatGold(row.share)}
+                    // The button's box and the 1인 line held before a result: the row keeps its height (#2354).
+                    <span className={`${styles.copy} ${styles.copyEmpty}`}>
+                      <span className={styles.bid}>—</span>
+                      <Copy size={14} aria-hidden="true" />
                     </span>
                   )}
+                  <span className={styles.share} aria-hidden={row ? undefined : true}>
+                    {row ? `1인 ${formatGold(row.share)}` : "\u00a0"}
+                  </span>
                 </td>
                 <td
                   className={styles.num}
@@ -567,8 +574,9 @@ function AuctionContent({
                   )}
                 </div>
               </fieldset>
-              {!result && !pError && (
-                <p className={styles.empty}>
+              {/* Kept (hidden) once a result shows, so the result below does not move up (#2354). */}
+              {!pError && (
+                <p className={styles.empty} data-hidden={result ? "" : undefined} aria-hidden={result ? true : undefined}>
                   {cError && price !== null
                     ? `인원을 ${MIN_PARTY}~${MAX_PARTY}명으로 고치면 계산해요.`
                     : "가격을 넣으면 인원에 맞는 입찰가를 계산해요."}
