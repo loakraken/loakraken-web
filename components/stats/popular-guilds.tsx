@@ -75,7 +75,9 @@ export function PopularGuilds({ server }: { server?: string }) {
           <ol key={`${period}-${server ?? ""}`} className={home.popular} aria-label="인기 길드 순위">
             {data.items.map((item) => (
               <li key={`${item.serverName}-${item.guildName}`}>
-                <span className={styles.row}>
+                {/* Drawn once whole too: a row cut before its two-line name drew the rank 9px higher (centred in a
+                    shorter row) and it dropped when the name came. */}
+                <span className={styles.row} data-fp-whole="">
                   <b className={home.rank} data-top={item.rank <= 3 || undefined}>
                     {item.rank}
                   </b>
@@ -83,6 +85,7 @@ export function PopularGuilds({ server }: { server?: string }) {
                     <strong>{item.guildName}</strong>
                     <small>{item.serverName}</small>
                   </span>
+                  <FpEnd />
                 </span>
               </li>
             ))}

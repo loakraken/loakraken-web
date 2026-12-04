@@ -66,7 +66,9 @@ export function PopularCard() {
           <ol ref={fade} className={styles.popular}>
             {data.items.map((item) => (
               <li key={`${item.serverName}-${item.characterName}`}>
-                <Link href={`/character/${encodeURIComponent(item.characterName)}`}>
+                {/* Drawn once whole too: a row cut before its two-line name drew the rank 9px higher (centred in a
+                    shorter row) and it dropped when the name came. */}
+                <Link href={`/character/${encodeURIComponent(item.characterName)}`} data-fp-whole="">
                   <b className={styles.rank} data-top={item.rank <= 3 || undefined}>
                     {item.rank}
                   </b>
@@ -77,6 +79,7 @@ export function PopularCard() {
                   <span className={styles.recentLevel}>
                     <b>{level(item.itemLevel)}</b>
                   </span>
+                  <FpEnd />
                 </Link>
               </li>
             ))}
