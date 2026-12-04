@@ -100,6 +100,45 @@
   color: var(--muted-foreground);
   font-size: var(--text-body);
 }
+.empty[data-hidden],
+.badge[data-hidden] {
+  visibility: hidden;
+}
+/* One grid cell for what shows and its hidden sizers (#2354): the box is the
+   larger of them from the first frame. */
+.stack,
+.pickStack {
+  display: grid;
+}
+/* In a number cell what shows, the copy button too, spans the whole column
+   with its contents at the end, so its box does not move when the number
+   grows or shrinks. */
+.stack {
+  text-align: right;
+}
+.stack > .copy {
+  justify-content: flex-end;
+}
+/* Right end anchored: with rtl a number's start edge is its right edge, which
+   a longer or shorter number does not move (as left-to-right text its start
+   edge moved, and the browser counted a shift; see weekly-gold-panel).
+   plaintext keeps the digits, the sign, "G" and 손해 in their usual order.
+   unicode-bidi is not inherited, so it is on each part. */
+.anchor {
+  direction: rtl;
+  unicode-bidi: plaintext;
+}
+.stack > *,
+.pickStack > * {
+  grid-area: 1 / 1;
+}
+.pickStack > * {
+  min-width: 0;
+}
+.stack > [data-hidden],
+.pickStack > [data-hidden] {
+  visibility: hidden;
+}
 
 .output {
   display: grid;
@@ -192,6 +231,15 @@
 .tableHead p {
   margin-top: 0;
   font-size: var(--text-caption);
+}
+/* The table's box never takes its width from what is in it (#2362 CI, stats
+   sweep at 360): a first HTML cut inside the table (each row's 7-digit sizers
+   there, its last cells not yet) drew a table wider than the finished one, and
+   with CI's faces wider than its column, so the page's column grew 5px and the
+   summary above moved when the rest came. The finished table fits its column
+   at every width (auction-table-narrow). */
+.tableBox {
+  contain: inline-size;
 }
 .table {
   width: 100%;
@@ -381,6 +429,12 @@
    at 320), and the CI fonts drew it 4px wider, so the bid button and the
    number cells also give up 20px of padding here (243 of 257px). */
 @media (max-width: 359px) {
+  /* Two 7-digit break-evens side by side ('8,364,150G' · '8,804,402G') needed
+     296.72 of 296px at 320 and widened every card by a fraction (#2354): one
+     step down here leaves about 40px. */
+  .headValue {
+    font-size: var(--text-heading);
+  }
   .table .copy svg {
     display: none;
   }
@@ -395,6 +449,15 @@
   .copy {
     transition: none;
   }
+}
+/* The bid button's place before a result: same box, no frame, no icon shown. */
+.copyEmpty,
+.copyEmpty:hover {
+  border-color: transparent;
+  background: transparent;
+}
+.copyEmpty svg {
+  visibility: hidden;
 }
 
 .partySegment {
@@ -444,7 +507,9 @@
   margin-top: var(--space-1);
   font-size: var(--text-caption);
 }
-.pickAlt b {
+/* Even digits, so the hidden 7-digit answer holds room for any 7-digit one (#2354). */
+.pickNote,
+.pickAlt {
   font-variant-numeric: tabular-nums;
 }
 .badge {
