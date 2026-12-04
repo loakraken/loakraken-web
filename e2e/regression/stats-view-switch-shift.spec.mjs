@@ -10,7 +10,8 @@ const boxes = (page) =>
     // The x labels under the distribution and gem bars sit outside the switched box; the line chart's own are inside it.
     [...document.querySelectorAll('main h2, main [class*="note"], main [class*="axis"]:not([class*="Slot"] *), footer')].map((el) => {
       const r = el.getBoundingClientRect();
-      return `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+      // Page coordinates: a press may scroll the page to bring its button into view.
+      return `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} ${Math.round(r.x + scrollX)},${Math.round(r.y + scrollY)} ${Math.round(r.width)}x${Math.round(r.height)}`;
     }),
   );
 

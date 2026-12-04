@@ -612,7 +612,9 @@ function GemLevelsChart({ gems, asTable }: { gems: UseQueryResult<GemLevelsEnvel
       )}
       {/* Kept on a failure too, so the retry box sits where the bars and axis would. */}
       <p className={styles.axis} aria-hidden="true" {...pendingProps(gems)}>
-        <span>{data && !asTable ? gemBinLabel(data.bins[0]) : " "}</span>
+        {/* A no-break space keeps the line its height under the table too (a plain space drew an empty, 0px line: the
+            note and the chart under it moved up 16px on 표로 보기, #957). */}
+        <span>{data && !asTable ? gemBinLabel(data.bins[0]) : "\u00a0"}</span>
         <span>{data && !asTable ? gemBinLabel(data.bins.at(-1)!) : ""}</span>
       </p>
       <p className={styles.note}>
