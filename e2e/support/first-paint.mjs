@@ -71,9 +71,17 @@ export const cutEverywhere = (page, rootSelector, countIn = null, { serverHtml =
     const known = new Set();
     // An element is known by its tag, class and text. Its text also holds what the client adds or changes inside it
     // (the search form around the client's Ctrl K; the schedule card's round texts, which follow the clock), so an
-    // element whose tag, class and id are found once in the server HTML and once in the page is the same element
-    // whatever its text: its start tag is a cut point too (#1566).
-    const shape = (el) => `${el.tagName}|${el.getAttribute("class") ?? ""}|${el.id}`;
+    // element whose whole start tag (every attribute) and whose ancestors (tag, class, id up to the body) are found
+    // once in the server HTML and once in the page is the same element whatever its text: its start tag is a cut
+    // point too (#1566). Tag and class alone were not enough (#2374 review): /market's loading list and the rows'
+    // list share them and their place; their attributes differ (aria-busy alone; none or aria-busy with data-stale).
+    const own = (el) => `${el.tagName}|${el.getAttribute("class") ?? ""}|${el.id}`;
+    const shape = (el) => {
+      const tag = [el.tagName, ...[...el.attributes].map((a) => `${a.name}=${a.value}`).sort()].join(" ");
+      const chain = [];
+      for (let up = el.parentElement; up && up !== el.ownerDocument.body; up = up.parentElement) chain.push(own(up));
+      return `${tag} < ${chain.join(" < ")}`;
+    };
     const count = (doc) => {
       const seen = new Map();
       for (const el of doc.body.querySelectorAll("*")) seen.set(shape(el), (seen.get(shape(el)) ?? 0) + 1);
