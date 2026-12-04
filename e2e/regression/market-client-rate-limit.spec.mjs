@@ -2,7 +2,8 @@
 // 매물 · 최저가 추이 · 시세표가 '불러오지 못했어요'가 아니라 다른 화면과 같은 방문자 안내('짧은 시간에 검색이 많아
 // 잠깐 쉬어 가요')를 보이고, 다시 시도 단추는 남은 시간 동안 꺼져 있다('N초 뒤 다시 시도'). 사이트 전체 몫(429
 // LOST_ARK_RATE_LIMITED)은 그 말('요청이 많아 잠시 쉬어 가요')로.
-// 실패 예약은 목 전체가 공유한다: 이 파일은 차례로(serial) 돌리고, 끝날 때마다 예약을 지운다.
+// 실패 예약은 목 전체가 공유한다: 이 파일은 `isolated` 프로젝트로 다른 프로젝트가 끝난 뒤 단독으로, 차례로(serial)
+// 돌리고, 끝날 때마다 예약을 지운다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
