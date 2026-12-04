@@ -1009,6 +1009,7 @@ function Editors({
               )}
               {isArkPassiveOpen(item.tree) && (
                 <PointField
+                  name={`ark-passive-${item.tree}`}
                   label={`아크 패시브 ${item.tree} 포인트`}
                   value={edits.arkPassive[item.tree] ?? item.points}
                   original={item.points}
@@ -1113,6 +1114,7 @@ function Editors({
 
 /** Ark passive points: typed, applied only when a whole number in range. */
 function PointField({
+  name,
   label,
   value,
   original,
@@ -1120,6 +1122,8 @@ function PointField({
   hint,
   onChange,
 }: {
+  /** The field's form name (one per tree); with autoComplete off, autofill and password managers stay out. */
+  name: string;
   label: string;
   value: number;
   original: number;
@@ -1141,6 +1145,8 @@ function PointField({
         <span className={styles.sr}>{label}</span>
         <input
           className={styles.number}
+          name={name}
+          autoComplete="off"
           inputMode="numeric"
           aria-describedby={note ? noteId : undefined}
           value={draft ?? String(value)}
@@ -1947,6 +1953,7 @@ function CombatPowerContent({
               <label className={quote.field} data-grow="">
                 <span>캐릭터 이름</span>
                 <input
+                  name="character"
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
                   placeholder="시뮬레이션할 캐릭터"

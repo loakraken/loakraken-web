@@ -18,6 +18,18 @@ for (const width of [320, 1280]) {
     // 깨달음 stays locked: its value with '준비 중', no field.
     await expect(field(page, "깨달음")).toHaveCount(0);
     await expect(passive(page).getByRole("listitem").filter({ hasText: "깨달음" })).toContainText("포인트 95P · 준비 중");
+    // 입력 칸마다 뜻 있는 name, 자동 완성 끔(#1739): 브라우저 자동 완성 · 비밀번호 관리자가 숫자 칸에 끼어들지 않게.
+    await expect(evolution).toHaveAttribute("name", "ark-passive-진화");
+    await expect(field(page, "도약")).toHaveAttribute("name", "ark-passive-도약");
+    // Text-entry fields only (Base UI's select keeps a hidden helper input; checkboxes take no autofill).
+    const typed = "main input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([aria-hidden=true])";
+    expect(await page.locator(typed).count()).toBeGreaterThanOrEqual(3);
+    const unnamed = await page.locator(typed).evaluateAll((inputs) =>
+      inputs
+        .filter((input) => !input.name || input.autocomplete !== "off")
+        .map((input) => `${input.getAttribute("aria-label") ?? input.labels?.[0]?.textContent ?? input.outerHTML.slice(0, 80)}: name=${input.name} autocomplete=${input.autocomplete}`),
+    );
+    expect(unnamed, "name · autocomplete=off 없는 입력 칸").toEqual([]);
 
     const asked = page.waitForRequest((r) => simulate(r) && r.postData()?.includes('"points":140'));
     await evolution.selectText();
