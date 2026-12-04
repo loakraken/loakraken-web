@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   classMix,
   roleMix,
@@ -213,4 +214,16 @@ test("previousEra (api #1325, 2부 day): carried as a flag, no value; absent (an
   const ok = (items: unknown[]) => ({ code: "CHARACTER_ROSTER_COMBAT_POWER_SUCCESS", message: "ok", data: { ...power, items } });
   assert.equal(isRosterPowerEnvelope(ok([{ ...power.items[0], previousEra: true, combatPower: null }])), true);
   assert.equal(isRosterPowerEnvelope(ok(power.items)), true);
+});
+
+// The api's own era-2 answer (api #1331's test, the merged #1325 shape): one current record, one from before the rework.
+test("previousEra: the api's era-2 fixture validates and reads as one record plus one to read again", () => {
+  const envelope = JSON.parse(readFileSync(new URL("./fixtures/roster-combat-power-previous-era.json", import.meta.url), "utf8"));
+  assert.equal(isRosterPowerEnvelope(envelope), true);
+  const records = powerByName(envelope.data);
+  const [current, older] = envelope.data.items.map((item: { characterName: string }) => records.get(item.characterName));
+  assert.deepEqual([current?.previousEra, current?.combatPower], [false, 3100]);
+  assert.deepEqual(older, { combatPower: null, observedAt: null, bestCombatPower: null, previousEra: true });
+  // Counted as missing: the 불러오기 button the row's line points to is there.
+  assert.equal(envelope.data.missingCount, 1);
 });
