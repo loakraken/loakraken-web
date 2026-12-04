@@ -1159,6 +1159,17 @@
   font-size: 13px;
   text-align: center;
 }
+/* The trend's retry after a 429 (CellTrend): a text button, 44px to tap (A36), inside the chart's fixed height. */
+.chartRetry {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+}
+.chartRetry:disabled {
+  color: var(--muted-foreground);
+}
 .srOnly {
   position: absolute;
   width: 1px;

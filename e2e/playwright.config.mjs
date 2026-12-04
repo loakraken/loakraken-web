@@ -55,7 +55,7 @@ const channel = process.env.E2E_CHANNEL ?? "chrome";
 const browser = channel === "chromium" ? {} : { channel };
 
 // Specs that arm the shared mock failure queue (POST /__fail).
-const ISOLATED = ["regression/mock-failures.spec.mjs"];
+const ISOLATED = ["regression/mock-failures.spec.mjs", "regression/market-client-rate-limit.spec.mjs"];
 // Measurements of main-thread time under a CPU slowdown: run alone, after
 // every other project, so another worker's page never takes the CPU (#941).
 const SOLO = ["regression/pending-shimmer-load.spec.mjs"];
@@ -106,6 +106,8 @@ export default defineConfig({
       testMatch: ISOLATED,
       dependencies: ["desktop-1440", "tablet-768", "mobile-390"],
       fullyParallel: false,
+      // 파일이 둘 이상이면 워커마다 한 파일씩 동시에 돌아 같은 예약을 나눠 쓰게 되므로, 한 번에 한 파일만.
+      workers: 1,
       use: { ...devices["Desktop Chrome"], ...browser, viewport: { width: 1440, height: 900 } },
     },
     // One file, its tests one after another, after "isolated" (itself after the rest).

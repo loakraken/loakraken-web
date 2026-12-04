@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { RATE_LIMITED, failureOf } from "@/lib/api/rate-limit";
+import { failureOf, isRateLimitCode } from "@/lib/api/rate-limit";
 import { replayEarlyClicks } from "@/lib/early-clicks";
 import { listenForOpenTabs } from "@/lib/multi-search/share";
 
@@ -23,7 +23,7 @@ export default function Providers({
               queries: {
                 staleTime: 60 * 1000,
                 retry: (count, error) =>
-                    failureOf(error)?.code !== RATE_LIMITED && count < 1,
+                    !isRateLimitCode(failureOf(error)?.code) && count < 1,
                 refetchOnWindowFocus: false,
               },
             },

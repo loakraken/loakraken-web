@@ -13,6 +13,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ChartPlaceholder, MarketChart, rangeRowWidth, rangeWidth, type ChartPoint } from "./market-chart";
 import { InlineOrb } from "@/components/landing/orb";
 import { FpEnd } from "@/components/ui/fp-end";
+import { RateLimitNote } from "@/components/site/rate-limit-note";
+import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
+import { useRateLimit } from "@/lib/api/use-rate-limit";
 import {
   CELL_RANGES,
   CELL_RANGE_LABEL,
@@ -66,6 +69,8 @@ export function CellTrend({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // A 429 (this visitor's share or the site-wide one) says so and waits, as the board and its listings do (user 12-05).
+  const limit = useRateLimit(history.error);
   const days = completedCellDays(history.data?.data);
   // The count only from an answer in hand (codex #1601 P2-1): before a cell, while loading or after a
   // failure the line stays blank (its place held), never '0일치'.
@@ -112,6 +117,14 @@ export function CellTrend({
       ) : history.isPending ? (
         <ChartPlaceholder busy>
           <InlineOrb /> 추이를 불러오고 있어요
+        </ChartPlaceholder>
+      ) : history.isError && limit.limited ? (
+        <ChartPlaceholder>
+          <span>{waitSentence(limit.failure, limit.seconds)}</span>
+          <RateLimitNote seconds={limit.seconds} buttonCounts />
+          <button type="button" className={market.chartRetry} onClick={() => history.refetch()} disabled={limit.seconds > 0}>
+            {retryLabel(limit.seconds)}
+          </button>
         </ChartPlaceholder>
       ) : history.isError ? (
         <ChartPlaceholder>기간 기록은 아직 준비 중이에요. 아래 매물은 지금 시세예요.</ChartPlaceholder>
