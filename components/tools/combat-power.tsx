@@ -71,6 +71,7 @@ import {
   type CurrentAvatar,
   ARM_GUARD_MAX,
   notComputedHere,
+  bandLabel,
   ROLE_REASONS,
   GEAR_TYPES,
   NO_ADVANCED_REFINE,
@@ -1222,7 +1223,8 @@ function ResultBand({
   return (
     <section className={styles.band} aria-labelledby="cp-result" data-stale={stale || undefined}>
       <p id="cp-result" className={styles.bandLabel}>
-        {changed > 0 ? "예상 전투력" : "전투력"}
+        {/* Today's value under the guard is not an estimate (2부-day guard walk, PM 총괄 12-04). */}
+        {bandLabel(changed, guarded)}
       </p>
       <p className={styles.bandValue}>
         {before == null || waiting ? "—" : power(computed && data.after != null ? data.after : before)}
