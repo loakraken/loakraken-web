@@ -52,3 +52,30 @@ for (const price of ["100000", "10000000"])
       await expect(page.locator("main table tbody").getByRole("button", { name: /입찰가 [\d,]+G 복사$/ })).toHaveCount(6);
       await expect(page.getByText("가격을 넣으면 인원에 맞는 입찰가를 계산해요.")).toBeHidden();
     });
+
+// Typing again on a filled form changes the digit count (8 people: 선점 75,568G → 759,862G). The numbers are held
+// at their right end and the buttons span the held column, so nothing moves then either.
+for (const width of [320, 360, 390, 1280])
+  test(`경매 입찰가: 채운 가격을 100,000 → 1,000,000으로 바꿔도 흔들림 0 @${width} @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, "/tools/auction");
+    const box = page.getByRole("textbox", { name: PRICE });
+    await box.fill("100000");
+    await expect(page.locator("main table tbody").getByRole("button", { name: /선점 입찰가 75,568G 복사$/ })).toBeVisible();
+    const cells = () =>
+      page.locator("main table tbody").evaluate((body) =>
+        [...body.querySelectorAll("th, td, button")].map((el) => {
+          const r = el.getBoundingClientRect();
+          return `${Math.round(r.x)}+${Math.round(r.width)}`;
+        }),
+      );
+    const before = await cells();
+    const shift = await shiftsDuring(page, async () => {
+      await box.fill("1000000");
+      await expect(page.locator("main table tbody").getByRole("button", { name: /선점 입찰가 759,862G 복사$/ })).toBeVisible();
+    });
+    expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
+    expect(await cells(), "표 칸 · 단추의 x · 폭").toEqual(before);
+  });
+

@@ -354,7 +354,7 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                       and the 1인 line are held: the row and the columns keep their size (#2354). */}
                   <span className={styles.stack}>
                     <span className={`${styles.copy} ${styles.copyEmpty}`} data-hidden="" aria-hidden="true">
-                      <span className={styles.bid}>{SIZE_BID}</span>
+                      <span className={`${styles.bid} ${styles.anchor}`}>{SIZE_BID}</span>
                       <Copy size={14} aria-hidden="true" />
                     </span>
                     {row ? (
@@ -364,7 +364,7 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                         onClick={() => copy(id, row.bid)}
                         aria-label={`${text.name} 입찰가 ${formatGold(row.bid)} 복사`}
                       >
-                        <span className={styles.bid} data-figure="">
+                        <span className={`${styles.bid} ${styles.anchor}`} data-figure="">
                           {formatGold(row.bid)}
                         </span>
                         {done && copied.ok ? (
@@ -375,16 +375,16 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                       </button>
                     ) : (
                       <span className={`${styles.copy} ${styles.copyEmpty}`}>
-                        <span className={styles.bid}>—</span>
+                        <span className={`${styles.bid} ${styles.anchor}`}>—</span>
                         <Copy size={14} aria-hidden="true" />
                       </span>
                     )}
                   </span>
                   <span className={styles.stack}>
-                    <span className={styles.share} data-hidden="" aria-hidden="true">
+                    <span className={`${styles.share} ${styles.anchor}`} data-hidden="" aria-hidden="true">
                       {SIZE_SHARE}
                     </span>
-                    <span className={styles.share} aria-hidden={row ? undefined : true}>
+                    <span className={`${styles.share} ${styles.anchor}`} aria-hidden={row ? undefined : true}>
                       {row ? `1인 ${formatGold(row.share)}` : "\u00a0"}
                     </span>
                   </span>
@@ -396,26 +396,20 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   data-sign={row ? Math.sign(row.saleProfit) : ""}
                 >
                   <span className={styles.stack}>
-                    <span data-hidden="" aria-hidden="true">
+                    <span className={styles.anchor} data-hidden="" aria-hidden="true">
                       {id === "useMyself" ? (
                         <>
-                          {formatSigned(SIZE.useMyself - SIZE.breakEven)}
-                          <span className={styles.loss}> 손해</span>
+                          {formatSigned(SIZE.breakEven - SIZE.useMyself)}
+                          <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>
                         </>
                       ) : (
                         formatSigned(SIZE.breakEven - SIZE.strategies[0].bid)
                       )}
                     </span>
-                    {/* The "—" and the number are two boxes in the held column, like the bid's held box and its
-                        button: the number comes in its place (the column measured equal before and after). */}
-                    {row ? (
-                      <span key="value">
-                        {formatSigned(row.saleProfit)}
-                        {row.saleProfit < 0 && <span className={styles.loss}> 손해</span>}
-                      </span>
-                    ) : (
-                      <span key="none">—</span>
-                    )}
+                    <span className={styles.anchor}>
+                      {row ? formatSigned(row.saleProfit) : "—"}
+                      {row && row.saleProfit < 0 && <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>}
+                    </span>
                   </span>
                 </td>
               </tr>

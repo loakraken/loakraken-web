@@ -110,18 +110,23 @@
 .pickStack {
   display: grid;
 }
-/* In a number cell what shows spans the whole column, right-aligned, so its
-   box does not move when the number grows; only the copy button keeps its own
-   width (it takes the place of the held box, it does not move). */
+/* In a number cell what shows, the copy button too, spans the whole column
+   with its contents at the end, so its box does not move when the number
+   grows or shrinks. */
 .stack {
   text-align: right;
 }
 .stack > .copy {
-  justify-self: end;
-}
-.stack > .copyEmpty:not([data-hidden]) {
-  justify-self: stretch;
   justify-content: flex-end;
+}
+/* Right end anchored: with rtl a number's start edge is its right edge, which
+   a longer or shorter number does not move (as left-to-right text its start
+   edge moved, and the browser counted a shift; see weekly-gold-panel).
+   plaintext keeps the digits, the sign, "G" and 손해 in their usual order.
+   unicode-bidi is not inherited, so it is on each part. */
+.anchor {
+  direction: rtl;
+  unicode-bidi: plaintext;
 }
 .stack > *,
 .pickStack > * {
