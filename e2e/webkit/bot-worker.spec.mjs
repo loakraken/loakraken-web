@@ -6,9 +6,16 @@
 //    어느 쪽이든 그림이 있고 정책 위반은 0. (Playwright의 Windows용 WebKit에는 OffscreenCanvas가 없어 페이지 길이다.)
 import { test, expect } from "../support/fixtures.mjs";
 
+// The blob: worker below is refused on purpose, and the browser reports that refusal on the console: this spec
+// checks the console itself and lets that one line through (any other error still fails).
+test.use({ allowConsoleErrors: true });
+
 const canvas = (page) => page.locator('section[aria-labelledby="hero-heading"] [data-bot] canvas');
 
 test("홈 봇: 실제 보안 정책 아래 WebKit에서 worker 정책이 맞고 봇이 그려진다(위반 0, 그림 있음)", async ({ page }, testInfo) => {
+  const errors = [];
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   await page.addInitScript(() => {
     window.__violations = [];
     document.addEventListener("securitypolicyviolation", (event) =>
@@ -85,4 +92,6 @@ test("홈 봇: 실제 보안 정책 아래 WebKit에서 worker 정책이 맞고 
   });
   expect(blob.answered, "blob: worker는 돌지 않음").toBe(false);
   expect(blob.threw || blob.violations.includes("worker-src"), JSON.stringify(blob)).toBe(true);
+  // Console: only the refusal of that blob: worker.
+  expect(errors.filter((text) => !/^Refused to load blob:.*worker-src/.test(text)), "콘솔 오류(blob: 거부 말고)").toEqual([]);
 });
