@@ -377,10 +377,25 @@
    table's room on their own (web #2346): the bid buttons drop the copy mark
    (and the tick after a copy, so the width stays). The button still copies,
    its name says so, the line above the table says so, and the status line
-   under it reports the copy. */
+   under it reports the copy. That alone left no room to spare (263 of 263px
+   at 320), and the CI fonts drew it 4px wider, so the cells and the button
+   also give up about 30px of padding here. The left bar of the picked row
+   (3px) still has room. */
 @media (max-width: 359px) {
   .table .copy svg {
     display: none;
+  }
+  .table .copy {
+    padding: 0 6px;
+  }
+  .table .num {
+    padding-left: 6px;
+  }
+  .table tr > :first-child {
+    padding-left: 8px;
+  }
+  .table tr > :last-child {
+    padding-right: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

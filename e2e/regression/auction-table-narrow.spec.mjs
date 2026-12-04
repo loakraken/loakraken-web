@@ -37,7 +37,15 @@ const measure = (page) =>
     const card = table.closest("section");
     const style = getComputedStyle(card);
     const room = card.getBoundingClientRect().right - parseFloat(style.paddingRight);
+    // For the failure message: the narrowest the table can be, its columns and the face that drew them (CI fonts
+    // can be wider than a local run's).
+    const cols = [...table.querySelectorAll("tbody tr:first-child > *")].map((c) => Math.round(c.getBoundingClientRect().width));
+    table.style.width = "min-content";
+    const narrowest = Math.round(table.getBoundingClientRect().width);
+    table.style.width = "";
+    const faces = [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family);
     return {
+      why: `표 가장 좁은 폭 ${narrowest}, 칸 ${cols.join("/")}, 글꼴 ${[...new Set(faces)].join(", ") || "없음"}`,
       cut: cells.filter((c) => c.over > 0.5),
       tableRight: Math.round(table.getBoundingClientRect().right * 10) / 10,
       room: Math.round(room * 10) / 10,
@@ -64,8 +72,8 @@ for (const { theme, width, price } of CASES)
     const m = await measure(page);
     if (width === 320 && process.env.SHOTS_DIR)
       await page.locator("main table").first().locator("xpath=ancestor::section[1]").screenshot({ path: `${process.env.SHOTS_DIR}/auction-table-${theme}-${price}-320.png` });
-    expect(m.docW, "문서 폭").toBeLessThanOrEqual(width);
-    expect(m.tableRight, "표는 카드 안").toBeLessThanOrEqual(m.room + 0.5);
+    expect(m.docW, `문서 폭 (${m.why})`).toBeLessThanOrEqual(width);
+    expect(m.tableRight, `표는 카드 안 (${m.why})`).toBeLessThanOrEqual(m.room + 0.5);
     expect(m.cut, "칸 밖으로 나간 글").toEqual([]);
     // The bid buttons still say they copy, and are 44px to touch on phones; the line above the table stays.
     const bids = page.locator("main table tbody").getByRole("button", { name: /입찰가 [\d,]+G 복사$/ });
