@@ -503,9 +503,6 @@
 .pickAlt {
   font-variant-numeric: tabular-nums;
 }
-.pickAlt b {
-  font-variant-numeric: tabular-nums;
-}
 .badge {
   /* A31: one line, never split (badge/chip/unit). */
   flex: none;

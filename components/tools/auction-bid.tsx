@@ -166,9 +166,16 @@ function PickAnswer({
   onCopy?: () => void;
 }) {
   const preempt = result.strategies.find((item) => item.id === "preempt");
+  // The number on a hidden 7-digit sizer, held at its right end next to the icon: the button and the icon stay
+  // put while the digits change (#2354).
   const figure = (
     <>
-      <span>{formatGold(result.breakEven)}</span>
+      <span className={styles.stack}>
+        <span className={styles.anchor} data-hidden="" aria-hidden="true">
+          {SIZE_BID}
+        </span>
+        <span className={styles.anchor}>{formatGold(result.breakEven)}</span>
+      </span>
       {copied ? <TickCircle size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
     </>
   );
@@ -188,12 +195,14 @@ function PickAnswer({
           <span className={styles.copy}>{figure}</span>
         )}
       </p>
+      {/* Each line one text node: the words after a number are not a node of their own that moves when the
+          digits change (#2354). */}
       <p className={styles.pickNote}>
-        판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 {formatGold(result.useMyself)}까지.
+        {`판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 ${formatGold(result.useMyself)}까지.`}
       </p>
       {preempt && (
         <p className={styles.pickAlt}>
-          남기고 싶다면 <b>선점 {formatGold(preempt.bid)}</b> · 팔면 {formatSigned(preempt.saleProfit)} 남아요
+          {`남기고 싶다면 선점 ${formatGold(preempt.bid)} · 팔면 ${formatSigned(preempt.saleProfit)} 남아요`}
         </p>
       )}
     </div>
