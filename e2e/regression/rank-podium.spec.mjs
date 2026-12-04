@@ -132,31 +132,49 @@ async function expectCascade(page) {
   });
   expect(result, "넓은 선택자가 시상대 스타일을 덮지 않음").toEqual([]);
 
-  const marks = await page.locator("table [data-top-rank]").evaluateAll((elements) => {
-    const luminance = (color) => {
-      const channels = color.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => v / 255)
-        .map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-    };
-    return elements.map((el) => {
-      const fill = getComputedStyle(el, "::before");
-      const text = getComputedStyle(el);
-      const a = luminance(text.color), b = luminance(fill.backgroundColor);
-      const cell = el.closest("td").getBoundingClientRect();
-      const rect = el.getBoundingClientRect();
-      return {
-        contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        absolute: fill.position === "absolute",
-        insideCell: rect.x + rect.width / 2 - parseFloat(fill.width) / 2 >= cell.left &&
-          rect.x + rect.width / 2 + parseFloat(fill.width) / 2 <= cell.right &&
-          rect.y + rect.height / 2 - parseFloat(fill.height) / 2 >= cell.top &&
-          rect.y + rect.height / 2 + parseFloat(fill.height) / 2 <= cell.bottom,
+  // #2357: one run read a contrast of 1 that never came back. The colours go through a 1×1 canvas (any CSS colour:
+  // rgb(), color(srgb …), oklch() …), the read is polled (a mark rule not applied yet at that instant), and a failure
+  // names what was read: the text colour, the mark's fill and its content.
+  const readMarks = () =>
+    page.locator("table [data-top-rank]").evaluateAll((elements) => {
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      const rgb = (color) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
       };
+      const luminance = (color) => {
+        const channels = rgb(color).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      };
+      return elements.map((el) => {
+        const fill = getComputedStyle(el, "::before");
+        const text = getComputedStyle(el);
+        const a = luminance(text.color), b = luminance(fill.backgroundColor);
+        const cell = el.closest("td").getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        return {
+          contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+          read: `${el.dataset.topRank}위 color=${text.color} fill=${fill.backgroundColor} content=${fill.content}`,
+          absolute: fill.position === "absolute",
+          insideCell: rect.x + rect.width / 2 - parseFloat(fill.width) / 2 >= cell.left &&
+            rect.x + rect.width / 2 + parseFloat(fill.width) / 2 <= cell.right &&
+            rect.y + rect.height / 2 - parseFloat(fill.height) / 2 >= cell.top &&
+            rect.y + rect.height / 2 + parseFloat(fill.height) / 2 <= cell.bottom,
+        };
+      });
     });
-  });
+  await expect
+    .poll(
+      async () => (await readMarks()).filter((mark) => mark.contrast < 4.5).map((mark) => `${mark.contrast.toFixed(2)} ${mark.read}`),
+      { message: "실제로 그려진 순위 표식의 명암비 4.5 미만(읽은 값)" },
+    )
+    .toEqual([]);
+  const marks = await readMarks();
   expect(marks).toHaveLength(3);
   for (const mark of marks) {
-    expect(mark.contrast, "실제로 그려진 순위 표식의 명암비").toBeGreaterThanOrEqual(4.5);
+    expect(mark.contrast, `실제로 그려진 순위 표식의 명암비 (${mark.read})`).toBeGreaterThanOrEqual(4.5);
     expect(mark.absolute && mark.insideCell, "표식은 셀 안에서만 그림").toBe(true);
   }
 }
