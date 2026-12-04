@@ -5,6 +5,7 @@ import {
   isAccessorySearchEnabled,
   isBraceletSimEnabled,
   isCritSpeedEnabled,
+  isGemBoardEnabled,
   isHellRewardEnabled,
   isRefiningToolEnabled,
 } from "@/lib/tools/flags";
@@ -24,6 +25,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // 2부 switches (on unless off).
     !isRefiningToolEnabled() && "/tools/refining",
     !isAccessoryBoardEnabled() && "/market/accessories",
+    !isGemBoardEnabled() && "/market/gems",
   ].filter(Boolean);
   const pages: MetadataRoute.Sitemap = SITEMAP_PATHS.filter((path) => !hidden.includes(path)).map((path) => ({
     url: `${url}${path === "/" ? "" : path}`,

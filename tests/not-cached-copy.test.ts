@@ -42,5 +42,5 @@ test("a re-read that drops edits says how many: target gone or the value now wor
     changeTarget({ kind: "BRACELET_EFFECT", line: 1, name: "a", grade: "HIGH" } as unknown as Change),
     changeTarget({ kind: "BRACELET_EFFECT", line: 2, name: "a", grade: "HIGH" } as unknown as Change),
   );
-  assert.equal(droppedNotice(2), "캐릭터 장비가 바뀌어 바꾼 항목 2개를 뺐어요.");
+  assert.equal(droppedNotice(2), "캐릭터 정보가 바뀌어 바꾼 항목 2개를 뺐어요.");
 });

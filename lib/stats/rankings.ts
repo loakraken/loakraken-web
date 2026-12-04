@@ -2,6 +2,7 @@
 // characters LOAKraken has observed. Hidden characters are never listed.
 
 import type { components } from "../api/rankings-schema";
+import { isGameUpdate } from "../api/game-update";
 
 import { conditionsKey, parseStatsQuery, statsSearch, type Metric, type StatsQuery } from "./model";
 import { classesOfGroup, isClassGroup, type CLASS_GROUPS } from "./class-groups";
@@ -13,6 +14,14 @@ export type RankedCharacter = Schemas["StatsRankedCharacterResponse"];
 export type EfficiencyEnvelope = Schemas["ApiResponseStatsEfficiencyRankingResponse"];
 export type EfficiencyRanking = Schemas["StatsEfficiencyRankingResponse"];
 export type EfficiencyRow = Schemas["StatsEfficiencyRankedCharacterResponse"];
+
+/**
+ * A 팔찌 · 젬 효율 랭킹 the 2부 hold emptied (CP_KILL_CARD, api #1333: unavailableReasonCode GAME_UPDATE_UNSUPPORTED,
+ * rows empty, population 0). Only that exact code; a missing field (an api before #1333, or the switch off) is
+ * today's answer, so the screen is unchanged.
+ */
+export const efficiencyHeld = (ranking: Pick<EfficiencyRanking, "unavailableReasonCode"> | null | undefined) =>
+  isGameUpdate(ranking?.unavailableReasonCode);
 
 export const PAGE_SIZE = 50;
 export const MAX_PAGE = 200;
@@ -77,6 +86,45 @@ export function rankingSearch(query: RankingQuery) {
   if (guild) out.set("guild", guild);
   if (page > 1) out.set("page", String(page));
   return out;
+}
+
+/** The api's default conditions (StatsConditions.defaults): 30 days, item level from 1640. */
+const DEFAULT_DAYS = 30;
+const DEFAULT_ITEM_LEVEL_MIN = 1640;
+
+/**
+ * Whether the api compares this ranking view with yesterday's daily snapshot (api #1287, StatsQueryService.
+ * snapshotColumn): every condition at its default, or only one server, or only one class changed. Decided from the
+ * request at input time, so the rank-change slot is held (or not) before the answer and a filter change never widens
+ * the table afterwards (PM 총괄 12-02). The api still decides whether yesterday exists (meta.previousSnapshotDate).
+ */
+export function comparesWithYesterday(query: RankingQuery): boolean {
+  const { server, className, classGroup, guild, role, activeDays, itemLevelMin, itemLevelMax, combatPowerMin, combatPowerMax, representativeOnly } =
+    query;
+  if (classGroup || guild || role || representativeOnly) return false;
+  if (activeDays != null && activeDays !== DEFAULT_DAYS) return false;
+  if (itemLevelMin != null && itemLevelMin !== DEFAULT_ITEM_LEVEL_MIN) return false;
+  if (itemLevelMax != null || combatPowerMin != null || combatPowerMax != null) return false;
+  return !(server && className);
+}
+
+/**
+ * A row's change since yesterday (api #1287: previousRank − rank, up positive), or what to say instead: 'new' when the
+ * view compares and the row was not ranked yesterday. null when nothing is said (the view does not compare, or the
+ * answer has no yesterday).
+ */
+export function rankChange(
+  row: { rank: number; previousRank?: number | null },
+  previousSnapshotDate: string | null | undefined,
+): number | "new" | null {
+  if (!previousSnapshotDate) return null;
+  return row.previousRank == null ? "new" : row.previousRank - row.rank;
+}
+
+/** "12월 1일": the day a ranking was compared with (meta.previousSnapshotDate, a KST yyyy-MM-dd), as said under the table. */
+export function compareDayText(day: string): string {
+  const [, month, date] = day.split("-").map(Number);
+  return `${month}월 ${date}일`;
 }
 
 /** 팔찌 효율 · 젬 효율 랭킹 (api #444, checklist L38·L39). */
