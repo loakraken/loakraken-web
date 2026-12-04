@@ -115,9 +115,13 @@ export function MarketCategoryRow({
     onClick: undefined,
     prefetch: undefined,
   }));
-  // 재련 재료 (the /market default, TAB_FALLBACK's first), then 보석 · 장신구, then the rest: one fixed order on the
-  // server and in the browser, and the keyboard goes in the order drawn.
-  const entries = [...exchange.slice(0, 1), ...auction, ...exchange.slice(1)];
+  // 재련 재료 (REFINING, the /market default: readBoardQuery in lib/market/board.ts), then 보석 · 장신구, then the
+  // rest: one fixed order on the server and in the browser, and the keyboard goes in the order drawn.
+  const entries = [
+    ...exchange.filter((e) => e.key === "REFINING"),
+    ...auction,
+    ...exchange.filter((e) => e.key !== "REFINING"),
+  ];
 
   return (
     <OverflowRow
