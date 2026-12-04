@@ -9,6 +9,7 @@ import { GUILD_PERIOD_PARAM, popularGuildsPeriodOf } from "@/lib/stats/popular-g
 import { isPopularGuildsEnabled } from "@/lib/tools/flags";
 import { siteUrl } from "@/lib/site";
 import { jsonLdText, siteJsonLd } from "@/lib/site-jsonld";
+import { devNotesNow } from "@/lib/dev-notes/files";
 import { getDevNoteList } from "@/lib/dev-notes/server";
 import { latestUpdates } from "@/lib/home/updates";
 
@@ -59,7 +60,7 @@ export default async function Home({
       {/* The site and its Korean name for search engines, in the first HTML (home only). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(siteJsonLd(siteUrl())) }} />
       {/* LOAKraken 업데이트 (N47): our own notes, files on this server — no call, in the first HTML. */}
-      <HomeDashboard renderedAt={fetchedAt} popularGuilds={popularGuilds} updates={latestUpdates(getDevNoteList())} />
+      <HomeDashboard renderedAt={fetchedAt} popularGuilds={popularGuilds} updates={latestUpdates(getDevNoteList(), devNotesNow(fetchedAt))} />
     </HydrationBoundary>
   );
 }

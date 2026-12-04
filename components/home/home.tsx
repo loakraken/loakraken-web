@@ -267,7 +267,7 @@ export function HomeDashboard({
             {/* Outside the guild ranking too, on its own switch (api #582). */}
             {popularGuilds && <PopularGuilds />}
             <NewsPanels renderedAt={renderedAt} />
-            <UpdatesCard updates={updates} renderedAt={renderedAt} />
+            <UpdatesCard updates={updates} />
             <ServerCard />
           </aside>
         </div>

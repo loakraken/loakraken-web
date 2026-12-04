@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { devNotesNow } from "../lib/dev-notes/files";
 import { isNewUpdate, latestUpdates, updateDay } from "../lib/home/updates";
 import type { DevNoteMeta } from "../lib/dev-notes/model";
 
@@ -13,7 +14,10 @@ const note = (slug: string, date: string, pinned = false): DevNoteMeta => ({
   pinned,
 });
 
-test("latestUpdates: newest 5 by date, a pinned note in its own date place, same day by version", () => {
+// 2026-12-05 00:30 KST.
+const NOW = Date.parse("2026-12-04T15:30:00Z");
+
+test("latestUpdates: newest 5 by date, a pinned note in its own date place, same day by version, NEW from now", () => {
   const notes = [
     note("2026-10-19-roadmap", "2026-10-19", true),
     note("2026-12-03-v0-3-17", "2026-12-03"),
@@ -24,7 +28,7 @@ test("latestUpdates: newest 5 by date, a pinned note in its own date place, same
     note("2026-11-20-v0-3-14", "2026-11-20"),
   ];
   assert.deepEqual(
-    latestUpdates(notes).map((item) => item.slug),
+    latestUpdates(notes, NOW).map((item) => item.slug),
     [
       "2026-12-04-v0-3-19",
       "2026-12-03-v0-3-18",
@@ -33,17 +37,23 @@ test("latestUpdates: newest 5 by date, a pinned note in its own date place, same
       "2026-11-22-v0-3-15",
     ],
   );
+  // NEW: the last 7 days in Korea (11-28 is 7 days before 12-05).
+  assert.deepEqual(
+    latestUpdates(notes, NOW).map((item) => item.fresh),
+    [true, true, true, false, false],
+  );
   // Only what the card draws (no summary or pin).
-  assert.deepEqual(latestUpdates(notes, 1), [
+  assert.deepEqual(latestUpdates(notes, NOW, 1), [
     {
       slug: "2026-12-04-v0-3-19",
       title: "2026-12-04-v0-3-19",
       date: "2026-12-04",
+      fresh: true,
     },
   ]);
-  assert.deepEqual(latestUpdates([]), []);
+  assert.deepEqual(latestUpdates([], NOW), []);
   // Fewer than 5: all of them.
-  assert.equal(latestUpdates(notes.slice(0, 2)).length, 2);
+  assert.equal(latestUpdates(notes.slice(0, 2), NOW).length, 2);
 });
 
 test("isNewUpdate: today and the 6 days before it in Korea; not 7 days ago, not a later date", () => {
@@ -63,4 +73,16 @@ test("isNewUpdate: today and the 6 days before it in Korea; not 7 days ago, not 
 test("updateDay: month.day", () => {
   assert.equal(updateDay("2026-12-04"), "12.04");
   assert.equal(updateDay("2026-01-30"), "01.30");
+});
+
+test("devNotesNow: the e2e clock when DEV_NOTES_NOW is a date-time, else the render time", () => {
+  const now = 1_800_000_000_000;
+  assert.equal(devNotesNow(now, {}), now);
+  assert.equal(devNotesNow(now, { DEV_NOTES_NOW: "" }), now);
+  assert.equal(devNotesNow(now, { DEV_NOTES_NOW: "  " }), now);
+  assert.equal(devNotesNow(now, { DEV_NOTES_NOW: "not-a-date" }), now);
+  assert.equal(
+    devNotesNow(now, { DEV_NOTES_NOW: "2026-10-21T12:00:00+09:00" }),
+    Date.parse("2026-10-21T03:00:00Z"),
+  );
 });

@@ -3,16 +3,10 @@
 // the first HTML and nothing in it changes after hydration (no shift).
 import Link from "next/link";
 import { ChevronRight } from "@/components/ui/icons";
-import { isNewUpdate, updateDay, type HomeUpdate } from "@/lib/home/updates";
+import { updateDay, type HomeUpdate } from "@/lib/home/updates";
 import styles from "./home.module.css";
 
-export function UpdatesCard({
-  updates,
-  renderedAt,
-}: {
-  updates: readonly HomeUpdate[];
-  renderedAt?: number;
-}) {
+export function UpdatesCard({ updates }: { updates: readonly HomeUpdate[] }) {
   // No notes (a deployment without the files): no card, rather than an empty box.
   if (updates.length === 0) return null;
   return (
@@ -24,23 +18,19 @@ export function UpdatesCard({
         </Link>
       </div>
       <ol className={styles.updates}>
-        {updates.map((update) => {
-          const fresh =
-            renderedAt != null && isNewUpdate(update.date, renderedAt);
-          return (
-            <li key={update.slug}>
-              <Link href={`/news/dev-notes/${update.slug}`}>
-                <time dateTime={update.date}>{updateDay(update.date)}</time>
-                <span>{update.title}</span>
-                {fresh && (
-                  <b>
-                    NEW<span className={styles.srOnly}> · 최근 7일</span>
-                  </b>
-                )}
-              </Link>
-            </li>
-          );
-        })}
+        {updates.map((update) => (
+          <li key={update.slug}>
+            <Link href={`/news/dev-notes/${update.slug}`}>
+              <time dateTime={update.date}>{updateDay(update.date)}</time>
+              <span>{update.title}</span>
+              {update.fresh && (
+                <b>
+                  NEW<span className={styles.srOnly}> · 최근 7일</span>
+                </b>
+              )}
+            </Link>
+          </li>
+        ))}
       </ol>
     </section>
   );

@@ -4,10 +4,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { test, expect } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
+import { DEV_NOTES_NOW } from "../support/dev-notes-now.mjs";
 
 const DIR = new URL("../support/dev-notes/", import.meta.url);
 const DAY = 86_400_000;
-const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+// The server counts NEW from the e2e clock (DEV_NOTES_NOW, the config), not today: the fixed notes then have both kinds.
+const kstToday = () => new Date(Date.parse(DEV_NOTES_NOW) + 9 * 3_600_000).toISOString().slice(0, 10);
 
 /** The notes the card should list: the newest 5 by date (a pinned note is not lifted), with NEW for the last 7 days. */
 function expected() {
@@ -43,6 +45,8 @@ const boxes = (page) =>
 for (const width of [320, 768, 1440])
   test(`${width}: 홈 업데이트 카드는 최신 노트 5개(최근 7일은 NEW)를 첫 HTML부터 그리고, 깨어난 뒤 움직이지 않는다 @regression`, async ({ page }) => {
     const want = expected();
+    // A NEW row and an older one in the card, so every check below sees both (PM-프론트 review).
+    expect(want.some((note) => note.fresh) && want.some((note) => !note.fresh), "NEW 줄 · 아닌 줄").toBe(true);
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
     await page.goto("/", { waitUntil: "commit" });
@@ -81,3 +85,45 @@ test("홈 업데이트 줄을 누르면 그 노트가 열린다 @regression", as
   await expect(page).toHaveURL(new RegExp(`/news/dev-notes/${top.slug}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(top.title);
 });
+
+// The NEW mark is text (11px bold): 4.5:1 or more against what is under it (its own background and the panel's,
+// composited), in every theme. A tint under it left 4.31:1 in light (PM-프론트 review).
+const markContrast = (locator) =>
+  locator.evaluate((el) => {
+    // Any CSS colour (rgb(), oklab() from color-mix …) to [r, g, b, a] through a 1×1 canvas.
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+    const rgb = (c) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+    const layers = [];
+    for (let n = el; n; n = n.parentElement) {
+      const c = rgb(getComputedStyle(n).backgroundColor);
+      if (c[3] > 0) layers.push(c);
+      if (c[3] === 1) break;
+    }
+    const bg = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255]);
+    const fg = over(rgb(getComputedStyle(el).color), bg);
+    const lum = ([r, g, b]) => {
+      const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const [hi, lo] = [lum(fg), lum(bg)].sort((m, n) => n - m);
+    return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+  });
+
+for (const scheme of ["light", "dark", "dim"])
+  test(`320 ${scheme}: 홈 업데이트의 NEW 글자는 아래 바탕과 4.5:1 이상으로 읽힌다 @regression`, async ({ page }) => {
+    // The dim theme is a stored choice (data-theme), the other two follow the OS.
+    await page.emulateMedia({ colorScheme: scheme === "light" ? "light" : "dark" });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto("/");
+    if (scheme === "dim") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dim"));
+    const mark = card(page).locator("li b").first();
+    await expect(mark).toBeVisible();
+    await expect.poll(() => markContrast(mark), `NEW 대비 (${scheme})`).toBeGreaterThanOrEqual(4.5);
+  });
