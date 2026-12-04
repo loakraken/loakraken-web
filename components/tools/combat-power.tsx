@@ -105,6 +105,8 @@ import {
   type Grade,
   NO_EDITS,
   combatPowerFailureCopy,
+  droppedChanges,
+  droppedNotice,
   gemLevel,
   hasComputed,
   pinDelta,
@@ -1176,9 +1178,12 @@ function ResultBand({
   onPin,
   onUnpin,
   offline = false,
+  rereading = false,
 }: {
   /** No connection while these edits wait for their answer: '—' and the reason, never the last edits' numbers. */
   offline?: boolean;
+  /** The character was read again and this data's answer is not in yet: '—', never the old data's numbers (#2306). */
+  rereading?: boolean;
   /** 이 상태 고정 (N36): null when nothing is pinned; delta null shows '—' (an answer left a change out, or is not in). */
   pin: { delta: number | null } | null;
   canPin: boolean;
@@ -1197,6 +1202,8 @@ function ResultBand({
 }) {
   const computed = data && hasComputed(data);
   const before = data?.before ?? base;
+  // No answer for these edits on this data yet: '—' in place of numbers.
+  const waiting = (offline || rereading) && changed > 0;
   // Changes without a number, split as the 바꾼 것 rows say them (v0.3.15 RC P1-1): not computed for this character
   // (the armour CP gate) is counted as 계산하지 않음, never as 'coming soon'.
   const open = data?.contributions.filter((item) => !(item.status === "OK" && item.delta != null)) ?? [];
@@ -1211,12 +1218,12 @@ function ResultBand({
         {changed > 0 ? "예상 전투력" : "전투력"}
       </p>
       <p className={styles.bandValue}>
-        {before == null || (offline && changed > 0) ? "—" : power(computed && data.after != null ? data.after : before)}
+        {before == null || waiting ? "—" : power(computed && data.after != null ? data.after : before)}
       </p>
       {/* Its own line, held from the start: beside the value it wrapped under
           it on the first change and pushed everything below 24px (A7). */}
       <p className={styles.bandDelta}>
-        {offline && changed > 0 && (
+        {waiting && (
           <>
             <span className={styles.bandDeltaLabel}>지금 캐릭터보다 </span>—
           </>
@@ -1269,6 +1276,8 @@ function ResultBand({
           ? "아래에서 값을 바꾸면 바로 다시 계산해요."
           : offline
             ? "인터넷 연결이 없어 바꾼 값을 아직 계산하지 못했어요. 연결되면 다시 계산해요."
+          : rereading
+            ? "다시 받은 캐릭터 정보로 계산하고 있어요."
           : guarded
             ? GAME_UPDATE_COPY.simulator(changed)
           : computed && data.delta === 0 && !data.partial
@@ -1470,7 +1479,27 @@ export function CombatPowerSimulator({
         : [],
     [edits, current, refineMin, refineMax],
   );
-  const debounced = useDebounced(changes);
+  // Debounced with the character data they were worked out on: after a re-read the last changes belong to the old
+  // data, so the new data's own changes go out at once instead (the old set asked on the new key answered 409 for
+  // ~290 ms when its target was gone, 계산 검증 on #2306). Typing on the same data waits as before.
+  const at = data?.fetchedAt ?? null;
+  const worked = useMemo(() => ({ at, changes }), [at, changes]);
+  const pending = useDebounced(worked);
+  const debounced = pending.at === at ? pending.changes : changes;
+  // A re-read that leaves edits out (their target gone, or the character now has that value) says how many in the
+  // notice slot until the next edit, never silently (PM 총괄 12-04 on #2306).
+  const [seen, setSeen] = useState(worked);
+  const [dropped, setDropped] = useState<{ edits: typeof edits; count: number } | null>(null);
+  if (seen !== worked) {
+    if (seen.at !== at && seen.at !== null) {
+      const count = droppedChanges(seen.changes, changes);
+      setDropped(count > 0 ? { edits, count } : null);
+    }
+    setSeen(worked);
+  }
+  const droppedLine = dropped && dropped.edits === edits ? droppedNotice(dropped.count) : null;
+  // Every edit dropped: the line sits in the room the old rows keep (else blank), not also in the notice slot.
+  const allDropped = !!droppedLine && changes.length === 0;
   // 바꿔 본 젬 순위 (ARK_GEM_SIM): every gem swap that differs from the gem worn and the api takes, each computed on
   // its own; debounced as the simulator's own changes are.
   const swaps = useMemo<GemSwap[]>(
@@ -1506,7 +1535,11 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const result = changes.length > 0 ? (simulation.data?.data ?? null) : null;
+  // The last answer kept while a new key loads, but worked out on other character data (a re-read brought new data):
+  // never shown, not even dimmed — '—' until this data's own answer (계산 검증 on #2306: 7,216.25 for 57 ms).
+  const foreign = simulation.isPlaceholderData && !!data && simulation.data?.data.fetchedAt !== data.fetchedAt;
+  const result = changes.length > 0 && !foreign ? (simulation.data?.data ?? null) : null;
+  const lineInRoom = allDropped && foreign && !!simulation.data;
   // 이 상태 고정 (N36): the edit set at the press, kept for this character only (another character drops it; a reload
   // drops it with the edits). Its value is the api's own, asked as the simulator asks it — the same key, so the
   // answer on screen when pinned is the one the pin reads.
@@ -1523,6 +1556,10 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // The pinned edits ask a target the character no longer has (409): the pin line keeps '—' and the notice slot says
+  // why and what to do, never a bare '—' (PM-프론트 on #2306). Words only: the pin's key and numbers are as before.
+  const pinGone =
+    !!pin && pinned.error instanceof CombatPowerQueryError && pinned.error.info.code === "CHANGE_TARGET_NOT_FOUND";
   // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
   // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
   // answer as before.
@@ -1543,7 +1580,8 @@ export function CombatPowerSimulator({
   const roleReason =
     result?.contributions.find((item) => item.reasonCode && ROLE_REASONS.has(item.reasonCode))?.basis ?? null;
   // The backend read a newer cache than the screen: reload the character first.
-  const outdated = !!result && !!data && result.fetchedAt !== data.fetchedAt;
+  // Only this key's own answer can say so (a kept placeholder is from another key).
+  const outdated = !!result && !!data && !simulation.isPlaceholderData && result.fetchedAt !== data.fetchedAt;
 
   const failure =
     character.error instanceof CharacterQueryError
@@ -1571,6 +1609,18 @@ export function CombatPowerSimulator({
     // Options first: when the character failed too, one click brings both back (PM-프론트 P3 on #2270).
     if (options.error) void options.refetch();
     if (character.error) return reload();
+    // The backend's copy of the character ran out (404 CHARACTER_NOT_CACHED): asking the answer again only repeats the
+    // 404, so the click reads the character again (a user action, never automatic), edits kept (PM 총괄 12-04). New
+    // data brings a new fetchedAt and so new keys that ask on their own; the same data asks the failed keys again.
+    if (simulation.error instanceof CombatPowerQueryError && simulation.error.info.code === "CHARACTER_NOT_CACHED") {
+      const before = data?.fetchedAt;
+      void character.refetch().then((read) => {
+        if (read.isError || read.data?.data.fetchedAt !== before) return;
+        void simulation.refetch();
+        if (pinned.isError) void pinned.refetch();
+      });
+      return;
+    }
     if (simulation.error) void simulation.refetch();
   }
   const retrying = character.isFetching || options.isFetching || simulation.isFetching;
@@ -1638,6 +1688,7 @@ export function CombatPowerSimulator({
             ark={ark}
             data={offline ? null : result}
             offline={offline}
+            rereading={foreign}
             changed={changes.length}
             stale={simulation.isFetching || changes !== debounced}
             pin={pin ? { delta: pinLine ?? null } : null}
@@ -1691,7 +1742,7 @@ export function CombatPowerSimulator({
                 one line or three, moves what is below. */}
             <div className={styles.noteSlot}>
               <p className={styles.toolbarNote} role="status">
-                {notice}
+                {(lineInRoom ? null : droppedLine) ?? (pinGone ? PIN_GONE_NOTICE : notice)}
               </p>
               {NOTICE_SIZERS.map((text) => (
                 <span key={text} className={styles.noteSizer} aria-hidden="true">
@@ -1707,7 +1758,24 @@ export function CombatPowerSimulator({
                 </button>
               </p>
             )}
-            {result && <ChangeList data={result} values={shownOptions.data.polishValues} />}
+            {result ? (
+              <ChangeList data={result} values={shownOptions.data.polishValues} />
+            ) : (
+              // The old data's rows keep their room while this data's answer loads, unseen and out of reach (#2306).
+              foreign &&
+              simulation.data && (
+                <div className={styles.heldRoom}>
+                  <div className={styles.heldList} aria-hidden="true" inert>
+                    <ChangeList data={simulation.data.data} values={shownOptions.data.polishValues} />
+                  </div>
+                  {lineInRoom && (
+                    <p className={styles.heldLine} role="status">
+                      {droppedLine}
+                    </p>
+                  )}
+                </div>
+              )
+            )}
           </div>
           </div>
           <Editors
@@ -1729,7 +1797,13 @@ export function CombatPowerSimulator({
                   }
                 />
                 {/* M49 phase 2 (GEM_RANKING, web #1969): the api's 젬 가공 순위, under the user's own swaps. */}
-                {rankingOn && current.arkGems.length > 0 && <GemProcessingRanking name={name} fetchedAt={data.fetchedAt} />}
+                {rankingOn && current.arkGems.length > 0 && (
+                <GemProcessingRanking
+                  name={name}
+                  fetchedAt={data.fetchedAt}
+                  reread={() => character.refetch().then((read) => (read.isError ? null : (read.data?.data.fetchedAt ?? null)))}
+                />
+              )}
               </>
             }
           />
@@ -1789,7 +1863,9 @@ const loadNotice = (time: string, skipped: number) =>
   `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
 /** The longest notices: the widest date and time and a three-digit skip count. A literal date, never formatted, so
  *  the server's and the browser's text cannot differ (a different space would fail hydration). */
-const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999)];
+const PIN_GONE_NOTICE =
+  "고정한 상태의 바꾼 항목이 지금 캐릭터 정보에 없어 비교할 수 없어요. ‘고정 풀기’를 누른 뒤 다시 고정해 주세요.";
+const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999), droppedNotice(999), PIN_GONE_NOTICE];
 
 function CombatPowerContent({
   initialName,

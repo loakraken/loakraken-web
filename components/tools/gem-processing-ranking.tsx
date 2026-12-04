@@ -80,7 +80,16 @@ function Way({ row }: { row: GemRankingRow }) {
   );
 }
 
-export function GemProcessingRanking({ name, fetchedAt }: { name: string; fetchedAt: string }) {
+export function GemProcessingRanking({
+  name,
+  fetchedAt,
+  reread,
+}: {
+  name: string;
+  fetchedAt: string;
+  /** Reads the character again (the simulator's query); the new data's fetchedAt, or null when it failed. */
+  reread: () => Promise<string | null>;
+}) {
   const id = useId();
   const [grade, setGrade] = useState<GemGrade>("HERO");
   const [resetText, setResetText] = useState("");
@@ -107,6 +116,21 @@ export function GemProcessingRanking({ name, fetchedAt }: { name: string; fetche
     query.error instanceof CombatPowerQueryError ? query.error.info : query.error ? { code: "LOST_ARK_API_ERROR", status: 502 } : null;
   const data = query.data?.data;
   const groups = data?.status === "OK" ? groupByGem(data.rows) : [];
+
+  // The backend's copy of the character ran out (404 CHARACTER_NOT_CACHED): the card's own 다시 불러오기 reads the
+  // character again on a click, never by itself (PM-프론트 on #2306). New data is a new key, asked as the last press
+  // asked; the same data asks the failed key again.
+  const [rereading, setRereading] = useState(false);
+  const notCached = failure?.code === "CHARACTER_NOT_CACHED";
+  function rereadCharacter() {
+    if (rereading) return;
+    setRereading(true);
+    void reread()
+      .then((at) => {
+        if (at === fetchedAt) void query.refetch();
+      })
+      .finally(() => setRereading(false));
+  }
 
   function press() {
     if (blocked) return;
@@ -189,9 +213,22 @@ export function GemProcessingRanking({ name, fetchedAt }: { name: string; fetche
           and nothing below the card moves (A7, web #1971). */}
       <div className={styles.results} role="region" aria-label="가공 순위 결과" tabIndex={0} data-stale={busy && data ? true : undefined}>
         {failure && (
-          <div className={styles.failure} role="alert">
-            <strong>{gemRankingFailureCopy(failure).title}</strong>
-            <p>{gemRankingFailureCopy(failure).text}</p>
+          <div className={styles.failure}>
+            <div role="alert">
+              <strong>{gemRankingFailureCopy(failure).title}</strong>
+              <p>{gemRankingFailureCopy(failure).text}</p>
+            </div>
+            {notCached && (
+              <button
+                type="button"
+                className={`${styles.reread} hit-44`}
+                aria-disabled={rereading || busy || undefined}
+                aria-busy={rereading || undefined}
+                onClick={() => !busy && rereadCharacter()}
+              >
+                다시 불러오기
+              </button>
+            )}
           </div>
         )}
         {!data && !failure && (

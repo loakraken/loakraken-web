@@ -34,6 +34,9 @@ const api = {
   // 스펙업 아바타 등급 줄 (api #1313), off unless exactly "on" everywhere; the armor-off server leaves it unset
   // (spec-up-avatar-off.spec). Its costs (api #1315) show under the same switch (spec-up-avatar-cost.spec).
   SPEC_UP_AVATAR_GRADE: process.env.SPEC_UP_AVATAR_GRADE ?? "on",
+  // 순위 기록 on the character 통계 tab (api #1307), off unless exactly "on" everywhere; the armor-off server leaves it
+  // unset (rank-history-off.spec).
+  RANK_HISTORY: process.env.RANK_HISTORY ?? "on",
   DEV_NOTES_DIR: fileURLToPath(new URL("./support/dev-notes", import.meta.url)),
 };
 // E2E_BASE_URL points the suite at an already running preview (e.g. a PR
