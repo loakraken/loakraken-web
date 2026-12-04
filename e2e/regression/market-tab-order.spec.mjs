@@ -12,6 +12,19 @@ const PAGES = [
   ["/market/accessories", "장신구"],
 ];
 
+// In view without a swipe: inside the row and clear of its 28px fades, the start one once the row is scrolled and
+// the end one while more lies past it.
+const inView = (page, label) =>
+  row(page).evaluate((nav, label) => {
+    const scroller = nav.firstElementChild;
+    const fade = parseFloat(getComputedStyle(scroller).getPropertyValue("--scroll-fade-size")) || 0;
+    const start = scroller.scrollLeft > 1 ? fade : 0;
+    const end = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1 ? fade : 0;
+    const a = scroller.getBoundingClientRect();
+    const b = [...nav.querySelectorAll("a")].find((link) => link.textContent === label).getBoundingClientRect();
+    return b.left >= a.left + start - 1 && b.right <= a.right - end + 1;
+  }, label);
+
 for (const width of [320, 390, 768, 1440])
   for (const [path, name] of PAGES)
     test(`${width} ${path}: 재련 재료 다음 보석 · 장신구, 키보드 순서 = 보이는 순서, 고른 '${name}' 보임, 흔들림 0 @regression`, async ({
@@ -28,22 +41,11 @@ for (const width of [320, 390, 768, 1440])
       expect((await links.allTextContents()).slice(0, 4)).toEqual(FIRST);
       await expect(row(page).locator('[aria-current="page"]')).toHaveText(name);
 
-      // On a phone the two boards are in view without a swipe (the row unscrolled on /market): inside the row and
-      // clear of its 28px fades, the start one once the row is scrolled and the end one while more lies past it.
-      const inView = (label) =>
-        row(page).evaluate((nav, label) => {
-          const scroller = nav.firstElementChild;
-          const fade = parseFloat(getComputedStyle(scroller).getPropertyValue("--scroll-fade-size")) || 0;
-          const start = scroller.scrollLeft > 1 ? fade : 0;
-          const end = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1 ? fade : 0;
-          const a = scroller.getBoundingClientRect();
-          const b = [...nav.querySelectorAll("a")].find((link) => link.textContent === label).getBoundingClientRect();
-          return b.left >= a.left + start - 1 && b.right <= a.right - end + 1;
-        }, label);
-      // 320: 장신구 sits under the end fade and the › button (#2355); the check is back on there once that is decided.
-      if (path === "/market" && width >= 360)
-        for (const label of ["보석", "장신구"]) expect(await inView(label), `${label} 보임`).toBe(true);
-      expect(await inView(name), `고른 '${name}' 보임`).toBe(true);
+      // On a phone the two boards are in view without a swipe (the row unscrolled on /market). 320 has its own
+      // test below (open bug #2355).
+      if (path === "/market" && width !== 320)
+        for (const label of ["보석", "장신구"]) expect(await inView(page, label), `${label} 보임`).toBe(true);
+      expect(await inView(page, name), `고른 '${name}' 보임`).toBe(true);
 
       // Drawn left to right in the order of the page (no reordering by CSS), so Tab goes the way the eye does.
       const lefts = await links.evaluateAll((list) => list.map((link) => link.getBoundingClientRect().left));
@@ -59,3 +61,13 @@ for (const width of [320, 390, 768, 1440])
       const shift = await shiftsSince(page);
       expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
     });
+
+// Open bug #2355: at 320 장신구 sits under the end fade and the › button. Marked to fail until the chips drop
+// their icons at 359px and below; that PR removes the mark (an unexpected pass here says it is time).
+test("320 /market: 보석 · 장신구가 넘기지 않고 흐림 밖에 보임 @regression", async ({ page }) => {
+  test.fail(true, "#2355: 320에서 장신구가 끝 흐림 밑에 걸려요");
+  await page.setViewportSize({ width: 320, height: 900 });
+  await gotoReady(page, "/market");
+  await expect(row(page).getByRole("link")).toHaveCount(11);
+  for (const label of ["보석", "장신구"]) expect(await inView(page, label), `${label} 보임`).toBe(true);
+});
