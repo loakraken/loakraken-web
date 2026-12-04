@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * 원정대 캐릭터별 전투력
-         * @description 같은 서버 원정대 캐릭터마다 LOAKraken에 기록된 전투력과 그 값을 확인한 시각을 줍니다. 원정대 목록은 원정대 조회와 같은 캐시를 쓰고(없으면 공식 1회), 전투력은 기록만 읽습니다. 기록이 없으면 combatPower가 null이고, 불러오기(POST …/refresh)로 채울 수 있습니다. 정렬·식스맨·총합은 화면이 계산합니다.
+         * @description 같은 서버 원정대 캐릭터마다 LOAKraken에 기록된 전투력과 그 값을 확인한 시각을 줍니다. 원정대 목록은 원정대 조회와 같은 캐시를 쓰고(없으면 공식 1회), 전투력은 기록만 읽습니다. 기록이 없으면 combatPower가 null이고, 불러오기(POST …/refresh)로 채울 수 있습니다. 정렬·식스맨·총합은 화면이 계산합니다. 지난 데이터 시기(2부 전)의 기록은 값을 주지 않고 previousEra로 표시합니다(시기를 섞어 더하지 않게).
          */
         get: operations["view"];
         put?: never;
@@ -77,11 +77,13 @@ export interface components {
         RosterCombatPowerItemResponse: {
             characterName: string;
             serverName: string;
-            className: (string | null) | null;
-            itemLevel: (number | null) | null;
-            combatPower: (number | null) | null;
-            combatPowerObservedAt: (string | null) | null;
-            bestCombatPower: (number | null) | null;
+            className: string | null;
+            itemLevel: number | null;
+            combatPower: number | null;
+            combatPowerObservedAt: string | null;
+            bestCombatPower: number | null;
+            /** @description 지난 데이터 시기(2부 전)의 기록만 있음. 그 값은 지금 값과 섞지 않으려고 주지 않으며(combatPower null), 불러오기 대상입니다. */
+            previousEra?: boolean;
         };
         /** @description 공통 오류 응답. HTTP 상태와 업무 코드를 함께 확인합니다. */
         ErrorResponse: {
@@ -117,7 +119,7 @@ export interface components {
             fetched: number;
             /**
              * Format: int32
-             * @description 아직 부르지 않은 대상 수(12명 상한·공식 호출 여유 부족). 0보다 크면 다시 불러오기
+             * @description 아직 부르지 않은 대상 수(12명 상한, 공식 호출 여유 부족, 또는 이 방문자의 분당 공식 호출 칸을 6 남기려고 멈춤). 0보다 크면 1분 뒤 다시 불러오기
              */
             remaining: number;
             refreshAvailableAt: string | null;
@@ -226,7 +228,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description CHARACTER_NOT_FOUND */
+            /** @description CHARACTER_NOT_FOUND 또는 ROSTER_REFRESH_UNAVAILABLE(서버 설정이 없어 불러오기를 쓸 수 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;

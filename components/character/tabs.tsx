@@ -2730,6 +2730,15 @@ function PowerLine({
   now: number | null;
 }) {
   const seen = record?.observedAt ? Date.parse(record.observedAt) : NaN;
+  // A record from before the 2부 rework (api #1325, PM 총괄 12-04): no value, and the 불러오기 above brings the new one.
+  // PM 총괄's line, split over the row's two fixed lines so it never wraps a row taller than the others.
+  if (ready && record?.previousEra)
+    return (
+      <>
+        <span className={styles.siblingPower}>전투력 — · 개편 전 정보예요.</span>
+        <span className={styles.siblingBest}>불러오기를 누르면 새로 받아요.</span>
+      </>
+    );
   return (
     <>
       <span className={styles.siblingPower}>
