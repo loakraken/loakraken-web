@@ -12,7 +12,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { Diamonds } from "@/components/ui/icons";
 import { PendingText } from "@/components/ui/pending-text";
 import { Select } from "@/components/ui/select";
-import { countdownText, failureOf, retryLabel } from "@/lib/api/rate-limit";
+import { failureOf, retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { fetchGemBoard, fetchGemHistory, fetchGemListings, fetchGemSkills } from "@/lib/market/client";
@@ -316,7 +316,8 @@ export function GemBoardView({
         </p>
         {board.isError && !data ? (
           <div className={stats.problem}>
-            <p>{boardLimit.limited ? countdownText(boardLimit.seconds) : "보석 시세를 불러오지 못했어요."}</p>
+            <p>{boardLimit.limited ? waitSentence(boardLimit.failure, boardLimit.seconds) : "보석 시세를 불러오지 못했어요."}</p>
+            {boardLimit.limited && <RateLimitNote seconds={boardLimit.seconds} buttonCounts />}
             <button type="button" onClick={() => board.refetch()} disabled={boardLimit.seconds > 0}>
               {retryLabel(boardLimit.seconds)}
             </button>
@@ -393,7 +394,7 @@ export function GemBoardView({
             <div className={stats.problem}>
               <p>
                 {listingLimit.limited
-                  ? countdownText(listingLimit.seconds)
+                  ? waitSentence(listingLimit.failure, listingLimit.seconds)
                   : listingFailure === "INVALID_GEM_FILTER"
                     ? "이 직업·스킬로는 이 보석을 찾을 수 없어요. 조건을 바꿔 주세요."
                     : "매물을 불러오지 못했어요."}
