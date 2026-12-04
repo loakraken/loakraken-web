@@ -17,6 +17,7 @@ import { useTallest } from "@/components/ui/use-tallest";
 import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
+import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { fetchAccessoryBoard, fetchAccessoryHistory, fetchAccessoryListings } from "@/lib/market/client";
 import { CellTrend } from "./cell-trend";
 import { accessoryGapNote } from "@/lib/market/warmup-since";

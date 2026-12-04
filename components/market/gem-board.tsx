@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/select";
 import { failureOf, retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
+import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { fetchGemBoard, fetchGemHistory, fetchGemListings, fetchGemSkills } from "@/lib/market/client";
 import { CellTrend } from "./cell-trend";
 import {
@@ -399,6 +400,7 @@ export function GemBoardView({
                     ? "이 직업·스킬로는 이 보석을 찾을 수 없어요. 조건을 바꿔 주세요."
                     : "매물을 불러오지 못했어요."}
               </p>
+              {listingLimit.limited && <RateLimitNote seconds={listingLimit.seconds} buttonCounts />}
               <button type="button" onClick={() => listings.refetch()} disabled={listingLimit.seconds > 0}>
                 {retryLabel(listingLimit.seconds)}
               </button>
