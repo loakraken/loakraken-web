@@ -42,6 +42,7 @@ import {
   listChangeNames,
   sortCaption,
   splitKrakenCandidates,
+  withAvatarRows,
   costPriceNote,
   costRoom,
   gemTarget,
@@ -73,7 +74,7 @@ import {
 } from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
-import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
+import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpPathEnabled } from "./tabs";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expired";
@@ -397,9 +398,16 @@ export default function SpecUpGuide({
     chipSort === "KRAKEN" ? (krakenKnown === false ? "DISABLED" : (guide?.krakenSortUnavailableReason ?? null)) : null;
   const notice = krakenUnavailableCopy(offReason);
   const note = krakenUnavailableNote(offReason);
+  // 아바타 등급 rows only with SPEC_UP_AVATAR_GRADE (api #1313, fail-closed): off, as if the api had sent none.
+  // Filtered once: the order kept, the 'new order' check and '새 순서로 보기' all read this list, never the api's whole one
+  // (PM-프론트 #2314 P2: with the switch off the check compared the two and the line stuck). `guide` already has the
+  // removed kinds' rows left out (WEB_REMOVED_KINDS, above), so this one list carries both filters (PM-프론트 #2321).
+  const avatarRows = useContext(SpecUpAvatarEnabled);
+  const answered = useMemo(() => (guide ? withAvatarRows(guide.candidates, avatarRows) : []), [guide, avatarRows]);
+  const answeredIds = useMemo(() => answered.map((c) => c.id), [answered]);
   const candidates = useMemo(
-    () => (guide ? keepOrder(guide.candidates, order?.sort === listKey ? order.ids : null) : []),
-    [guide, order, listKey],
+    () => (guide ? keepOrder(answered, order?.sort === listKey ? order.ids : null) : []),
+    [guide, answered, order, listKey],
   );
   const shownIds = candidates.map((c) => c.id).join("|");
   if (guide && listKey && !query.isPlaceholderData && (order?.sort !== listKey || order.ids.join("|") !== shownIds))
@@ -433,7 +441,7 @@ export default function SpecUpGuide({
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
   // The backend's own order differs from the rows on screen (prices moved).
   const reordered =
-    !!guide && guide.candidates.map((c) => c.id).join("|") !== shownIds && order?.sort === listKey;
+    !!guide && answeredIds.join("|") !== shownIds && order?.sort === listKey;
   const changed = useChangedCells(ok, (c) => c.id, {
     cost: (c) => c.cost?.amount,
     eff: (c) => (krakenShown ? c.krakenScorePer100kGold : c.combatPowerPer10kGold),
@@ -831,7 +839,7 @@ export default function SpecUpGuide({
                 type="button"
                 className={`${styles.specUpReorder} hit-44`}
                 onClick={() => {
-                  if (listKey) setOrder({ sort: listKey, ids: guide.candidates.map((c) => c.id) });
+                  if (listKey) setOrder({ sort: listKey, ids: answeredIds });
                   setGeneration((g) => g + 1);
                   setSorted(true);
                 }}

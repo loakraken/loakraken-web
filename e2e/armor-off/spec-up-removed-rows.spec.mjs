@@ -22,3 +22,37 @@ for (const width of [320, 1280])
     expect(all, `흔들림 (${moved})`).toBe(0);
     await expectNoHorizontalOverflow(page);
   });
+
+// Both filters at once (PM-프론트 #2321 after #2314): this server leaves SPEC_UP_AVATAR_GRADE unset and lists EQUIPMENT_QUALITY,
+// and the answer for '아바타등급' carries both an avatar row and a 품질 row. Neither is drawn, and the one filtered list is what
+// the kept order compares with, so no '시세 갱신 전 순서' line appears (#2314 P2), on load or after a sort change.
+test("1280: 아바타 줄(스위치 꺼짐)과 뺀 종류(품질) 줄이 함께 와도 둘 다 없고, 순서 바뀜 줄도 없다", async ({ page, request }) => {
+  const NAME2 = "아바타등급";
+  // The answer really carries both (else the absences below would pass on any list).
+  const res = await request.get(`/api/characters/spec-up?characterName=${encodeURIComponent(NAME2)}&sort=EFFICIENCY`);
+  expect(res.ok()).toBe(true);
+  const kinds = new Set((await res.json()).data.candidates.map((c) => c.kind));
+  expect(kinds.has("AVATAR_GRADE"), "avatar row in the answer").toBe(true);
+  expect(kinds.has("EQUIPMENT_QUALITY"), "품질 row in the answer").toBe(true);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${characterPath(NAME2, "specup")}&sort=EFFICIENCY`);
+  const table = page.getByRole("table", { name: /스펙업 후보/ });
+  await expect(table.locator("tbody tr").first()).toBeVisible();
+  const neither = async () => {
+    await expect(table.getByText(/무기 아바타|하의 아바타/)).toHaveCount(0);
+    await expect(table.locator("tbody tr").filter({ hasText: "품질" })).toHaveCount(0);
+    await expect(page.getByText(/시세 갱신 전 순서/)).toHaveCount(0);
+    await expect(table).not.toHaveAccessibleName(/시세 갱신 전 순서/);
+  };
+  await neither();
+  // Another sort and back: the kept order is the filtered list's, never the api's whole one.
+  const sorts = page.getByRole("group", { name: "정렬" });
+  await sorts.getByRole("button", { name: "전투력 증가", exact: true }).click();
+  await expect(page).toHaveURL(/sort=DELTA/);
+  await expect(table.locator("tbody tr").first()).toBeVisible();
+  await neither();
+  await sorts.getByRole("button", { name: /^전투력 \/ 1만G/ }).click();
+  await expect(page).toHaveURL(/sort=EFFICIENCY/);
+  await neither();
+});

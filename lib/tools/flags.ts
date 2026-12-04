@@ -22,6 +22,15 @@ export function isAccessoryBoardEnabled(env: Env = process.env) {
 }
 
 /**
+ * 보석 시세 (/market/gems), the same 2부 pattern: on 2부 day the api stops auction calls (#1311, MARKET_AUCTION_ENABLED
+ * false), so the board would be all pending; `GEM_BOARD=off` shows the title and the one line instead, not indexed,
+ * and its web routes answer 404 without asking the api (PM 총괄 12-04).
+ */
+export function isGemBoardEnabled(env: Env = process.env) {
+  return env.GEM_BOARD?.trim().toLowerCase() !== "off";
+}
+
+/**
  * T4 악세 경매 검색기 (N13, backend #431). The backend route exists only with
  * loakraken.features.auction-search on, so the screen stays hidden on
  * production until both are opened. `ACCESSORY_SEARCH_TOOL=on|off` overrides,
@@ -53,6 +62,16 @@ export function isHellRewardEnabled(env: Env = process.env) {
  */
 export function isBraceletSimEnabled(env: Env = process.env) {
   return env.BRACELET_SIM?.trim().toLowerCase() === "on";
+}
+
+/**
+ * 2부 day (api loakraken/loakraken#1325, PM 총괄 12-04): the api starts a new data era, so the rankings and stats fill
+ * up again as characters are seen. While `ERA_FILLING_NOTICE` is exactly `on` (case and spaces as the other switches,
+ * every host) /rankings and /stats say so in one line. Fail-closed: unset or any other value shows nothing.
+ * 배포·운영 turns it on in the 2부-day step and off about a week later.
+ */
+export function isEraFillingNoticeEnabled(env: Env = process.env) {
+  return env.ERA_FILLING_NOTICE?.trim().toLowerCase() === "on";
 }
 
 /**
@@ -338,6 +357,16 @@ export function isEmblemStatsEnabled(env: Env = process.env) {
 }
 
 /**
+ * 순위 기록 (api #1307, PM 총괄 12-03, v0.3.20): the character 통계 tab's daily rank charts and their route.
+ * Fail-closed: only where `RANK_HISTORY` is exactly `on` (case and spaces as the other switches), on every host; unset
+ * or any other value hides the section and the route answers 404 without asking the api. Turned on after the api
+ * with #1307 is live. The e2e server sets it on.
+ */
+export function isRankHistoryEnabled(env: Env = process.env) {
+  return env.RANK_HISTORY?.trim().toLowerCase() === "on";
+}
+
+/**
  * Price alerts by web push (api #482·#486·#491, checklist M33). Off unless
  * `PRICE_ALERTS=on` — every deployment — until the privacy policy covers it
  * and the backend side is on (PM 총괄 10-14). Off: no page, no routes, no
@@ -372,6 +401,16 @@ export function isSpecialStoneEnabled(env: Env = process.env) {
  */
 export function isGemRankingEnabled(env: Env = process.env) {
   return isCombatPowerEnabled(env) && env.GEM_RANKING?.trim().toLowerCase() === "on";
+}
+
+/**
+ * 아바타 등급 rows in the 스펙업 list (api #1313; the api sends them only with spec-up.avatar-grade.enabled and the
+ * simulator's avatar switch, both off by default). Fail-closed: shown only where `SPEC_UP_AVATAR_GRADE` is exactly `on`
+ * (case and spaces as the other switches), on every host; unset or any other value leaves those rows out of the list as
+ * if the api had sent none. Switch-on order: api → 계산 검증 → web. The e2e server sets it on.
+ */
+export function isSpecUpAvatarGradeEnabled(env: Env = process.env) {
+  return env.SPEC_UP_AVATAR_GRADE?.trim().toLowerCase() === "on";
 }
 
 const PRODUCTION_HOST = new URL(PRODUCTION_URL).hostname;

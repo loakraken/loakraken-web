@@ -4,8 +4,10 @@ import { GemBoardView } from "@/components/market/gem-board";
 import { parseGemPick } from "@/lib/market/auction-gems";
 import { getGemBoard, getGemSkills, getMarketTabs } from "@/lib/market/server";
 import { pageMetadata } from "@/lib/seo/page-metadata";
+import { PausedPage } from "@/components/site/paused-page";
+import { isGemBoardEnabled } from "@/lib/tools/flags";
 
-export const metadata: Metadata = pageMetadata({
+const metadata: Metadata = pageMetadata({
   title: "로아 보석 시세 (겁화·작열)",
   description: "로스트아크 경매장 4티어 겁화·작열 보석의 레벨별 즉시 구매 최저가, 전일 대비, 매물 수와 싼 매물 목록이에요.",
   path: "/market/gems",
@@ -14,11 +16,18 @@ export const metadata: Metadata = pageMetadata({
 // Prices change through the day: render per request so the first HTML carries the board.
 export const dynamic = "force-dynamic";
 
+// 2부 (GEM_BOARD=off): the same title, not indexed, and the page says why it is not shown.
+export function generateMetadata(): Metadata {
+  return isGemBoardEnabled() ? metadata : { title: metadata.title, robots: { index: false } };
+}
+
 export default async function GemsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // No backend call when off: the api stops auction calls on 2부 day.
+  if (!isGemBoardEnabled()) return <PausedPage title="보석 시세" />;
   const raw = await searchParams;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) if (typeof value === "string") params.set(key, value);

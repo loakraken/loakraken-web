@@ -1505,6 +1505,8 @@ export function CombatPowerSimulator({
     setSeen(worked);
   }
   const droppedLine = dropped && dropped.edits === edits ? droppedNotice(dropped.count) : null;
+  // Every edit dropped: the line sits in the room the old rows keep (else blank), not also in the notice slot.
+  const allDropped = !!droppedLine && changes.length === 0;
   // 바꿔 본 젬 순위 (ARK_GEM_SIM): every gem swap that differs from the gem worn and the api takes, each computed on
   // its own; debounced as the simulator's own changes are.
   const swaps = useMemo<GemSwap[]>(
@@ -1544,6 +1546,7 @@ export function CombatPowerSimulator({
   // never shown, not even dimmed — '—' until this data's own answer (계산 검증 on #2306: 7,216.25 for 57 ms).
   const foreign = simulation.isPlaceholderData && !!data && simulation.data?.data.fetchedAt !== data.fetchedAt;
   const result = changes.length > 0 && !foreign ? (simulation.data?.data ?? null) : null;
+  const lineInRoom = allDropped && foreign && !!simulation.data;
   // 이 상태 고정 (N36): the edit set at the press, kept for this character only (another character drops it; a reload
   // drops it with the edits). Its value is the api's own, asked as the simulator asks it — the same key, so the
   // answer on screen when pinned is the one the pin reads.
@@ -1560,6 +1563,10 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // The pinned edits ask a target the character no longer has (409): the pin line keeps '—' and the notice slot says
+  // why and what to do, never a bare '—' (PM-프론트 on #2306). Words only: the pin's key and numbers are as before.
+  const pinGone =
+    !!pin && pinned.error instanceof CombatPowerQueryError && pinned.error.info.code === "CHANGE_TARGET_NOT_FOUND";
   // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
   // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
   // answer as before.
@@ -1742,7 +1749,7 @@ export function CombatPowerSimulator({
                 one line or three, moves what is below. */}
             <div className={styles.noteSlot}>
               <p className={styles.toolbarNote} role="status">
-                {droppedLine ?? notice}
+                {(lineInRoom ? null : droppedLine) ?? (pinGone ? PIN_GONE_NOTICE : notice)}
               </p>
               {NOTICE_SIZERS.map((text) => (
                 <span key={text} className={styles.noteSizer} aria-hidden="true">
@@ -1764,8 +1771,15 @@ export function CombatPowerSimulator({
               // The old data's rows keep their room while this data's answer loads, unseen and out of reach (#2306).
               foreign &&
               simulation.data && (
-                <div className={styles.heldList} aria-hidden="true" inert>
-                  <ChangeList data={simulation.data.data} values={shownOptions.data.polishValues} />
+                <div className={styles.heldRoom}>
+                  <div className={styles.heldList} aria-hidden="true" inert>
+                    <ChangeList data={simulation.data.data} values={shownOptions.data.polishValues} />
+                  </div>
+                  {lineInRoom && (
+                    <p className={styles.heldLine} role="status">
+                      {droppedLine}
+                    </p>
+                  )}
                 </div>
               )
             )}
@@ -1856,7 +1870,9 @@ const loadNotice = (time: string, skipped: number) =>
   `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
 /** The longest notices: the widest date and time and a three-digit skip count. A literal date, never formatted, so
  *  the server's and the browser's text cannot differ (a different space would fail hydration). */
-const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999), droppedNotice(999)];
+const PIN_GONE_NOTICE =
+  "고정한 상태의 바꾼 항목이 지금 캐릭터 정보에 없어 비교할 수 없어요. ‘고정 풀기’를 누른 뒤 다시 고정해 주세요.";
+const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999), droppedNotice(999), PIN_GONE_NOTICE];
 
 function CombatPowerContent({
   initialName,

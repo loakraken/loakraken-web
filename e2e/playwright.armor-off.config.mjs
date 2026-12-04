@@ -54,6 +54,7 @@ export default defineConfig({
         // 2부 page switches (on by default): their off screen is checked here too (armor-off/paused-pages.spec).
         REFINING_TOOL: "off",
         ACCESSORY_BOARD: "off",
+        GEM_BOARD: "off",
         // The 상급 · 특수 parts' own switches on (as in the main config), so their routes' 404 comes from REFINING_TOOL
         // alone: with these off too, the 404 legs would pass even if a route forgot the master switch.
         REFINING_ADVANCED: "on",
@@ -64,6 +65,8 @@ export default defineConfig({
         // SKILL_RUNE: 직업 통계's skill card without its 룬 part (skill-runes-removed.spec).
         // ESTHER_WEAPON / CARD (2부 extension): the rankings' 에스더 무기 column and 직업 통계's 카드 세트 (removed-columns.spec).
         WEB_REMOVED_KINDS: "EQUIPMENT_QUALITY,POLISH,BLOODSTONE_SHOP,EVOLUTION,LEAP,SKILL_RUNE,ESTHER_WEAPON,CARD",
+        // 2부 day: the 'records are filling up' line on the rankings and stats (armor-off/era-filling-notice.spec).
+        ERA_FILLING_NOTICE: "on",
         E2E_SKIP_BUILD: process.env.E2E_SKIP_BUILD ?? "1",
         PORT: String(WEB_PORT),
       },

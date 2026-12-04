@@ -12,7 +12,9 @@ import {
   isSettingCheckEnabled,
   isSpecUpEnabled,
   isSpecUpPathEnabled,
+  isSpecUpAvatarGradeEnabled,
   isGuildTabEnabled,
+  isRankHistoryEnabled,
   isTitleStatsEnabled,
   simRemovedKinds,
 } from "@/lib/tools/flags";
@@ -122,9 +124,11 @@ export default async function CharacterPage({
         gemRanking={isGemRankingEnabled()}
         specUp={isSpecUpEnabled()}
         specUpPath={isSpecUpPathEnabled()}
+        specUpAvatar={isSpecUpAvatarGradeEnabled()}
         titleStats={isTitleStatsEnabled()}
         critSpeed={isCritSpeedEnabled()}
         guildTab={isGuildTabEnabled()}
+        rankHistory={isRankHistoryEnabled()}
         characterEfficiency={isCharacterEfficiencyEnabled()}
         byok={byokEnabled()}
         simRemovedKinds={simRemovedKinds()}
