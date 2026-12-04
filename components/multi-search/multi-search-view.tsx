@@ -263,7 +263,10 @@ function CompareTable({
           </th>
         </tr>
       </thead>
-      <tbody>
+      {/* Drawn anew per order (#943): a header press reorders the rows, which is the answer to the press, not a
+          jump. Kept nodes moving to new places were logged as shifts (0.0124 per press at 1280); the table's
+          height and everything around it stay put either way (the e2e checks those boxes, not only the log). */}
+      <tbody key={sort ? `${sort.key}-${sort.dir}` : "added"}>
         {sorted.map((entry) => {
           const s = entry.summary;
           const busy = !s && !entry.error && entry.waiting !== "limit";
