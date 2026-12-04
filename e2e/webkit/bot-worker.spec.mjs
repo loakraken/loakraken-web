@@ -35,8 +35,9 @@ test("홈 봇: 실제 보안 정책 아래 WebKit에서 worker 정책이 맞고 
   const path = able ? "worker" : "page (no OffscreenCanvas in this WebKit)";
   testInfo.annotations.push({ type: "path", description: path });
   // Printed too: the CI log (list reporter) shows a test's output but not its annotations, and which path this
-  // engine takes is the point of reading this run.
-  console.log(`[bot-worker] WebKit ${await page.evaluate(() => navigator.userAgent.match(/Version\/[\d.]+/)?.[0] ?? "?")} on ${process.platform}: ${path}`);
+  // engine takes is the point of reading this run. One line, a fixed prefix and key=value fields (grep '\[bot-worker\]').
+  const version = await page.evaluate(() => navigator.userAgent.match(/Version\/([\d.]+)/)?.[1] ?? "unknown");
+  console.log(`[bot-worker] engine=webkit version=${version} platform=${process.platform} path=${able ? "worker" : "page"} offscreen=${able}`);
 
   // The bot drawn: by the worker where the engine can hand a canvas over, else here.
   await expect.poll(async () => Number((await canvas(page).getAttribute("data-bot-frames")) ?? 0), { timeout: 20_000 }).toBeGreaterThan(0);
