@@ -28,15 +28,6 @@ for (const width of [320, 390, 768, 1440])
       expect((await links.allTextContents()).slice(0, 4)).toEqual(FIRST);
       await expect(row(page).locator('[aria-current="page"]')).toHaveText(name);
 
-      // Drawn left to right in the order of the page (no reordering by CSS), so Tab goes the way the eye does.
-      const lefts = await links.evaluateAll((list) => list.map((link) => link.getBoundingClientRect().left));
-      expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
-      await links.first().focus();
-      await page.keyboard.press("Tab");
-      await expect(row(page).getByRole("link", { name: "보석", exact: true })).toBeFocused();
-      await page.keyboard.press("Tab");
-      await expect(row(page).getByRole("link", { name: "장신구", exact: true })).toBeFocused();
-
       // On a phone the two boards are in view without a swipe (the row unscrolled on /market).
       const inView = (label) =>
         row(page).evaluate((nav, label) => {
@@ -47,6 +38,16 @@ for (const width of [320, 390, 768, 1440])
         }, label);
       if (path === "/market") for (const label of ["보석", "장신구"]) expect(await inView(label), `${label} 보임`).toBe(true);
       expect(await inView(name), `고른 '${name}' 보임`).toBe(true);
+
+      // Drawn left to right in the order of the page (no reordering by CSS), so Tab goes the way the eye does.
+      const lefts = await links.evaluateAll((list) => list.map((link) => link.getBoundingClientRect().left));
+      expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+      // Then by keyboard (Tab may scroll the row, so after the in-view checks).
+      await links.first().focus();
+      await page.keyboard.press("Tab");
+      await expect(row(page).getByRole("link", { name: "보석", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(row(page).getByRole("link", { name: "장신구", exact: true })).toBeFocused();
 
       await expectNoHorizontalOverflow(page);
       const shift = await shiftsSince(page);
