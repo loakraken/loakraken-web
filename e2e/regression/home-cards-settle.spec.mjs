@@ -30,6 +30,8 @@ for (const width of [320, 768, 1440])
     // The popular list is in the first HTML (no client fetch): its rows are there before the page wakes.
     await expect(page.locator('[aria-labelledby="popular-heading"] li').first()).toBeAttached();
     await expect(page.locator("#server-heading")).toBeAttached();
+    // Styled before the first read (the stylesheets are not held), so an unstyled box is never the baseline.
+    await page.waitForFunction(() => [...document.querySelectorAll('link[rel="stylesheet"]')].every((link) => link.sheet));
     const first = await cards(page);
     expect(first.some((box) => box.startsWith("popular-heading ")), "인기 검색 캐릭터 카드").toBe(true);
     wake();
