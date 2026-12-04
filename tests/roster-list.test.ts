@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   classMix,
   roleMix,
@@ -155,7 +156,7 @@ test("combat power six-man: the item level six ÷ 6, unknown while one at 1,640+
   assert.equal(powerSummary(roster.slice(0, 5), filled).sixAverage, 1791.79);
   // A higher combat power outside the item level six does not count.
   const strong = new Map(filled);
-  strong.set("사과", { combatPower: 9999, observedAt: null, bestCombatPower: null });
+  strong.set("사과", { combatPower: 9999, observedAt: null, bestCombatPower: null, previousEra: false });
   assert.equal(powerSummary(roster.slice(0, 7), strong).sixAverage, powerSummary(roster.slice(0, 6), strong).sixAverage);
   // One below 1,640 without a record counts as nothing, the mean still ÷ 6.
   const low = [{ characterName: "가나", itemLevel: 1750.5 }, { characterName: "마루", itemLevel: 1600 }];
@@ -190,4 +191,39 @@ test("records carry the highest combat power seen; none is null like no record (
   });
   assert.equal(records.get("가나")?.bestCombatPower, 3210.5);
   assert.equal(records.get("바다")?.bestCombatPower, null);
+});
+
+test("previousEra (api #1325, 2부 day): carried as a flag, no value; absent (an api before #1325) or false is today's record", () => {
+  const records = powerByName({
+    items: [
+      { ...item("가나", 1750.5, 3000), previousEra: false },
+      { ...item("바다", 1640, null), bestCombatPower: null, combatPowerObservedAt: null, previousEra: true },
+      item("나무", 1720, 2950.25),
+    ],
+    missingCount: 1,
+    refreshAvailableAt: null,
+  });
+  assert.equal(records.get("가나")?.previousEra, false);
+  assert.deepEqual(records.get("바다"), { combatPower: null, observedAt: null, bestCombatPower: null, previousEra: true });
+  // Without the field (the web may ship before the api): false, so the row reads exactly as before.
+  assert.equal(records.get("나무")?.previousEra, false);
+  // A previous-era character counts as one without a record: the six-man mean and total never mix eras.
+  const summary = powerSummary(roster.slice(0, 5), records);
+  assert.equal(summary.recorded, 2);
+  // The envelope stays valid with the field and without it.
+  const ok = (items: unknown[]) => ({ code: "CHARACTER_ROSTER_COMBAT_POWER_SUCCESS", message: "ok", data: { ...power, items } });
+  assert.equal(isRosterPowerEnvelope(ok([{ ...power.items[0], previousEra: true, combatPower: null }])), true);
+  assert.equal(isRosterPowerEnvelope(ok(power.items)), true);
+});
+
+// The api's own era-2 answer (api #1331's test, the merged #1325 shape): one current record, one from before the rework.
+test("previousEra: the api's era-2 fixture validates and reads as one record plus one to read again", () => {
+  const envelope = JSON.parse(readFileSync(new URL("./roster-fixtures/roster-combat-power-previous-era.json", import.meta.url), "utf8"));
+  assert.equal(isRosterPowerEnvelope(envelope), true);
+  const records = powerByName(envelope.data);
+  const [current, older] = envelope.data.items.map((item: { characterName: string }) => records.get(item.characterName));
+  assert.deepEqual([current?.previousEra, current?.combatPower], [false, 3100]);
+  assert.deepEqual(older, { combatPower: null, observedAt: null, bestCombatPower: null, previousEra: true });
+  // Counted as missing: the 불러오기 button the row's line points to is there.
+  assert.equal(envelope.data.missingCount, 1);
 });
