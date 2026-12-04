@@ -95,10 +95,9 @@ for (const width of [320, 359, 360])
     await expect(links).toHaveCount(11);
     expect((await links.allTextContents()).slice(0, 4)).toEqual(FIRST);
     for (const name of FIRST) await expect(row(page).getByRole("link", { name, exact: true })).toHaveCount(1);
-    const marks = (await links.evaluateAll((all) => all.map((link) => link.querySelector("svg")?.checkVisibility() ?? null))).filter(
-      (shown) => shown !== null,
-    );
-    expect(marks.length, "표시가 있는 분류").toBeGreaterThan(0);
+    // Every item has its mark (none is skipped), then each one is shown only from 360 up.
+    const marks = await links.evaluateAll((all) => all.map((link) => link.querySelector("svg")?.checkVisibility() ?? null));
+    expect(marks.filter((shown) => shown !== null).length, "표시가 있는 분류").toBe(11);
     expect(marks, "표시 보임").toEqual(marks.map(() => width >= 360));
     const taps = await links.evaluateAll((all) => all.map((link) => parseFloat(getComputedStyle(link, "::after").height)));
     for (const h of taps) expect(h, "누름 자리 높이").toBeGreaterThanOrEqual(44);
