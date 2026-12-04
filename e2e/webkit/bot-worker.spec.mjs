@@ -32,10 +32,10 @@ test("홈 봇: 실제 보안 정책 아래 WebKit에서 worker 정책이 맞고 
   const able = await page.evaluate(
     () => typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in HTMLCanvasElement.prototype,
   );
-  testInfo.annotations.push({ type: "path", description: able ? "worker" : "page (no OffscreenCanvas in this WebKit)" });
-
   // The bot drawn: by the worker where the engine can hand a canvas over, else here.
   await expect.poll(async () => Number((await canvas(page).getAttribute("data-bot-frames")) ?? 0), { timeout: 20_000 }).toBeGreaterThan(0);
+  // What happened, not what the engine could do: the canvas went over (no 2d context left here) and frames were
+  // counted (in the worker path, from its acks), or the page drew it.
   const handedOver = await canvas(page).evaluate((el) => {
     try {
       el.getContext("2d");
@@ -44,6 +44,14 @@ test("홈 봇: 실제 보안 정책 아래 WebKit에서 worker 정책이 맞고 
       return true;
     }
   });
+  const path = handedOver ? "worker" : "page";
+  testInfo.annotations.push({ type: "path", description: `${path} (offscreen=${able})` });
+  // Printed before the check below, so a failed run still says which path it took: the CI log (list reporter) shows a
+  // test's output but not its annotations. One line, a fixed prefix and key=value fields (grep '\[bot-worker\]').
+  // The engine's own version: the project's device preset sets the user agent, so its Safari version says nothing here.
+  const version = page.context().browser()?.version() ?? "unknown";
+  const frames = Number((await canvas(page).getAttribute("data-bot-frames")) ?? 0);
+  console.log(`[bot-worker] engine=webkit version=${version} platform=${process.platform} path=${path} offscreen=${able} frames=${frames}`);
   expect(handedOver, able ? "worker가 그림(캔버스를 넘김)" : "페이지에서 그림").toBe(able);
   expect(await page.evaluate(() => window.__violations)).toEqual([]);
 
