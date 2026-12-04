@@ -148,7 +148,8 @@ const point = (value: string | null) => {
 
 /**
  * The fixes in an address: the ones the backend takes, unique, the first three. On 2부 day (WEB_REMOVED_KINDS
- * EVOLUTION / LEAP) an old link's 진화 / 도약 point fix is dropped with its section; 깨달음's always stays.
+ * EVOLUTION / LEAP) an old link's 진화 / 도약 point fix is dropped with its section; 깨달음's always stays. CARD (2부
+ * extension) drops a 카드 세트 fix the same way.
  */
 function parseFix(input: URLSearchParams, removed: readonly string[]): BuildFix | undefined {
   const gone = (kind: FixPoint) =>
@@ -169,11 +170,19 @@ function parseFix(input: URLSearchParams, removed: readonly string[]): BuildFix 
       const value = point(input.get(`fix${kind[0].toUpperCase()}${kind.slice(1)}`));
       return value != null ? [{ kind, value }] : [];
     }),
-    ...[one("fixCardSet", isCardSet)].flatMap((value) => (value ? [{ kind: "cardSet" as const, value }] : [])),
+    ...[removed.includes("CARD") ? undefined : one("fixCardSet", isCardSet)].flatMap((value) =>
+      value ? [{ kind: "cardSet" as const, value }] : [],
+    ),
     ...all("fixBracelet", isCombatStat).map((value) => ({ kind: "bracelet" as const, value })),
   ];
   for (const item of items) fix = toggleFix(fix, item);
   return fixCount(fix) ? fix : undefined;
+}
+
+/** The page's description; with CARD listed (2부 extension) it no longer names 카드 세트. */
+export function classStatsDescription(className: string, removed: readonly string[] = []) {
+  const cards = removed.includes("CARD") ? "" : "카드 세트, ";
+  return `LOAKraken이 확인한 로스트아크 ${className} 캐릭터의 직업 각인, 각인 조합, 아크 패시브 포인트, 보석, ${cards}주력 특성과 팔찌 특성 통계예요.`;
 }
 
 /** The fixes as address (and backend) parameters, in a stable order. */

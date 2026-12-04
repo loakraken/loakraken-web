@@ -12,6 +12,7 @@ import { parseGuildQuery } from "@/lib/stats/guild-ranking";
 import {
   isCollectibleRankingEnabled,
   isEfficiencyRankingEnabled,
+  isEraFillingNoticeEnabled,
   isGuildRankingEnabled,
   isPopularGuildsEnabled,
   isRosterRankingEnabled,
@@ -48,9 +49,11 @@ export default async function RankingsPage({
     ...(isEfficiencyRankingEnabled() ? (["bracelets", "gems"] as const) : []),
   ];
   const type = types.find((t) => t === params.get("type")) ?? "character";
-  if (type === "roster") return <RosterRankingsView initial={parseRosterQuery(params)} types={types} />;
-  if (type === "guilds") return <GuildRankingsView initial={parseGuildQuery(params)} types={types} popular={isPopularGuildsEnabled()} />;
-  if (type === "collectibles") return <CollectibleRankingsView initial={parseCollectibleQuery(params)} types={types} />;
+  // 2부 day: one line in the hero while the rankings fill up again (ERA_FILLING_NOTICE, fail-closed).
+  const filling = isEraFillingNoticeEnabled();
+  if (type === "roster") return <RosterRankingsView initial={parseRosterQuery(params)} types={types} filling={filling} />;
+  if (type === "guilds") return <GuildRankingsView initial={parseGuildQuery(params)} types={types} popular={isPopularGuildsEnabled()} filling={filling} />;
+  if (type === "collectibles") return <CollectibleRankingsView initial={parseCollectibleQuery(params)} types={types} filling={filling} />;
   if (type === "bracelets" || type === "gems") {
     const initial = parseEfficiencyQuery(params);
     // The first HTML carries the rows: a short list (a fresh ranking still
@@ -65,11 +68,11 @@ export default async function RankingsPage({
     // (the heading, the column heads) counts as moving (A7).
     return (
       <HydrationBoundary state={dehydrate(client)}>
-        <EfficiencyRankingsView key={type} kind={type} initial={initial} types={types} />
+        <EfficiencyRankingsView key={type} kind={type} initial={initial} types={types} filling={filling} />
       </HydrationBoundary>
     );
   }
   // Invalid values in a shared link fall back to the defaults.
   const query = parseRankingQuery(params) ?? { metric: "COMBAT_POWER" as const, page: 1 };
-  return <RankingsView initial={query} types={types} removed={webRemovedKinds()} />;
+  return <RankingsView initial={query} types={types} removed={webRemovedKinds()} filling={filling} />;
 }

@@ -15,13 +15,28 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { TIER_LABEL, TIER_LEGEND } from "@/lib/character/rank";
 import { fetchRankings } from "@/lib/stats/client";
 import { conditionsKey, fixed, percent, sampleText } from "@/lib/stats/model";
-import { MAX_PAGE, PAGE_SIZE, arkPassiveHeader, arkPassiveLabel, arkPassiveNumbers, estherText, rankingSearch, type RankingQuery } from "@/lib/stats/rankings";
+import {
+  MAX_PAGE,
+  PAGE_SIZE,
+  arkPassiveHeader,
+  arkPassiveLabel,
+  arkPassiveNumbers,
+  compareDayText,
+  comparesWithYesterday,
+  estherText,
+  rankChange,
+  rankingSearch,
+  rankingWidths,
+  showsEstherColumn,
+  type RankingQuery,
+} from "@/lib/stats/rankings";
 import type { WebRemovable } from "@/lib/removed-kinds";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { LevelPresets } from "./level-presets";
 import { RankPodium } from "./rank-podium";
-import { RankNumber } from "./rank-number";
+import { RankChange, RankNumber } from "./rank-number";
 import { rankingColumns } from "./ranking-columns";
 import { BasisNote } from "./basis-note";
 import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
@@ -38,7 +53,10 @@ const SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단"
 // 순위 holds '10,000' (page 200's last row, MAX_PAGE × PAGE_SIZE): 42.4px drawn in the cell, 58.4 with its
 // padding, in 4.6em = 59.8px (PM-프론트 #1787 P3, measured with both faces). The sum is 94.4em, ~5px under the
 // box, so the metric-matched fallback (display: optional, #1753) fits as well (#1787 P2).
-const COLUMNS = rankingColumns([4.6, 14, 6.6, 10.7, 7, 7.5, 7.1, 9.5, 9.4, 9.7, 8.3]);
+const WIDTHS = [4.6, 14, 6.6, 10.7, 7, 7.5, 7.1, 9.5, 9.4, 9.7, 8.3];
+const COLUMNS = rankingColumns(WIDTHS);
+// 2부 day with ESTHER_WEAPON listed: the 에스더 무기 column is gone, the others keep their widths.
+const COLUMNS_NO_ESTHER = rankingColumns(rankingWidths(WIDTHS, ["ESTHER_WEAPON"]));
 
 /** A guild name as the address takes it (lib/stats/rankings): letters and digits, no space or symbol, 32 at most. */
 const GUILD_MAX = 32;
@@ -58,12 +76,20 @@ export function RankingsView({
   initial,
   types,
   removed = NO_REMOVED,
+  filling = false,
 }: {
   initial: RankingQuery;
   types: readonly RankingType[];
-  /** WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop their numbers from the 아크 패시브 column; its width stays. */
+  /**
+   * WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop their numbers from the 아크 패시브 column (its width stays);
+   * ESTHER_WEAPON drops the 에스더 무기 column.
+   */
   removed?: readonly WebRemovable[];
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
 }) {
+  const esther = showsEstherColumn(removed);
+  const columns = esther ? COLUMNS : COLUMNS_NO_ESTHER;
   const router = useRouter();
   const [query, setQuery] = useState<RankingQuery>(initial);
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
@@ -79,6 +105,10 @@ export function RankingsView({
   });
   const limit = useRateLimit(list.error);
   const data = list.data?.data;
+  // 어제 순위 비교 (api #1287): whether this view compares is the request's (the rank line is held from input time, PM
+  // 총괄 12-02); the day it compares with is the answer's (absent when yesterday's snapshot is not built).
+  const compares = comparesWithYesterday(query);
+  const previousDay = data?.meta.previousSnapshotDate ?? null;
   const pages = data ? Math.max(1, Math.min(MAX_PAGE, Math.ceil(data.meta.population / PAGE_SIZE))) : 1;
 
   function apply(next: RankingQuery) {
@@ -153,6 +183,7 @@ export function RankingsView({
           <p className={styles.kicker}>캐릭터</p>
           <h1 id="rankings-heading">랭킹</h1>
           <p>LOAKraken이 확인한 캐릭터를 {metricLabel} 순으로 보여줘요.</p>
+          {filling && <EraFillingNote what="순위" />}
         </section>
         {types.length > 1 && <RankingTypeTabs value="character" types={types} />}
 
@@ -303,13 +334,13 @@ export function RankingsView({
             <DataTable
               label={`${metricLabel} 랭킹 ${query.page}쪽`}
               className={`${styles.table} ${styles.tightCells}`}
-              {...COLUMNS.tableProps}
+              {...columns.tableProps}
               {...pendingProps(list)}
             >
               <caption className={styles.srOnly}>
                 {metricLabel} 랭킹 {query.page}쪽
               </caption>
-              {COLUMNS.colgroup}
+              {columns.colgroup}
               <thead>
                 <tr>
                   <th scope="col">순위</th>
@@ -322,14 +353,17 @@ export function RankingsView({
                   <th scope="col">최고 전투력</th>
                   <th scope="col" className={styles.left}>{arkPassiveHeader(removed)}</th>
                   <th scope="col" className={styles.left}>직업 각인</th>
-                  <th scope="col" className={styles.left}>에스더 무기</th>
+                  {esther && <th scope="col" className={styles.left}>에스더 무기</th>}
                   <th scope="col">상위</th>
                 </tr>
               </thead>
               <tbody key={list.dataUpdatedAt}>
                 {data.rows.map((row) => (
                   <tr key={`${row.serverName}-${row.characterName}`}>
-                    <td><RankNumber rank={row.rank} /></td>
+                    <td>
+                      <RankNumber rank={row.rank} />
+                      {compares && <RankChange change={rankChange(row, previousDay)} />}
+                    </td>
                     <th scope="row" title={row.characterName}>
                       <Link href={`/character/${encodeURIComponent(row.characterName)}`} className={`${styles.charLink} hit-44`}>
                         {row.characterName}
@@ -366,9 +400,11 @@ export function RankingsView({
                     <td className={`${styles.left} ${styles.k32}`} title={row.classEngraving?.trim() || undefined}>
                       {row.classEngraving?.trim() || "-"}
                     </td>
-                    <td className={`${styles.left} ${styles.esther}`} title={estherText(row.estherWeapon) ?? undefined}>
-                      {estherText(row.estherWeapon) ?? "-"}
-                    </td>
+                    {esther && (
+                      <td className={`${styles.left} ${styles.esther}`} title={estherText(row.estherWeapon) ?? undefined}>
+                        {estherText(row.estherWeapon) ?? "-"}
+                      </td>
+                    )}
                     <td>
                       {percent(row.topPercent)}
                       {row.tier && TIER_LABEL[row.tier] && <> <b className={styles.tier}>{TIER_LABEL[row.tier]}</b></>}
@@ -378,7 +414,10 @@ export function RankingsView({
               </tbody>
             </DataTable>
           )}
-
+          {/* With the rows (inside the held room), so it moves nothing; only where the api compared. */}
+          {data && compares && previousDay && data.rows.length > 0 && (
+            <p className={styles.muted}>변동은 {compareDayText(previousDay)} 순위와 비교했어요.</p>
+          )}
         </div>
 
         {data && pages > 1 && (

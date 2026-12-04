@@ -53,8 +53,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
 import { SimRemovedKinds } from "./sim-removed";
-import { openNote } from "@/lib/combat-power/open-note";
-import { REMOVED_TREE, type SimRemovable } from "@/lib/combat-power/removed-kinds";
+import { engravingCardTitle, gearCardWords, openNote } from "@/lib/combat-power/open-note";
+import { REMOVED_TREE, type SimRemovable, withoutRemovedParts } from "@/lib/combat-power/removed-kinds";
 
 /** No kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
@@ -71,6 +71,7 @@ import {
   type CurrentAvatar,
   ARM_GUARD_MAX,
   notComputedHere,
+  bandLabel,
   ROLE_REASONS,
   GEAR_TYPES,
   NO_ADVANCED_REFINE,
@@ -263,7 +264,11 @@ function currentOf(
   // 아바타 등급 (api #1169): only while the options offer parts and grades (empty lists while its switch is off).
   const avatar = currentAvatar(data.avatarGrades, options);
   // Armour 재련 · 상급 재련 (ARMOR_CP_SIM): the rows open and their edits go out.
-  return { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim, avatar };
+  // EQUIPMENT_REFINE / ARM_GUARD / ENGRAVING_LEVEL (2부 extension): those parts read as not there; none listed: as is.
+  return withoutRemovedParts(
+    { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim, avatar },
+    removed,
+  );
 }
 
 function Choice({
@@ -641,6 +646,7 @@ function Editors({
   // 2부 day (WEB_REMOVED_KINDS): a removed kind's card or field is not drawn, and the words naming it go.
   const removed = useContext(SimRemovedKinds);
   const gone = (kind: SimRemovable) => removed.includes(kind);
+  const gearWords = gearCardWords(gone);
   return (
     // Drawn once whole (data-fp-whole): the first HTML can arrive in parts, and a row's select half-in sat beside its
     // name, then wrapped under it (CI 11-30, 320); the 보석 heading dropped when its 모두 select came. Its end mark also
@@ -694,84 +700,86 @@ function Editors({
         )}
       </section>
 
-      <section className={styles.card} aria-labelledby="cp-gear">
-        <header className={styles.cardHead}>
-          <h2 id="cp-gear">{gone("EQUIPMENT_QUALITY") ? "장비 재련" : "장비 재련·품질"}</h2>
-        </header>
-        {refineBulkParts(current).length >= 2 && (
-          <RefineBulk parts={refineBulkParts(current)} values={refineValues} setEdits={setEdits} />
-        )}
-        {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
-        {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
-          <p className={styles.none}>
-            방어구 품질은 생명 활성력(체력)만 올려 딜러 전투력은 그대로예요. 전투력에는 무기 품질이 들어가요.
-          </p>
-        )}
-        {current.gear.length === 0 ? (
-          <p className={styles.none}>{gone("EQUIPMENT_QUALITY") ? "재련 단계를 읽은 장비가 없어요." : "재련 단계나 품질을 읽은 장비가 없어요."}</p>
-        ) : (
-          <ul className={styles.rows}>
-            {current.gear.map((item) => (
-              <li key={item.index}>
-                <span className={styles.rowName}>{item.name}</span>
-                {item.refine != null && !isRefineOpen(item.type, current.armor) ? (
-                  <Locked caption="재련" value={`+${item.refine}`} />
-                ) : item.refine != null ? (
-                  <Select
-                    label={`${item.type} 재련 단계`}
-                    caption="재련"
-                    value={
-                      refineEdit(edits.refine[item.index], item, { min: options.refineMin, max: options.refineMax }, current.armor) ??
-                      item.refine
-                    }
-                    original={item.refine}
-                    values={withCurrent(refineValues, item.refine)}
-                    onChange={(refine) =>
-                      setEdits((prev) => ({ ...prev, refine: { ...prev.refine, [item.index]: refine } }))
-                    }
-                  />
-                ) : (
-                  <span className={styles.rowFrom}>재련 —</span>
-                )}
-                {item.noAdvanced && (
-                  <span className={styles.rowFrom} title={NO_ADVANCED_REFINE}>
-                    상급 재련 없음
-                  </span>
-                )}
-                {item.advanced != null && !isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
-                  <Locked caption="상급" value={item.advanced} />
-                )}
-                {item.advanced != null && isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
-                  <Select
-                    label={`${item.type} 상급 재련 단계`}
-                    caption="상급"
-                    value={edits.advanced[item.index] ?? item.advanced}
-                    original={item.advanced}
-                    values={range(0, options.advancedRefineMax)}
-                    onChange={(level) =>
-                      setEdits((prev) => ({ ...prev, advanced: { ...prev.advanced, [item.index]: level } }))
-                    }
-                  />
-                )}
-                {item.quality != null ? (
-                  <Select
-                    label={`${item.type} 품질`}
-                    caption="품질"
-                    value={edits.quality[item.index] ?? item.quality}
-                    original={item.quality}
-                    values={qualityValues}
-                    onChange={(quality) =>
-                      setEdits((prev) => ({ ...prev, quality: { ...prev.quality, [item.index]: quality } }))
-                    }
-                  />
-                ) : gone("EQUIPMENT_QUALITY") ? null : (
-                  <span className={styles.rowFrom}>품질 —</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {gearWords.shown && (
+        <section className={styles.card} aria-labelledby="cp-gear">
+          <header className={styles.cardHead}>
+            <h2 id="cp-gear">{gearWords.heading}</h2>
+          </header>
+          {refineBulkParts(current).length >= 2 && (
+            <RefineBulk parts={refineBulkParts(current)} values={refineValues} setEdits={setEdits} />
+          )}
+          {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
+          {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
+            <p className={styles.none}>
+              방어구 품질은 생명 활성력(체력)만 올려 딜러 전투력은 그대로예요. 전투력에는 무기 품질이 들어가요.
+            </p>
+          )}
+          {current.gear.length === 0 ? (
+            <p className={styles.none}>{gearWords.empty}</p>
+          ) : (
+            <ul className={styles.rows}>
+              {current.gear.map((item) => (
+                <li key={item.index}>
+                  <span className={styles.rowName}>{item.name}</span>
+                  {item.refine != null && !isRefineOpen(item.type, current.armor) ? (
+                    <Locked caption="재련" value={`+${item.refine}`} />
+                  ) : item.refine != null ? (
+                    <Select
+                      label={`${item.type} 재련 단계`}
+                      caption="재련"
+                      value={
+                        refineEdit(edits.refine[item.index], item, { min: options.refineMin, max: options.refineMax }, current.armor) ??
+                        item.refine
+                      }
+                      original={item.refine}
+                      values={withCurrent(refineValues, item.refine)}
+                      onChange={(refine) =>
+                        setEdits((prev) => ({ ...prev, refine: { ...prev.refine, [item.index]: refine } }))
+                      }
+                    />
+                  ) : gone("EQUIPMENT_REFINE") ? null : (
+                    <span className={styles.rowFrom}>재련 —</span>
+                  )}
+                  {item.noAdvanced && (
+                    <span className={styles.rowFrom} title={NO_ADVANCED_REFINE}>
+                      상급 재련 없음
+                    </span>
+                  )}
+                  {item.advanced != null && !isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
+                    <Locked caption="상급" value={item.advanced} />
+                  )}
+                  {item.advanced != null && isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
+                    <Select
+                      label={`${item.type} 상급 재련 단계`}
+                      caption="상급"
+                      value={edits.advanced[item.index] ?? item.advanced}
+                      original={item.advanced}
+                      values={range(0, options.advancedRefineMax)}
+                      onChange={(level) =>
+                        setEdits((prev) => ({ ...prev, advanced: { ...prev.advanced, [item.index]: level } }))
+                      }
+                    />
+                  )}
+                  {item.quality != null ? (
+                    <Select
+                      label={`${item.type} 품질`}
+                      caption="품질"
+                      value={edits.quality[item.index] ?? item.quality}
+                      original={item.quality}
+                      values={qualityValues}
+                      onChange={(quality) =>
+                        setEdits((prev) => ({ ...prev, quality: { ...prev.quality, [item.index]: quality } }))
+                      }
+                    />
+                  ) : gone("EQUIPMENT_QUALITY") ? null : (
+                    <span className={styles.rowFrom}>품질 —</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {current.armGuard && (
         <Card id="cp-arm-guard" title="팔 보호구" locked={!isOpen("ARM_GUARD")}>
@@ -948,7 +956,7 @@ function Editors({
       )}
 
       {(current.engravings.length > 0 || current.stones.length > 0) && (
-        <Card id="cp-engravings" title={gone("ABILITY_STONE") ? "각인" : "각인·스톤"}>
+        <Card id="cp-engravings" title={engravingCardTitle(gone)}>
           {current.engravings.map((item) => (
             <li key={`e-${item.name}`}>
               <span className={styles.rowName}>{item.name}</span>
@@ -1215,7 +1223,8 @@ function ResultBand({
   return (
     <section className={styles.band} aria-labelledby="cp-result" data-stale={stale || undefined}>
       <p id="cp-result" className={styles.bandLabel}>
-        {changed > 0 ? "예상 전투력" : "전투력"}
+        {/* Today's value under the guard is not an estimate (2부-day guard walk, PM 총괄 12-04). */}
+        {bandLabel(changed, guarded)}
       </p>
       <p className={styles.bandValue}>
         {before == null || waiting ? "—" : power(computed && data.after != null ? data.after : before)}
@@ -1498,6 +1507,8 @@ export function CombatPowerSimulator({
     setSeen(worked);
   }
   const droppedLine = dropped && dropped.edits === edits ? droppedNotice(dropped.count) : null;
+  // Every edit dropped: the line sits in the room the old rows keep (else blank), not also in the notice slot.
+  const allDropped = !!droppedLine && changes.length === 0;
   // 바꿔 본 젬 순위 (ARK_GEM_SIM): every gem swap that differs from the gem worn and the api takes, each computed on
   // its own; debounced as the simulator's own changes are.
   const swaps = useMemo<GemSwap[]>(
@@ -1537,6 +1548,7 @@ export function CombatPowerSimulator({
   // never shown, not even dimmed — '—' until this data's own answer (계산 검증 on #2306: 7,216.25 for 57 ms).
   const foreign = simulation.isPlaceholderData && !!data && simulation.data?.data.fetchedAt !== data.fetchedAt;
   const result = changes.length > 0 && !foreign ? (simulation.data?.data ?? null) : null;
+  const lineInRoom = allDropped && foreign && !!simulation.data;
   // 이 상태 고정 (N36): the edit set at the press, kept for this character only (another character drops it; a reload
   // drops it with the edits). Its value is the api's own, asked as the simulator asks it — the same key, so the
   // answer on screen when pinned is the one the pin reads.
@@ -1553,6 +1565,10 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // The pinned edits ask a target the character no longer has (409): the pin line keeps '—' and the notice slot says
+  // why and what to do, never a bare '—' (PM-프론트 on #2306). Words only: the pin's key and numbers are as before.
+  const pinGone =
+    !!pin && pinned.error instanceof CombatPowerQueryError && pinned.error.info.code === "CHANGE_TARGET_NOT_FOUND";
   // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
   // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
   // answer as before.
@@ -1735,7 +1751,7 @@ export function CombatPowerSimulator({
                 one line or three, moves what is below. */}
             <div className={styles.noteSlot}>
               <p className={styles.toolbarNote} role="status">
-                {droppedLine ?? notice}
+                {(lineInRoom ? null : droppedLine) ?? (pinGone ? PIN_GONE_NOTICE : notice)}
               </p>
               {NOTICE_SIZERS.map((text) => (
                 <span key={text} className={styles.noteSizer} aria-hidden="true">
@@ -1757,8 +1773,15 @@ export function CombatPowerSimulator({
               // The old data's rows keep their room while this data's answer loads, unseen and out of reach (#2306).
               foreign &&
               simulation.data && (
-                <div className={styles.heldList} aria-hidden="true" inert>
-                  <ChangeList data={simulation.data.data} values={shownOptions.data.polishValues} />
+                <div className={styles.heldRoom}>
+                  <div className={styles.heldList} aria-hidden="true" inert>
+                    <ChangeList data={simulation.data.data} values={shownOptions.data.polishValues} />
+                  </div>
+                  {lineInRoom && (
+                    <p className={styles.heldLine} role="status">
+                      {droppedLine}
+                    </p>
+                  )}
                 </div>
               )
             )}
@@ -1849,7 +1872,9 @@ const loadNotice = (time: string, skipped: number) =>
   `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
 /** The longest notices: the widest date and time and a three-digit skip count. A literal date, never formatted, so
  *  the server's and the browser's text cannot differ (a different space would fail hydration). */
-const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999), droppedNotice(999)];
+const PIN_GONE_NOTICE =
+  "고정한 상태의 바꾼 항목이 지금 캐릭터 정보에 없어 비교할 수 없어요. ‘고정 풀기’를 누른 뒤 다시 고정해 주세요.";
+const NOTICE_SIZERS = [LEGACY_NOTICE, loadNotice("12월 28일 23:58", 999), droppedNotice(999), PIN_GONE_NOTICE];
 
 function CombatPowerContent({
   initialName,

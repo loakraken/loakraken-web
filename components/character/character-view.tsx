@@ -46,9 +46,10 @@ import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
 
 /** No simulator kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
-import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
+import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
+import { CardsPaused } from "./card-collection-panel";
 import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
@@ -489,6 +490,7 @@ function CharacterContent({
 
 export function CharacterView({
   receipt = true,
+  cardsPaused = false,
   settingCheck = true,
   simulator = true,
   karmaSim = false,
@@ -497,6 +499,7 @@ export function CharacterView({
   gemRanking = false,
   specUp = true,
   specUpPath = true,
+  specUpAvatar = false,
   armoryPage = true,
   titleStats = true,
   critSpeed = true,
@@ -511,6 +514,8 @@ export function CharacterView({
   renderedAt: number;
   /** RECEIPT_TOOL on this deployment (server flag). */
   receipt?: boolean;
+  /** WEB_PAUSED_TOOLS lists card-collection (server flag, 2부 day): 원정대 카드 기록 says why instead. */
+  cardsPaused?: boolean;
   /** SETTING_CHECK_TAB on this deployment (server flag). */
   settingCheck?: boolean;
   /** COMBAT_POWER_SIM on this deployment (server flag). */
@@ -527,6 +532,8 @@ export function CharacterView({
   specUp?: boolean;
   /** SPEC_UP_PATH on this deployment (server flag): the 추천 순서 section. */
   specUpPath?: boolean;
+  /** SPEC_UP_AVATAR_GRADE on this deployment (server flag, fail-closed): 아바타 등급 rows in the 스펙업 list. */
+  specUpAvatar?: boolean;
   /** ARMORY_PAGE on this deployment (server flag). */
   armoryPage?: boolean;
   /** TITLE_STATS on this deployment (server flag): roster title shares. */
@@ -555,21 +562,25 @@ export function CharacterView({
           <SimRemovedKinds.Provider value={simRemovedKinds}>
           <SpecUpEnabled.Provider value={specUp}>
           <SpecUpPathEnabled.Provider value={specUpPath}>
+          <SpecUpAvatarEnabled.Provider value={specUpAvatar}>
             <ArmoryPageEnabled.Provider value={armoryPage}>
               <TitleStatsEnabled.Provider value={titleStats}>
                 <CritSpeedEnabled.Provider value={critSpeed}>
                   <GuildTabEnabled.Provider value={guildTab}>
                     <RankHistoryEnabled.Provider value={rankHistory}>
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
-                      <LandingMotion>
-                        <CharacterContent {...props} />
-                      </LandingMotion>
+                      <CardsPaused.Provider value={cardsPaused}>
+                        <LandingMotion>
+                          <CharacterContent {...props} />
+                        </LandingMotion>
+                      </CardsPaused.Provider>
                     </CharacterEfficiencyEnabled.Provider>
                     </RankHistoryEnabled.Provider>
                   </GuildTabEnabled.Provider>
                 </CritSpeedEnabled.Provider>
               </TitleStatsEnabled.Provider>
             </ArmoryPageEnabled.Provider>
+          </SpecUpAvatarEnabled.Provider>
           </SpecUpPathEnabled.Provider>
           </SpecUpEnabled.Provider>
           </SimRemovedKinds.Provider>

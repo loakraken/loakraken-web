@@ -656,6 +656,12 @@
   font-size: 13px;
   font-weight: 600;
 }
+/* ERA_FILLING_NOTICE (2부 day): set apart from the page's own description, in the body colour. */
+.hero .eraNote {
+  margin-top: 10px;
+  color: var(--foreground);
+  font-size: 14px;
+}
 /* Sample progress over a table (one line, not "집계 중" per row) and the
    folded short-sample rows under it. */
 .progress {
