@@ -125,8 +125,9 @@ for (const width of [320, 1440])
     }
     await expectNoHorizontalOverflow(page);
 
-    // Saved as 표 보기: read on load, nothing moves.
-    await page.reload();
+    // Saved as 표 보기: read when the page is opened again, nothing moves. Opened, not reloaded: a reload puts back
+    // the scroll position, and the page then fills in under it (that path is not this feature's; reported apart).
+    await gotoReady(page, "/tools/homework");
     await expect(wrap.getByRole("table")).toBeVisible();
     await page.waitForTimeout(800);
     const loadTable = await shiftsSince(page);
@@ -136,7 +137,7 @@ for (const width of [320, 1440])
     await expect(page.getByRole("region", { name: "상세 숙제" })).toBeVisible();
     expect(toCards.all, `카드 보기로 바꿀 때 흔들림 (${toCards.moved})`).toBe(0);
 
-    await page.reload();
+    await gotoReady(page, "/tools/homework");
     await expect(page.getByRole("region", { name: "상세 숙제" })).toBeVisible();
     await page.waitForTimeout(800);
     const loadCards = await shiftsSince(page);
