@@ -20,6 +20,9 @@ for (const width of [320, 390, 768, 1440])
       await page.setViewportSize({ width, height: 900 });
       await watchShifts(page);
       await gotoReady(page, path);
+      // The row as drawn (the PR's before/after picture).
+      if (process.env.SHOTS_DIR && (width === 390 || width === 1440) && path === "/market")
+        await row(page).screenshot({ path: `${process.env.SHOTS_DIR}/market-tab-order-${width}.png` });
       const links = row(page).getByRole("link");
       await expect(links).toHaveCount(11);
       expect((await links.allTextContents()).slice(0, 4)).toEqual(FIRST);
@@ -48,6 +51,4 @@ for (const width of [320, 390, 768, 1440])
       await expectNoHorizontalOverflow(page);
       const shift = await shiftsSince(page);
       expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
-      if (process.env.SHOTS_DIR && (width === 390 || width === 1440) && path === "/market")
-        await row(page).screenshot({ path: `${process.env.SHOTS_DIR}/market-tab-order-${width}.png` });
     });
