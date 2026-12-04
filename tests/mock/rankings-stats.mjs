@@ -118,8 +118,10 @@ export async function rankingsStats({ url, send }) {
     const page = Number(q.get("page") || 1);
     const size = Number(q.get("size") || 50);
     // 환수사: none yet; 리퍼: a fresh ranking on the real definition (api #647), 3 rows still collecting.
+    // 도화가: the 2부 hold (CP_KILL_CARD, api #1333) — rows empty, population 0, unavailableReasonCode GAME_UPDATE_UNSUPPORTED.
     const fresh = q.get("className") === "리퍼";
-    const population = q.get("className") === "환수사" ? 0 : fresh ? 3 : q.get("server") ? 64 : 230;
+    const held = q.get("className") === "도화가";
+    const population = q.get("className") === "환수사" || held ? 0 : fresh ? 3 : q.get("server") ? 64 : 230;
     const servers = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
     const classes = ["블래스터", "소울이터", "슬레이어", "기상술사", "버서커", "블레이드"];
     const rows = [];
@@ -149,6 +151,7 @@ export async function rankingsStats({ url, send }) {
         kind: bracelet ? "BRACELET" : "ARK_GRID_GEM", ruleVersion: fresh ? (bracelet ? "bracelet-real-v1" : "ark-grid-real-v1") : "efficiency-v1",
         populationNote: "캐릭터 검색으로 장비를 관측해 효율을 계산한 캐릭터만 순위에 들어갑니다.",
         page, size, rows,
+        ...(held ? { unavailableReasonCode: "GAME_UPDATE_UNSUPPORTED" } : {}),
       },
     });
   }
