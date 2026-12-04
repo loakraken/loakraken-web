@@ -118,8 +118,8 @@ for (const width of [320, 360, 1280])
   test(`경매 입찰가: 표 안이 표 칸보다 넓어도 화면 열 · 요약이 그대로 @${width} @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await gotoReady(page, "/tools/auction");
-    const summary = page.getByRole("region", { name: "요약" });
-    const bids = page.getByRole("region", { name: "입찰가" });
+    const summary = page.getByRole("region", { name: "요약", exact: true });
+    const bids = page.getByRole("region", { name: "입찰가", exact: true });
     await expect(summary).toHaveCount(1);
     await expect(bids).toHaveCount(1);
     const boxes = async () => {
