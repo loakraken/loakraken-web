@@ -13,6 +13,7 @@ import {
   type PopularGuildsPeriod,
 } from "@/lib/stats/popular-guilds";
 import { useTallest } from "@/components/ui/use-tallest";
+import { FpEnd } from "@/components/ui/fp-end";
 import home from "@/components/home/home.module.css";
 import styles from "./popular-guilds.module.css";
 
@@ -48,7 +49,9 @@ export function PopularGuilds({ server }: { server?: string }) {
   const [bodyRef, bodyHeight] = useTallest();
   return (
     <section className={`${home.panel} ${styles.card}`} aria-labelledby="popular-guilds-heading">
-      <div className={home.panelHead}>
+      {/* Drawn once whole (data-fp-whole): with the first HTML painted in parts, the 기간 group was drawn empty (6×6 at
+          the head's end) and grew leftwards when its buttons came (home 360, 7일 address: 0.0014 before the page woke). */}
+      <div className={home.panelHead} data-fp-whole="">
         <h2 id="popular-guilds-heading">인기 길드{server ? ` · ${server}` : ""}</h2>
         <span className={home.noticeTabs} role="group" aria-label="인기 길드 기간">
           {POPULAR_GUILD_PERIODS.map((p) => (
@@ -57,6 +60,7 @@ export function PopularGuilds({ server }: { server?: string }) {
             </button>
           ))}
         </span>
+        <FpEnd />
       </div>
       <div ref={bodyRef} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
         {query.isPending ? (

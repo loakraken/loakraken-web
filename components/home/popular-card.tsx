@@ -10,6 +10,7 @@ import { countdownText } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
 import { useTallest } from "@/components/ui/use-tallest";
+import { FpEnd } from "@/components/ui/fp-end";
 
 const PERIODS: { id: PopularPeriod; label: string }[] = [
   { id: "24h", label: "24시간" },
@@ -39,7 +40,9 @@ export function PopularCard() {
 
   return (
     <section className={styles.panel} aria-labelledby="popular-heading">
-      <div className={styles.panelHead}>
+      {/* Drawn once whole (data-fp-whole): with the first HTML painted in parts, the 기간 group was drawn empty (6×6 at
+          the head's end) and grew leftwards when its buttons came (home 360, 7일 address: 0.0014 before the page woke). */}
+      <div className={styles.panelHead} data-fp-whole="">
         <h2 id="popular-heading">인기 검색 캐릭터</h2>
         <span className={styles.noticeTabs} role="group" aria-label="기간">
           {PERIODS.map((p) => (
@@ -48,6 +51,7 @@ export function PopularCard() {
             </button>
           ))}
         </span>
+        <FpEnd />
       </div>
       <div ref={bodyRef} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
         {query.isPending ? (
