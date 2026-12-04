@@ -124,6 +124,12 @@ function useCopy() {
 
 // Worked example for the empty state (same formula as the result).
 const EXAMPLE = calculateAuction(100_000, 8);
+// Hidden sizers (#2354): the result's boxes are drawn from the first frame as wide and tall as a 7-digit result
+// (prices up to about 11,000,000), each stacked in one grid cell with what shows, so a price coming in, or its
+// digits changing, never moves the card, the columns or what is below.
+const SIZE = calculateAuction(9_999_999, 8);
+const SIZE_BID = formatGold(9_999_999);
+const SIZE_SHARE = `1인 ${formatGold(9_999_999)}`;
 
 /**
  * 모션 목록(경매): when a result settles — the inputs rest for 300ms — its
@@ -149,42 +155,38 @@ function useSettleFade(key: string, root: React.RefObject<HTMLElement | null>) {
   }, [settled, root]);
 }
 
-function BidPick({ result }: { result: AuctionResult | null }) {
-  const { copied, copy } = useCopy();
-  if (!result)
-    return (
-      <section className={styles.pick} aria-labelledby="auction-pick">
-        <p id="auction-pick" className={styles.pickLabel}>
-          이 값까지 입찰하세요
-        </p>
-        <p className={styles.pickEmpty}>
-          아이템 가격과 파티 인원을 넣으면 손해 보지 않는 입찰 상한을 알려 드려요.
-        </p>
-        <p className={styles.pickNote}>
-          예: 거래소 {formatGold(EXAMPLE.price)} · {EXAMPLE.party}인이면 {formatGold(EXAMPLE.breakEven)}까지
-        </p>
-        <p className={styles.pickAlt}>
-          남기고 싶다면 선점 {formatGold(EXAMPLE.strategies[0].bid)}처럼 더 낮은 값도 함께 알려 드려요
-        </p>
-      </section>
-    );
-  const done = copied?.id === "breakEven";
+/** The card's answer for one result. Drawn hidden (no button, not read) as a sizer when `onCopy` is absent. */
+function PickAnswer({
+  result,
+  copied = false,
+  onCopy,
+}: {
+  result: AuctionResult;
+  copied?: boolean;
+  onCopy?: () => void;
+}) {
   const preempt = result.strategies.find((item) => item.id === "preempt");
+  const figure = (
+    <>
+      <span>{formatGold(result.breakEven)}</span>
+      {copied ? <TickCircle size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+    </>
+  );
   return (
-    <section className={styles.pick} aria-labelledby="auction-pick">
-      <p id="auction-pick" className={styles.pickLabel}>
-        이 값까지 입찰하세요 <span className={styles.badge}>추천</span>
-      </p>
-      <p className={styles.pickValue} data-figure="">
-        <button
-          type="button"
-          className={styles.copy}
-          onClick={() => copy("breakEven", result.breakEven)}
-          aria-label={`추천 입찰 상한 ${formatGold(result.breakEven)} 복사`}
-        >
-          <span>{formatGold(result.breakEven)}</span>
-          {done && copied.ok ? <TickCircle size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-        </button>
+    <div data-hidden={onCopy ? undefined : ""} aria-hidden={onCopy ? undefined : true}>
+      <p className={styles.pickValue} data-figure={onCopy ? "" : undefined}>
+        {onCopy ? (
+          <button
+            type="button"
+            className={styles.copy}
+            onClick={onCopy}
+            aria-label={`추천 입찰 상한 ${formatGold(result.breakEven)} 복사`}
+          >
+            {figure}
+          </button>
+        ) : (
+          <span className={styles.copy}>{figure}</span>
+        )}
       </p>
       <p className={styles.pickNote}>
         판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 {formatGold(result.useMyself)}까지.
@@ -194,6 +196,43 @@ function BidPick({ result }: { result: AuctionResult | null }) {
           남기고 싶다면 <b>선점 {formatGold(preempt.bid)}</b> · 팔면 {formatSigned(preempt.saleProfit)} 남아요
         </p>
       )}
+    </div>
+  );
+}
+
+function BidPick({ result }: { result: AuctionResult | null }) {
+  const { copied, copy } = useCopy();
+  const done = copied?.id === "breakEven";
+  return (
+    <section className={styles.pick} aria-labelledby="auction-pick">
+      <p id="auction-pick" className={styles.pickLabel}>
+        이 값까지 입찰하세요{" "}
+        <span className={styles.badge} data-hidden={result ? undefined : ""} aria-hidden={result ? undefined : true}>
+          추천
+        </span>
+      </p>
+      {/* The empty state, a 7-digit answer and the answer in one grid cell, only one shown (#2354). */}
+      <div className={styles.pickStack}>
+        <div data-hidden={result ? "" : undefined} aria-hidden={result ? true : undefined}>
+          <p className={styles.pickEmpty}>
+            아이템 가격과 파티 인원을 넣으면 손해 보지 않는 입찰 상한을 알려 드려요.
+          </p>
+          <p className={styles.pickNote}>
+            예: 거래소 {formatGold(EXAMPLE.price)} · {EXAMPLE.party}인이면 {formatGold(EXAMPLE.breakEven)}까지
+          </p>
+          <p className={styles.pickAlt}>
+            남기고 싶다면 선점 {formatGold(EXAMPLE.strategies[0].bid)}처럼 더 낮은 값도 함께 알려 드려요
+          </p>
+        </div>
+        <PickAnswer result={SIZE} />
+        {result && (
+          <PickAnswer
+            result={result}
+            copied={done && copied.ok}
+            onCopy={() => copy("breakEven", result.breakEven)}
+          />
+        )}
+      </div>
       <p className={styles.sr} role="status" aria-live="polite">
         {done ? (copied.ok ? "추천 입찰 상한을 복사했어요." : "복사하지 못했어요.") : ""}
       </p>
@@ -311,31 +350,43 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   <span className={styles.strategyNote}>{text.note}</span>
                 </th>
                 <td className={styles.num}>
-                  {row ? (
-                    <button
-                      type="button"
-                      className={`${styles.copy} hit-44`}
-                      onClick={() => copy(id, row.bid)}
-                      aria-label={`${text.name} 입찰가 ${formatGold(row.bid)} 복사`}
-                    >
-                      <span className={styles.bid} data-figure="">
-                        {formatGold(row.bid)}
-                      </span>
-                      {done && copied.ok ? (
-                        <TickCircle size={14} aria-hidden="true" />
-                      ) : (
-                        <Copy size={14} aria-hidden="true" />
-                      )}
-                    </button>
-                  ) : (
-                    // The button's box and the 1인 line held before a result: the row keeps its height (#2354).
-                    <span className={`${styles.copy} ${styles.copyEmpty}`}>
-                      <span className={styles.bid}>—</span>
+                  {/* Each number sits on a hidden 7-digit sizer (SIZE), and before a result the button's box
+                      and the 1인 line are held: the row and the columns keep their size (#2354). */}
+                  <span className={styles.stack}>
+                    <span className={`${styles.copy} ${styles.copyEmpty}`} data-hidden="" aria-hidden="true">
+                      <span className={styles.bid}>{SIZE_BID}</span>
                       <Copy size={14} aria-hidden="true" />
                     </span>
-                  )}
-                  <span className={styles.share} aria-hidden={row ? undefined : true}>
-                    {row ? `1인 ${formatGold(row.share)}` : "\u00a0"}
+                    {row ? (
+                      <button
+                        type="button"
+                        className={`${styles.copy} hit-44`}
+                        onClick={() => copy(id, row.bid)}
+                        aria-label={`${text.name} 입찰가 ${formatGold(row.bid)} 복사`}
+                      >
+                        <span className={styles.bid} data-figure="">
+                          {formatGold(row.bid)}
+                        </span>
+                        {done && copied.ok ? (
+                          <TickCircle size={14} aria-hidden="true" />
+                        ) : (
+                          <Copy size={14} aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className={`${styles.copy} ${styles.copyEmpty}`}>
+                        <span className={styles.bid}>—</span>
+                        <Copy size={14} aria-hidden="true" />
+                      </span>
+                    )}
+                  </span>
+                  <span className={styles.stack}>
+                    <span className={styles.share} data-hidden="" aria-hidden="true">
+                      {SIZE_SHARE}
+                    </span>
+                    <span className={styles.share} aria-hidden={row ? undefined : true}>
+                      {row ? `1인 ${formatGold(row.share)}` : "\u00a0"}
+                    </span>
                   </span>
                 </td>
                 <td
@@ -344,8 +395,22 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                     row ? Math.sign(row.saleProfit) : undefined
                   }
                 >
-                  {row ? formatSigned(row.saleProfit) : "—"}
-                  {row && row.saleProfit < 0 && <span className={styles.loss}> 손해</span>}
+                  <span className={styles.stack}>
+                    <span data-hidden="" aria-hidden="true">
+                      {id === "useMyself" ? (
+                        <>
+                          {formatSigned(SIZE.useMyself - SIZE.breakEven)}
+                          <span className={styles.loss}> 손해</span>
+                        </>
+                      ) : (
+                        formatSigned(SIZE.breakEven - SIZE.strategies[0].bid)
+                      )}
+                    </span>
+                    <span>
+                      {row ? formatSigned(row.saleProfit) : "—"}
+                      {row && row.saleProfit < 0 && <span className={styles.loss}> 손해</span>}
+                    </span>
+                  </span>
                 </td>
               </tr>
             );

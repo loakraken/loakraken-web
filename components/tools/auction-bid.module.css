@@ -104,6 +104,26 @@
 .badge[data-hidden] {
   visibility: hidden;
 }
+/* One grid cell for what shows and its hidden sizers (#2354): the box is the
+   larger of them from the first frame. */
+.stack,
+.pickStack {
+  display: grid;
+}
+.stack {
+  justify-items: end;
+}
+.stack > *,
+.pickStack > * {
+  grid-area: 1 / 1;
+}
+.pickStack > * {
+  min-width: 0;
+}
+.stack > [data-hidden],
+.pickStack > [data-hidden] {
+  visibility: hidden;
+}
 
 .output {
   display: grid;
