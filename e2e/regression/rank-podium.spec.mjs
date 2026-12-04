@@ -138,24 +138,29 @@ async function expectCascade(page) {
   const readMarks = () =>
     page.locator("table [data-top-rank]").evaluateAll((elements) => {
       const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
-      const rgb = (color) => {
+      // [r, g, b, a] (0-255), or null for a value that is not a colour (the canvas would keep its last one).
+      const rgba = (color) => {
+        if (!CSS.supports("color", color)) return null;
         ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = color;
         ctx.fillRect(0, 0, 1, 1);
-        return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        return [...ctx.getImageData(0, 0, 1, 1).data];
       };
-      const luminance = (color) => {
-        const channels = rgb(color).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      const luminance = (channels) => {
+        const [r, g, b] = channels.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return r * 0.2126 + g * 0.7152 + b * 0.0722;
       };
       return elements.map((el) => {
         const fill = getComputedStyle(el, "::before");
         const text = getComputedStyle(el);
-        const a = luminance(text.color), b = luminance(fill.backgroundColor);
+        // Both colours must read and be solid: a see-through fill (the mark rule not applied yet) would read as black.
+        const ink = rgba(text.color), paint = rgba(fill.backgroundColor);
+        const solid = ink?.[3] === 255 && paint?.[3] === 255;
+        const a = solid ? luminance(ink) : 0, b = solid ? luminance(paint) : 0;
         const cell = el.closest("td").getBoundingClientRect();
         const rect = el.getBoundingClientRect();
         return {
-          contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+          contrast: solid ? (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) : 0,
           read: `${el.dataset.topRank}위 color=${text.color} fill=${fill.backgroundColor} content=${fill.content}`,
           absolute: fill.position === "absolute",
           insideCell: rect.x + rect.width / 2 - parseFloat(fill.width) / 2 >= cell.left &&
@@ -167,7 +172,12 @@ async function expectCascade(page) {
     });
   await expect
     .poll(
-      async () => (await readMarks()).filter((mark) => mark.contrast < 4.5).map((mark) => `${mark.contrast.toFixed(2)} ${mark.read}`),
+      async () => {
+        const read = await readMarks();
+        // Three marks first: with none, a list of low ones would be empty and pass at once.
+        if (read.length !== 3) return [`marks ${read.length}`];
+        return read.filter((mark) => mark.contrast < 4.5).map((mark) => `${mark.contrast.toFixed(2)} ${mark.read}`);
+      },
       { message: "실제로 그려진 순위 표식의 명암비 4.5 미만(읽은 값)" },
     )
     .toEqual([]);
