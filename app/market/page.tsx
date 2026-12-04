@@ -5,6 +5,7 @@ import { boardQueryString, historyKey, historyRange, parseItemId, parseRange, re
 import { getItemHistory, getMarketBoard, getMarketTabs } from "@/lib/market/server";
 import { SHOP_DATA } from "@/lib/tools/loa-shop";
 import type { CrystalShopRate } from "@/components/market/crystal-card";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 /** The official shop's crystal rate and its source (X6): read here, so the client gets only these few fields. */
 const crystalShopRate = (): CrystalShopRate => {
@@ -13,12 +14,11 @@ const crystalShopRate = (): CrystalShopRate => {
   return { royalPer100, source: { url, date } };
 };
 
-export const metadata: Metadata = {
-  title: "시세",
-  description:
-    "로스트아크 공식 거래소 시세를 분류별로 모아 보여 줘요. 현재 최저가, 전일 평균 대비 등락, 최근 14일 평균 거래가와 거래량을 확인하세요.",
-  alternates: { canonical: "/market" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "로스트아크 거래소 시세",
+  description: "로스트아크 공식 거래소 시세를 분류별로 모아 보여 줘요. 현재 최저가, 전일 평균 대비 등락, 최근 14일 평균 거래가와 거래량을 확인하세요.",
+  path: "/market",
+});
 
 // Prices change through the day: render per request so the first HTML carries
 // the categories, the board and the chosen item's history (no layout shift).

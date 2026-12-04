@@ -4,6 +4,7 @@
 import type { components } from "../api/rankings-schema";
 
 import { conditionsKey, parseStatsQuery, statsSearch, type Metric, type StatsQuery } from "./model";
+import { classesOfGroup, isClassGroup, type CLASS_GROUPS } from "./class-groups";
 
 type Schemas = components["schemas"];
 export type RankingEnvelope = Schemas["ApiResponseStatsRankingResponse"];
@@ -15,14 +16,28 @@ export type EfficiencyRow = Schemas["StatsEfficiencyRankedCharacterResponse"];
 
 export const PAGE_SIZE = 50;
 export const MAX_PAGE = 200;
-export type RankingQuery = StatsQuery & { metric: Metric; page: number; className?: string };
+/**
+ * 직업 or 직업군 (M19, PM 총괄 12-01), never both: a group goes to the api as its classes, className repeated. In the
+ * address it stays the group's name (classGroup=전사).
+ */
+export type RankingQuery = StatsQuery & {
+  metric: Metric;
+  page: number;
+  className?: string;
+  classGroup?: (typeof CLASS_GROUPS)[number];
+  /**
+   * 길드 (M19, api #1271): its exact name, never without a server (a guild name is unique per server; the api answers
+   * 400 without one). The rows then carry guildName.
+   */
+  guild?: string;
+};
 
 const NAME = /^[\p{L}\p{N}]{1,32}$/u;
 
 /** Filters plus metric (default combat power), page and class; null when invalid. */
 export function parseRankingQuery(input: URLSearchParams): RankingQuery | null {
   const filters = new URLSearchParams(input);
-  for (const key of ["metric", "page", "className", "width", "percentileOf"]) filters.delete(key);
+  for (const key of ["metric", "page", "className", "classGroup", "guild", "width", "percentileOf"]) filters.delete(key);
   const base = parseStatsQuery(filters);
   if (!base) return null;
   const metric = input.get("metric") ?? "COMBAT_POWER";
@@ -32,14 +47,34 @@ export function parseRankingQuery(input: URLSearchParams): RankingQuery | null {
   if (!(page >= 1 && page <= MAX_PAGE)) return null;
   const className = input.get("className") || undefined;
   if (className && !NAME.test(className)) return null;
-  return { ...base, metric, page, ...(className && { className }) };
+  // A group name we do not know is invalid; with a class too (a hand-made link), the class wins.
+  const group = input.get("classGroup") || undefined;
+  if (group && !isClassGroup(group)) return null;
+  const classGroup = className ? undefined : (group as RankingQuery["classGroup"]);
+  // A guild only with a server (a link without one drops it rather than asking the api for a 400).
+  const guildText = input.get("guild")?.trim() || undefined;
+  if (guildText && !NAME.test(guildText)) return null;
+  const guild = base.server ? guildText : undefined;
+  return { ...base, metric, page, ...(className && { className }), ...(classGroup && { classGroup }), ...(guild && { guild }) };
+}
+
+/** The api's parameters for a query: the page's own, with a 직업군 sent as its classes (className repeated). */
+export function rankingApiSearch(query: RankingQuery) {
+  const out = rankingSearch(query);
+  if (query.classGroup) {
+    out.delete("classGroup");
+    for (const name of classesOfGroup(query.classGroup)) out.append("className", name);
+  }
+  return out;
 }
 
 export function rankingSearch(query: RankingQuery) {
-  const { page, metric, className, ...filters } = query;
+  const { page, metric, className, classGroup, guild, ...filters } = query;
   const out = statsSearch(filters);
   if (metric !== "COMBAT_POWER") out.set("metric", metric);
   if (className) out.set("className", className);
+  if (classGroup) out.set("classGroup", classGroup);
+  if (guild) out.set("guild", guild);
   if (page > 1) out.set("page", String(page));
   return out;
 }
@@ -78,6 +113,9 @@ export function parseEfficiencyQuery(input: URLSearchParams): EfficiencyQuery {
   const params = new URLSearchParams(input);
   params.delete("type");
   params.delete("metric");
+  // 직업군 is the character board's (its api takes className repeated); the efficiency boards keep one class.
+  params.delete("classGroup");
+  params.delete("guild");
   const parsed = parseRankingQuery(params);
   if (!parsed) return { page: 1 };
   const { metric: _metric, ...rest } = parsed;
@@ -111,14 +149,34 @@ const ARK_PASSIVE_SLOTS = [
   ["leap", "도약"],
 ] as const;
 
-/** "140 · 101 · 70": always three slots in 진화·깨달음·도약 order, "-" for a missing one; null when none is known. */
-export function arkPassiveNumbers(points: RankedCharacter["arkPassivePoints"] | undefined) {
-  if (!points || ARK_PASSIVE_SLOTS.every(([key]) => points[key] == null)) return null;
-  return ARK_PASSIVE_SLOTS.map(([key]) => (points[key] == null ? "-" : String(points[key]))).join(" · ");
+/**
+ * The slots shown: all three, or on 2부 day (WEB_REMOVED_KINDS EVOLUTION / LEAP) without the trees the update removes.
+ * 깨달음 is always there.
+ */
+export function arkPassiveSlots(removed: readonly string[] = []) {
+  if (!removed.includes("EVOLUTION") && !removed.includes("LEAP")) return ARK_PASSIVE_SLOTS;
+  return ARK_PASSIVE_SLOTS.filter(
+    ([key]) => !(key === "evolution" && removed.includes("EVOLUTION")) && !(key === "leap" && removed.includes("LEAP")),
+  );
+}
+
+/** The column's header: "진화·깨달음·도약", or the slots left on 2부 day. */
+export function arkPassiveHeader(removed: readonly string[] = []) {
+  return arkPassiveSlots(removed)
+    .map(([, name]) => name)
+    .join("·");
+}
+
+/** "140 · 101 · 70": the shown slots in 진화·깨달음·도약 order, "-" for a missing one; null when none is known. */
+export function arkPassiveNumbers(points: RankedCharacter["arkPassivePoints"] | undefined, removed: readonly string[] = []) {
+  const slots = arkPassiveSlots(removed);
+  if (!points || slots.every(([key]) => points[key] == null)) return null;
+  return slots.map(([key]) => (points[key] == null ? "-" : String(points[key]))).join(" · ");
 }
 
 /** The same in words for the cell's label and title: "진화 140, 깨달음 101, 도약 70" ("정보 없음" for a missing one). */
-export function arkPassiveLabel(points: RankedCharacter["arkPassivePoints"] | undefined) {
-  if (!points || ARK_PASSIVE_SLOTS.every(([key]) => points[key] == null)) return null;
-  return ARK_PASSIVE_SLOTS.map(([key, name]) => `${name} ${points[key] == null ? "정보 없음" : points[key]}`).join(", ");
+export function arkPassiveLabel(points: RankedCharacter["arkPassivePoints"] | undefined, removed: readonly string[] = []) {
+  const slots = arkPassiveSlots(removed);
+  if (!points || slots.every(([key]) => points[key] == null)) return null;
+  return slots.map(([key, name]) => `${name} ${points[key] == null ? "정보 없음" : points[key]}`).join(", ");
 }

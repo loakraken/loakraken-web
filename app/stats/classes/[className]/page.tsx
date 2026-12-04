@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { ClassBuildsView } from "@/components/stats/class-builds-view";
-import { classBuildCellsKey, classBuildsKey, classBuildTopKey, parseClassBuildsQuery } from "@/lib/stats/class-builds";
+import { webRemovedKinds } from "@/lib/tools/flags";
+import { classBuildCellsKey, classBuildsKey, classBuildTopKey, parseClassBuildsQuery, parseSkillParam } from "@/lib/stats/class-builds";
 import { getClassBuildCells, getClassBuilds, getClassBuildTop } from "@/lib/stats/server";
 import { parseCompareCharacter } from "@/lib/stats/build-compare";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 type Props = {
   params: Promise<{ className: string }>;
@@ -13,11 +15,11 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const className = decodeURIComponent((await params).className);
-  return {
+  return pageMetadata({
     title: `${className} 직업 통계`,
     description: `LOAKraken이 확인한 로스트아크 ${className} 캐릭터의 직업 각인, 각인 조합, 아크 패시브 포인트, 보석, 카드 세트, 주력 특성과 팔찌 특성 통계예요.`,
-    alternates: { canonical: `/stats/classes/${encodeURIComponent(className)}` },
-  };
+    path: `/stats/classes/${encodeURIComponent(className)}`,
+  });
 }
 
 export default async function ClassBuildsPage({ params, searchParams }: Props) {
@@ -25,7 +27,8 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
   const raw = await searchParams;
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) if (typeof value === "string") search.set(key, value);
-  const query = parseClassBuildsQuery(className, search);
+  const removed = webRemovedKinds();
+  const query = parseClassBuildsQuery(className, search, removed);
   if (!query) notFound();
   // 대세 빌드 비교 (M26): the character to compare, when the address names one.
   const compare = parseCompareCharacter(search.get("character"));
@@ -49,7 +52,13 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
   const compareMissing = !!cells && !cells.ok && cells.error.code === "CHARACTER_NOT_CACHED";
   return (
     <HydrationBoundary state={dehydrate(client)}>
-      <ClassBuildsView initial={query} compare={compare} compareMissing={compareMissing} />
+      <ClassBuildsView
+        initial={query}
+        initialSkill={parseSkillParam(search.get("skill"))}
+        compare={compare}
+        compareMissing={compareMissing}
+        removed={removed}
+      />
     </HydrationBoundary>
   );
 }

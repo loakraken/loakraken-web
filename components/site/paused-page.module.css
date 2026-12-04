@@ -24,3 +24,12 @@
   font-size: 15px;
   line-height: 1.7;
 }
+/* Phones: the legal pages' own narrow step (16px sides, a 26px title). */
+@media (max-width: 480px) {
+  .main {
+    padding: 32px 16px 64px;
+  }
+  .main h1 {
+    font-size: 26px;
+  }
+}

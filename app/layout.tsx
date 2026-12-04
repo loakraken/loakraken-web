@@ -14,6 +14,7 @@ import { ThemeKeeper } from "@/components/ui/theme-keeper";
 import { earlyClickScript } from "@/lib/early-clicks";
 import { SiteLegal } from "@/components/site/site-legal";
 import { PerRoute } from "@/components/site/per-route";
+import { NavPending } from "@/components/site/nav-pending";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -88,7 +89,14 @@ export default async function RootLayout({ children }: Readonly<{
         <CSPProvider nonce={nonce}>
           <NonceProvider nonce={nonce}>
             <ThemeKeeper />
-            <Providers>{children}</Providers>
+            <NavPending />
+            {/* The page's room, a screen high at least (#2218): an in-app move puts the new path in a frame before
+                the page (its code still coming), and with nothing above it the footer stood at the top and the page
+                arriving pushed it off (0.205 at 320). Held here, the footer starts below the fold in that frame and
+                the page grows into the room. A page shorter than the screen has the footer one scroll away. */}
+            <div className="page-room">
+              <Providers>{children}</Providers>
+            </div>
             <PerRoute>
               <SiteLegal />
             </PerRoute>

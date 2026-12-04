@@ -8,7 +8,9 @@ import { guard, invalid, jsonBody, origin } from "@/lib/alerts/server";
 export async function POST(request: Request) {
   const blocked = guard(request, true);
   if (blocked) return blocked;
-  const body = parseSubscribeBody(await jsonBody(request));
+  const read = await jsonBody(request);
+  if ("refused" in read) return read.refused;
+  const body = parseSubscribeBody(read.body);
   if (!body) return invalid();
   return toResponse(await requestSubscribe(body, origin(), { signal: request.signal }));
 }

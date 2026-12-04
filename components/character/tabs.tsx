@@ -1,8 +1,13 @@
 "use client";
 
 import {
+  Component,
   createContext,
+  lazy,
   memo,
+  Suspense,
+  type ComponentType,
+  type ErrorInfo,
   useContext,
   useEffect,
   useId,
@@ -12,12 +17,14 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowRight, Bookmark, BookmarkBold, ChevronDown, InfoCircle, RefreshArrow, Share } from "@/components/ui/icons";
 import { InlineOrb } from "@/components/landing/orb";
 import { Reveal } from "@/components/landing/motion";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import {
   ARK_TREES,
   COMBAT_STATS,
@@ -83,8 +90,6 @@ import {
   type ArkGridRealView,
 } from "@/lib/character/efficiency-real";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
-import { HistoryChart } from "./history-chart";
-import { AvatarsTab, CollectiblesTab } from "./inner";
 import { Panel } from "./panel";
 import { ViewsPanel } from "./views-panel";
 import { WeeklyGoldPanel } from "./weekly-gold-panel";
@@ -146,9 +151,6 @@ import { RosterPower, rosterPowerKey, useRosterPowerRefreshing } from "./roster-
 import { StatSheet } from "./stat-sheet";
 import { AnalysisMenu } from "./analysis-menu";
 import { RankPanel } from "./rank-panel";
-import { GuildTab } from "./guild-tab";
-import { SimulatorTab } from "./simulator-tab";
-import { SpecUpTab } from "./spec-up-tab";
 import { byObservedOrder, groupByDay } from "@/lib/character/titles";
 import { CardCollection } from "./card-collection-panel";
 import { CardArt, GameIcon, useImageState } from "./imagery";
@@ -173,6 +175,184 @@ import { useCrossfade } from "@/lib/motion";
 import { EngravingIcon } from "@/components/ui/engraving-icon";
 import { belowRange, rangeDetail, rangePercent, RANGE_BASIS, type AccessoryStats } from "@/lib/character/accessory-range";
 import { FpEnd } from "@/components/ui/fp-end";
+import { Button } from "@/components/ui/button";
+import { isChunkError } from "@/lib/character/tab-errors";
+import { HistoryChart } from "./history-chart";
+
+/* Tabs off the first screen ------------------------------------------------- */
+// The 시뮬레이터 · 스펙업 · 길드 · 내실 · 아바타 tabs' code comes when first used, not with the 전투 tab (the 통계 tab's chart
+// stays: its panel would grow when the code came). A tab opened by its address (?tab=…) is still drawn on the server.
+// Hovering, focusing or touching a tab fetches its code ahead, and once the first screen has settled an idle moment
+// fetches them all (not on Save-Data or 2G), so a click rarely waits; while it does, the panel keeps its full height
+// (.tabPanel) and shows the orb. Code that fails to come (offline, or an old page after a deploy whose chunk names are
+// gone) is fetched once more on its own; if that fails too, only that tab says so, with a retry and a reload, and the
+// rest of the page keeps working.
+const loadSimulator = () => import("./simulator-tab");
+const loadSpecUp = () => import("./spec-up-tab");
+const loadGuild = () => import("./guild-tab");
+const loadInner = () => import("./inner");
+const TAB_CODE: Partial<Record<string, () => Promise<unknown>>> = {
+  simulator: loadSimulator,
+  specup: loadSpecUp,
+  guild: loadGuild,
+  collectibles: loadInner,
+  avatars: loadInner,
+};
+const fetchTabCode = (id: string) => void TAB_CODE[id]?.().catch(() => undefined);
+/** The tab's code on its way: the orb, a status line for screen readers, and the panel marked busy. */
+function TabCodeLoading() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = ref.current?.closest(`.${styles.tabPanel}`);
+    panel?.setAttribute("aria-busy", "true");
+    return () => panel?.removeAttribute("aria-busy");
+  }, []);
+  return (
+    <div ref={ref} className={styles.tabCodeLoading} role="status">
+      <InlineOrb />
+      <span className={styles.srOnly}>탭을 불러오고 있어요.</span>
+    </div>
+  );
+}
+
+/**
+ * The tab's code did not come, even fetched again: this tab only, with a fresh try and a reload (after a deploy).
+ * Focus is never pulled here (the alert reads the line out; a late failure must not pull a keyboard user back), except
+ * after '다시 불러오기' failed again while the focus was on it: the button went with the failed try and the focus fell
+ * to the page, so it comes back to the new button, unless the user has moved on meanwhile.
+ */
+function TabCodeFailed({ onRetry, refocus }: { onRetry: (focusInside: boolean) => void; refocus: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const now = document.activeElement;
+    if (refocus && (!now || now === document.body || root.current?.contains(now))) retry.current?.focus();
+  }, [refocus]);
+  return (
+    <div ref={root} className={styles.tabCodeFailed} role="alert">
+      <p>이 탭을 불러오지 못했어요. 연결을 확인하거나 새로고침해 주세요.</p>
+      <div className={styles.tabCodeActions}>
+        <Button ref={retry} size="sm" onClick={() => onRetry(Boolean(root.current?.contains(document.activeElement)))}>
+          다시 불러오기
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+          새로고침
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The tab's code came but drawing it failed (a bug, not the connection): its own line, and a reload. */
+function TabRenderFailed() {
+  return (
+    <div className={styles.tabCodeFailed} role="alert">
+      <p>이 탭을 보여 주지 못했어요. 새로고침해 주세요.</p>
+      <div className={styles.tabCodeActions}>
+        <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+          새로고침
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+
+/**
+ * Catches a tab that failed. Code that did not come: the first failure tries again at once (`onRetry`), a later one
+ * asks. Anything else is a bug in the tab: its own line, and it is logged (the error and where it happened).
+ */
+class TabCodeBoundary extends Component<
+  { attempt: number; refocus: boolean; onRetry: (focusInside: boolean) => void; children: ReactNode },
+  { failed: boolean; chunk: boolean }
+> {
+  state = { failed: false, chunk: true };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, chunk: isChunkError(error) };
+  }
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    if (!isChunkError(error)) {
+      console.error("[캐릭터 탭] 탭을 그리지 못했어요", error, info.componentStack);
+      return;
+    }
+    if (this.props.attempt === 0) this.props.onRetry(false);
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    if (!this.state.chunk) return <TabRenderFailed />;
+    return this.props.attempt === 0 ? (
+      <TabCodeLoading />
+    ) : (
+      <TabCodeFailed onRetry={this.props.onRetry} refocus={this.props.refocus} />
+    );
+  }
+}
+
+/**
+ * A tab body loaded on first use. The first try is next/dynamic (drawn on the server for ?tab=); a rejected import
+ * stays cached there, so every later try is a new lazy component with a new import (the chunk is asked for again).
+ */
+function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
+  const First = dynamic(load, { loading: TabCodeLoading });
+  // Once a later try has the code, the tab opened again starts from it (not from next/dynamic's cached failure).
+  let loaded: ComponentType<P> | null = null;
+  const fresh = () =>
+    lazy(() =>
+      load().then((component) => {
+        loaded = component;
+        return { default: component };
+      }),
+    );
+  function LazyTab(props: P) {
+    const [tried, setTried] = useState<{ attempt: number; refocus: boolean; Body: ComponentType<P> }>(() => ({
+      attempt: 0,
+      refocus: false,
+      Body: loaded ?? First,
+    }));
+    const retry = (focusInside: boolean) =>
+      setTried((now) => ({ attempt: now.attempt + 1, refocus: focusInside, Body: fresh() }));
+    const { attempt, refocus, Body } = tried;
+    return (
+      <TabCodeBoundary key={attempt} attempt={attempt} refocus={refocus} onRetry={retry}>
+        <Suspense fallback={<TabCodeLoading />}>
+          <Body {...props} />
+        </Suspense>
+      </TabCodeBoundary>
+    );
+  }
+  return LazyTab;
+}
+const SimulatorTab = lazyTab(() => loadSimulator().then((m) => m.SimulatorTab));
+const SpecUpTab = lazyTab(() => loadSpecUp().then((m) => m.SpecUpTab));
+const GuildTab = lazyTab(() => loadGuild().then((m) => m.GuildTab));
+const CollectiblesTab = lazyTab(() => loadInner().then((m) => m.CollectiblesTab));
+const AvatarsTab = lazyTab(() => loadInner().then((m) => m.AvatarsTab));
+
+/** After the first screen settles, an idle moment fetches every off-screen tab's code (not on Save-Data or 2G). */
+function useIdleTabCode() {
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || /2g/.test(connection?.effectiveType ?? "")) return;
+    const all = () => Object.keys(TAB_CODE).forEach(fetchTabCode);
+    // Well after the first screen (5 s past the load event), then in an idle moment (Safari has none: right then), so
+    // evaluating the fetched code never lands among the first screen's own work.
+    let timer = 0;
+    let idle = 0;
+    const later = () => {
+      timer = window.setTimeout(() => {
+        if ("requestIdleCallback" in window) idle = window.requestIdleCallback(all, { timeout: 4000 });
+        else all();
+      }, 5000);
+    };
+    if (document.readyState === "complete") later();
+    else window.addEventListener("load", later, { once: true });
+    return () => {
+      window.removeEventListener("load", later);
+      window.clearTimeout(timer);
+      if (idle) window.cancelIdleCallback(idle);
+    };
+  }, []);
+}
 
 export const TABS = [
   { id: "combat", label: "전투" },
@@ -279,6 +459,7 @@ export function TabBar({
   const [favorite, toggleFavorite] = useFavorite(name, data.imageUrl);
   const [shareStatus, setShareStatus] = useState("");
   const { nav: pillNav, layer: pillLayer, onKeyDown: pillKey, onPointerDown: pillPointer } = useTabPill(tab);
+  useIdleTabCode();
   // The guild tab only for a character in a guild.
   const tabs = visibleTabs(
     useContext(SettingCheckEnabled),
@@ -335,6 +516,8 @@ export function TabBar({
                 href={item.id === "combat" ? "?" : `?tab=${item.id}`}
                 replace
                 aria-current={tab === item.id ? "page" : undefined}
+                onPointerEnter={() => fetchTabCode(item.id)}
+                onFocus={() => fetchTabCode(item.id)}
               >
                 <TabLabel id={item.id} label={item.label} />
               </Link>
@@ -439,8 +622,12 @@ export function TabBar({
 
 /* Panels -------------------------------------------------------------------- */
 
+/** WEB_REMOVED_KINDS EQUIPMENT_QUALITY (2부 day, as the simulator and multi-search): no quality on this screen. */
+const useQualityRemoved = () => useContext(SimRemovedKinds).includes("EQUIPMENT_QUALITY");
+
 function Quality({ value }: { value: number | null | undefined }) {
-  if (value == null) return null;
+  const removed = useQualityRemoved();
+  if (value == null || removed) return null;
   return (
     <span
       className={styles.quality}
@@ -530,7 +717,8 @@ function EquipmentPanel({ data }: { data: Character }) {
     equipmentExtra(extra, data.loadout.equipment.indexOf(item), item.type);
   // Accessory lines that do not count for this role go grey (user 10-26).
   const role = positionOf(data);
-  const qualityGroups = data.analysis.equipment?.qualityGroups;
+  // 2부 day: no average quality above the columns either (the badges are gone too).
+  const qualityGroups = useQualityRemoved() ? undefined : data.analysis.equipment?.qualityGroups;
   const armorQ = averageQuality(qualityGroups, "WEAPON_ARMOR");
   const accQ = averageQuality(qualityGroups, "ACCESSORY");
   if (!data.loadout.equipment.length)
@@ -699,7 +887,25 @@ function EquipmentPanel({ data }: { data: Character }) {
           </div>
         </div>
       )}
+      {/* No bracelet worn: the same row, '팔찌 없음' with no % (PM 총괄 · 계산 검증 12-02), not a missing row.
+          Only when the efficiency is shown here (off: nothing, as before). */}
+      {!groups.bracelet && <NoBraceletRow efficiency={data.braceletEfficiency} />}
     </Panel>
+  );
+}
+
+/** The bracelet row for a character wearing none: an empty slot, '팔찌', and '팔찌 없음'. */
+function NoBraceletRow({ efficiency }: { efficiency: Character["braceletEfficiency"] }) {
+  const enabled = useContext(CharacterEfficiencyEnabled);
+  // Every state with a line of its own: none, and the guard / unreadable / pending lines a bracelet would show.
+  const state = braceletRealView(enabled ? efficiency?.real : null, false).state;
+  if (state === "hidden" || state === "grades") return null;
+  return (
+    <div className={styles.equipFoot}>
+      <div className={styles.footItem} data-wide="">
+        <BraceletBody icon={<GameIcon src={null} size={40} keep inactive />} tier={null} name="" effects={[]} efficiency={efficiency} worn={false} />
+      </div>
+    </div>
   );
 }
 
@@ -717,15 +923,18 @@ function BraceletBody({
   name,
   effects,
   efficiency: given,
+  worn = true,
 }: {
   icon: ReactNode;
   tier: number | null;
   name: string;
   effects: { text: string; grade: unknown }[];
   efficiency: Character["braceletEfficiency"];
+  /** false: no bracelet worn (the row says '팔찌 없음'). */
+  worn?: boolean;
 }) {
   // Off on this deployment: as if there were no efficiency (nothing drawn).
-  const real = braceletRealView(useContext(CharacterEfficiencyEnabled) ? given?.real : null);
+  const real = braceletRealView(useContext(CharacterEfficiencyEnabled) ? given?.real : null, worn);
   const [devil, setDevil] = useState(false);
   // One compact row (user 11-01): the item on the left, the effect lines in two
   // columns with each value at its line's end, 팔찌 효율 in its own cell on the right.
@@ -759,7 +968,7 @@ function BraceletBody({
       ) : (
         <small className={styles.braceletLines}>{name}</small>
       )}
-      {(real.state === "ready" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
+      {(real.state === "ready" || real.state === "none" || real.state === "pending" || real.state === "unavailable" || real.state === "held" || real.state === "unreadable") && (
         <p className={styles.braceletEffCell}>
           <Tooltip>
             <TooltipTrigger className={styles.braceletEffTerm} aria-label="팔찌 효율: 이 팔찌가 딜을 몇 % 올려 주는지예요.">
@@ -769,6 +978,9 @@ function BraceletBody({
           </Tooltip>
           {real.state === "ready" ? (
             <b>{devil && real.devil ? real.devil : real.percent}</b>
+          ) : real.state === "none" ? (
+            // A supporter's line has no % (the supporter rule, PM 총괄 12-02).
+            <span className={styles.braceletEffReason}>팔찌 없음</span>
           ) : real.state === "unavailable" ? (
             // Read but not worked out (an option the engine does not know):
             // why, in a fixed sentence — not '준비 중', which reads as 'soon'.
@@ -1349,9 +1561,13 @@ function CardsPanel({ data }: { data: Character }) {
   );
 }
 
+/**
+ * The trees the data has: a point or a node. The screen follows the data, so on 2부 day (진화 · 도약 removed from the
+ * official armory) only 깨달음 is drawn. With nothing known about any tree, all three are drawn as before ('—').
+ */
 function passiveByTree(data: Character) {
   const effects = data.loadout.arkPassive?.effects ?? [];
-  return ARK_TREES.map((tree) => ({
+  const all = ARK_TREES.map((tree) => ({
     tree,
     point: data.loadout.arkPassive?.points.find((point) => point.name === tree),
     nodes: effects
@@ -1361,7 +1577,12 @@ function passiveByTree(data: Character) {
       }))
       .filter(({ parsed }) => parsed.tree === tree),
   }));
+  const known = all.filter((item) => item.point || item.nodes.length);
+  return known.length ? known : all;
 }
+
+/** The grids' track count when fewer than three trees are drawn (none with all three: the 1부 HTML as before). */
+const treeCount = (trees: readonly unknown[]) => (trees.length < ARK_TREES.length ? trees.length : undefined);
 
 function ArkPassiveSummary({
   data,
@@ -1391,13 +1612,16 @@ function ArkPassiveSummary({
         )
       }
     >
-      <dl className={styles.points}>
+      <dl className={styles.points} data-trees={treeCount(trees)}>
         {trees.map(({ tree, point }) => (
           <div key={tree} data-tree={tree}>
             <dt>{tree}</dt>
             <dd>{point?.value ?? "—"}</dd>
+            {/* The note in a <dd> of its own (a11y audit P3-4: a <dl> group holds only <dt> and <dd>). */}
             {detailed && point?.description && (
-              <small>{point.description}</small>
+              <dd className={styles.pointNote}>
+                <small>{point.description}</small>
+              </dd>
             )}
           </div>
         ))}
@@ -1610,9 +1834,16 @@ function SkillCooldown({ cooldown }: { cooldown: NonNullable<Skill["cooldown"]> 
       </Tooltip>
       {reduced ? (
         <>
-          <span className={styles.skillCooldownFrom}>{seconds(cooldown.cooldownSec)}</span>
+          {/* Read as '24초에서 19.2초로' (a11y audit P3-8): the arrow is unseen by screen readers, words stand in. */}
+          <span className={styles.skillCooldownFrom}>
+            {seconds(cooldown.cooldownSec)}
+            <span className="sr-only">{"에서 "}</span>
+          </span>
           <span aria-hidden="true">→</span>
-          <b>{seconds(cooldown.cooldownWithGemsSec)}</b>
+          <b>
+            {seconds(cooldown.cooldownWithGemsSec)}
+            <span className="sr-only">{"로 "}</span>
+          </b>
           <small>보석 {cooldown.gemCooldownReductionPct.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}% 감소</small>
         </>
       ) : (
@@ -1957,10 +2188,11 @@ export function SkillsTab({ data }: { data: Character }) {
   // Read from the item tooltips, which arrive after the page wakes: until then (or if they fail) the count is not
   // known, not 0 (v0.3.18 pre-QA walk: '무력화 0개' was shown, then the real count).
   // An older tooltip cache has the skills with their info lines empty (contract: '이전 캐시면 빈 목록'): counting those as
-  // no 무력화 read low, so the count is not known then either (#2111 P3).
+  // no 무력화 read low, so the count is not known then either (#2111 P3). A skill missing from the cache altogether (an
+  // older cache without it) is not known either, never 'no 무력화' (#2131 review P3).
   const infos = extra ? summary.active.map((skill) => skillLines(extra, skill.name)?.infoLines) : null;
   const staggers =
-    infos && !infos.some((lines) => lines != null && lines.length === 0) ? infos.filter((lines) => staggerOf(lines)).length : null;
+    infos && !infos.some((lines) => lines == null || lines.length === 0) ? infos.filter((lines) => staggerOf(lines)).length : null;
   // Every equipped gem, the same numbers as the 전투 tab's 보석 line (the
   // backend's analysis, else counted here) — gems on skills outside the list
   // included.
@@ -2158,7 +2390,7 @@ function SkillCodeCopy({ code }: { code: string }) {
 export function ArkPassiveTab({ data }: { data: Character }) {
   const trees = passiveByTree(data);
   const [picked, setPicked] = useState<string | null>(null);
-  const tree = picked ?? trees.find((item) => item.nodes.length)?.tree ?? ARK_TREES[0];
+  const tree = picked ?? trees.find((item) => item.nodes.length)?.tree ?? trees[0].tree;
   const current = trees.find((item) => item.tree === tree) ?? trees[0];
   const tiers = [...new Set(current.nodes.map(({ parsed }) => parsed.tier ?? 0))].sort((a, b) => a - b);
   const card = (tree: string, { effect, parsed }: (typeof current.nodes)[number]) => (
@@ -2227,7 +2459,7 @@ export function ArkPassiveTab({ data }: { data: Character }) {
             ))}
           </PillTabs>
           <Panel title="활성 효과" wide>
-            <div className={styles.passiveColumns}>
+            <div className={styles.passiveColumns} data-trees={treeCount(trees)}>
               {trees.map((item) => (
                 <section key={item.tree} aria-label={`${item.tree} 활성 효과`}>
                   <h3>{item.tree}</h3>
@@ -2505,6 +2737,40 @@ function PowerLine({
   );
 }
 
+/** A query problem's title and sentence (the same words wherever the problem is said). */
+function queryProblemCopy(error: unknown, subject: string): { title: string; text: string } {
+  const info =
+    error instanceof CharacterQueryError
+      ? error.info
+      : { code: "LOST_ARK_API_ERROR", status: 502 };
+  return info.code === "CHARACTER_HISTORY_DISABLED"
+    ? {
+        title: "기록 기능이 꺼져 있어요",
+        text: "서비스에서 기록 저장을 사용하지 않고 있어요.",
+      }
+    : info.code === "CHARACTER_HISTORY_UNAVAILABLE"
+      ? {
+          title: "기록을 잠시 불러올 수 없어요",
+          text: "저장소에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
+        }
+      : info.code === "LOST_ARK_RATE_LIMITED"
+        ? rateLimitCopy(info)
+        : info.code === "LOST_ARK_NOT_CONFIGURED" ||
+            info.code === "FRONTEND_API_NOT_CONFIGURED"
+          ? failureCopy(info)
+          : {
+              title: `${subject} 불러오지 못했어요`,
+              text: "캐릭터 정보는 그대로예요. 잠시 후 다시 시도해 주세요.",
+            };
+}
+
+/**
+ * Codes where pressing again cannot help (#2229 review P3): the service has the feature off, or the connection is not
+ * set up yet. Their sentence says so, and a '다시 시도' button would promise otherwise.
+ */
+const NO_RETRY = new Set(["CHARACTER_HISTORY_DISABLED", "LOST_ARK_NOT_CONFIGURED", "FRONTEND_API_NOT_CONFIGURED"]);
+const retryHelps = (error: unknown) => !(error instanceof CharacterQueryError && NO_RETRY.has(error.info.code));
+
 function QueryProblem({
   error,
   onRetry,
@@ -2514,31 +2780,8 @@ function QueryProblem({
   onRetry: () => void;
   subject: string;
 }) {
-  const info =
-    error instanceof CharacterQueryError
-      ? error.info
-      : { code: "LOST_ARK_API_ERROR", status: 502 };
   const limit = useRateLimit(error);
-  const copy =
-    info.code === "CHARACTER_HISTORY_DISABLED"
-      ? {
-          title: "기록 기능이 꺼져 있어요",
-          text: "서비스에서 기록 저장을 사용하지 않고 있어요.",
-        }
-      : info.code === "CHARACTER_HISTORY_UNAVAILABLE"
-        ? {
-            title: "기록을 잠시 불러올 수 없어요",
-            text: "저장소에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
-          }
-        : info.code === "LOST_ARK_RATE_LIMITED"
-          ? rateLimitCopy(info)
-          : info.code === "LOST_ARK_NOT_CONFIGURED" ||
-            info.code === "FRONTEND_API_NOT_CONFIGURED"
-          ? failureCopy(info)
-          : {
-              title: `${subject} 불러오지 못했어요`,
-              text: "캐릭터 정보는 그대로예요. 잠시 후 다시 시도해 주세요.",
-            };
+  const copy = queryProblemCopy(error, subject);
 
   return (
     <div className={styles.problem}>
@@ -2547,14 +2790,39 @@ function QueryProblem({
         <p>{copy.text}</p>
       </div>
       {limit.limited && <RateLimitNote seconds={limit.seconds} buttonCounts />}
-      <button
-        type="button"
-        className={styles.textButton}
-        onClick={onRetry}
-        disabled={limit.seconds > 0}
-      >
-        {retryLabel(limit.seconds)}
-      </button>
+      {retryHelps(error) && (
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={onRetry}
+          disabled={limit.seconds > 0}
+        >
+          {retryLabel(limit.seconds)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A query's loading, problem and empty lines in one box held at the problem's height (#2243 review, the #2229
+ * pattern): the usual failure's shape (its title, sentence and '다시 시도') sits under them, invisible and out of
+ * reach, so a problem arriving after the loading line moves nothing below it.
+ */
+function ProblemRoom({ subject, children }: { subject: string; children: ReactNode }) {
+  const copy = queryProblemCopy(undefined, subject);
+  return (
+    <div className={styles.problemRoom}>
+      {children}
+      <div className={styles.problem} aria-hidden="true" inert>
+        <div>
+          <strong>{copy.title}</strong>
+          <p>{copy.text}</p>
+        </div>
+        <button type="button" className={styles.textButton} tabIndex={-1}>
+          {retryLabel(0)}
+        </button>
+      </div>
     </div>
   );
 }
@@ -2603,16 +2871,24 @@ function RosterTitlesPanel({ name }: { name: string }) {
         </span>
       </p>
       {query.isPending || (sharesOn && shares.isPending) ? (
-        <p className={styles.muted} role="status">
-          <InlineOrb /> 칭호 기록을 불러오고 있어요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted} role="status">
+            <InlineOrb /> 칭호 기록을 불러오고 있어요.
+          </p>
+        </ProblemRoom>
       ) : query.isError ? (
-        <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="칭호 기록을" />
+        <ProblemRoom subject="칭호 기록을">
+          <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="칭호 기록을" />
+        </ProblemRoom>
       ) : titles.length === 0 ? (
-        <p className={styles.muted}>
-          아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted}>
+            아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
+          </p>
+        </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <ol ref={fade} className={styles.titleList} aria-describedby={noteId}>
           {groups.map((group, i) =>
             group.titles.length === 1 ? (
@@ -2646,6 +2922,7 @@ function RosterTitlesPanel({ name }: { name: string }) {
             ),
           )}
         </ol>
+        </ProblemRoom>
       )}
     </Panel>
   );
@@ -2746,17 +3023,17 @@ function RosterCharacters({ data }: { data: Character }) {
     <>
       {query.isPending ? (
         <Panel title="원정대" wide>
-          <p className={styles.muted} role="status">
-            <InlineOrb /> 원정대를 불러오고 있어요.
-          </p>
+          <ProblemRoom subject="원정대를">
+            <p className={styles.muted} role="status">
+              <InlineOrb /> 원정대를 불러오고 있어요.
+            </p>
+          </ProblemRoom>
         </Panel>
       ) : query.isError ? (
         <Panel title="원정대" wide>
-          <QueryProblem
-            error={query.error}
-            onRetry={() => query.refetch()}
-            subject="원정대를"
-          />
+          <ProblemRoom subject="원정대를">
+            <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="원정대를" />
+          </ProblemRoom>
         </Panel>
       ) : result && result.siblings.length ? (
         <>
@@ -2776,7 +3053,9 @@ function RosterCharacters({ data }: { data: Character }) {
         </>
       ) : (
         <Panel title="원정대" wide>
-          <p className={styles.muted}>원정대 캐릭터가 없어요.</p>
+          <ProblemRoom subject="원정대를">
+            <p className={styles.muted}>원정대 캐릭터가 없어요.</p>
+          </ProblemRoom>
         </Panel>
       )}
     </>
@@ -2810,6 +3089,44 @@ function HistoryCells({ summary }: { summary?: ReturnType<typeof historySummary>
   );
 }
 
+/**
+ * The three chart panels and the table panel with nothing drawn yet, holding the charts' height, so the records
+ * arriving (or not) move nothing below (user 10-11: text jumping on first load). `line(i)` is what the i-th chart's
+ * held box says: the loading line in the first, or that there is no record yet in each (PM 총괄 12-02: no box left
+ * blank at rest). The table's toggle stays in place, disabled.
+ */
+function HeldHistoryPanels({ line }: { line: (index: number) => ReactNode }) {
+  // The first box's line is also why the table's button cannot be pressed (#2229 review).
+  const reason = useId();
+  return (
+    <>
+      <div className={styles.chartGrid}>
+        {METRICS.map(({ key, label }, i) => (
+          <Panel key={key} title={label}>
+            <HistoryCells />
+            <div className={styles.chartHold} id={i === 0 ? reason : undefined}>
+              {line(i)}
+            </div>
+          </Panel>
+        ))}
+      </div>
+      <Panel
+        title="기록 표"
+        wide
+        meta={
+          <button type="button" className={styles.textButton} disabled aria-describedby={reason}>
+            기록 보기
+          </button>
+        }
+      >
+        <p className={styles.muted} aria-hidden="true">
+          &nbsp;
+        </p>
+      </Panel>
+    </>
+  );
+}
+
 export function StatsTab({ data }: { data: Character }) {
   const query = useQuery({
     queryKey: ["history", data.characterName, data.serverName],
@@ -2826,6 +3143,7 @@ export function StatsTab({ data }: { data: Character }) {
   // Minute clock (null until hydrated) for "~ 오늘 · N일".
   const now = useClock(MINUTE);
   const first = points[0];
+  const single = points.length === 1;
   return (
     <div className={styles.layout}>
       <p className={styles.caption}>
@@ -2833,56 +3151,49 @@ export function StatsTab({ data }: { data: Character }) {
         시점만 점으로 남고, 마지막 값은 최근 확인 시각까지 이어서 그려요.
       </p>
       {query.isPending ? (
-        // The same three chart panels and the table panel, holding the
-        // charts' height, so the records arriving move nothing below
-        // (user 10-11: text jumping on first load).
-        <>
-          <div className={styles.chartGrid}>
-            {METRICS.map(({ key, label }, i) => (
-              <Panel key={key} title={label}>
-                <HistoryCells />
-                <div className={styles.chartHold}>
-                  {i === 0 && (
-                    <p className={styles.muted} role="status">
-                      <InlineOrb /> 기록을 불러오고 있어요.
-                    </p>
-                  )}
-                </div>
-              </Panel>
-            ))}
-          </div>
-          <Panel
-            title="기록 표"
-            wide
-            meta={
-              <button type="button" className={styles.textButton} disabled>
-                기록 보기
-              </button>
-            }
-          >
-            <p className={styles.muted} aria-hidden="true">
-              &nbsp;
-            </p>
-          </Panel>
-        </>
+        <HeldHistoryPanels
+          line={(i) =>
+            i === 0 && (
+              <p className={styles.muted} role="status">
+                <InlineOrb /> 기록을 불러오고 있어요.
+              </p>
+            )
+          }
+        />
       ) : query.isError ? (
-        <Panel title="통계" wide>
-          <QueryProblem
-            error={query.error}
-            onRetry={() => query.refetch()}
-            subject="기록을"
-          />
-        </Panel>
+        // A problem (history off: 503 CHARACTER_HISTORY_DISABLED / UNAVAILABLE, or a failure): the loading state's
+        // panels, the problem in the first box, so nothing below moves on every visit where history is off (#2229
+        // review). The other boxes say the same title (its existing words), once for screen readers.
+        <HeldHistoryPanels
+          line={(i) =>
+            i === 0 ? (
+              <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="기록을" />
+            ) : (
+              <p className={styles.muted} aria-hidden="true">
+                {queryProblemCopy(query.error, "기록을").title}
+              </p>
+            )
+          }
+        />
       ) : !points.length ? (
-        <Panel title="통계" wide>
-          <p className={styles.muted}>
-            아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.
-          </p>
-        </Panel>
+        // No record yet: the loading state's panels, its line replaced, so nothing below moves (PM 총괄 12-02: it
+        // collapsed to one panel and the title records jumped up).
+        <HeldHistoryPanels
+          line={(i) =>
+            // The first line keeps the loading line's status role: the same live region, so its new text is read out.
+            i === 0 ? (
+              <p className={styles.muted} role="status">
+                아직 기록이 없어요. 조회가 쌓이면 변화 그래프가 표시돼요.
+              </p>
+            ) : (
+              <p className={styles.muted}>아직 기록이 없어요.</p>
+            )
+          }
+        />
       ) : (
         <>
           <div ref={fade} className={styles.chartGrid}>
-            {METRICS.map(({ key, label }) => {
+            {METRICS.map(({ key, label }, i) => {
               const steps = stepSeries(points, key);
               const summary = historySummary(steps, now ?? steps.at(-1)?.t ?? 0);
               return (
@@ -2892,7 +3203,15 @@ export function StatsTab({ data }: { data: Character }) {
                   meta={summary ? `${shortDate(summary.since)} ~ 오늘 · ${number(summary.days)}일` : undefined}
                 >
                   <HistoryCells summary={summary} />
-                  {steps.length ? (
+                  {steps.length && single ? (
+                    // One record: a flat line says nothing a chart could, and a new record comes only when a value
+                    // changes (not on every lookup), so say when change starts to show (PM 총괄 12-02). In the chart's
+                    // own held box (the loading state's), so nothing moves when the records land.
+                    // Read once: the same sentence in each panel, the copies hidden from screen readers (#2229 review).
+                    <div className={styles.chartHold} aria-hidden={i > 0 || undefined}>
+                      <p className={styles.muted}>기록이 하나뿐이라 변화는 값이 바뀐 뒤부터 보여요.</p>
+                    </div>
+                  ) : steps.length ? (
                     <HistoryChart label={label} steps={steps} />
                   ) : (
                     <p className={styles.muted}>이 값은 기록되지 않았어요.</p>
@@ -2995,16 +3314,24 @@ function TitleRecordPanel({ name }: { name: string }) {
         </span>
       </p>
       {waiting ? (
-        <p className={styles.muted} role="status">
-          <InlineOrb /> 칭호 기록을 불러오고 있어요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted} role="status">
+            <InlineOrb /> 칭호 기록을 불러오고 있어요.
+          </p>
+        </ProblemRoom>
       ) : titles.isError ? (
-        <QueryProblem error={titles.error} onRetry={() => titles.refetch()} subject="칭호 기록을" />
+        <ProblemRoom subject="칭호 기록을">
+          <QueryProblem error={titles.error} onRetry={() => titles.refetch()} subject="칭호 기록을" />
+        </ProblemRoom>
       ) : rows.length === 0 ? (
-        <p className={styles.muted}>
-          아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
-        </p>
+        <ProblemRoom subject="칭호 기록을">
+          <p className={styles.muted}>
+            아직 확인한 칭호가 없어요. 원정대 캐릭터를 조회하면 그때 장착한 칭호가 기록돼요.
+          </p>
+        </ProblemRoom>
       ) : (
+        // The list too sits in the problem's room: a list shorter than the loading room keeps it (PM-프론트 #2249 gate).
+        <ProblemRoom subject="칭호 기록을">
         <div ref={fade}>
           {ratesFailed && <p className={styles.muted}>장착 기록 비율을 불러오지 못했어요. 칭호와 첫 기록만 보여요.</p>}
           <dl className={styles.titleSummary}>
@@ -3060,6 +3387,7 @@ function TitleRecordPanel({ name }: { name: string }) {
             </table>
           </div>
         </div>
+        </ProblemRoom>
       )}
     </Panel>
   );

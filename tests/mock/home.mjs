@@ -34,6 +34,9 @@ export async function home({ url, send }) {
       message: "성공",
       data: {
         ruleVersion: "home-schedule-v1", date, timezone: "Asia/Seoul", fetchedAt: new Date().toISOString(), coveredFrom: from, coveredTo: to,
+        // api #645: the week's marks, by the same rule as the day lists below (chaos gates on even dates, field bosses on
+        // odd), so the strip needs no per-day request.
+        weekKinds: days.map((d) => ({ date: d, chaosGate: Number(d.slice(8, 10)) % 2 === 0, fieldBoss: Number(d.slice(8, 10)) % 2 === 1 })),
         adventureIslands: [
           { ...timed("메데이아", `${cdn}/island_icon/island_icon_147.png`, 250, islandTimes, island(goldToday ? rw("골드", "일반", true) : rw("전설 ~ 고급 카드 팩 III", "전설", true))), rewardKinds: goldToday ? ["GOLD"] : ["CARD_PACK"] },
           { ...timed("라일라이 아일랜드", `${cdn}/island_icon/island_icon_43.png`, 635, islandTimes, island(rw("해적 주화", "일반", true))), rewardKinds: ["PIRATE_COIN"] },
@@ -74,6 +77,7 @@ export async function home({ url, send }) {
     };
     const iso = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString();
     const [m, d] = kstDay(0).slice(5).split("-").map(Number);
+    const [m2, d2] = kstDay(1).slice(5).split("-").map(Number);
     return send({
       code: "HOME_NEWS_SUCCESS",
       message: "성공",
@@ -85,6 +89,10 @@ export async function home({ url, send }) {
           { title: "업데이트 내역 안내", category: "NOTICE", publishedAt: iso(-1), url: "https://lostark.game.onstove.com/News/Notice/Views/3", maintenanceDate: null, maintenanceDateText: null },
           { title: "알려진 이슈를 안내해 드립니다.", category: "NOTICE", publishedAt: iso(-1.2), url: null, maintenanceDate: null, maintenanceDateText: null },
           { title: "신규 패키지 판매 안내", category: "SHOP", publishedAt: iso(-2), url: null, maintenanceDate: null, maintenanceDateText: null },
+          // 보상 notices carry a maintenance date too (the api reads any '점검' title): one today beside the real one,
+          // one tomorrow alone — a failure message never takes them as a maintenance under way (PM 총괄 12-02).
+          { title: `${m}월 ${d}일 임시 점검 보상 안내`, category: "NOTICE", publishedAt: iso(-2.2), url: "https://lostark.game.onstove.com/News/Notice/Views/8", maintenanceDate: kstDay(0), maintenanceDateText: `${m}월 ${d}일` },
+          { title: `${m2}월 ${d2}일 점검 연장 보상 안내`, category: "NOTICE", publishedAt: iso(-2.4), url: "https://lostark.game.onstove.com/News/Notice/Views/9", maintenanceDate: kstDay(1), maintenanceDateText: `${m2}월 ${d2}일` },
         ],
         events: [
           { title: "핫타임 이벤트", thumbnail: null, startAt: iso(-5), endAt: iso(2), rewardAt: null, url: null },

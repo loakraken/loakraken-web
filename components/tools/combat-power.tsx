@@ -5,6 +5,7 @@ import { HubTabs } from "@/components/site/hub-tabs";
 import {
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -16,7 +17,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useIsFetching, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, FlashCircle, RotateLeft, UndoArrow } from "@/components/ui/icons";
 import { Select as ChoiceSelect } from "@/components/ui/select";
 import {
@@ -27,7 +28,8 @@ import {
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import {
   CombatPowerQueryError,
-  fetchOptions,
+  fetchOptionsWithin,
+  isTransient,
   postSimulation,
 } from "@/lib/combat-power/client";
 import {
@@ -50,6 +52,12 @@ import { positionOf } from "@/lib/character/detail";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
+import { SimRemovedKinds } from "./sim-removed";
+import { openNote } from "@/lib/combat-power/open-note";
+import { REMOVED_TREE, type SimRemovable } from "@/lib/combat-power/removed-kinds";
+
+/** No kind removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly SimRemovable[] = [];
 import { gemName, type GemSwap } from "@/lib/combat-power/gem-ranking";
 import {
   ARM_GUARD_GRADES,
@@ -91,12 +99,15 @@ import {
   polishPresetOf,
   wornPolish,
   POLISH_NONE,
+  refineBulk,
+  refineBulkParts,
   refineEdit,
   type Grade,
   NO_EDITS,
   combatPowerFailureCopy,
   gemLevel,
   hasComputed,
+  pinDelta,
   toChanges,
   type Current,
   type Edits,
@@ -167,7 +178,11 @@ function currentOf(
   armorSim = false,
   gemSim = false,
   options: Pick<Options, "avatarParts" | "avatarTargetGrades"> | null = null,
+  removed: readonly SimRemovable[] = NO_REMOVED,
 ) {
+  // 2부 day (WEB_REMOVED_KINDS): a removed kind reads as not there, so its editors draw nothing and no change of it
+  // is made. Empty: every line below is as it was.
+  const gone = (kind: SimRemovable) => removed.includes(kind);
   const worn = (data.loadout.gems?.items ?? []).flatMap((gem) =>
     gem.slot != null && gem.level != null
       ? [{ slot: gem.slot, level: gem.level, name: gem.name ?? `보석 ${gem.slot + 1}` }]
@@ -175,23 +190,24 @@ function currentOf(
   );
   const labels = gemLabels(worn, data.loadout.gems?.effects?.skills);
   const gems = worn.map((gem) => ({ ...gem, label: labels.get(gem.slot) ?? gem.name }));
+  const quality = (item: (typeof data.loadout.equipment)[number]) => (gone("EQUIPMENT_QUALITY") ? null : (item.detail?.quality ?? null));
   const gear = data.loadout.equipment.flatMap((item, index) =>
     (GEAR_TYPES as readonly string[]).includes(item.type ?? "") &&
-    (item.detail?.refineLevel != null || item.detail?.quality != null)
+    (item.detail?.refineLevel != null || quality(item) != null)
       ? [
           {
             index,
             type: item.type ?? "",
             name: item.name ?? item.type ?? "",
             refine: item.detail?.refineLevel ?? null,
-            quality: item.detail?.quality ?? null,
+            quality: quality(item),
             // No advanced step on 전율 gear: nothing to show or edit. A weapon's opens only when it is 업화; any
             // other weapon (에스더, special, 결단) has no model, so its field is hidden (PM 총괄 11-21).
             advanced:
-              hasNoAdvancedRefine(item.name) || (item.type === "무기" && !isUpgradeGear(item.name))
+              gone("EQUIPMENT_ADVANCED_REFINE") || hasNoAdvancedRefine(item.name) || (item.type === "무기" && !isUpgradeGear(item.name))
                 ? null
                 : (item.detail?.advancedRefineLevel ?? null),
-            noAdvanced: hasNoAdvancedRefine(item.name),
+            noAdvanced: !gone("EQUIPMENT_ADVANCED_REFINE") && hasNoAdvancedRefine(item.name),
             upgrade: isUpgradeGear(item.name),
           },
         ]
@@ -200,7 +216,7 @@ function currentOf(
   const isGrade = (value: string | null | undefined): value is Grade =>
     (GRADES as readonly string[]).includes(value ?? "");
   const polish = data.loadout.equipment.flatMap((item, index) =>
-    (item.detail?.polishEffects ?? []).map((effect, line) => ({
+    (gone("POLISH") ? [] : (item.detail?.polishEffects ?? [])).map((effect, line) => ({
       index,
       line,
       item: item.name ?? item.type ?? "",
@@ -212,7 +228,7 @@ function currentOf(
   );
   const braceletItem = data.loadout.equipment.find((item) => item.type === "팔찌");
   // Range-type lines (combat stats) have no grade and are not changeable yet.
-  const bracelet = (braceletItem?.detail?.braceletEffects ?? []).flatMap((effect, line) =>
+  const bracelet = (gone("BRACELET_EFFECT") ? [] : (braceletItem?.detail?.braceletEffects ?? [])).flatMap((effect, line) =>
     isGrade(effect.grade)
       ? [{ line, text: effect.text, name: braceletName(effect.text), grade: effect.grade }]
       : [],
@@ -220,9 +236,12 @@ function currentOf(
   const engravings = (data.loadout.engravings?.arkPassiveEffects ?? []).flatMap((item) =>
     item.name && item.level != null ? [{ name: item.name, level: item.level }] : [],
   );
-  const stones = data.loadout.equipment.flatMap((item) => item.detail?.stoneEngravings ?? []);
+  const stones = gone("ABILITY_STONE") ? [] : data.loadout.equipment.flatMap((item) => item.detail?.stoneEngravings ?? []);
+  // EVOLUTION / LEAP (WEB_REMOVED_KINDS, 2부 day): that tree's points are not drawn; 깨달음's always are.
   const arkPassive = (data.loadout.arkPassive?.points ?? []).flatMap((item) =>
-    item.name && item.value != null ? [{ tree: item.name, points: item.value }] : [],
+    item.name && item.value != null && !(REMOVED_TREE[item.name] && gone(REMOVED_TREE[item.name]))
+      ? [{ tree: item.name, points: item.value }]
+      : [],
   );
   const cores = (data.loadout.arkGrid?.slots ?? []).flatMap((slot) =>
     slot.index != null && slot.grade && slot.point != null
@@ -235,7 +254,8 @@ function currentOf(
       ? { level: guardItem.detail.refineLevel, grade: guardItem.grade, name: guardItem.name ?? "팔 보호구" }
       : null;
   // 깨달음 카르마 레벨 (api #1004): only where the screen edits it, and only once it was read.
-  const karma = karmaSim ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
+  // KARMA_LEVEL (WEB_REMOVED_KINDS) removes this level only; the 깨달음 tree's points stay.
+  const karma = karmaSim && !gone("KARMA_LEVEL") ? karmaLevelOf(data.loadout.arkPassive?.points) : null;
   // 아크 그리드 젬 (ARK_GEM_SIM, api #1079): the gems a swap starts from, in the cores that are open.
   const arkGems = gemSim ? currentGems(data.loadout.arkGrid?.slots ?? [], isCoreOpen) : [];
   // 아바타 등급 (api #1169): only while the options offer parts and grades (empty lists while its switch is off).
@@ -297,6 +317,67 @@ function Card({
 }
 
 const LOCKED_NOTE = "계산식을 확인하고 있어 아직 바꿀 수 없어요. 확인되는 대로 열어요.";
+
+/**
+ * 재련 한꺼번에 (PM 총괄 12-01, reference spec L52): pick parts (the gear rows whose 재련 is open, named as those rows;
+ * armour picked first), one stage, then apply: each picked part gets the ordinary 재련 edit, as one 이전 step. Shown
+ * only with two or more open parts (the armour gate shut: the weapon alone, no bulk). No 품질 or 상급 재련 here.
+ */
+function RefineBulk({
+  parts,
+  values,
+  setEdits,
+}: {
+  parts: Current["gear"];
+  values: number[];
+  setEdits: (update: (prev: Edits) => Edits) => void;
+}) {
+  const lead = useId();
+  const [picked, setPicked] = useState<number[]>(() => parts.filter((item) => item.type !== "무기").map((item) => item.index));
+  // The highest stage worn among the parts, inside the options' range: the usual aim is to bring the rest up to it.
+  const [stage, setStage] = useState<number>(() => {
+    const top = Math.max(...parts.map((item) => item.refine ?? values[0]));
+    return Math.min(values[values.length - 1], Math.max(values[0], top));
+  });
+  const toggle = (index: number) =>
+    setPicked((prev) => (prev.includes(index) ? prev.filter((at) => at !== index) : [...prev, index]));
+  return (
+    <div className={styles.refineBulk} role="group" aria-labelledby={lead}>
+      <span id={lead} className={styles.refineBulkLead}>
+        재련 한꺼번에
+      </span>
+      <div className={styles.presets}>
+        {parts.map((item) => (
+          <button
+            key={item.index}
+            type="button"
+            className={`${styles.preset} hit-44`}
+            aria-pressed={picked.includes(item.index)}
+            onClick={() => toggle(item.index)}
+          >
+            {item.type}
+          </button>
+        ))}
+      </div>
+      <span className={styles.bulk}>
+        <ChoiceSelect
+          value={String(stage)}
+          onValueChange={(value) => setStage(Number(value))}
+          aria-label="고른 부위의 재련 단계"
+          items={values.map((value) => ({ value: String(value), label: `+${value}` }))}
+        />
+      </span>
+      <button
+        type="button"
+        className={`${styles.preset} hit-44`}
+        disabled={picked.length === 0}
+        onClick={() => setEdits((prev) => refineBulk(prev, parts, picked, stage))}
+      >
+        고른 부위에 적용
+      </button>
+    </div>
+  );
+}
 
 /** 연마 한꺼번에: the grades the options offer, then no scoring option. */
 const POLISH_PRESETS: readonly { value: PolishPreset; label: string }[] = [
@@ -555,6 +636,9 @@ function Editors({
     value: grade,
     label: GRADE_LABEL[grade] ?? grade,
   }));
+  // 2부 day (WEB_REMOVED_KINDS): a removed kind's card or field is not drawn, and the words naming it go.
+  const removed = useContext(SimRemovedKinds);
+  const gone = (kind: SimRemovable) => removed.includes(kind);
   return (
     // Drawn once whole (data-fp-whole): the first HTML can arrive in parts, and a row's select half-in sat beside its
     // name, then wrapped under it (CI 11-30, 320); the 보석 heading dropped when its 모두 select came. Its end mark also
@@ -610,8 +694,11 @@ function Editors({
 
       <section className={styles.card} aria-labelledby="cp-gear">
         <header className={styles.cardHead}>
-          <h2 id="cp-gear">장비 재련·품질</h2>
+          <h2 id="cp-gear">{gone("EQUIPMENT_QUALITY") ? "장비 재련" : "장비 재련·품질"}</h2>
         </header>
+        {refineBulkParts(current).length >= 2 && (
+          <RefineBulk parts={refineBulkParts(current)} values={refineValues} setEdits={setEdits} />
+        )}
         {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
         {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
           <p className={styles.none}>
@@ -619,7 +706,7 @@ function Editors({
           </p>
         )}
         {current.gear.length === 0 ? (
-          <p className={styles.none}>재련 단계나 품질을 읽은 장비가 없어요.</p>
+          <p className={styles.none}>{gone("EQUIPMENT_QUALITY") ? "재련 단계를 읽은 장비가 없어요." : "재련 단계나 품질을 읽은 장비가 없어요."}</p>
         ) : (
           <ul className={styles.rows}>
             {current.gear.map((item) => (
@@ -675,7 +762,7 @@ function Editors({
                       setEdits((prev) => ({ ...prev, quality: { ...prev.quality, [item.index]: quality } }))
                     }
                   />
-                ) : (
+                ) : gone("EQUIPMENT_QUALITY") ? null : (
                   <span className={styles.rowFrom}>품질 —</span>
                 )}
               </li>
@@ -859,7 +946,7 @@ function Editors({
       )}
 
       {(current.engravings.length > 0 || current.stones.length > 0) && (
-        <Card id="cp-engravings" title="각인·스톤">
+        <Card id="cp-engravings" title={gone("ABILITY_STONE") ? "각인" : "각인·스톤"}>
           {current.engravings.map((item) => (
             <li key={`e-${item.name}`}>
               <span className={styles.rowName}>{item.name}</span>
@@ -1006,17 +1093,7 @@ function Editors({
         </Card>
       )}
       {gemRanking}
-      {current.armor ? (
-        <p className={styles.later}>
-          지금은 보석·품질·각인·스톤·연마·팔찌·팔 보호구·재련·상급 재련(업화 무기·방어구)·아크 그리드 코어·아크 패시브
-          진화와 도약을 바꿀 수 있어요. 아크 패시브 깨달음·혼돈의 별 무기 코어는 계산식을 확인하는 대로 열어요.
-        </p>
-      ) : (
-        <p className={styles.later}>
-          지금은 보석·품질·각인·스톤·연마·팔찌·팔 보호구·무기 재련·업화 무기 상급 재련·아크 그리드 코어·아크 패시브 진화와
-          도약을 바꿀 수 있어요. 방어구 재련·상급 재련·아크 패시브 깨달음·혼돈의 별 무기 코어는 계산식을 확인하는 대로 열어요.
-        </p>
-      )}
+      <p className={styles.later}>{openNote(current.armor, gone)}</p>
       {/* The side waits for this (combat-power.module.css, one-column screens); never drawn. */}
       <template data-cp-editors-end="" />
       <FpEnd />
@@ -1068,7 +1145,10 @@ function PointField({
             const over = Number(next) > max;
             setClamped(over);
             setDraft(over ? String(max) : next);
-            onChange(Math.min(Number(next), max));
+            // Only a new value is a step (PM-프론트 P3 on #1736): another digit at 70 held to 70 adds no history step,
+            // so 이전 never undoes nothing.
+            const applied = Math.min(Number(next), max);
+            if (applied !== value) onChange(applied);
           }}
           onBlur={() => setDraft(null)}
         />
@@ -1091,7 +1171,19 @@ function ResultBand({
   data,
   changed,
   stale,
+  pin,
+  canPin,
+  onPin,
+  onUnpin,
+  offline = false,
 }: {
+  /** No connection while these edits wait for their answer: '—' and the reason, never the last edits' numbers. */
+  offline?: boolean;
+  /** 이 상태 고정 (N36): null when nothing is pinned; delta null shows '—' (an answer left a change out, or is not in). */
+  pin: { delta: number | null } | null;
+  canPin: boolean;
+  onPin: () => void;
+  onUnpin: () => void;
   base: number | null;
   itemLevel: number | null;
   /**
@@ -1119,23 +1211,64 @@ function ResultBand({
         {changed > 0 ? "예상 전투력" : "전투력"}
       </p>
       <p className={styles.bandValue}>
-        {before == null ? "—" : power(computed && data.after != null ? data.after : before)}
+        {before == null || (offline && changed > 0) ? "—" : power(computed && data.after != null ? data.after : before)}
       </p>
       {/* Its own line, held from the start: beside the value it wrapped under
           it on the first change and pushed everything below 24px (A7). */}
       <p className={styles.bandDelta}>
+        {offline && changed > 0 && (
+          <>
+            <span className={styles.bandDeltaLabel}>지금 캐릭터보다 </span>—
+          </>
+        )}
         {computed && data.delta != null && (
-          <span className={data.delta >= 0 ? styles.gain : styles.loss}>
-            <span aria-hidden="true">{data.delta > 0 ? "▲ " : data.delta < 0 ? "▼ " : ""}</span>
-            {signed(data.delta)}
-            {data.deltaPercent != null &&
-              ` (${data.deltaPercent < 0 ? "−" : "+"}${Math.abs(data.deltaPercent).toFixed(3)}%)`}
-          </span>
+          <>
+            {/* Named once a pin can be beside it (N36): which start each line is from. */}
+            <span className={styles.bandDeltaLabel}>지금 캐릭터보다 </span>
+            <span className={data.delta >= 0 ? styles.gain : styles.loss}>
+              {/* The arrow in its own fixed slot and the number with its % as one text: a longer answer never
+                  starts any text elsewhere (two text nodes moved the %'s start, a 0.0002 entry at 320). */}
+              <span className={styles.bandArrow} aria-hidden="true">
+                {data.delta > 0 ? "▲ " : data.delta < 0 ? "▼ " : ""}
+              </span>
+              {`${signed(data.delta)}${
+                data.deltaPercent != null
+                  ? ` (${data.deltaPercent < 0 ? "−" : "+"}${Math.abs(data.deltaPercent).toFixed(3)}%)`
+                  : ""
+              }`}
+            </span>
+          </>
         )}
       </p>
+      {/* 고정한 상태보다 (N36): drawn on the pin's own tap and held while pinned; no % (a ratio would be worked out here). */}
+      {pin && (
+        <p className={styles.bandDelta}>
+          <span className={styles.bandDeltaLabel}>고정한 상태보다 </span>
+          {pin.delta == null ? (
+            "—"
+          ) : (
+            <span className={pin.delta > 0 ? styles.gain : pin.delta < 0 ? styles.loss : undefined}>
+              <span className={styles.bandArrow} aria-hidden="true">
+                {pin.delta > 0 ? "▲ " : pin.delta < 0 ? "▼ " : ""}
+              </span>
+              {pin.delta === 0 ? power(0) : signed(pin.delta)}
+            </span>
+          )}
+        </p>
+      )}
+      <button
+        type="button"
+        className={`${styles.pinButton} hit-44`}
+        aria-disabled={(!pin && !canPin) || undefined}
+        onClick={() => (pin ? onUnpin() : canPin && onPin())}
+      >
+        {pin ? "고정 풀기" : "이 상태 고정"}
+      </button>
       <p className={styles.bandNote}>
         {changed === 0
           ? "아래에서 값을 바꾸면 바로 다시 계산해요."
+          : offline
+            ? "인터넷 연결이 없어 바꾼 값을 아직 계산하지 못했어요. 연결되면 다시 계산해요."
           : guarded
             ? GAME_UPDATE_COPY.simulator(changed)
           : computed && data.delta === 0 && !data.partial
@@ -1303,17 +1436,27 @@ export function CombatPowerSimulator({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  // Nothing is asked until the options are here (the refine range, below), so a lost options call must not leave the
+  // simulator waiting for good (armor-cp-gate CI, 12-02): each try ends by 15 s, a no-answer / 5xx is asked twice
+  // more, and a failure that stays shows the failure line, whose button asks again.
   const options = useQuery({
     queryKey: ["combat-power-options"],
-    queryFn: ({ signal }) => fetchOptions(signal),
+    queryFn: ({ signal }) => fetchOptionsWithin(signal, OPTIONS_TIMEOUT_MS),
     staleTime: Infinity,
-    retry: false,
+    retry: (count, error) => count < 2 && isTransient(error),
+    retryDelay: (attempt) => 1_000 * (attempt + 1),
   });
   const data = character.data?.data ?? initial ?? null;
   const optionData = options.data?.data ?? null;
+  // The editors are drawn from the options at low priority (perf pass 12-02): the options answer used to draw every
+  // editor — dozens of selects — in one task (~130 ms of Base UI work at 4× CPU), holding any tap made as it landed.
+  // A deferred value lets React draw them in slices between inputs; the loading line stays until they are ready.
+  const shownOptions = useDeferredValue(options.data);
+  // WEB_REMOVED_KINDS (2부 day): provided by the tool page and the character page; empty by default.
+  const removed = useContext(SimRemovedKinds);
   const current = useMemo(
-    () => (data ? currentOf(data, karma, armor, gem, optionData) : null),
-    [data, karma, armor, gem, optionData],
+    () => (data ? currentOf(data, karma, armor, gem, optionData, removed) : null),
+    [data, karma, armor, gem, optionData, removed],
   );
   const refineMin = options.data?.data.refineMin;
   const refineMax = options.data?.data.refineMax;
@@ -1364,6 +1507,38 @@ export function CombatPowerSimulator({
     refetchOnWindowFocus: false,
   });
   const result = changes.length > 0 ? (simulation.data?.data ?? null) : null;
+  // 이 상태 고정 (N36): the edit set at the press, kept for this character only (another character drops it; a reload
+  // drops it with the edits). Its value is the api's own, asked as the simulator asks it — the same key, so the
+  // answer on screen when pinned is the one the pin reads.
+  const [pin, setPin] = useState<{ name: string; changes: typeof changes } | null>(null);
+  if (pin && pin.name !== name) setPin(null);
+  // Keyed on the character data the latest answer was worked out on: when the backend has read a newer cache (새로
+  // 갱신됐어요), the pinned edits are asked again on it, and the line waits ('—') until both answers are on the same data.
+  const version = result?.fetchedAt ?? data?.fetchedAt;
+  const pinned = useQuery({
+    queryKey: ["combat-power", name, version, pin?.changes],
+    queryFn: ({ signal }) => postSimulation({ characterName: name, changes: pin!.changes }, signal),
+    enabled: !!data && !!pin && pin.changes.length > 0,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
+  // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
+  // answer as before.
+  const offline = simulation.isPlaceholderData && simulation.fetchStatus === "paused";
+  // The answer is these edits' own (not a placeholder), and nothing newer is on its way: the pin line may use it.
+  const settled = changes === debounced && !simulation.isFetching && !simulation.isPlaceholderData;
+  // The character being read again (갱신, 다시 불러오기): the pinned answer may be on the old data — '—' until the new
+  // data and its pinned answer are both in (계산 검증 on 1bd3804a: a stale ▲ +111.50 for ~60 ms with no edits).
+  const rereading = useIsFetching({ queryKey: ["character", name] }) > 0;
+  const pinLine = pin
+    ? // The pinned answer as cached (no placeholder: its data is only ever this key's); a background refetch of the same
+      // edits keeps the line, a new key (갱신) waits for its own answer.
+      rereading
+      ? null
+      : pinDelta(settled ? result : null, changes.length > 0, pinned.data?.data ?? null, data?.fetchedAt ?? null)
+    : undefined;
   // 서포터·판정 불가(backend #332): every change comes back with this reason.
   const roleReason =
     result?.contributions.find((item) => item.reasonCode && ROLE_REASONS.has(item.reasonCode))?.basis ?? null;
@@ -1380,13 +1555,25 @@ export function CombatPowerSimulator({
           : character.error || simulation.error || options.error
             ? { code: "LOST_ARK_API_ERROR", status: 502 }
             : null;
-  const limit = useRateLimit(character.error ?? simulation.error);
+  // An options 429 waits out its time too (the button counts down), like the character's and the answer's.
+  const limit = useRateLimit(character.error ?? simulation.error ?? options.error);
   const waiting = limit.seconds > 0;
 
   function reload() {
     dispatch({ type: "reset" });
     void character.refetch();
   }
+
+  // The failure line's button asks again for what failed: the character (a fresh start, as before), else the options
+  // or the answer, keeping the edits (a 적용해 보기 change stays). Before, it only re-read the character, which on the
+  // character tab never brought failed options back.
+  function retry() {
+    // Options first: when the character failed too, one click brings both back (PM-프론트 P3 on #2270).
+    if (options.error) void options.refetch();
+    if (character.error) return reload();
+    if (simulation.error) void simulation.refetch();
+  }
+  const retrying = character.isFetching || options.isFetching || simulation.isFetching;
 
   function save() {
     const at = new Date();
@@ -1423,13 +1610,13 @@ export function CombatPowerSimulator({
           <button
             type="button"
             className={quote.outlinePill}
-            aria-disabled={character.isFetching || waiting || undefined}
-            onClick={() => !character.isFetching && !waiting && reload()}
+            aria-disabled={retrying || waiting || undefined}
+            onClick={() => !retrying && !waiting && retry()}
           >
-            다시 불러오기
+            {retryLabel(limit.seconds, "다시 불러오기")}
           </button>
         </div>
-      ) : data && current && options.data ? (
+      ) : data && current && shownOptions ? (
         <div className={styles.columns}>
           {/* Desktop: result on the left, sticky at the top. Phones: inputs
               first and the result pinned to the bottom, so nothing above
@@ -1449,9 +1636,14 @@ export function CombatPowerSimulator({
             base={data.combatPower}
             itemLevel={data.itemLevel ?? null}
             ark={ark}
-            data={result}
+            data={offline ? null : result}
+            offline={offline}
             changed={changes.length}
             stale={simulation.isFetching || changes !== debounced}
+            pin={pin ? { delta: pinLine ?? null } : null}
+            canPin={changes.length > 0 && settled}
+            onPin={() => setPin({ name, changes })}
+            onUnpin={() => setPin(null)}
           />
           <div className={styles.side}>
             {/* Drawn once whole (data-fp-whole): a button half-in sat on the first line, then wrapped when whole (1280). */}
@@ -1515,11 +1707,11 @@ export function CombatPowerSimulator({
                 </button>
               </p>
             )}
-            {result && <ChangeList data={result} values={options.data.data.polishValues} />}
+            {result && <ChangeList data={result} values={shownOptions.data.polishValues} />}
           </div>
           </div>
           <Editors
-            options={options.data.data}
+            options={shownOptions.data}
             current={current}
             edits={edits}
             setEdits={setEdits}
@@ -1558,6 +1750,9 @@ export function CombatPowerSimulator({
 /* Saved inputs: per browser, per character (L6). Read through the store
    so a save in another tab shows the load button here too. */
 const SAVED_EVENT = "loakraken:combat-power:saved";
+/** One options try ends by then (it is small and cached by the api); a stalled call is retried, not waited on. */
+const OPTIONS_TIMEOUT_MS = 15_000;
+
 const subscribeSaved = (callback: () => void) => {
   window.addEventListener(SAVED_EVENT, callback);
   window.addEventListener("storage", callback);
@@ -1708,6 +1903,7 @@ export function CombatPowerTool({
   gem = false,
   efficiency = false,
   gemRanking = false,
+  removedKinds = NO_REMOVED,
 }: {
   initialName: string;
   karma?: boolean;
@@ -1718,10 +1914,14 @@ export function CombatPowerTool({
   efficiency?: boolean;
   /** GEM_RANKING on this deployment (server flag): 젬 가공 순위 (M49 phase 2, web #1969). */
   gemRanking?: boolean;
+  /** WEB_REMOVED_KINDS on this deployment (server flag, 2부 day): the kinds hidden. */
+  removedKinds?: readonly SimRemovable[];
 }) {
   return (
     <GemRankingEnabled.Provider value={gemRanking}>
-      <CombatPowerContent initialName={initialName} karma={karma} armor={armor} gem={gem} efficiency={efficiency} />
+      <SimRemovedKinds.Provider value={removedKinds}>
+        <CombatPowerContent initialName={initialName} karma={karma} armor={armor} gem={gem} efficiency={efficiency} />
+      </SimRemovedKinds.Provider>
     </GemRankingEnabled.Provider>
   );
 }

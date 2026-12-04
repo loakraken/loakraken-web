@@ -98,3 +98,14 @@ test("the menu lists hubs only (user 11-01); every page left out is a tab of a l
   assert.equal(sectionOf("/market/accessories/search"), "market");
   assert.equal(sectionOf("/tools/auction"), "tools");
 });
+
+test("the 레이드 hub names its 지옥 · 나락 tab only while that tab is on (QA v0.3.11)", async () => {
+  const { describedLink } = await import("../components/site/nav-data");
+  const tools = NAV_SECTIONS.find((section) => section.id === "tools");
+  const raid = tools?.groups.flatMap((group) => group.links).find((link) => link.label === "레이드");
+  assert.ok(raid);
+  assert.ok(!describedLink(raid, {}).description.includes("지옥"));
+  assert.ok(!describedLink(raid, { hellReward: false }).description.includes("지옥"));
+  assert.equal(describedLink(raid, { hellReward: true }).description, "보상표·더보기 손익·지옥과 나락 보상·경매 입찰가·기여도·컨닝페이퍼");
+  assert.ok(HUBS.raid.tabs.some((tab) => tab.href === "/tools/hell-reward" && tab.flag === "hellReward"));
+});

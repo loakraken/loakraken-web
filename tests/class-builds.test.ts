@@ -3,6 +3,8 @@ import test from "node:test";
 import { classBuildTopKey, classBuildsKey, classBuildsPath, classBuildsSearch, fixCount, fixItems, hasFix, hiddenText, toggleFix, parseClassBuildCellsQuery, parseClassBuildsQuery } from "../lib/stats/class-builds";
 import { isClassBuildTopEnvelope, requestClassBuildTop, isClassBuildCellsEnvelope, isClassBuildsEnvelope, requestClassBuildCells, requestClassBuilds } from "../lib/stats/class-builds.backend";
 import { analysisLinks } from "../lib/character/analysis";
+import { coreComboLabel, coreOwnName, coreSlotTitle } from "../lib/stats/class-builds";
+import { rankingsStats } from "./mock/rankings-stats.mjs";
 
 test("class builds query: class from the path, engraving and days from the address", () => {
   assert.deepEqual(parseClassBuildsQuery("블레이드", new URLSearchParams("")), {
@@ -38,6 +40,25 @@ test("fixes: read from the address (valid, unique, three at most), written back 
   // The key changes with the fixes; no fix and an empty fix are the same key.
   assert.notDeepEqual(classBuildsKey(q), classBuildsKey({ ...q, fix: undefined }));
   assert.deepEqual(classBuildsKey({ ...q, fix: undefined }), classBuildsKey({ ...q, fix: { engravings: [], bracelet: [] } }));
+});
+
+test("2부 day (WEB_REMOVED_KINDS EVOLUTION / LEAP): an old link's 진화 / 도약 fix is dropped, 깨달음's stays", () => {
+  const address = new URLSearchParams("fixEvolution=140&fixEnlightenment=101&fixLeap=70");
+  const all = { engravings: [], bracelet: [], evolution: 140, enlightenment: 101, leap: 70 };
+  // Nothing removed (and names that are not trees): as before.
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address)!.fix, all);
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address, ["EQUIPMENT_QUALITY"])!.fix, all);
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address, ["EVOLUTION"])!.fix, { engravings: [], bracelet: [], enlightenment: 101, leap: 70 });
+  assert.deepEqual(parseClassBuildsQuery("블레이드", address, ["EVOLUTION", "LEAP"])!.fix, { engravings: [], bracelet: [], enlightenment: 101 });
+  // Only removed trees fixed: no fix at all.
+  assert.equal(parseClassBuildsQuery("블레이드", new URLSearchParams("fixEvolution=140"), ["EVOLUTION", "LEAP"])!.fix, undefined);
+  // A removed tree's fix does not take one of the three places.
+  const q = parseClassBuildsQuery(
+    "블레이드",
+    new URLSearchParams("fixEvolution=140&fixEngraving=원한&fixTopStat=특화&fixCardSet=세상을 구하는 빛"),
+    ["EVOLUTION"],
+  )!;
+  assert.deepEqual(q.fix, { engravings: ["원한"], bracelet: [], topStat: "특화", cardSet: "세상을 구하는 빛" });
 });
 
 test("fixes: toggled on and off, never past three; each said in words", () => {
@@ -191,4 +212,27 @@ test("분석 menu: 직업 통계 opens the character's class page with its class
   // No class (an old record): the class table of the stats screen, as before.
   const old = analysisLinks("모험가", "아만", flags).find((l) => l.id === "class-stats")!;
   assert.equal(old.href, "/stats?tab=classes&server=%EC%95%84%EB%A7%8C");
+});
+
+// 아크 그리드 코어 (api #1283, PM 총괄 12-02 (b)): the combination line, the slot titles, and an answer from an api before
+// #1283 (details without arkGridCoreCombos) still valid, so the page's other sections never fail during the deploy window.
+test("core combination labels: 6 slots in two halves, empty slots '없음', all empty '코어 없음'", () => {
+  const full = ["질서의 해 코어 : A", "질서의 달 코어 : B", "질서의 별 코어 : C", "혼돈의 해 코어 : D", "혼돈의 달 코어 : E", "혼돈의 별 코어 : F"];
+  assert.equal(coreComboLabel(full), "질서 A · B · C / 혼돈 D · E · F");
+  assert.equal(coreComboLabel([full[0], null, null, full[3], null, full[5]]), "질서 A · 없음 · 없음 / 혼돈 D · 없음 · F");
+  assert.equal(coreComboLabel([null, null, null, null, null, null]), "코어 없음");
+  assert.equal(coreOwnName("질서의 해 코어 : 현란한 공격"), "현란한 공격");
+  assert.equal(coreOwnName("이름만"), "이름만");
+  assert.equal(coreSlotTitle({ kind: "혼돈", position: "별" }), "혼돈의 별 코어");
+});
+
+test("builds answer with details: valid with arkGridCoreCombos, and without it (an api before #1283)", async () => {
+  let body: { data: { details: Record<string, unknown> } } | undefined;
+  const url = new URL(`http://mock.test/api/v1/stats/classes/${encodeURIComponent("블레이드")}/builds?activeDays=30`);
+  await rankingsStats({ url, send: (value: typeof body) => (body = value) });
+  assert.ok(body?.data.details, "the mock sends details");
+  assert.equal(isClassBuildsEnvelope(body), true);
+  const older = structuredClone(body!);
+  delete older.data.details.arkGridCoreCombos;
+  assert.equal(isClassBuildsEnvelope(older), true);
 });

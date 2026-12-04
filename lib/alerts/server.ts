@@ -1,5 +1,6 @@
 import "server-only";
 import { toResponse } from "@/lib/api/respond";
+import { bodyRefused, readBoundedJson } from "@/lib/api/body-cap";
 import { isSameSite } from "@/lib/api/same-site";
 import { isPriceAlertsEnabled } from "@/lib/tools/flags";
 import { isAlertId, isManageToken, TOKEN_HEADER } from "./model";
@@ -27,10 +28,12 @@ export function credentials(request: Request, subscriptionId: string) {
   return isAlertId(subscriptionId) && isManageToken(token) ? { subscriptionId, token } : null;
 }
 
-export async function jsonBody(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return null;
-  }
+/**
+ * The request's JSON, capped like every web POST (64 KB, 보안 12-02; PM-프론트 P2 on #2241): a refused body's answer
+ * (413, a quiet close for an aborted client) or the parsed body, null when it is not JSON.
+ */
+export async function jsonBody(request: Request): Promise<{ refused: Response } | { body: unknown }> {
+  const read = await readBoundedJson(request);
+  if (read.ok) return { body: read.body };
+  return read.status === 400 ? { body: null } : { refused: bodyRefused(read.status) };
 }

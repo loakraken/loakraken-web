@@ -155,7 +155,23 @@ for (const width of [320, 1280])
     expect((await shiftsSince(page)).all, "첫 로드 흔들림").toBe(0);
     await box.getByRole("button", { name: "크라켄 점수 안내" }).click();
     const help = page.getByRole("dialog");
-    await expect(help).toContainText("게임 업데이트로 계산 방식이 바뀌어 지금은 계산하지 않아요. 새 방식이 확인되면 다시 보여 드려요.");
+    await expect(help).toContainText("게임 업데이트로 캐릭터 정보가 바뀌어 지금은 계산하지 않아요. 바뀐 정보를 확인하면 다시 보여 드려요.");
     await expect(help).not.toContainText("갱신");
     await page.keyboard.press("Escape");
+  });
+// Codex QA v0.3.1 P3 #9: the strip sat 20px inside the banner and the tab row at 1280 (1124 + 20px against 1180 + 28px;
+// x 98 against 78). Its content edge is the banner's at every width (tablet 24px, phones 16px) and, wide, the tab row's.
+const contentLeft = (locator) =>
+  locator.evaluate((el) => Math.round(el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)));
+for (const width of [1280, 860, 740, 360])
+  test(`@크라켄점수 ${width} 줄의 왼쪽 끝이 배너 · 탭 줄과 같다 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoReady(page, characterPath("상세"));
+    await expect(item(page)).toBeVisible();
+    const strip = await contentLeft(item(page));
+    expect(strip, "배너와 같은 왼쪽 끝").toBe(await contentLeft(page.locator('[class*="bannerInner"]').first()));
+    if (width === 1280) {
+      expect(strip, "탭 줄과 같은 왼쪽 끝").toBe(await contentLeft(page.locator('[class*="tabInner"]').first()));
+      expect(strip).toBe(78);
+    }
   });

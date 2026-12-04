@@ -167,6 +167,10 @@ for (const width of [320, 1280]) {
     // Past both armour steps at the end of the mock path (12,498.02 and 12,506.27).
     await goal.getByRole("textbox", { name: "목표 전투력" }).fill("12507");
     await goal.getByRole("button", { name: "경로 찾기" }).click();
+    // The path is longer than the answer's held room (N1): its later steps are behind '단계 모두 보기'.
+    await expect(goal.getByRole("list", { name: "효율 순으로 고른 경로" })).toBeVisible();
+    const more = goal.getByRole("button", { name: "단계 모두 보기" });
+    if (await more.count()) await more.click();
     await expect(goal.getByText("상급 재련 20단계").first()).toBeVisible();
     await expect(goal).not.toContainText("시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요");
     const asked = simulateRequest(page);

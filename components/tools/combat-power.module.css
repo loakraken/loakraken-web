@@ -115,6 +115,44 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* 지금 캐릭터보다 / 고정한 상태보다 (N36): the line's start, quieter than its number. Same size as the line: a smaller
+   size in it made the held line 0.14px taller on the first change (A7). */
+.bandDeltaLabel {
+  /* Caption size, so '지금 캐릭터보다 ▲ +101.33 (+0.821%)' fits the band's 256px at 320 (at the line's own size it ran
+     to the edge, and the late answer's longer number was reported as a shift). line-height 0: the smaller text adds
+     nothing to the line box (with its own line height it grew the held line 0.14px, A7). */
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-weight: 400;
+  line-height: 0;
+}
+/* The ▲ / ▼ slot (N36): one width with or without an arrow (0 has none), so the number after it starts in one place. */
+.bandArrow {
+  display: inline-block;
+  width: 1.15em;
+}
+/* 이 상태 고정 / 고정 풀기 (N36): a quiet text button, always there (disabled until there are edits), so the band never
+   grows when it becomes usable. */
+.pinButton {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  color: var(--link);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pinButton[aria-disabled="true"] {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pinButton:not([aria-disabled="true"]):hover {
+    text-decoration-thickness: 2px;
+  }
+}
 .bandNote {
   min-height: 2lh;
   margin-top: 8px;
@@ -413,6 +451,24 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* 재련 한꺼번에 (reference spec L52): lead, part toggles, stage, apply; wraps on a phone, drawn with the card. */
+.refineBulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.refineBulkLead {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.refineBulk .preset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 /* Where hit-44 is on (phones, touch), the 32px buttons take 44px to tap: rows 12px apart (A36). */
 @media (max-width: 699px), (pointer: coarse) {

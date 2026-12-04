@@ -113,6 +113,12 @@ export const dayKinds = (data: Pick<Schedule, "chaosGates" | "fieldBosses">) => 
   { key: "field-boss", label: "필드 보스", on: running(data.fieldBosses).length > 0 },
 ];
 
+/** The same marks from the week answer's weekKinds (api #645: true only on days with a start time, as dayKinds). */
+export const weekDayKinds = (entry: { chaosGate: boolean; fieldBoss: boolean }): ReturnType<typeof dayKinds> => [
+  { key: "chaos-gate", label: "카오스게이트", on: entry.chaosGate },
+  { key: "field-boss", label: "필드 보스", on: entry.fieldBoss },
+];
+
 /**
  * The day's schedule as page sections: the three fixed lists, then `others`
  * split by their official category (known ones in page order, new ones after

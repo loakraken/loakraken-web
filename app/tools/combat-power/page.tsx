@@ -15,14 +15,16 @@ import {
   isCombatPowerEnabled,
   isGemRankingEnabled,
   isKarmaSimEnabled,
+  simRemovedKinds,
 } from "@/lib/tools/flags";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-const metadata: Metadata = {
+const metadata: Metadata = pageMetadata({
   title: "전투력 시뮬레이터",
   description:
     "캐릭터의 보석·재련·품질을 바꿨을 때 전투력이 얼마나 오르는지 항목별로 보여 줘요.",
-  alternates: { canonical: "/tools/combat-power" },
-};
+  path: "/tools/combat-power",
+});
 
 // Hidden by its switch: the 404's title, not this tool's name.
 export function generateMetadata(): Metadata {
@@ -45,6 +47,7 @@ export default async function CombatPowerPage({
       gem={isArkGemSimEnabled()}
       efficiency={isCharacterEfficiencyEnabled()}
       gemRanking={isGemRankingEnabled()}
+      removedKinds={simRemovedKinds()}
     />
   );
   // The simulator's first screen (its editors and notes) waited on the character and options requests, which the

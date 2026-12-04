@@ -24,7 +24,7 @@ import {
   pathCostNote,
   pathCpStopNote,
   pathFigures,
-  PATH_SCOPE_LEAD,
+  pathScopeLead,
   pathScopeNote,
   pathTotal,
   stepCandidate,
@@ -34,10 +34,12 @@ import {
 } from "@/lib/spec-up/path";
 import { gearTypeOf, koreanGold, notCachedText, tryPathParam } from "@/lib/spec-up/model";
 import detail from "./detail.module.css";
+import { signedTwo } from "@/lib/spec-up/format";
 import styles from "./spec-up-path.module.css";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { freeParam, knownFree, type FreeCurrency } from "@/lib/spec-up/free-currencies";
 
 const BUSY = "SPEC_UP_BUSY";
@@ -165,6 +167,8 @@ export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sor
   const limit = useRateLimit(path.error, [BUSY]);
   useMarkExpired(path.error);
   const { expired } = useContext(SpecUpExpired);
+  // WEB_REMOVED_KINDS (2부 day): the lead and the answer's scope note name no kind the update removes (F2).
+  const removed = useContext(SimRemovedKinds);
   const failure = path.error instanceof SpecUpQueryError ? path.error.info : path.error ? { code: "ERROR" } : null;
   const busy = path.isFetching || limit.seconds > 0;
   const answer = path.data?.data;
@@ -177,7 +181,7 @@ export function SpecUpPathList({ data, sort, free = [] }: { data: Character; sor
       </p>
       {/* The kinds every path takes (PM 총괄 11-01). 장신구 연마 and 깨달음 카르마 depend on api switches, so the answer's own
           note says whether this one takes them (pathScopeNote, PM 총괄 11-21). */}
-      <p className={styles.lead}>{PATH_SCOPE_LEAD}</p>
+      <p className={styles.lead}>{pathScopeLead(removed)}</p>
       {failure && !path.isFetching ? (
         <div className={detail.specUpFailure} role="alert">
           <p>{failureText(failure.code, "limit" in failure ? failure.limit : undefined)}</p>
@@ -226,14 +230,15 @@ function PathAnswer({
   const { start, final } = figures;
   const total = pathTotal(path);
   const cpStop = pathCpStopNote(path);
-  const scope = pathScopeNote(path);
+  const removed = useContext(SimRemovedKinds);
+  const scope = pathScopeNote(path, removed);
   const sim = simulatorPath(steps, gearTypeOf(data), useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
   const simulator = useContext(SimulatorEnabled);
   // One list row per step, numbered by its order (user 11-08): a target's later
   // steps keep their own place instead of folding under the first one.
   const rows = useMemo(() => {
     const extras = extraCosts(steps);
-    return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step) }));
+    return steps.map((step, i) => ({ step, extra: extras[i], candidate: stepCandidate(step), prev: i > 0 ? steps[i - 1] : null }));
   }, [steps]);
   const shown = all ? rows : rows.slice(0, PATH_FIRST_ROWS);
   // The answer a row's step detail is asked from: its rule and its character and price times (api #1208).
@@ -287,7 +292,7 @@ function PathAnswer({
           </caption>
           <Head name={figures.name} perGold={figures.perGold} />
           <tbody>
-            {shown.map(({ step, extra, candidate: c }) => {
+            {shown.map(({ step, extra, candidate: c, prev }) => {
               const f = stepFigures(step, figures.scored);
               return (
                 <tr key={c.id}>
@@ -304,13 +309,16 @@ function PathAnswer({
                       step={stepSource ? { ...stepSource, order: step.order } : undefined}
                       // api #1222: null except on a KRAKEN step that fills or raises an empty gem slot (absent before it).
                       krakenScoreNote={step.krakenScoreNote ?? null}
+                      // The score before this step is the api's own value, never after − gain (each is rounded from
+                      // its own unrounded value, PM-프론트 #2172 P2): the step before's after, or the path's start.
+                      score={figures.scored ? { name: figures.name, ...f, before: prev ? (prev.krakenScoreAfter ?? null) : start } : null}
                     />
                   </th>
                   <td data-cell="change">
                     {c.from} → {c.to}
                   </td>
                   <td data-cell="gain" data-label={figures.name} className={detail.specUpGain} data-figure="">
-                    {f.gain == null ? "—" : `+${two(f.gain)}`}
+                    {f.gain == null ? "—" : signedTwo(f.gain)}
                     {f.after != null && <small className={detail.specUpCostTime}>→ {two(f.after)}</small>}
                   </td>
                   <td data-cell="cost" data-label="추가 비용" data-figure="">
@@ -352,7 +360,7 @@ function PathAnswer({
       )}
       <p className={styles.note}>
         {/* How the costs were counted depends on the order (api #993, PM 총괄 11-20 P1): see pathCostNote. */}
-        {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path)}`}
+        {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path, removed)}`}
       </p>
       {/* Whether this answer takes 장신구 연마 · 깨달음 카르마 steps (api switches, both off on production). */}
       {scope && <p className={styles.note}>{scope}</p>}

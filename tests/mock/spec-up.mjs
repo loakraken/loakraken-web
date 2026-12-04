@@ -315,6 +315,14 @@ export async function specUp({ req, url, send }) {
       step.combatPowerAfter = shift(step.combatPowerAfter);
       if (step.change.kind === "GEM_LEVEL") step.change.slot = 1;
     }
+    // A long path (N1, the held answer room): 13001 answers twelve steps for any dealer, the sample's first one repeated
+    // with its own order and id (neutral values; the screen only lays them out). With 재화 가치 chosen it is eight, so the
+    // answer to a chip tap is another height (PM 총괄 P3 on #2211: an expanded list that stayed expanded moved here).
+    if (target === 13001) {
+      const [first] = d.steps;
+      const length = url.searchParams.has("freeCurrencies") ? 8 : 12;
+      d.steps = Array.from({ length }, (_, i) => ({ ...first, order: i + 1, candidateId: `${first.candidateId}#${i + 1}` }));
+    }
     // 스펙업무기재련 (#1567): a weapon refine step and an armour one at the end of the path.
     if (who === "스펙업무기재련") {
       const [gem] = d.steps;
@@ -419,8 +427,19 @@ export async function specUp({ req, url, send }) {
     const who = url.searchParams.get("characterName");
     if (who === "스펙단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
     const fixture = (name) => JSON.parse(readFileSync(new URL(`../spec-up-fixtures/${name}`, import.meta.url), "utf8"));
-    const path = fixture("character-spec-up-path.json").data;
     const order = Number(stepPath[1]);
+    // '점수순서서폿' (KRAKEN, krakenScoreRole SUPPORT): the step of its own path answer, with no combat power anywhere
+    // (combatPowerBefore/After and the candidate's ΔCP null), as the api sends a supporter's step (W-SO walk 12-01).
+    if (who === "점수순서서폿") {
+      const own = fixture("character-spec-up-path-kraken-supporter.json").data;
+      const step = own.steps.find((s) => s.order === order);
+      if (!step) return send(fixture("character-spec-up-path-step-not-found.json"), 404);
+      const envelope = fixture("character-spec-up-path-step.json");
+      Object.assign(envelope.data, { characterName: who, fetchedAt: own.fetchedAt, pricesAt: own.pricesAt, combatPowerBefore: null, combatPowerAfter: null, stats: [], market: null });
+      Object.assign(envelope.data.candidate, { id: step.candidateId, kind: step.kind, target: step.target, from: step.from, to: step.to, deltaCombatPower: null, deltaPercent: null, combatPowerPer10kGold: null });
+      return send(envelope);
+    }
+    const path = fixture("character-spec-up-path.json").data;
     const step = path.steps.find((s) => s.order === order);
     if (!step) return send(fixture("character-spec-up-path-step-not-found.json"), 404);
     const envelope = fixture("character-spec-up-path-step.json");
@@ -538,6 +557,152 @@ export async function specUp({ req, url, send }) {
     // score; combat power is UNSUPPORTED (role reason) on every row.
     // "서포터옛응답" is a backend from before #722: the supporter's 크라켄 answer
     // comes back as EFFICIENCY with SUPPORTER_PENDING.
+    // '스펙업코어' (api #1259 · #1261 · #1267): 아크 그리드 코어 rows for the mock's core (slot 0, 테스트 코어, 유물 14P), from the
+    // api's own sample row. They replace the single '준비 중' core line, as the api does once a core has rows.
+    // - 15P, 16P: cost not confirmed (CORE_COST_UNCONFIRMED), change kept, so '적용해 보기'. 15P +4.74 (Δk +120.50);
+    //   16P +9.21 (Δk −449.83: the score engine judged another build, PM 총괄 12-01, so the build-switch line).
+    // - 17P, 18P: priced by a gem swap (CORE_GEM_SWAP_EXPECTED, #1267): no change (no button, an expected value over many gem
+    //   outcomes), coreGemSwap.label under the target, gold + 페온 + price time. 17P +12.50 per 1만G 0.10 (ranked), Δk −30.25
+    //   (#1273's shape: no build-switch line, the drop can come from the swapped gem's options, PM 총괄 12-02); 18P −2.50 (no
+    //   per-gold), Δk null with KRAKEN_SCORE_CORE_GEM_SWAP_PENDING (folds unscored in the 크라켄 list).
+    const withCoreRows = (envelope) => {
+      // '스펙업코어넷' (F1 12-02): 4 cores × 4 points, the api's core row shape (slot · index · name null, told apart by
+      // slotIndex), cost not confirmed: one target a core, its other 3 points under it.
+      // '스펙업코어넷교체': the same 4 cores, each one's 19P priced by a gem swap (api #1267: the same core row — target the
+      // core's own name, to its point — with change null, cost CORE_GEM_SWAP_EXPECTED and coreGemSwap.label).
+      if (who === "스펙업코어넷" || who === "스펙업코어넷교체") {
+        const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
+        const names = ["질서의 해 코어 : 넷", "질서의 달 코어 : 넷", "혼돈의 해 코어 : 넷", "혼돈의 달 코어 : 넷"];
+        const rows = names.flatMap((name, slotIndex) =>
+          [17, 18, 19, 20].map((point) => {
+            const row = {
+              ...structuredClone(sample),
+              id: `ARK_GRID_CORE:${slotIndex}:${point}`,
+              target: name,
+              from: "유물 16P",
+              to: `유물 ${point}P`,
+              deltaCombatPower: point - 15 + slotIndex,
+              deltaPercent: null,
+              change: { ...sample.change, slotIndex, grade: "유물", point },
+            };
+            if (who !== "스펙업코어넷교체" || point !== 19) return row;
+            return {
+              ...row,
+              change: null,
+              combatPowerPer10kGold: 0.1 + slotIndex / 100,
+              coreGemSwap: { gemIndex: slotIndex, type: slotIndex < 2 ? "안정" : "침식", grade: "HERO", label: `${slotIndex + 1}번 젬을 영웅 젬으로 바꿀 때` },
+              cost: { unit: "GOLD", amount: 1_234_567, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: "젬 교체 기대 비용", priceObservedAt: "2026-10-11T07:00:00Z", stale: false, pheonCount: 24 },
+            };
+          }),
+        );
+        envelope.data.candidates = [...envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE"), ...rows];
+        return envelope;
+      }
+      if (who !== "스펙업코어") return envelope;
+      const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
+      // api #1267's basis for a gem swap (#1273 adds 크라켄 점수 to its wording; the web shows the api's sentence as is). The
+      // pending sentence below is #1273's (only when the swap's score cannot be measured).
+      const SWAP_BASIS =
+        "젬 하나를 사서 가공해 바꿔 이 포인트를 맞출 때의 기대 비용(젬 시세·가공 골드)과 기대 전투력 변화예요. 바꾸는 젬의 옵션이 빠지는 것까지 넣었어요. 페온은 골드에 넣지 않았고, 이 방법으로 셈한 기대 비용이라 실제보다 높을 수 있어요.";
+      // The api always sends the gem price time on these costs (PM-프론트 #2190 review): the list's own gem price time,
+      // so the cell is the real three lines (gold, 페온, price time).
+      const observedAt =
+        envelope.data.candidates.find((c) => c.kind === "GEM_LEVEL" && c.cost?.priceObservedAt)?.cost.priceObservedAt ?? "2026-10-11T07:00:00Z";
+      const core = (point, dcp, dk) => ({
+        ...structuredClone(sample),
+        id: `ARK_GRID_CORE:0:${point}`,
+        target: "테스트 코어",
+        from: "유물 14P",
+        to: `유물 ${point}P`,
+        deltaCombatPower: dcp,
+        deltaPercent: null,
+        deltaKrakenScore: dk,
+        change: { ...sample.change, slotIndex: 0, grade: "유물", point },
+      });
+      const swap = (point, dcp, per10k, dk, gold, pheonCount, coreGemSwap) => ({
+        ...core(point, dcp, dk),
+        change: null,
+        combatPowerPer10kGold: per10k,
+        coreGemSwap,
+        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
+        ...(dk == null
+          ? { krakenScoreReasonCode: "KRAKEN_SCORE_CORE_GEM_SWAP_PENDING", krakenScoreReason: "젬 교체의 크라켄 점수 변화는 셀 수 없어 매기지 않았어요." }
+          : {}),
+      });
+      const rows = [
+        core(15, 4.74, 120.5),
+        core(16, 9.21, -449.83),
+        swap(17, 12.5, 0.1, -30.25, 1_234_567, 24.5, { gemIndex: 1, type: "안정", grade: "HERO", label: "2번 젬을 영웅 안정 젬으로 바꿀 때" }),
+        swap(18, -2.5, null, null, 2_469_134, 24, { gemIndex: 0, type: "견고", grade: "RARE", label: "1번 젬을 희귀 견고 젬으로 바꿀 때" }),
+      ];
+      const list = envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE");
+      // One sign row (#2182 P3, synthetic values): the last OK row of another kind goes down in every figure, so the
+      // shared sign rule is pinned on ΔCP, its percent and both per-gold cells too ('−', never '+-' or an ASCII '-').
+      const sign = [...list].reverse().find((c) => c.status === "OK");
+      if (sign)
+        Object.assign(sign, {
+          deltaCombatPower: -3.21,
+          deltaPercent: -0.05,
+          combatPowerPer10kGold: -0.42,
+          ...(envelope.data.sort === "KRAKEN" ? { deltaKrakenScore: -12.34, krakenScorePer100kGold: -1.5 } : {}),
+        });
+      envelope.data.candidates = [...list, ...rows];
+      return envelope;
+    };
+    // '스펙업꼬리' (F1, issue #1274 shape, 12-02): a long list cut by its limit. 50 ranked OK rows (each its own target,
+    // with a 1만G당 figure) out of total 63, then 16 OK rows with no sort key (4 cores × 4 points, cost not confirmed)
+    // that the api always adds after the ranked ones and does not count in total — a real long list's shape.
+    const withTailRows = (envelope) => {
+      // '스펙업꼬리옛': an api before #1274 cutting the same list (no tail, total counts every OK row: 66). '스펙업꼬리짧음': the
+      // new api with a short list (30 ranked, total 30, not cut) and the same 16 tail rows: no 'N개 중' note.
+      if (who !== "스펙업꼬리" && who !== "스펙업꼬리옛" && who !== "스펙업꼬리짧음") return envelope;
+      const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
+      // Under 크라켄 점수 (F1 rule, PM 총괄 12-02) the same list: the 50 ranked rows carry a 10만G당 점수; the tail is the 16
+      // core rows with no per-gold value, the 9 with a Δ점수 > 0 (②) before the 7 without a gain (③), as the api sends them.
+      const kraken = envelope.data.sort === "KRAKEN";
+      const gem = envelope.data.candidates.find((c) => c.status === "OK" && c.kind === "GEM_LEVEL" && (kraken || c.combatPowerPer10kGold != null));
+      const ranked = Array.from({ length: 50 }, (_, i) => ({
+        ...structuredClone(gem),
+        id: `GEM_LEVEL:${20 + i}:9`,
+        target: `꼬리 보석 ${i + 1}`,
+        change: { ...gem.change, slot: 20 + i },
+        deltaCombatPower: 50 - i * 0.5,
+        combatPowerPer10kGold: 40 - i * 0.5,
+        ...(kraken ? { deltaKrakenScore: 30 - i * 0.25, krakenScorePer100kGold: 20 - i * 0.25 } : {}),
+        // Under 크라켄 점수 3 of the ranked rows have no combat power (the api ranks them by the score alone).
+        ...(kraken && i < 3 ? { deltaCombatPower: null, combatPowerPer10kGold: null, deltaPercent: null } : {}),
+      }));
+      const cores = ["질서의 해 코어 : 꼬리", "질서의 달 코어 : 꼬리", "혼돈의 해 코어 : 꼬리", "혼돈의 달 코어 : 꼬리"];
+      const tail = cores.flatMap((name, slotIndex) =>
+        [17, 18, 19, 20].map((point) => ({
+          ...structuredClone(sample),
+          id: `ARK_GRID_CORE:${slotIndex}:${point}`,
+          target: name,
+          from: "유물 16P",
+          to: `유물 ${point}P`,
+          deltaCombatPower: point - 15,
+          deltaPercent: null,
+          combatPowerPer10kGold: null,
+          ...(kraken ? { deltaKrakenScore: slotIndex * 4 + point - 17 < 9 ? 1.5 : 0, krakenScorePer100kGold: null } : {}),
+          // ③ rows (no gain) have no combat power either: 7 more without it, after the ranked ones.
+          ...(kraken && slotIndex * 4 + point - 17 >= 9 ? { deltaCombatPower: null } : {}),
+          change: { ...sample.change, slotIndex, grade: "유물", point },
+        })),
+      );
+      // The rows that fold below the table; under 크라켄 점수 an UNSUPPORTED row with a Δ점수 is listed, so it is not one.
+      const rest = envelope.data.candidates.filter((c) => c.status !== "OK" && (!kraken || c.deltaKrakenScore == null));
+      if (who === "스펙업꼬리옛") Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...ranked, ...rest] });
+      else if (who === "스펙업꼬리짧음") Object.assign(envelope.data, { limit: 50, total: 30, candidates: [...ranked.slice(0, 30), ...tail, ...rest] });
+      else if (envelope.data.sort === "DELTA") {
+        // 전투력 증가 (the default, #2231 P1): the api ranks every OK row by its Δ — no tail, total counts them all (66),
+        // cut at the limit. The cost-unknown core rows (Δ 47.3 down to 24.8) interleave with the gems (Δ 50 down to 25.5).
+        const all = [...ranked, ...tail.map((row, i) => ({ ...row, deltaCombatPower: Math.round((47.3 - i * 1.5) * 10) / 10 }))].sort(
+          (a, b) => b.deltaCombatPower - a.deltaCombatPower,
+        );
+        Object.assign(envelope.data, { limit: 50, total: 66, candidates: [...all.slice(0, 50), ...rest] });
+      } else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
+      return envelope;
+    };
     if (url.searchParams.get("sort") === "KRAKEN") {
       const off = who === "스펙업점수꺼짐" || who === "서포터옛응답";
       const kraken = specUp(off ? "character-spec-up-kraken-unavailable.json" : "character-spec-up-kraken.json");
@@ -550,7 +715,7 @@ export async function specUp({ req, url, send }) {
       if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
         Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
       if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
-      return send(kraken);
+      return send(withTailRows(withCoreRows(kraken)));
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
     if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who?.startsWith("실표본")) envelope.data.supportOrderAvailable = true;
@@ -684,7 +849,7 @@ export async function specUp({ req, url, send }) {
       envelope.data.candidates = [...ok, ...envelope.data.candidates.filter((c) => c.status !== "OK")];
     }
     if (freeEchoOf()) envelope.data.freeCurrencies = freeEchoOf();
-    return send(envelope);
+    return send(withTailRows(withCoreRows(envelope)));
   }
   return NEXT;
 }

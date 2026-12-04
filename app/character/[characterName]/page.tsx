@@ -14,6 +14,7 @@ import {
   isSpecUpPathEnabled,
   isGuildTabEnabled,
   isTitleStatsEnabled,
+  simRemovedKinds,
 } from "@/lib/tools/flags";
 import type { Metadata } from "next";
 import {
@@ -28,6 +29,7 @@ import { getCardCollection, getCharacter, getPublicSummary, getRank, getSiblings
 import { indexableSummary, isSearchBot, summaryLine } from "@/lib/character/public-summary";
 import { BotSummary } from "@/components/character/bot-summary";
 import { byokEnabled } from "@/lib/byok/server";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const dynamic = "force-dynamic";
 const decodeName = (raw: string) => {
@@ -49,12 +51,13 @@ export async function generateMetadata({
   // indexable (cache only, no official call); otherwise noindex as before.
   const enabled = isCharacterIndexingEnabled();
   const summary = indexableSummary(enabled, enabled && name ? await getPublicSummary(name) : null);
-  return {
+  // Robots as before; a noindex page gets no canonical and no og:url (pageMetadata), so it never looks indexable.
+  return pageMetadata({
     title: name ? `${name} · 캐릭터 정보` : "캐릭터 정보",
     ...(summary && { description: `${summary.characterName} · ${summaryLine(summary)}` }),
+    path: `/character/${encodeURIComponent(name)}`,
     robots: summary ? { index: true, follow: true } : { index: false, follow: false },
-    alternates: { canonical: `/character/${encodeURIComponent(name)}` },
-  };
+  });
 }
 
 export default async function CharacterPage({
@@ -124,6 +127,7 @@ export default async function CharacterPage({
         guildTab={isGuildTabEnabled()}
         characterEfficiency={isCharacterEfficiencyEnabled()}
         byok={byokEnabled()}
+        simRemovedKinds={simRemovedKinds()}
       />
     </HydrationBoundary>
   );

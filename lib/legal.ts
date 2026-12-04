@@ -10,12 +10,12 @@ export const REQUEST_DAYS = 7;
 
 /**
  * Still to be confirmed before launch (null shows "확정 후 기재"):
- * - EFFECTIVE_DATE: the public launch day (PM 총괄 announces it)
- * - AWS_TRANSFER: whether server management involves a transfer abroad
+ * - EFFECTIVE_DATE: the public launch day
  */
 export const EFFECTIVE_DATE: string | null = null;
-export const AWS_TRANSFER: string | null = null;
-/** Traffic-limit IP hash (backend ClientLimiter): 1-minute window + 1s TTL (PM-백엔드 11:07). */
+/** Server, database and cache are stored in the Seoul region. */
+export const AWS_TRANSFER: string | null = "없음 (서버·데이터베이스·캐시는 대한민국 서울 리전에 저장)";
+/** Traffic-limit IP hash (backend ClientLimiter): 1-minute window + 1s TTL. */
 export const RATE_LIMIT_IP_RETENTION: string | null = "61초";
 
 export const PENDING_TEXT = "확정 후 기재";

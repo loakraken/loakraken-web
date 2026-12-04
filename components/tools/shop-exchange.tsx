@@ -27,6 +27,7 @@ import {
   rankShop,
   rowDate,
   shopMarketNames,
+  visibleShopData,
   type RowValue,
   type ShopRow,
   type UserValues,
@@ -36,8 +37,11 @@ import {
 } from "@/lib/tools/shop-exchange";
 import quote from "./material-quote.module.css";
 import styles from "./shop-exchange.module.css";
+import type { WebRemovable } from "@/lib/removed-kinds";
 
 const SHOP_IDS = SHOP_DATA.shops.map((shop) => shop.id);
+/** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
+const NO_REMOVED: readonly WebRemovable[] = [];
 const ALL_ROWS = new Map(SHOP_DATA.shops.flatMap((shop) => shop.rows.map((row) => [row.id, row] as const)));
 /** Row id → its shop's short name (as on the shop tabs), for the cart line. */
 const ROW_SHOP = new Map(
@@ -45,13 +49,16 @@ const ROW_SHOP = new Map(
 );
 const per = (value: number) => value.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 
-/** The cart in the address: 'raid-03:2,single-02:1' (unknown rows and bad counts dropped, counts clamped). */
-const cartCodec: UrlCodec<Record<string, number>> = {
+/**
+ * The cart in the address: 'raid-03:2,single-02:1' (unknown rows and bad counts dropped, counts clamped). Read against
+ * the rows on screen: an old cart's 길드 혈석 lines are dropped on a 2부 day, not kept and written back (codex P3, #2178).
+ */
+const cartCodecFor = (rows: ReadonlyMap<string, (typeof SHOP_DATA.shops)[number]["rows"][number]>): UrlCodec<Record<string, number>> => ({
   parse: (raw) => {
     const cart: Record<string, number> = {};
     for (const part of raw.split(",")) {
       const [id, n] = part.split(":");
-      const row = ALL_ROWS.get(id);
+      const row = rows.get(id);
       const count = Number(n);
       if (row && Number.isInteger(count) && count > 0) cart[id] = Math.min(count, cartMax(row));
     }
@@ -61,7 +68,8 @@ const cartCodec: UrlCodec<Record<string, number>> = {
     Object.entries(cart)
       .map(([id, n]) => `${id}:${n}`)
       .join(","),
-};
+});
+const ALL_ROWS_CART = cartCodecFor(ALL_ROWS);
 const EMPTY_CART: Record<string, number> = {};
 
 /** The user's own values (gold for 1 of each item), in this browser only; read on the client after the first paint. */
@@ -237,16 +245,25 @@ function RowValueLine({
   );
 }
 
-export function ShopExchangeTool() {
+export function ShopExchangeTool({ removed = NO_REMOVED }: { removed?: readonly WebRemovable[] }) {
+  // 2부 day (WEB_REMOVED_KINDS BLOODSTONE_SHOP): the 길드 혈석 shop is not there at all (its tab, its cart lines, its
+  // prices); an old address on it opens the first shop. Nothing removed: the very data and lists as before.
+  const data = useMemo(() => visibleShopData(removed), [removed]);
+  const shopIds = useMemo(() => (data === SHOP_DATA ? SHOP_IDS : data.shops.map((shop) => shop.id)), [data]);
+  const rowsById = useMemo(
+    () => (data === SHOP_DATA ? ALL_ROWS : new Map(data.shops.flatMap((shop) => shop.rows.map((row) => [row.id, row] as const)))),
+    [data],
+  );
   // Every input lives in the address (back and reload keep it), the typed values in this browser.
-  const [shopId, setShopId] = useUrlState("shop", SHOP_IDS[0], oneOfCodec(SHOP_IDS));
+  const [shopId, setShopId] = useUrlState("shop", shopIds[0], oneOfCodec(shopIds));
   const [basis, setBasis] = useUrlState<PriceBasis>("price", "CURRENT_MIN_PRICE", oneOfCodec(priceBases.map((b) => b.value)));
+  const cartCodec = useMemo(() => (rowsById === ALL_ROWS ? ALL_ROWS_CART : cartCodecFor(rowsById)), [rowsById]);
   const [cart, setCart] = useUrlState("cart", EMPTY_CART, cartCodec);
   const [values, setValue] = useShopValues();
   const listId = useId();
-  const shop = SHOP_DATA.shops.find((s) => s.id === shopId) ?? SHOP_DATA.shops[0];
+  const shop = data.shops.find((s) => s.id === shopId) ?? data.shops[0];
 
-  const requested = useMemo(() => shopMarketNames(), []);
+  const requested = useMemo(() => shopMarketNames(data), [data]);
   const prices = useQuery({
     queryKey: ["shop-exchange-prices", basis, requested],
     queryFn: ({ signal }) => postMaterialPricesAll({ priceBasis: basis, names: requested }, signal),
@@ -295,7 +312,7 @@ export function ShopExchangeTool() {
   const stale = shown.some((r, i) => r.row.id !== ranked[i]?.row.id);
   const waiting = !loaded && !failure;
 
-  const summary = cartSummary(cart, price, values);
+  const summary = cartSummary(cart, price, values, data);
   const toggle = (row: ShopRow) =>
     setCart((prev) => {
       const next = { ...prev };
@@ -306,7 +323,7 @@ export function ShopExchangeTool() {
   const setCount = (row: ShopRow, count: number) =>
     setCart((prev) => ({ ...prev, [row.id]: Math.max(1, Math.min(cartMax(row), Math.floor(count) || 1)) }));
   const cartRows = Object.keys(cart)
-    .map((id) => ALL_ROWS.get(id))
+    .map((id) => rowsById.get(id))
     .filter((row): row is ShopRow => !!row);
 
   return (
@@ -332,7 +349,7 @@ export function ShopExchangeTool() {
         <div className={quote.band}>
           <div className={styles.controls}>
             <SegmentedControl aria-label="상점" value={shop.id} onValueChange={(v) => setShopId(v)}>
-              {SHOP_DATA.shops.map((s) => (
+              {data.shops.map((s) => (
                 <SegmentedItem key={s.id} value={s.id}>
                   {s.name.replace(" 교환", "")}
                 </SegmentedItem>

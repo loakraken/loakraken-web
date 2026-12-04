@@ -113,7 +113,7 @@ export interface paths {
         };
         /**
          * 시세 보드
-         * @description 탭별 현재 판매 품목과 전일 대비 등락률입니다. default·high·low는 공식 정렬 한 페이지(검색 캐시 30초)를 씁니다. rise·fall은 공식 정렬에 없어 탭 전체(최대 10페이지)를 순차 스캔하고 3분 캐시합니다. 동시 요청은 합칩니다. changeWeek·spark7은 상품 이력 캐시가 있을 때만 채웁니다(추가 외부 호출 없음). q(이름 검색)를 주면 rise·fall과 같은 탭 전체 스캔(같은 캐시·합치기)에서 이름 또는 초성 포함으로 거른 뒤 정렬·페이지를 적용합니다. 이때 totalItems는 찾은 품목 수이고, 10페이지를 넘는 탭이면 complete=false(일부 품목에서만 찾음)입니다. q가 규칙 밖이면 400 INVALID_REQUEST.
+         * @description 탭별 현재 판매 품목과 전일 대비 등락률입니다. default·high·low는 공식 정렬 한 페이지(검색 캐시 30초)를 씁니다. rise·fall은 공식 정렬에 없어 탭 전체(최대 10페이지)를 순차 스캔하고 3분 캐시합니다. 동시 요청은 합칩니다. changeWeek·spark7은 상품 이력 캐시가 있을 때만 채웁니다(추가 외부 호출 없음). q(이름 검색)를 주면 rise·fall과 같은 탭 전체 스캔(같은 캐시·합치기)에서 이름 또는 초성 포함으로 거른 뒤 정렬·페이지를 적용합니다. 이때 totalItems는 찾은 품목 수이고, 10페이지를 넘는 탭이면 complete=false(일부 품목에서만 찾음)입니다. q가 규칙 밖이면 400 INVALID_REQUEST. grade(공식 아이템 등급)를 주면 같은 탭 전체 스캔에서 그 등급만 남긴 뒤 정렬·페이지를 적용하고(q와 함께 쓸 수 있음), 응답 grade로 돌려줍니다. 등급 이름 밖이면 400 INVALID_REQUEST.
          */
         get: operations["board"];
         put?: never;
@@ -132,12 +132,32 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 상품 14일 시세 이력
-         * @description 공식 거래소 상품 상세의 최근 14일 일별 평균가·거래량입니다. 오늘(한국 날짜) 값은 진행 중인 부분 집계라 partial=true이며 요약에서 제외합니다. 기본 캐시 10분, 같은 상품 동시 요청 병합, 캐릭터·거래소 공유 호출 예산을 사용합니다. 공식 API가 모르는 상품은 404 MARKET_ITEM_NOT_FOUND입니다.
+         * 상품 시세 이력(기간)
+         * @description 공식 거래소 상품 상세의 일별 평균가·거래량입니다. range(7d·14d·30d·90d·365d, 생략 시 14d = 공식 최근 14일)로 기간을 고르고, 응답 range로 적용한 기간을 돌려줍니다. 30d 이상은 LOAKraken이 저장한 완료일을 더하며(같은 날짜는 공식 값, 새 공식 호출 없음) 변형마다 recordedSince(처음 저장한 날)·storedDays(기간 안 저장 일수)를 줍니다. 저장이 없는 날은 행이 없습니다. 오늘(한국 날짜) 값은 진행 중인 부분 집계라 partial=true이며 요약에서 제외합니다. 기본 캐시 10분, 같은 상품 동시 요청 병합, 캐릭터·거래소 공유 호출 예산을 사용합니다. 공식 API가 모르는 상품은 404 MARKET_ITEM_NOT_FOUND입니다.
          */
         get: operations["itemHistory"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/markets/items/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 즐겨찾기 묶음 시세
+         * @description 품목(최대 50개, 공식 상품 ID + 보드 탭·티어)마다 현재 최저가·전일 대비를 줍니다. (탭, 티어)마다 보드 상승·하락 정렬과 같은 탭 전체 스캔(같은 3분 캐시·합치기)에서 찾습니다. 캐시에 없는 (탭, 티어)는 요청당 3개까지만 새로 스캔하고(묶음마다 공식 검색 최대 10번, 요청 클라이언트의 공식 호출 한도에 매김), 넘거나 한도에 걸리면 그 품목은 PENDING입니다(다음 갱신 때 다시). 스캔에 없는 품목은 NOT_FOUND입니다. 요청 순서대로, 같은 itemId는 처음 것만 줍니다. 새로 저장하는 값은 없습니다.
+         */
+        post: operations["itemPrices"];
         delete?: never;
         options?: never;
         head?: never;
@@ -364,14 +384,17 @@ export interface components {
             /** Format: int64 */
             missingQuantity: number;
             search: components["schemas"]["MaterialQuoteSearchResponse"];
-            /** @enum {string} */
+            /**
+             * @description PRICED 계산됨(구매 후 거래 횟수 제한 상품 포함), COVERED_BY_INVENTORY 보유량으로 충당, ITEM_NOT_IN_PAGE 검색 페이지에 상품 없음, PRICE_UNAVAILABLE 선택한 가격 미제공, ZERO_PRICE 0원 가격(무료로 해석하지 않음). AMBIGUOUS_ITEM·TRADE_RESTRICTED_ITEM은 material-purchase-v2부터 내지 않습니다(값 목록 호환용).
+             * @enum {string}
+             */
             status: "PRICED" | "COVERED_BY_INVENTORY" | "ITEM_NOT_IN_PAGE" | "AMBIGUOUS_ITEM" | "TRADE_RESTRICTED_ITEM" | "PRICE_UNAVAILABLE" | "ZERO_PRICE";
             observedAt: string | null;
             itemName: string | null;
             bundleCount: number | null;
+            tradeRemainCount?: number | null;
             pricePerBundle: number | null;
             purchase: components["schemas"]["MaterialPurchaseResponse"] | null;
-            tradeRemainCount?: number | null;
         };
         MaterialQuoteSearchResponse: {
             /** Format: int32 */
@@ -444,7 +467,6 @@ export interface components {
              * @description 거래소 페이지를 읽은 UTC 시각(예열 시세면 그 스캔 시각). 캐시 적중에도 유지. 조회하지 못한 PRICE_UNAVAILABLE이면 응답 시각
              */
             observedAt: string;
-            /** @description 백엔드가 아직 주지 않는 응답(api 배포 전)에서는 필드가 없을 수 있음. */
             unavailableReason?: string | null;
         };
         /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
@@ -514,18 +536,17 @@ export interface components {
             observedAt: string;
             /**
              * Format: int32
-             * @description 공식 검색의 탭 전체 품목 수
+             * @description 공식 검색의 탭 전체 품목 수. q(이름 검색)가 있으면 찾은 품목 수
              */
             totalItems: number;
             /**
              * Format: int32
-             * @description 정렬에 사용한 품목 수. rise/fall은 스캔 품목 수, 그 외는 이 페이지 품목 수
+             * @description 정렬에 사용한 품목 수. rise/fall/volume과 q 검색은 스캔 품목 수, 그 외는 이 페이지 품목 수
              */
             scannedItems: number;
-            /** @description rise/fall이 탭 전체를 스캔했는지. 스캔 상한(10페이지)을 넘으면 false */
+            /** @description rise/fall/volume·q 검색이 탭 전체를 스캔했는지. 스캔 상한(10페이지)을 넘으면 false */
             complete: boolean;
             items: components["schemas"]["MarketBoardItemResponse"][];
-            /** @description 적용한 등급 필터(생략하면 null). 이 필드가 없으면 등급 필터 전 api. */
             grade?: string | null;
         };
         MarketBoardItemResponse: {
@@ -573,7 +594,7 @@ export interface components {
             /** @description 성공 응답 데이터. 오류일 때 null */
             data: components["schemas"]["MarketItemHistoryResponse"];
         };
-        /** @description 공식 거래소 상품의 최근 14일 일별 평균가·거래량. 같은 상품 ID의 거래 가능 횟수·묶음별 변형을 나눠 제공합니다. */
+        /** @description 공식 거래소 상품의 일별 평균가·거래량. 기본(range=14d)은 공식 최근 14일이고, 30d 이상은 저장한 완료일을 더합니다. 같은 상품 ID의 거래 가능 횟수·묶음별 변형을 나눠 제공합니다. */
         MarketItemHistoryResponse: {
             /** Format: int64 */
             itemId: number;
@@ -588,20 +609,23 @@ export interface components {
              */
             baseDate: string;
             variants: components["schemas"]["MarketItemVariantResponse"][];
-            /** @description 적용한 기간 문자열(api #920, 늘 돌려줌). 이 필드가 없으면 기간 조회 전 api. */
+            /**
+             * @description 적용한 기간(7d·14d·30d·90d·365d). 늘 보냄
+             * @example 14d
+             */
             range?: string;
         };
         MarketItemVariantResponse: {
             name: string | null;
             tradeRemainCount: number | null;
             bundleCount: number | null;
-            /** @description 최신순 일별 시세 */
+            /** @description 최신순 일별 시세. 30d 이상은 저장한 완료일 포함(같은 날짜는 공식 값), 저장 없는 날은 행 없음 */
             days: components["schemas"]["MarketDailyStatResponse"][];
             summary: components["schemas"]["MarketItemSummaryResponse"];
-            /** @description 이 변형의 저장 첫 날짜(api #920). 저장 행이 없으면 null. */
             recordedSince?: string | null;
-            /** @description 범위 안 저장 완료일 수(api #920). 저장 기록을 읽지 않은 답(7d·14d, 저장소를 못 읽은 경우)은 null. */
             storedDays?: number | null;
+            /** @description 공식 응답(최근 14일)에 없고 저장한 지난 기록에만 있는 변형이면 true. 화면이 '지난 기록'으로 따로 보일 수 있다 */
+            storedOnly?: boolean;
         };
         MarketDailyStatResponse: {
             /** Format: date */
@@ -628,6 +652,69 @@ export interface components {
             sevenDayChangeRate: number | null;
             /** Format: int64 */
             sevenDayTradeCount: number;
+        };
+        MarketItemPricesRequest: {
+            /** @description 즐겨찾기 품목(최대 50개). 탭·티어는 그 품목을 찾을 보드 탭 스캔 */
+            items: components["schemas"]["Item"][];
+        };
+        Item: {
+            /**
+             * Format: int64
+             * @description 공식 상품 ID
+             */
+            itemId?: number;
+            /**
+             * @description 보드 탭(GET /api/v1/markets/tabs)
+             * @example REFINING
+             * @enum {string}
+             */
+            tab: "REFINING" | "REFINING_EXTRA" | "ARK_GRID" | "WEAPON_EVOLUTION" | "ENGRAVING_BOOK" | "LIFE" | "BATTLE_ITEM" | "FOOD" | "AVATAR" | "EQUIPMENT_BOX";
+            /**
+             * Format: int32
+             * @description 아이템 티어. 티어가 있는 탭(REFINING·REFINING_EXTRA, tabs의 defaultTier가 있는 탭)에서만 받고, 생략하면 탭 기본 티어
+             */
+            tier?: number;
+        };
+        /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
+        ApiResponseMarketItemPricesResponse: {
+            /**
+             * @description 업무 결과 코드
+             * @example CHARACTER_SEARCH_SUCCESS
+             */
+            code: string;
+            /**
+             * @description 공개용 안내 메시지
+             * @example 캐릭터 조회에 성공했습니다.
+             */
+            message: string;
+            /** @description 성공 응답 데이터. 오류일 때 null */
+            data: components["schemas"]["MarketItemPricesResponse"];
+        };
+        MarketItemPricesResponse: {
+            /** @description 요청 순서대로, 같은 itemId는 처음 것만 */
+            items: components["schemas"]["MarketItemPriceResponse"][];
+        };
+        MarketItemPriceResponse: {
+            /**
+             * Format: int64
+             * @description 공식 상품 ID
+             */
+            itemId: number;
+            /**
+             * @description 닫힌 목록이 아닌 문자열. 지금 값: READY(값 있음), PENDING(이번에 그 탭 스캔을 하지 못함 — 다음 갱신 때 다시), NOT_FOUND(그 탭 스캔에 없음 — 판매 없음 또는 스캔 상한 100개 밖)
+             * @example READY
+             */
+            status: string;
+            name: string | null;
+            icon: string | null;
+            grade: string | null;
+            bundleCount: number | null;
+            tradeRemainCount: number | null;
+            currentMinPrice: number | null;
+            recentPrice: number | null;
+            yesterdayAvgPrice: number | null;
+            changeDay: number | null;
+            observedAt: string | null;
         };
     };
     responses: never;
@@ -1103,7 +1190,7 @@ export interface operations {
                 tab: "REFINING" | "REFINING_EXTRA" | "ARK_GRID" | "WEAPON_EVOLUTION" | "ENGRAVING_BOOK" | "LIFE" | "BATTLE_ITEM" | "FOOD" | "AVATAR" | "EQUIPMENT_BOX";
                 /** @description 아이템 티어. 생략하면 탭 기본 티어 */
                 tier?: number;
-                /** @description default(공식 등급순), high/low(현재 최저가), rise/fall(전일 대비 등락률, 탭 전체 스캔) */
+                /** @description default(공식 등급순), high/low(현재 최저가), rise/fall(전일 대비 등락률, 탭 전체 스캔), volume(최근 완료일 7일 거래량 많은 순, 같으면 전일 거래량, 탭 전체 스캔. 거래량을 아직 모으지 못한 품목은 뒤에 공식 등급순) */
                 sort?: string;
                 /** @description 10개 단위 페이지 */
                 page?: number;
@@ -1112,7 +1199,10 @@ export interface operations {
                  * @example 파괴석
                  */
                 q?: string;
-                /** @description 등급으로 거름(공식 등급 이름, 예: 유물·전설). q와 같이 탭 전체에서 거른 뒤 정렬·페이지. 생략하면 거르지 않음. */
+                /**
+                 * @description 공식 아이템 등급으로 거르기(일반·고급·희귀·영웅·전설·유물·고대·에스더). q처럼 탭 전체 스캔 결과를 거른 뒤 정렬·페이지를 적용합니다. 생략하면 모든 등급
+                 * @example 유물
+                 */
                 grade?: string;
             };
             header?: never;
@@ -1198,8 +1288,11 @@ export interface operations {
     itemHistory: {
         parameters: {
             query?: {
-                /** @description 기간(api #920). 생략 = 14d = 지금과 같은 응답. 30d 이상은 저장한 완료일과 공식 14일을 합침(같은 날은 공식 값). */
-                range?: "7d" | "14d" | "30d" | "90d" | "365d";
+                /**
+                 * @description 기간: 7d, 14d(기본), 30d, 90d, 365d
+                 * @example 30d
+                 */
+                range?: string;
             };
             header?: never;
             path: {
@@ -1238,6 +1331,102 @@ export interface operations {
             };
             /** @description NOT_ACCEPTABLE */
             406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LOST_ARK_RATE_LIMITED: 캐릭터와 공유하는 호출 한도 초과 / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LOST_ARK_API_ERROR: 외부 검색 조건 거절 또는 응답 오류 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LOST_ARK_NOT_CONFIGURED 또는 MARKET_CACHE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LOST_ARK_API_TIMEOUT */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    itemPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketItemPricesRequest"];
+            };
+        };
+        responses: {
+            /** @description 거래소 조회 성공 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseMarketItemPricesResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST: 검색 조건 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_ACCEPTABLE */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_MEDIA_TYPE */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

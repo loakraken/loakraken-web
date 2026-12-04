@@ -267,8 +267,9 @@ export interface components {
             damageTripods?: components["schemas"]["CritSpeedSkillTripodResponse"][];
             /** @description 조건부라 합산하지 않은 트라이포드 치명타 피해(확률로 걸리는 효과, 다른 대상, '…상태에서'·'…일 때' 등). condition에 조건이 늘 있다 */
             damageConditional?: components["schemas"]["CritSpeedSkillTripodResponse"][];
-            /** @description 이 스킬의 기본 치명타 피해(%): 200 + 관측 + 직업 상태 가정. damage = damageBase + damageTripod(null이면 0) + damageNodes 값 합. 켠 가정(crit.damage.skillExcludedNote)은 들지 않는다 */
+            /** @description 이 스킬의 기본 치명타 피해(%): 200 + 관측 + 켠 자기 상태 가정(직업 상태·직업 버프·자기 상황 토글, 예: 단련·팔찌 8초). damage = damageBase + damageTripod(null이면 0) + damageNodes 값 합. 바깥 가정(crit.damage.skillExcludedNote)은 들지 않는다 */
             damageBase?: number;
+            cooldownWithGemsSec?: number | null;
         };
         CritSpeedToggleResponse: {
             /** @description 요청 assumptions.toggles 키(노드·버프·트라이포드 이름). 한 key가 축마다 여러 행(예: 광기 ATTACK_SPEED·MOVE_SPEED, 폭주 CRIT·공이속)을 가질 수 있고, 요청 key 하나로 함께 켜고 끈다 */
@@ -357,7 +358,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description GAME_UPDATE_UNSUPPORTED: 게임 업데이트로 바뀐 장비 정보라 계산하지 않음(2부 대비 막기·끄기 스위치가 켜졌을 때만, 기본 꺼짐). 숫자를 내지 않는다 */
+            /** @description GAME_UPDATE_UNSUPPORTED: 게임 업데이트로 바뀐 캐릭터 정보라 계산하지 않음(2부 대비 막기·끄기 스위치가 켜졌을 때나 공식 정보 칸이 바뀐 형태로 와 비우고 읽었을 때만, 기본 꺼짐). 숫자를 내지 않는다 */
             422: {
                 headers: {
                     [name: string]: unknown;

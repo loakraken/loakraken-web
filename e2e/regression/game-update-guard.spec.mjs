@@ -5,7 +5,7 @@ import { test, expect, chooseOption, characterPath, expectNoHorizontalOverflow, 
 import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const NAME = "업데이트가드";
-const API_TEXT = "게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요";
+const API_TEXT = "게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요";
 
 for (const width of [320, 1280])
   test(`${width}: 시뮬레이터 — 바꾼 항목은 게임 업데이트 때문이라고, 젬 가공 순위도 같은 까닭 @regression`, async ({ page }) => {
@@ -18,7 +18,7 @@ for (const width of [320, 1280])
     const mark = await shiftMark(page);
     await chooseOption(page, refine, String(now >= 25 ? now - 1 : now + 1));
     const band = page.getByRole("region", { name: "예상 전투력" });
-    await expect(band).toContainText("바꾼 1개 항목은 게임 업데이트로 바뀐 장비 정보라 아직 계산하지 않아요.");
+    await expect(band).toContainText("바꾼 1개 항목은 게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요.");
     await expect(band).not.toContainText("계산식을 확인하고 있어");
     // after / delta are null (api B2): the official value stays, no change figure, never a 0.
     await expect(band).not.toContainText(/[▲▼]|[+−-]0\.00|\(\+0/);
@@ -38,7 +38,7 @@ for (const width of [320, 1280])
     const card = page.getByRole("region", { name: "젬 가공 순위" });
     await card.getByRole("button", { name: "순위 계산" }).click();
     await expect(card.getByRole("region", { name: "가공 순위 결과" })).toHaveText(
-      "게임 업데이트로 바뀐 장비 정보라 아직 젬 가공 순위를 계산하지 않아요.",
+      "게임 업데이트로 바뀐 캐릭터 정보라 아직 젬 가공 순위를 계산하지 않아요.",
     );
     await page.waitForTimeout(400);
     const { all, moved } = await shiftsSince(page, mark);
@@ -52,7 +52,7 @@ for (const width of [320, 1280])
       await page.setViewportSize({ width, height: 900 });
       await gotoReady(page, `${characterPath(NAME, "specup")}&sort=${sort}`);
       // api B2: no candidate at all (rows would carry numbers from today's tables), one empty-state line.
-      await expect(page.locator("p", { hasText: "게임 업데이트로 바뀐 장비 정보라 아직 스펙업 후보를 계산하지 않아요." })).toBeVisible();
+      await expect(page.locator("p", { hasText: "게임 업데이트로 바뀐 캐릭터 정보라 아직 스펙업 후보를 계산하지 않아요." })).toBeVisible();
       await expect(page.getByRole("table", { name: /스펙업 후보/ })).toHaveCount(0);
       await expect(page.getByRole("region", { name: "아직 계산하지 않은 후보" })).toHaveCount(0);
       await expect(page.getByText("지금 계산할 수 있는 후보가 없어요.")).toHaveCount(0);

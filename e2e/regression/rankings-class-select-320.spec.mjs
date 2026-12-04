@@ -12,7 +12,8 @@ async function expectWhole(page, width, name, fallback) {
   await page.setViewportSize({ width, height: 800 });
   await gotoReady(page, `/rankings?className=${encodeURIComponent(name)}`);
   const form = page.getByRole("form", { name: "랭킹 조건" });
-  const select = form.getByRole("combobox", { name: "직업" });
+  // exact: 직업군 sits beside it (M19).
+  const select = form.getByRole("combobox", { name: "직업", exact: true });
   await expect(select).toContainText(name);
   await page.evaluate(() => document.fonts.ready);
   const text = select.getByText(name, { exact: true });

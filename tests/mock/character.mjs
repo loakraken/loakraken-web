@@ -1,6 +1,6 @@
 // Synthetic backend for e2e: character (split from tests/mock-backend.mjs, web mock split 12-01).
 import { readFileSync } from "node:fs";
-import { STAGGER_MANY, STAGGER_OLD, rankAsks, read, receiptCalls, receiptFill, staggerSkills } from "./state.mjs";
+import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, rankAsks, read, receiptCalls, receiptFill, staggerSkills } from "./state.mjs";
 import { ROLE_ROSTER } from "./gear.mjs";
 import { NEXT } from "./next.mjs";
 
@@ -144,7 +144,9 @@ export async function characterRoster({ req, url, send }) {
     if (who === "기록끔") return send({ code: "CHARACTER_HISTORY_DISABLED" }, 503);
     const day = 86_400_000;
     const start = Date.now() - 40 * day;
-    const values = who === "기록없음" ? [] : [[1740, 2600, 350], [1750, 2780, 352], [1765, 2950, 358], [1780.83, 3180.29, 364]];
+    // '기록하나' (PM 총괄 12-02): one record only (seen once, nothing changed since): the note in place of each chart.
+    const values =
+      who === "기록없음" ? [] : who === "기록하나" ? [[1780.83, 3180.29, 364]] : [[1740, 2600, 350], [1750, 2780, 352], [1765, 2950, 358], [1780.83, 3180.29, 364]];
     const points = values.map(([itemLevel, combatPower, expeditionLevel], i) => ({
       observedAt: new Date(start + i * 12 * day).toISOString(),
       lastConfirmedAt: new Date(start + i * 12 * day + (i === values.length - 1 ? 4 * day : day)).toISOString(),
@@ -516,15 +518,17 @@ export async function itemTooltips({ url, send }) {
       extraLines: ["분해불가", "[제작] 대도시", "내구도 61 / 66"],
     }));
     // 무력화 count (#2111 P3): STAGGER_MANY's 12 skills, 11 with a '무력화' line (a two-digit count); STAGGER_OLD the same
-    // skills as an older cache sends them (info lines empty).
-    const skills = [STAGGER_MANY, STAGGER_OLD].includes(who)
+    // skills as an older cache sends them (info lines empty; a title line, so a test can see the answer drawn);
+    // STAGGER_MISSING full lines but without the 6th skill, one with a '무력화' line (an older cache that lacks it):
+    // counting it as 'no 무력화' would read 10개.
+    const skills = [STAGGER_MANY, STAGGER_OLD, STAGGER_MISSING].includes(who)
       ? staggerSkills().map((skill, i) => ({
           name: skill.name,
-          titleLines: [],
+          titleLines: who === STAGGER_OLD ? ["옛 캐시 제목 줄"] : [],
           runeExtraLines: [],
           tripodOptions: [],
           infoLines: who === STAGGER_OLD ? [] : ["PvE", "스킬 레벨 10", ...(i < 11 ? ["무력화 : 중"] : []), "공격 타입 : 백 어택"],
-        }))
+        })).filter((_, i) => who !== STAGGER_MISSING || i !== 5)
       : [];
     return send({
       code: "CHARACTER_ITEM_TOOLTIPS_SUCCESS",

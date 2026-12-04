@@ -490,6 +490,31 @@ export function polishPresetOf(edits: Edits, lines: readonly PolishLine[]): Poli
   return states.every((state) => state != null && state === states[0]) ? (states[0] as PolishPreset) : null;
 }
 
+type GearRow = Current["gear"][number];
+
+/**
+ * 재련 한꺼번에 (PM 총괄 12-01, from the reference spec L52): the parts it can set are the gear rows whose 재련 is open
+ * here, the armour gate as for one row (ARMOR_CP_SIM off: the weapon alone, so no bulk). Read from the rows the
+ * character has, never a fixed list: 2부 brings more slots.
+ */
+export function refineBulkParts(current: Pick<Current, "gear" | "armor">): GearRow[] {
+  return current.gear.filter((item) => item.refine != null && isRefineOpen(item.type, current.armor));
+}
+
+/**
+ * One refine stage on the picked parts at once: each becomes the ordinary per-part 재련 edit (one setEdits, one 이전
+ * step); a part already at that stage has no edit. A per-part pick made afterwards overwrites its own edit, so it wins.
+ */
+export function refineBulk(edits: Edits, parts: readonly GearRow[], picked: readonly number[], refine: number): Edits {
+  const next = { ...edits.refine };
+  for (const item of parts) {
+    if (!picked.includes(item.index)) continue;
+    if (item.refine === refine) delete next[item.index];
+    else next[item.index] = refine;
+  }
+  return { ...edits, refine: next };
+}
+
 /** A polish line back to the one worn: its other option and grade go (one 이전 step). */
 export function wornPolish(edits: Edits, key: string): Edits {
   const drop = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([at]) => at !== key));
@@ -794,6 +819,31 @@ export function parseSimulateRequest(
 /** True when at least one changed item has a verified number. */
 export const hasComputed = (data: Simulation) =>
   data.contributions.some((item) => item.status === "OK" && item.delta != null);
+
+/** Every change computed (none left out, none held): its `after` is the whole edit set's value (N36 pin). */
+export const fullyComputed = (data: Simulation) =>
+  data.after != null && !data.partial && data.contributions.every((item) => item.status === "OK" && item.delta != null);
+
+/**
+ * 고정한 상태보다 (N36, PM 총괄 12-02): the api's value for the edits now less its value for the pinned edits — two api
+ * answers, no combat power worked out here. Now with no edits is the character as it is (the pinned answer's `before`).
+ * null ('—') when either answer left a change out or is not in, or the two were worked out on different character data
+ * (a refresh between them: 계산 검증 on #2227: −411.70 mixed vs −194.41 fresh); rounded to the cent the api gives.
+ */
+export function pinDelta(
+  now: Simulation | null,
+  edited: boolean,
+  pinned: Simulation | null,
+  /** The character data on screen: with no edits, the pinned answer must be on it too (계산 검증 on 1bd3804a). */
+  screenAt?: string | null,
+): number | null {
+  if (!pinned || !fullyComputed(pinned) || pinned.after == null) return null;
+  if (edited && now && now.fetchedAt !== pinned.fetchedAt) return null;
+  if (!edited && screenAt !== undefined && pinned.fetchedAt !== screenAt) return null;
+  const value = edited ? (now && fullyComputed(now) ? now.after : null) : pinned.before;
+  if (value == null) return null;
+  return Math.round((value - pinned.after) * 100) / 100;
+}
 
 export function combatPowerFailureCopy(error: { code: string }) {
   switch (error.code) {

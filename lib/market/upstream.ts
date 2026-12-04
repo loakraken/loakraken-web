@@ -11,13 +11,16 @@ import {
 import {
   boardSearchParams,
   parseItemId,
+  parseItemPricesRequest,
   type BoardEnvelope,
   type ItemHistoryEnvelope,
+  type ItemPricesEnvelope,
   type TabsEnvelope,
 } from "./board";
 import {
   isBoardEnvelope,
   isItemHistoryEnvelope,
+  isItemPricesEnvelope,
   isTabsEnvelope,
   isItemsEnvelope,
   isOptionsEnvelope,
@@ -102,6 +105,23 @@ export async function requestPrices(
     method: "POST",
     body: request,
     isValid: isPricesEnvelope,
+    errorCodes,
+  });
+}
+
+/** 즐겨찾기 묶음 시세 (api #857, Wave C #22): checked here first, then one backend call. */
+export async function requestItemPrices(
+  body: unknown,
+  origin: string | undefined,
+  options: Options = {},
+): Promise<BackendResult<ItemPricesEnvelope>> {
+  const request = parseItemPricesRequest(body);
+  if (!request) return invalid;
+  return requestBackend(backendUrl(origin, "/api/v1/markets/items/prices"), {
+    ...options,
+    method: "POST",
+    body: request,
+    isValid: isItemPricesEnvelope,
     errorCodes,
   });
 }

@@ -119,4 +119,25 @@ for (const width of [320, 1280]) {
     await expect(field).toHaveAccessibleDescription("최대 70");
     await expect(passive.getByText(note, { exact: true })).toHaveCount(0);
   });
+
+  // PM-프론트 P3 on #1736: another digit typed at 70 is held to 70 — the same value, so no history step; one 이전 then
+  // goes back a real step, never 'undoes' an identical one.
+  test(`도약 칸이 70일 때 숫자를 더 눌러도 기록 단계가 늘지 않아, 이전 한 번이 실제로 되돌린다 (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent(NAME)}`);
+    const passive = page.getByRole("region", { name: "아크 패시브", exact: true });
+    const field = passive.getByRole("textbox", { name: "아크 패시브 도약 포인트", exact: true });
+    await field.selectText();
+    await field.pressSequentially("65");
+    await field.selectText();
+    await field.pressSequentially("70");
+    await expect(field).toHaveValue("70");
+    // One more digit while at 70: held to 70.
+    await field.press("End");
+    await field.pressSequentially("5");
+    await expect(field).toHaveValue("70");
+    await field.press("Tab");
+    await page.getByRole("button", { name: "이전", exact: true }).click();
+    await expect(field).not.toHaveValue("70");
+  });
 }

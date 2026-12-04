@@ -53,7 +53,8 @@ for (const width of [1280, 360, 320])
     await expect(roles.nth(1)).toContainText("서포터 직업 딜러");
     const people = async (items) =>
       (await items.locator("small").allTextContents()).reduce((sum, t) => sum + Number(t.replace(/[^\d]/g, "")), 0);
-    const sample = Number((await page.locator("dl dd").first().textContent()).replace(/[^\d]/g, ""));
+    // The card's figure (its note shares the <dd> since the a11y audit P3-4).
+    const sample = Number((await page.locator("dl dd > span").first().textContent()).replace(/[^\d]/g, ""));
     expect(await people(roles), "역할 인원 합 = 표본").toBe(sample);
     // 직업군: 공식 직업군만(목의 직업은 모두 알려진 직업), 인원 합도 표본.
     const groups = part(page, "직업군").getByRole("listitem");

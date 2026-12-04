@@ -117,6 +117,11 @@ export const CHARACTER_UNREADABLE_TEXT = "캐릭터 정보를 읽지 못해 계�
 
 export type BraceletRealView =
   | { state: "hidden" }
+  /**
+   * No bracelet worn, and the api's no-bracelet answer (UNAVAILABLE): '팔찌 없음' with no %, dealer and supporter alike
+   * (계산 검증 12-02: the reference formula gives a no-bracelet dealer 2.09%, so a '0%' would read as a value).
+   */
+  | { state: "none" }
   /** A supporter: the bracelet shows its grades only, no % (PM-프론트). */
   | { state: "grades" }
   | { state: "pending" }
@@ -136,8 +141,17 @@ export type BraceletRealView =
  * supporter's is sent whole). The 악마 피해 value only for a dealer; with the
  * setting on and no such value the plain one stays.
  */
-export function braceletRealView(real: BraceletReal | null | undefined): BraceletRealView {
+export function braceletRealView(real: BraceletReal | null | undefined, hasBracelet = true): BraceletRealView {
   if (!real) return { state: "hidden" };
+  // No bracelet item: the guard and unreadable data keep their own lines first (a partly read character may have lost
+  // its bracelet in the reading — never '0%' for missing data, PM-프론트 P2 on #2251); then only the api's own
+  // no-bracelet answer (not OK, UNAVAILABLE '팔찌 옵션이 없어…') reads as none. Anything else (an OK value, a pending
+  // read) shows as it would with the item.
+  if (!hasBracelet) {
+    if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
+    if (real.status === "UNSUPPORTED" && real.reasonCode === CHARACTER_DATA_UNREADABLE) return { state: "unreadable" };
+    if (real.status !== "OK" && real.reasonCode === "UNAVAILABLE") return { state: "none" };
+  }
   if (real.role === "SUPPORT") return { state: "grades" };
   // UNSUPPORTED + the guard code only, as the 크라켄 helper (another status keeps its own state).
   if (real.status === "UNSUPPORTED" && isGameUpdate(real.reasonCode)) return { state: "held" };
