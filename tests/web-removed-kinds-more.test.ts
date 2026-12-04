@@ -2,6 +2,7 @@
 // SPEC_UP_REMOVED_KINDS와 같은 철자). 넣지 않으면 그대로이고, 넣은 하나는 그 종류의 시뮬레이터 편집기 · 바꾸기 · 이름만 뺀다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { isRemovedChange, parseSimRemovedKinds, SIM_REMOVABLE, withoutRemovedParts } from "../lib/combat-power/removed-kinds";
 import { parseWebRemovedKinds, unknownWebRemovedKinds } from "../lib/removed-kinds";
 import { engravingCardTitle, gearCardWords, openNote } from "../lib/combat-power/open-note";
@@ -20,6 +21,18 @@ test("the three api names are known on the web and to the simulator, spelled as 
   assert.deepEqual(parseSimRemovedKinds("ENGRAVING_LEVEL, ARM_GUARD ,EQUIPMENT_REFINE"), [...NEW]);
   // Not other spellings.
   assert.deepEqual(parseSimRemovedKinds("REFINE,ARMGUARD,ENGRAVING,equipment_refine"), []);
+});
+
+// The api names are the api's change kinds (PM-프론트 #2321): read from the synced simulator contract, so a misspelt
+// name (or the api renaming a kind) fails here instead of silently hiding nothing on 2부 day.
+test("the three api names are change kinds in the synced simulator contract, and each refuses that kind", () => {
+  const contract = JSON.parse(readFileSync(new URL("../contracts/combat-power.openapi.json", import.meta.url), "utf8"));
+  const kinds: string[] = contract.components.schemas.ChangeRequest.properties.kind.enum;
+  for (const name of NEW) {
+    assert.ok((SIM_REMOVABLE as readonly string[]).includes(name), `${name} in SIM_REMOVABLE`);
+    assert.ok(kinds.includes(name), `${name} is a ChangeRequest.kind in contracts/combat-power.openapi.json`);
+    assert.equal(isRemovedChange({ kind: name } as never, parseSimRemovedKinds(name)), true, name);
+  }
 });
 
 test("each name refuses exactly its own change kind", () => {
