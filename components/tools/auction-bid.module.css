@@ -110,8 +110,18 @@
 .pickStack {
   display: grid;
 }
+/* In a number cell what shows spans the whole column, right-aligned, so its
+   box does not move when the number grows; only the copy button keeps its own
+   width (it takes the place of the held box, it does not move). */
 .stack {
-  justify-items: end;
+  text-align: right;
+}
+.stack > .copy {
+  justify-self: end;
+}
+.stack > .copyEmpty:not([data-hidden]) {
+  justify-self: stretch;
+  justify-content: flex-end;
 }
 .stack > *,
 .pickStack > * {
