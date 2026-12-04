@@ -68,6 +68,8 @@ const COPY = [
   ["/tools/abidos-craft", `로아 아비도스 융화 재료 제작 손익${SUFFIX}`, null],
   ["/tools/life-energy", `로아 생활 효율 계산 (생명의 기운)${SUFFIX}`, "생명의 기운으로 생활 스킬마다 버는 골드를 지금 거래소 시세로 계산해요. 재료 판매와 융화 재료 제작 중 더 나은 쪽을 보여 줘요."],
   ["/tools/raid-rewards", `로아 레이드 보상표 (클리어 골드·더보기)${SUFFIX}`, null],
+  // #1528: the tab and search title says it is a calculator (the heading stays '지옥 · 나락 보상').
+  ["/tools/hell-reward", `로아 지옥 · 나락 보상 계산${SUFFIX}`, null],
   ["/tools/more-reward", `로아 더보기 효율 (관문별 손익)${SUFFIX}`, null],
   ["/tools/contribution", `로아 레이드 기여도 계산기${SUFFIX}`, null],
   ["/tools/raid-cheatsheet", `로아 레이드 컨닝페이퍼 (관문별 패턴)${SUFFIX}`, null],
