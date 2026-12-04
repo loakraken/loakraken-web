@@ -81,10 +81,9 @@ function ItemLine({
         <strong>
           {line.label} <b>×{goldText(line.qty)}</b>
         </strong>
-        <small>
-          {basisText(line)}
-          {PAIR_KEYS.has(line.key) && " · 둘 중 하나만 셈"}
-        </small>
+        {/* One middle dot a line at most: the pair note has a line of its own (fixed per item, from the first paint). */}
+        <small>{basisText(line)}</small>
+        {PAIR_KEYS.has(line.key) && <small>둘 중 하나만 셈</small>}
       </span>
       {/* One slot per priced or user-valued line, drawn from the first paint at a fixed
           height: the unit price, a wait note, or the user's input when there is no price,
@@ -498,7 +497,9 @@ export function HellRewardTool() {
                     ? "나락 상자에는 기본 보상이 없어요."
                     : "기본 보상은 수량 확인 중이라 상자 값에 아직 넣지 않았어요."}
               </p>
-              <p className={styles.zero}>{`직접 값 없이 0G로 센 품목 ${zeroManual}개`}</p>
+              {/* Two short fixed lines (one line each at 320): how many are counted as 0G, and what to do about it. */}
+              <p className={styles.zero}>{`직접 정한 값 없이 0G로 센 품목 ${zeroManual}개`}</p>
+              <p className={styles.zero}>1개 값을 넣으면 합계에 들어가요.</p>
               {base && (
                 <ul className={styles.lines} aria-label="기본 보상(어느 상자든 함께)">
                   {base.lines.map((line) => (
