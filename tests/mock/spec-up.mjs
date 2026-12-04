@@ -598,7 +598,10 @@ export async function specUp({ req, url, send }) {
         envelope.data.candidates = [...envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE"), ...rows];
         return envelope;
       }
-      if (who !== "스펙업코어") return envelope;
+      // '스펙업코어서폿' (api #1321): the same rows with the supporter's swap code (CORE_GEM_SWAP_EXPECTED_SUPPORT) on 17P · 18P —
+      // the web's drop-line rule reads the code alone — for the switch-off server (SPEC_UP_SUPPORT_CORE_COST unset: as develop,
+      // 17P's lower score gets the build-switch line).
+      if (who !== "스펙업코어" && who !== "스펙업코어서폿") return envelope;
       const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
       // api #1267's basis for a gem swap (#1273 adds 크라켄 점수 to its wording; the web shows the api's sentence as is). The
       // pending sentence below is #1273's (only when the swap's score cannot be measured).
@@ -624,7 +627,7 @@ export async function specUp({ req, url, send }) {
         change: null,
         combatPowerPer10kGold: per10k,
         coreGemSwap,
-        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
+        cost: { unit: "GOLD", amount: gold, status: "OK", code: who === "스펙업코어서폿" ? "CORE_GEM_SWAP_EXPECTED_SUPPORT" : "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
         ...(dk == null
           ? { krakenScoreReasonCode: "KRAKEN_SCORE_CORE_GEM_SWAP_PENDING", krakenScoreReason: "젬 교체의 크라켄 점수 변화는 셀 수 없어 매기지 않았어요." }
           : {}),

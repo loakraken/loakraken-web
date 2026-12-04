@@ -479,6 +479,8 @@ export default function SpecUpGuide({
         return [group.head, ...group.more].map((c, j) => {
         const sub = j > 0;
         const collapsed = sub && !open;
+        // An avatar row whose score was left empty (api #1319, its switch): seen under the target, read with the score.
+        const scoreNote = avatarScoreNote(c, parts);
         // The simulator is combat power: no link for a supporter, nor where it is off.
         // Not for a 연마 row: it changes several lines and `change` is only one (the path opens the whole step).
         const tryable =
@@ -532,9 +534,9 @@ export default function SpecUpGuide({
                 </small>
               )}
               {/* An avatar row whose score was left empty (api #1319): the same place and reading as the drop line. */}
-              {krakenShown && avatarScoreNote(c, parts) && (
+              {krakenShown && scoreNote && (
                 <small className={styles.specUpRowNote} aria-hidden="true">
-                  {avatarScoreNote(c, parts)}
+                  {scoreNote}
                 </small>
               )}
               {!sub && group.more.length > 0 && (
@@ -567,7 +569,7 @@ export default function SpecUpGuide({
               >
                 {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
                 {buildDrop(c, parts) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
-                {avatarScoreNote(c, parts) && <span className={styles.sr}> {avatarScoreNote(c, parts)}</span>}
+                {scoreNote && <span className={styles.sr}> {scoreNote}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
