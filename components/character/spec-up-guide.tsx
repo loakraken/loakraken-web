@@ -53,6 +53,7 @@ import {
   splitCandidates,
   armorHeldNotice,
   tryParam,
+  withoutRemovedRows,
   type Candidate,
   type Sort,
 } from "@/lib/spec-up/model";
@@ -73,6 +74,7 @@ import {
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
 import { ArmorSimEnabled, SimulatorEnabled, SpecUpPathEnabled } from "./tabs";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expired";
 import { Warning } from "@/components/ui/icons";
@@ -328,7 +330,11 @@ export default function SpecUpGuide({
   // sentence (codex P3 on #1396). The text stays the same, so no repeat; a card,
   // 추천 순서 or 경로 찾기 that found it has its own alert.
   const announce = listGone && expiredAt !== data.fetchedAt;
-  const guide = query.data?.data;
+  // 2부 day (WEB_REMOVED_KINDS, read on the server so the first paint already has it): a removed kind's rows are not
+  // drawn, so no 적용해 보기 opens a change the proxy refuses (PM-프론트 #2321). Nothing listed: the answer as it came.
+  const removed = useContext(SimRemovedKinds);
+  const answer = query.data?.data;
+  const guide = useMemo(() => withoutRemovedRows(answer, removed), [answer, removed]);
   // A failed refresh keeps the list it had; the failure shows only without one.
   const failure = guide
     ? null

@@ -6,6 +6,7 @@ import type { components } from "../api/spec-up-schema";
 import type { Character } from "../character/model";
 import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
 import { freeNames, freeParam } from "./free-currencies";
+import { isRemovedChange, type SimRemovable } from "../combat-power/removed-kinds";
 
 const isGrade = (value: unknown): value is Grade => (GRADES as readonly unknown[]).includes(value);
 
@@ -391,6 +392,27 @@ export const ARMOR_HELD_POINTER = "그 후보는 목록 아래 ‘아직 계산�
 export function armorHeldNotice(folded: readonly { code: string; reason: string }[]): string | null {
   const group = folded.find((g) => g.code === ARMOR_CP_HELD);
   return group ? `${group.reason} ${ARMOR_HELD_POINTER}` : null;
+}
+
+/**
+ * A change WEB_REMOVED_KINDS removes (2부 day): the simulator refuses it (lib/combat-power/removed-kinds), so the
+ * spec-up screens never offer it. A change with no kind of its own reads by the row's kind.
+ */
+export const isRemovedSpecUpChange = (change: SpecUpChange | null | undefined, kind: string, removed: readonly SimRemovable[]) =>
+  removed.length > 0 && isRemovedChange((change ?? { kind }) as never, removed);
+
+/**
+ * The list without the rows of a kind WEB_REMOVED_KINDS removes (PM-프론트 #2321 P2: the api may still send them, e.g.
+ * EQUIPMENT_REFINE / ARM_GUARD / ENGRAVING_LEVEL before its own list grows, and 적용해 보기 would open a change the
+ * proxy refuses). Nothing listed, or no such row: the very same answer, so nothing changes.
+ */
+export function withoutRemovedRows<T extends { candidates: readonly Candidate[] }>(
+  guide: T | undefined,
+  removed: readonly SimRemovable[],
+): T | undefined {
+  if (!guide || removed.length === 0) return guide;
+  const kept = guide.candidates.filter((c) => !isRemovedSpecUpChange(c.change, c.kind, removed));
+  return kept.length === guide.candidates.length ? guide : { ...guide, candidates: kept };
 }
 
 /**

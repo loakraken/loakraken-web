@@ -10,6 +10,8 @@ import { pathScopeLead } from "../lib/spec-up/path";
 import { rankingWidths, showsEstherColumn } from "../lib/stats/rankings";
 import { classStatsDescription, parseClassBuildsQuery } from "../lib/stats/class-builds";
 import { compareBuild } from "../lib/stats/build-compare";
+import { withoutRemovedRows } from "../lib/spec-up/model";
+import { simulatorPath } from "../lib/spec-up/goal";
 
 const NEW = ["EQUIPMENT_REFINE", "ARM_GUARD", "ENGRAVING_LEVEL"] as const;
 const only = (...names: string[]) => (kind: string) => names.includes(kind);
@@ -172,4 +174,45 @@ test("CARD: an old link's 카드 세트 fix goes; the section's 대세 빌드 �
     classStatsDescription("블레이드", ["CARD"]),
     "LOAKraken이 확인한 로스트아크 블레이드 캐릭터의 직업 각인, 각인 조합, 아크 패시브 포인트, 보석, 주력 특성과 팔찌 특성 통계예요.",
   );
+});
+
+// PM-프론트 #2321 P2: the api may still send rows of a kind the web removes (its own list does not have the three api
+// names yet). The spec-up list drops them and the path / goal simulator link skips their steps, so no 적용해 보기 opens
+// a change the proxy refuses.
+test("spec-up: a removed kind's rows are dropped from the list; nothing listed is the very same answer", () => {
+  const row = (id: string, kind: string, change: Record<string, unknown> | null) => ({ id, kind, change }) as never;
+  const guide = {
+    sort: "EFFICIENCY",
+    candidates: [
+      row("w", "EQUIPMENT_REFINE", { kind: "EQUIPMENT_REFINE", index: 0, refine: 21 }),
+      // 완갑 rows come as kind EQUIPMENT_REFINE with change.kind ARM_GUARD (api).
+      row("g", "EQUIPMENT_REFINE", { kind: "ARM_GUARD", level: 15 }),
+      row("e", "ENGRAVING_LEVEL", { kind: "ENGRAVING_LEVEL", name: "원한", level: 4 }),
+      row("s", "STONE_ENGRAVING", { kind: "STONE_ENGRAVING", name: "원한", level: 2 }),
+      row("j", "GEM_LEVEL", null),
+    ],
+  };
+  const ids = (removed: string[]) => withoutRemovedRows(guide, parseSimRemovedKinds(removed.join(",")))!.candidates.map((c) => (c as { id: string }).id);
+  assert.equal(withoutRemovedRows(guide, []), guide);
+  assert.equal(withoutRemovedRows(guide, parseSimRemovedKinds("POLISH,EQUIPMENT_QUALITY")), guide);
+  assert.equal(withoutRemovedRows(undefined, ["ARM_GUARD"]), undefined);
+  assert.deepEqual(ids(["EQUIPMENT_REFINE"]), ["g", "e", "s", "j"]);
+  assert.deepEqual(ids(["ARM_GUARD"]), ["w", "e", "s", "j"]);
+  assert.deepEqual(ids(["ENGRAVING_LEVEL"]), ["w", "g", "s", "j"]);
+  assert.deepEqual(ids(["EQUIPMENT_REFINE", "ARM_GUARD", "ENGRAVING_LEVEL"]), ["s", "j"]);
+});
+
+test("spec-up path: a removed kind's step is skipped in the simulator link, the rest go in order", () => {
+  const step = (change: Record<string, unknown>) => ({ change }) as never;
+  const steps = [
+    step({ kind: "ENGRAVING_LEVEL", name: "원한", level: 4 }),
+    step({ kind: "ARM_GUARD", level: 15 }),
+    step({ kind: "STONE_ENGRAVING", name: "원한", level: 2 }),
+  ];
+  const today = simulatorPath(steps);
+  assert.deepEqual(today.changes.map((c) => c.kind), ["ENGRAVING_LEVEL", "ARM_GUARD", "STONE_ENGRAVING"]);
+  assert.equal(today.skipped, 0);
+  const without = simulatorPath(steps, undefined, false, false, ["ARM_GUARD", "ENGRAVING_LEVEL"]);
+  assert.deepEqual(without.changes.map((c) => c.kind), ["STONE_ENGRAVING"]);
+  assert.equal(without.skipped, 2);
 });

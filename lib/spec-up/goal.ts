@@ -6,6 +6,7 @@ import { isOpen } from "../combat-power/model";
 import type { components } from "../api/spec-up-schema";
 import { editsFor, isKarmaChange, SPEC_UP_KIND_LABEL, type GearType, type SpecUpChange } from "./model";
 import { NO_EDITS } from "../combat-power/model";
+import { isRemovedChange, type SimRemovable } from "../combat-power/removed-kinds";
 
 type Schemas = components["schemas"];
 export type Goal = Schemas["SpecUpGoalResponse"];
@@ -84,8 +85,11 @@ export function simulatorPath(
   gearType?: GearType,
   karma = false,
   armor = false,
+  removed: readonly SimRemovable[] = [],
 ): { changes: SpecUpChange[]; skipped: number } {
+  // A kind WEB_REMOVED_KINDS removes (2부 day) is skipped like any kind the simulator does not take (PM-프론트 #2321).
   const takes = (change: SpecUpChange) =>
+    !isRemovedChange(change as never, removed) &&
     (isKarmaChange(change)
       ? karma
       : isOpen(change.kind as never) || change.kind === "EQUIPMENT_REFINE" || change.kind === "EQUIPMENT_ADVANCED_REFINE") &&
