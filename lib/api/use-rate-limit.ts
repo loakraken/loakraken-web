@@ -1,6 +1,6 @@
 // Client hook for the shared 429 notice (lib/api/rate-limit.ts).
 import { useEffect, useState } from "react";
-import { RATE_LIMITED, failureOf, secondsUntil } from "./rate-limit";
+import { failureOf, isRateLimitCode, secondsUntil } from "./rate-limit";
 
 /**
  * For a query error: whether it is a 429 (or another "come back later" code
@@ -9,8 +9,8 @@ import { RATE_LIMITED, failureOf, secondsUntil } from "./rate-limit";
  */
 export function useRateLimit(error: unknown, also: readonly string[] = []) {
   const failure = failureOf(error);
-  const limited = failure?.code === RATE_LIMITED || (!!failure && also.includes(failure.code));
-  const retryAt = limited ? failure.retryAt : undefined;
+  const limited = isRateLimitCode(failure?.code) || (!!failure && also.includes(failure.code));
+  const retryAt = limited ? failure?.retryAt : undefined;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!retryAt) return;
@@ -27,5 +27,6 @@ export function useRateLimit(error: unknown, also: readonly string[] = []) {
       clearInterval(timer);
     };
   }, [retryAt]);
-  return { limited, seconds: secondsUntil(retryAt, now) };
+  // The failure itself, for its words (rateLimitCopy: this visitor's share or the site-wide limit).
+  return { limited, seconds: secondsUntil(retryAt, now), failure: limited ? failure : null };
 }

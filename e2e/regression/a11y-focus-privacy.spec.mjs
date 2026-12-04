@@ -44,7 +44,7 @@ for (const width of [320, 1280])
 test("1280 /market: 분류 줄의 키보드 초점 테두리(같은 짝, 원래 자리에서 고침) @regression", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await gotoReady(page, "/market");
-  const tab = page.getByRole("navigation", { name: "시세 분류" }).getByRole("link").nth(1);
+  const tab = page.getByRole("navigation", { name: "시세 분류" }).getByRole("link", { name: "재련 추가 재료", exact: true });
   await expect(tab).toBeVisible();
   const ring = await ringOf(page, tab);
   expect(ring.active).toBe(true);

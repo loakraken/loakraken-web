@@ -31,7 +31,8 @@ for (const width of [320, 1280])
 
     await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
     await expect(guild).toBeEnabled();
-    await expect(guild).toHaveAttribute("placeholder", "길드 이름");
+    // The whole name (QA v0.3.19 C-5 P3-3): the api matches it entire, a part finds nothing.
+    await expect(guild).toHaveAttribute("placeholder", "길드 이름 전체");
 
     // What a guild name cannot hold is taken out as typed or pasted (real names: letters and digits only); the hidden
     // line says why, tied to the field; the bar does not move.
@@ -112,3 +113,80 @@ test("서버 없이 길드만 든 주소는 길드를 버리고 연다 @regressi
   await expect(heads(page).nth(2)).toHaveText("서버");
   await expect(table(page).locator("tbody tr").first()).toBeVisible();
 });
+
+// QA v0.3.19 C-5 P3-3: a guild name that finds no one asks for the whole name and points to the guild tab, where a part works.
+test("길드 이름으로 0명이면 이름 전체를 쓰라고 하고 길드 랭킹으로 잇는다 @regression", async ({ page }) => {
+  await gotoReady(page, `/rankings?server=${encodeURIComponent("아만")}&guild=${encodeURIComponent("없는길드")}`);
+  const note = page.locator("main p", { hasText: "길드 이름을 끝까지 모두 입력해 주세요." });
+  await expect(note).toHaveText("길드 이름을 끝까지 모두 입력해 주세요. 이름 일부로 찾으려면 길드 랭킹에서 찾아보세요.");
+  await expect(page.getByText("조건에 맞는 캐릭터가 없어요.")).toHaveCount(0);
+  const link = note.getByRole("link", { name: "길드 랭킹" });
+  await expect(link).toHaveAttribute("href", "/rankings?type=guilds");
+  // Drawn as a link (underlined), not as the grey line around it.
+  await expect(link).toHaveCSS("text-decoration-line", "underline");
+  await link.click();
+  await expect(page).toHaveURL(/[?&]type=guilds(&|$)/);
+  await expect(page.getByRole("searchbox", { name: "길드 찾기" })).toBeVisible();
+});
+
+// QA v0.3.19 C-5 P3-3: under the sample minimum the ranks are listed as reference (not promised for later), and each row
+// carries the reference attribute (no visual mark) as on the guild, roster and collectible tabs; a full sample has neither.
+test("표본이 30명보다 적으면 순위는 참고용이라고 말하고 줄마다 참고 표시를 단다 @regression", async ({ page }) => {
+  let status = "READY";
+  await page.route((url) => url.pathname === "/api/rankings", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.envelope.data.meta.sampleStatus = status;
+    await route.fulfill({ response, json });
+  });
+  await gotoReady(page, "/rankings");
+  const rows = page.locator("main table").first().locator("tbody tr");
+  await expect(rows.first()).toBeVisible();
+  await expect(page.locator("main tbody tr[data-reference]")).toHaveCount(0);
+  await expect(page.getByText("순위는 참고용이에요")).toHaveCount(0);
+
+  status = "COLLECTING";
+  await page.reload();
+  await expect(page.getByText("표본이 30명보다 적어서 순위는 참고용이에요.", { exact: false })).toBeVisible();
+  await expect(page.getByText("모이면 순위를 보여 드려요")).toHaveCount(0);
+  await expect(rows.first()).toHaveAttribute("data-reference", "true");
+  expect(await rows.evaluateAll((list) => list.every((row) => row.hasAttribute("data-reference")))).toBe(true);
+});
+
+// #2345 review: the COLLECTING line is longer than the old one. At 320 with the longest conditions the api can name
+// (period, both levels, server, role, representative only, a 7-digit count), each ranking tab's notice keeps the same
+// height in READY and COLLECTING, and the table under it does not move.
+const NOTICE_LISTS = [
+  { name: "캐릭터", path: "/rankings", api: "/api/rankings", tail: "표본이 30명보다 적어서 순위는 참고용이에요." },
+  { name: "길드", path: "/rankings?type=guilds", api: "/api/rankings/guilds", tail: "표본이 30개 길드보다 적어서 순위는 참고용이에요." },
+  { name: "원정대", path: "/rankings?type=roster", api: "/api/rankings/rosters", tail: "표본이 30개 원정대보다 적어서 순위는 참고용이에요." },
+  { name: "수집품", path: "/rankings?type=collectibles", api: "/api/rankings/collectibles", tail: "표본이 30개 원정대보다 적어서 순위는 참고용이에요." },
+];
+for (const list of NOTICE_LISTS)
+  test(`320 ${list.name} 랭킹: 가장 긴 조건에서도 표본이 적을 때와 찼을 때 안내 줄 높이가 같고 표가 움직이지 않는다 @regression`, async ({ page }) => {
+    let status = "READY";
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.route((url) => url.pathname === list.api, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const meta = json.envelope.data.meta;
+      meta.sampleStatus = status;
+      meta.population = 1234567;
+      meta.conditions = { ...meta.conditions, activeDays: 90, itemLevelMin: 1640, itemLevelMax: 1720, server: "아브렐슈드", role: "SUPPORT", representativeOnly: true };
+      await route.fulfill({ response, json });
+    });
+    const measure = async () => {
+      await expect(page.locator("main p", { hasText: "공식 랭킹이 아니에요" })).toContainText("1,234,567");
+      return page.evaluate(() => {
+        const p = [...document.querySelectorAll("main p")].find((el) => el.textContent.includes("공식 랭킹이 아니에요"));
+        const table = document.querySelector("main table");
+        return { notice: Math.round(p.getBoundingClientRect().height), tableTop: Math.round(table.getBoundingClientRect().top + scrollY) };
+      });
+    };
+    await gotoReady(page, list.path);
+    const ready = await measure();
+    status = "COLLECTING";
+    await page.reload();
+    await expect(page.getByText(list.tail, { exact: false })).toBeVisible();
+    expect(await measure(), "표본이 적을 때 안내 줄 높이 · 표 자리").toEqual(ready);
+  });

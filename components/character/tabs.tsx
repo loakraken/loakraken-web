@@ -169,7 +169,7 @@ import styles from "./detail.module.css";
 import { useTallest } from "@/components/ui/use-tallest";
 import { OverflowRow } from "@/components/ui/overflow-row";
 import expand from "@/components/site/expand.module.css";
-import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
+import { isRateLimitCode, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
@@ -2786,7 +2786,7 @@ function queryProblemCopy(error: unknown, subject: string): { title: string; tex
           title: "기록을 잠시 불러올 수 없어요",
           text: "저장소에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
         }
-      : info.code === "LOST_ARK_RATE_LIMITED"
+      : isRateLimitCode(info.code)
         ? rateLimitCopy(info)
         : info.code === "LOST_ARK_NOT_CONFIGURED" ||
             info.code === "FRONTEND_API_NOT_CONFIGURED"

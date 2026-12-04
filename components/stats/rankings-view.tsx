@@ -215,7 +215,7 @@ export function RankingsView({
             <input
               id={ids.guild}
               value={guildText}
-              placeholder={query.server ? "길드 이름" : "서버를 먼저 골라 주세요"}
+              placeholder={query.server ? "길드 이름 전체" : "서버를 먼저 골라 주세요"}
               disabled={!query.server}
               maxLength={GUILD_MAX}
               autoComplete="off"
@@ -308,7 +308,8 @@ export function RankingsView({
         <p key={list.dataUpdatedAt} className={`${styles.notice} ${styles.rankingNotice}`} {...(data ? pendingProps(list) : { "aria-hidden": true })}>
           {data && <>
             공식 랭킹이 아니에요 · {sampleText(data.meta)}
-            {data.meta.sampleStatus !== "READY" && <strong> · 표본 {data.meta.minSample}명이 모이면 순위를 보여 드려요</strong>}
+            {/* Under the minimum the ranks are still listed, as reference (QA v0.3.19 C-5 P3-3: the old line promised them later). */}
+            {data.meta.sampleStatus !== "READY" && <strong> · 표본이 {data.meta.minSample}명보다 적어서 순위는 참고용이에요.</strong>}
           </>}
         </p>
 
@@ -328,7 +329,20 @@ export function RankingsView({
             </p>
           ) : data.rows.length === 0 ? (
             <BotNote mood="puzzled">
-              <p className={styles.muted}>조건에 맞는 캐릭터가 없어요. 조건을 조금 넓혀 볼까요?</p>
+              {query.guild ? (
+                // The guild box takes the exact full name (the api matches it whole): say so, and where a part works.
+                <p className={styles.muted}>
+                  길드 이름을 끝까지 모두 입력해 주세요.
+                  {types.includes("guilds") && (
+                    <>
+                      {" "}
+                      이름 일부로 찾으려면 <Link href="/rankings?type=guilds" className={styles.textLink}>길드 랭킹</Link>에서 찾아보세요.
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p className={styles.muted}>조건에 맞는 캐릭터가 없어요. 조건을 조금 넓혀 볼까요?</p>
+              )}
             </BotNote>
           ) : (
             <DataTable
@@ -359,7 +373,8 @@ export function RankingsView({
               </thead>
               <tbody key={list.dataUpdatedAt}>
                 {data.rows.map((row) => (
-                  <tr key={`${row.serverName}-${row.characterName}`}>
+                  // Under the sample minimum the row is a reference rank: an attribute only (no visual mark), as on the other ranking tabs.
+                  <tr key={`${row.serverName}-${row.characterName}`} data-reference={data.meta.sampleStatus !== "READY" || undefined}>
                     <td>
                       <RankNumber rank={row.rank} />
                       {compares && <RankChange change={rankChange(row, previousDay)} />}

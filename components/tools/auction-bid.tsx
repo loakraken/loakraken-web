@@ -309,7 +309,7 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   {row ? (
                     <button
                       type="button"
-                      className={styles.copy}
+                      className={`${styles.copy} hit-44`}
                       onClick={() => copy(id, row.bid)}
                       aria-label={`${text.name} 입찰가 ${formatGold(row.bid)} 복사`}
                     >
