@@ -5,6 +5,7 @@ import {
   isAccessorySearchEnabled,
   isBraceletSimEnabled,
   isCritSpeedEnabled,
+  isGemBoardEnabled,
   isHellRewardEnabled,
   isRefiningToolEnabled,
   pausedTools,
@@ -26,6 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // 2부 switches (on unless off).
     !isRefiningToolEnabled() && "/tools/refining",
     !isAccessoryBoardEnabled() && "/market/accessories",
+    !isGemBoardEnabled() && "/market/gems",
     // WEB_PAUSED_TOOLS (2부 day): the tools listed there.
     ...pausedPaths(pausedTools()),
   ].filter(Boolean);

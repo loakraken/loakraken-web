@@ -99,6 +99,21 @@ export async function rankingsStats({ url, send }) {
         ...(guild && { guildName: "테스트길드" }),
       });
     }
+    // 어제 순위 (api #1287): on the views the api compares (every condition default, or one server, or one class) the
+    // meta names yesterday and rows carry previousRank — up 3, down 2, the same, or none (new) in turn. 니나브 has no
+    // built yesterday yet (no date, no previousRank): the held line stays blank.
+    const defaults = !role && !guild && picked.length <= 1 && !q.get("classEngraving") && (q.get("activeDays") ?? "30") === "30" &&
+      (q.get("itemLevelMin") ?? "1640") === "1640" && !q.get("itemLevelMax") && !q.get("combatPowerMin") && !q.get("combatPowerMax") &&
+      q.get("representativeOnly") !== "true";
+    const compares = defaults && !(q.get("server") && picked.length === 1) && q.get("server") !== "니나브";
+    if (compares)
+      for (const row of rows) {
+        const turn = row.rank % 4;
+        if (turn === 1) row.previousRank = row.rank + 3;
+        else if (turn === 2) row.previousRank = Math.max(1, row.rank - 2);
+        else if (turn === 3) row.previousRank = row.rank;
+      }
+    const yesterday = new Date(Date.now() + 9 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
     return send({
       code: "RANKING_SUCCESS",
       message: "성공",
@@ -107,6 +122,7 @@ export async function rankingsStats({ url, send }) {
           population, conditions: { server: q.get("server"), role: q.get("role"), className: picked.length > 1 ? null : q.get("className"), ...(picked.length > 1 && { classNames: [...picked].sort() }), ...(guild && { guild }), activeDays: Number(q.get("activeDays") || 30), itemLevelMin: Number(q.get("itemLevelMin") || 1640), itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
           aggregatedAt: new Date(Date.now() - 600_000).toISOString(), snapshot: "latest", ruleVersion: "stats-v1", minSample: 30,
           sampleStatus: population >= 30 ? "READY" : "COLLECTING", coverage: { observedCharacters: population, knownCharacters: population * 3, discoveredAccounts: 100 },
+          ...(compares && { previousSnapshotDate: yesterday }),
         },
         metric, page, size, rows,
       },
@@ -118,8 +134,10 @@ export async function rankingsStats({ url, send }) {
     const page = Number(q.get("page") || 1);
     const size = Number(q.get("size") || 50);
     // 환수사: none yet; 리퍼: a fresh ranking on the real definition (api #647), 3 rows still collecting.
+    // 도화가: the 2부 hold (CP_KILL_CARD, api #1333) — rows empty, population 0, unavailableReasonCode GAME_UPDATE_UNSUPPORTED.
     const fresh = q.get("className") === "리퍼";
-    const population = q.get("className") === "환수사" ? 0 : fresh ? 3 : q.get("server") ? 64 : 230;
+    const held = q.get("className") === "도화가";
+    const population = q.get("className") === "환수사" || held ? 0 : fresh ? 3 : q.get("server") ? 64 : 230;
     const servers = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
     const classes = ["블래스터", "소울이터", "슬레이어", "기상술사", "버서커", "블레이드"];
     const rows = [];
@@ -149,6 +167,7 @@ export async function rankingsStats({ url, send }) {
         kind: bracelet ? "BRACELET" : "ARK_GRID_GEM", ruleVersion: fresh ? (bracelet ? "bracelet-real-v1" : "ark-grid-real-v1") : "efficiency-v1",
         populationNote: "캐릭터 검색으로 장비를 관측해 효율을 계산한 캐릭터만 순위에 들어갑니다.",
         page, size, rows,
+        ...(held ? { unavailableReasonCode: "GAME_UPDATE_UNSUPPORTED" } : {}),
       },
     });
   }
@@ -406,6 +425,26 @@ export async function rankingsStats({ url, send }) {
       };
       return send({ code: "STATS_CLASS_BUILDS_SUCCESS", message: "ok", data });
     }
+  }
+  // 직업 비율 추이 (api #1287): the built days within ?days= (KST, today included), oldest first. Every 5th day was not
+  // built (absent). 홀리나이트's cell is under 5 on every 4th day (share null: a gap). Synthetic shares.
+  if (url.pathname === "/api/v1/stats/class-share-trend") {
+    const days = Number(url.searchParams.get("days") || 30);
+    if (!(days >= 7 && days <= 365)) return send({ code: "INVALID_REQUEST", message: "days" }, 400);
+    const base = { 바드: 14.2, 블래스터: 11.8, 소울이터: 10.1, 기상술사: 9.4, 슬레이어: 8.7, 도화가: 7.9, 버서커: 7.2, 홀리나이트: 5.3, 환수사: 2.1 };
+    const today = Date.now() + 9 * 3_600_000;
+    const dates = [];
+    for (let back = days - 1; back >= 0; back--) {
+      if (back % 5 === 3) continue;
+      const date = new Date(today - back * 86_400_000).toISOString().slice(0, 10);
+      const classes = Object.entries(base).map(([className, s], i) => {
+        const gap = className === "홀리나이트" && back % 4 === 0;
+        const share = gap ? null : Math.round((s + Math.sin((back + i) / 3) * 0.8) * 100) / 100;
+        return { className, characters: gap ? null : Math.round(share * 120), dealers: null, supports: null, share };
+      });
+      dates.push({ date, population: 12000, classes });
+    }
+    return send({ code: "STATS_CLASS_SHARE_TREND_SUCCESS", message: "ok", data: { days, dates } });
   }
   // 전체 인구 (api #788): the weekly snapshot; ?server= scopes classes and levels.
   if (url.pathname === "/api/v1/stats/population") {

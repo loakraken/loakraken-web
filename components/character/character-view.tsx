@@ -46,7 +46,7 @@ import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
 
 /** No simulator kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
-import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
+import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
 import { CardsPaused } from "./card-collection-panel";
@@ -499,10 +499,12 @@ export function CharacterView({
   gemRanking = false,
   specUp = true,
   specUpPath = true,
+  specUpAvatar = false,
   armoryPage = true,
   titleStats = true,
   critSpeed = true,
   guildTab = true,
+  rankHistory = false,
   characterEfficiency = true,
   simRemovedKinds = NO_REMOVED,
   ...props
@@ -530,6 +532,8 @@ export function CharacterView({
   specUp?: boolean;
   /** SPEC_UP_PATH on this deployment (server flag): the 추천 순서 section. */
   specUpPath?: boolean;
+  /** SPEC_UP_AVATAR_GRADE on this deployment (server flag, fail-closed): 아바타 등급 rows in the 스펙업 list. */
+  specUpAvatar?: boolean;
   /** ARMORY_PAGE on this deployment (server flag). */
   armoryPage?: boolean;
   /** TITLE_STATS on this deployment (server flag): roster title shares. */
@@ -538,6 +542,8 @@ export function CharacterView({
   critSpeed?: boolean;
   /** GUILD_TAB on this deployment (server flag): the guild tab. */
   guildTab?: boolean;
+  /** RANK_HISTORY on this deployment (server flag, fail-closed): the 통계 tab's 순위 기록 (api #1307). */
+  rankHistory?: boolean;
   /** CHARACTER_EFFICIENCY on this deployment (server flag): 아크 그리드·팔찌 효율 rows. */
   characterEfficiency?: boolean;
   /** BYOK on this deployment (server flag): the shared-quota notice links to /settings/api-key. */
@@ -556,10 +562,12 @@ export function CharacterView({
           <SimRemovedKinds.Provider value={simRemovedKinds}>
           <SpecUpEnabled.Provider value={specUp}>
           <SpecUpPathEnabled.Provider value={specUpPath}>
+          <SpecUpAvatarEnabled.Provider value={specUpAvatar}>
             <ArmoryPageEnabled.Provider value={armoryPage}>
               <TitleStatsEnabled.Provider value={titleStats}>
                 <CritSpeedEnabled.Provider value={critSpeed}>
                   <GuildTabEnabled.Provider value={guildTab}>
+                    <RankHistoryEnabled.Provider value={rankHistory}>
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
                       <CardsPaused.Provider value={cardsPaused}>
                         <LandingMotion>
@@ -567,10 +575,12 @@ export function CharacterView({
                         </LandingMotion>
                       </CardsPaused.Provider>
                     </CharacterEfficiencyEnabled.Provider>
+                    </RankHistoryEnabled.Provider>
                   </GuildTabEnabled.Provider>
                 </CritSpeedEnabled.Provider>
               </TitleStatsEnabled.Provider>
             </ArmoryPageEnabled.Provider>
+          </SpecUpAvatarEnabled.Provider>
           </SpecUpPathEnabled.Provider>
           </SpecUpEnabled.Provider>
           </SimRemovedKinds.Provider>
