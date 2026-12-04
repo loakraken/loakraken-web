@@ -48,7 +48,8 @@ test("홈 봇: 실제 보안 정책 아래 WebKit에서 worker 정책이 맞고 
   testInfo.annotations.push({ type: "path", description: `${path} (offscreen=${able})` });
   // Printed before the check below, so a failed run still says which path it took: the CI log (list reporter) shows a
   // test's output but not its annotations. One line, a fixed prefix and key=value fields (grep '\[bot-worker\]').
-  const version = await page.evaluate(() => navigator.userAgent.match(/Version\/([\d.]+)/)?.[1] ?? "unknown");
+  // The engine's own version: the project's device preset sets the user agent, so its Safari version says nothing here.
+  const version = page.context().browser()?.version() ?? "unknown";
   const frames = Number((await canvas(page).getAttribute("data-bot-frames")) ?? 0);
   console.log(`[bot-worker] engine=webkit version=${version} platform=${process.platform} path=${path} offscreen=${able} frames=${frames}`);
   expect(handedOver, able ? "worker가 그림(캔버스를 넘김)" : "페이지에서 그림").toBe(able);
