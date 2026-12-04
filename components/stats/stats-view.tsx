@@ -439,50 +439,56 @@ function DistributionTab({ query }: { query: StatsQuery }) {
         <p className={styles.histogramWait} role="status">
           분포를 불러오고 있어요…
         </p>
-      ) : asTable ? (
-        <DataTable label={`${label} 구간별 인원`} className={styles.table} {...pendingProps(dist)}>
-            <caption className={styles.srOnly}>{label} 구간별 인원</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={styles.left}>구간</th>
-                <th scope="col">인원</th>
-              </tr>
-            </thead>
-            <tbody key={dist.dataUpdatedAt}>
-              {bins.map((bin) => (
-                <tr key={bin.from}>
-                  <th scope="row">
-                    {fmt(bin.from)} ~ {fmt(bin.to)}
-                  </th>
-                  <td>{whole(bin.count)}</td>
-                </tr>
-              ))}
-            </tbody>
-        </DataTable>
       ) : (
-        // Drawn anew per answer: another server's bins are other ranges, and
-        // the same bar moved across the axis in place (A7, #791).
-        <ol
-          key={dist.dataUpdatedAt}
-          className={styles.histogram}
-          // The number of bars, ahead of the bars: their columns are set from it (stats.module.css).
-          style={{ "--bins": bins.length } as CSSProperties}
-          aria-label={`${label} 구간별 인원`}
-          {...pendingProps(dist)}
-        >
-          {bins.map((bin, i) => {
-            const hit = p && p.value >= bin.from && p.value < bin.to;
-            return (
-              <li key={bin.from} title={`${fmt(bin.from)} ~ ${fmt(bin.to)} · ${whole(bin.count)}명`} data-hit={hit || undefined}>
-                {/* Each bar grows from the axis on the tab's first showing (data-drawn after). */}
-                <i className="k-grow" style={{ height: `${(bin.count / max) * 100}%`, "--i": i } as CSSProperties} />
-                <span className={styles.srOnly}>
-                  {fmt(bin.from)} ~ {fmt(bin.to)}: {whole(bin.count)}명
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        // One box for the bars or the table (the table scrolls inside it), so 표로 보기 ↔ 그래프로 보기 moves nothing
+        // under it (#957: the note and axis below moved 0.0255 at 1280, 0.2054 at 360).
+        <div className={styles.viewSlot}>
+          {asTable ? (
+            <DataTable label={`${label} 구간별 인원`} className={styles.table} fill {...pendingProps(dist)}>
+                <caption className={styles.srOnly}>{label} 구간별 인원</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className={styles.left}>구간</th>
+                    <th scope="col">인원</th>
+                  </tr>
+                </thead>
+                <tbody key={dist.dataUpdatedAt}>
+                  {bins.map((bin) => (
+                    <tr key={bin.from}>
+                      <th scope="row">
+                        {fmt(bin.from)} ~ {fmt(bin.to)}
+                      </th>
+                      <td>{whole(bin.count)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+            </DataTable>
+          ) : (
+            // Drawn anew per answer: another server's bins are other ranges, and
+            // the same bar moved across the axis in place (A7, #791).
+            <ol
+              key={dist.dataUpdatedAt}
+              className={styles.histogram}
+              // The number of bars, ahead of the bars: their columns are set from it (stats.module.css).
+              style={{ "--bins": bins.length } as CSSProperties}
+              aria-label={`${label} 구간별 인원`}
+              {...pendingProps(dist)}
+            >
+              {bins.map((bin, i) => {
+                const hit = p && p.value >= bin.from && p.value < bin.to;
+                return (
+                  <li key={bin.from} title={`${fmt(bin.from)} ~ ${fmt(bin.to)} · ${whole(bin.count)}명`} data-hit={hit || undefined}>
+                    {/* Each bar grows from the axis on the tab's first showing (data-drawn after). */}
+                    <i className="k-grow" style={{ height: `${(bin.count / max) * 100}%`, "--i": i } as CSSProperties} />
+                    <span className={styles.srOnly}>
+                      {fmt(bin.from)} ~ {fmt(bin.to)}: {whole(bin.count)}명
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
       )}
       {/* The axis line is there before the bars too (its height held), so they land without moving the note under it. */}
       {data && bins.length > 0 ? (
@@ -563,41 +569,46 @@ function GemLevelsChart({ gems, asTable }: { gems: UseQueryResult<GemLevelsEnvel
         <div className={styles.histogramWait}>
           <Problem error={gems.error} onRetry={() => gems.refetch()} />
         </div>
-      ) : asTable ? (
-        <DataTable label={label} className={styles.table} {...pendingProps(gems)}>
-          <caption className={styles.srOnly}>{label}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className={styles.left}>보석 평균 레벨</th>
-              <th scope="col">인원</th>
-            </tr>
-          </thead>
-          <tbody key={gems.dataUpdatedAt}>
-            {data.bins.map((bin) => (
-              <tr key={gemBinLabel(bin)}>
-                <th scope="row">{gemBinLabel(bin)}</th>
-                <td>{whole(bin.count)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
       ) : (
-        <ol
-          key={gems.dataUpdatedAt}
-          className={styles.histogram}
-          style={{ "--bins": data.bins.length } as CSSProperties}
-          aria-label={label}
-          {...pendingProps(gems)}
-        >
-          {data.bins.map((bin, i) => (
-            <li key={gemBinLabel(bin)} title={`${gemBinLabel(bin)} · ${whole(bin.count)}명`}>
-              <i className="k-grow" style={{ height: `${(bin.count / max) * 100}%`, "--i": i } as CSSProperties} />
-              <span className={styles.srOnly}>
-                {gemBinLabel(bin)}: {whole(bin.count)}명
-              </span>
-            </li>
-          ))}
-        </ol>
+        // The same box as the distribution's bars (#957).
+        <div className={styles.viewSlot}>
+          {asTable ? (
+            <DataTable label={label} className={styles.table} fill {...pendingProps(gems)}>
+              <caption className={styles.srOnly}>{label}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={styles.left}>보석 평균 레벨</th>
+                  <th scope="col">인원</th>
+                </tr>
+              </thead>
+              <tbody key={gems.dataUpdatedAt}>
+                {data.bins.map((bin) => (
+                  <tr key={gemBinLabel(bin)}>
+                    <th scope="row">{gemBinLabel(bin)}</th>
+                    <td>{whole(bin.count)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          ) : (
+            <ol
+              key={gems.dataUpdatedAt}
+              className={styles.histogram}
+              style={{ "--bins": data.bins.length } as CSSProperties}
+              aria-label={label}
+              {...pendingProps(gems)}
+            >
+              {data.bins.map((bin, i) => (
+                <li key={gemBinLabel(bin)} title={`${gemBinLabel(bin)} · ${whole(bin.count)}명`}>
+                  <i className="k-grow" style={{ height: `${(bin.count / max) * 100}%`, "--i": i } as CSSProperties} />
+                  <span className={styles.srOnly}>
+                    {gemBinLabel(bin)}: {whole(bin.count)}명
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       )}
       {/* Kept on a failure too, so the retry box sits where the bars and axis would. */}
       <p className={styles.axis} aria-hidden="true" {...pendingProps(gems)}>
