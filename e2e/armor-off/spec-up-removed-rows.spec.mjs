@@ -31,8 +31,10 @@ test("1280: 아바타 줄(스위치 꺼짐)과 뺀 종류(품질) 줄이 함께 
   // The answer really carries both (else the absences below would pass on any list).
   const res = await request.get(`/api/characters/spec-up?characterName=${encodeURIComponent(NAME2)}&sort=EFFICIENCY`);
   expect(res.ok()).toBe(true);
-  // The proxy answers { ok, data: <the api's envelope> }.
-  const kinds = new Set((await res.json()).data.data.candidates.map((c) => c.kind));
+  // The proxy answers { ok, envelope: <the api's answer> } (lib/api/respond.ts).
+  const body = await res.json();
+  expect(body.ok, JSON.stringify(body).slice(0, 200)).toBe(true);
+  const kinds = new Set(body.envelope.data.candidates.map((c) => c.kind));
   expect(kinds.has("AVATAR_GRADE"), "avatar row in the answer").toBe(true);
   expect(kinds.has("EQUIPMENT_QUALITY"), "품질 row in the answer").toBe(true);
 
