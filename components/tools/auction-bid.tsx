@@ -130,6 +130,13 @@ const EXAMPLE = calculateAuction(100_000, 8);
 const SIZE = calculateAuction(9_999_999, 8);
 const SIZE_BID = formatGold(9_999_999);
 const SIZE_SHARE = `1인 ${formatGold(9_999_999)}`;
+// The card's two lines, each one text node (the words after a number are not a node of their own that moves
+// when the digits change), and each held by the same line with every number at 7 digits (#2354).
+const noteText = (useMyself: string) =>
+  `판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 ${useMyself}까지.`;
+const altText = (bid: string, profit: string) => `남기고 싶다면 선점 ${bid} · 팔면 ${profit} 남아요`;
+const SIZE_NOTE = noteText(SIZE_BID);
+const SIZE_ALT = altText(SIZE_BID, formatSigned(9_999_999));
 
 /**
  * 모션 목록(경매): when a result settles — the inputs rest for 300ms — its
@@ -153,6 +160,21 @@ function useSettleFade(key: string, root: React.RefObject<HTMLElement | null>) {
       node.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 160, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }),
     );
   }, [settled, root]);
+}
+
+/**
+ * One line of the card on its own hidden 7-digit sizer: a longer number that wraps the line to one more row grows
+ * nothing, so the line below does not move either (#2354).
+ */
+function HeldLine({ className, size, text }: { className: string; size: string; text: string }) {
+  return (
+    <div className={styles.pickStack}>
+      <p className={className} data-hidden="" aria-hidden="true">
+        {size}
+      </p>
+      <p className={className}>{text}</p>
+    </div>
+  );
 }
 
 /** The card's answer for one result. Drawn hidden (no button, not read) as a sizer when `onCopy` is absent. */
@@ -195,15 +217,13 @@ function PickAnswer({
           <span className={styles.copy}>{figure}</span>
         )}
       </p>
-      {/* Each line one text node: the words after a number are not a node of their own that moves when the
-          digits change (#2354). */}
-      <p className={styles.pickNote}>
-        {`판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 ${formatGold(result.useMyself)}까지.`}
-      </p>
+      <HeldLine className={styles.pickNote} size={SIZE_NOTE} text={noteText(formatGold(result.useMyself))} />
       {preempt && (
-        <p className={styles.pickAlt}>
-          {`남기고 싶다면 선점 ${formatGold(preempt.bid)} · 팔면 ${formatSigned(preempt.saleProfit)} 남아요`}
-        </p>
+        <HeldLine
+          className={styles.pickAlt}
+          size={SIZE_ALT}
+          text={altText(formatGold(preempt.bid), formatSigned(preempt.saleProfit))}
+        />
       )}
     </div>
   );
