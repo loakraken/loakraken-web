@@ -107,10 +107,12 @@ export function LevelCombatPowerChart({
           )}
         </div>
       )}
+      {/* The same words before the answer (failed or loading), unseen: the note keeps its lines and the answer after
+          다시 시도 moves nothing under it (#2351: one blank line grew to two or three). */}
       <p className={styles.note}>
-        {data
-          ? `아이템 레벨 5 단위 구간마다 전투력 중앙값을 이었어요. ${minSample}명이 안 되는 구간은 점을 찍지 않고 축 위에 옅게 표시해요.`
-          : " "}
+        <span className={data ? undefined : styles.unseen} aria-hidden={data ? undefined : true}>
+          {`아이템 레벨 5 단위 구간마다 전투력 중앙값을 이었어요. ${minSample}명이 안 되는 구간은 점을 찍지 않고 축 위에 옅게 표시해요.`}
+        </span>
       </p>
     </section>
   );
