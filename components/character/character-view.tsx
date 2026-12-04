@@ -49,6 +49,7 @@ const NO_REMOVED: readonly SimRemovable[] = [];
 import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
+import { CardsPaused } from "./card-collection-panel";
 import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
@@ -489,6 +490,7 @@ function CharacterContent({
 
 export function CharacterView({
   receipt = true,
+  cardsPaused = false,
   settingCheck = true,
   simulator = true,
   karmaSim = false,
@@ -512,6 +514,8 @@ export function CharacterView({
   renderedAt: number;
   /** RECEIPT_TOOL on this deployment (server flag). */
   receipt?: boolean;
+  /** WEB_PAUSED_TOOLS lists card-collection (server flag, 2부 day): 원정대 카드 기록 says why instead. */
+  cardsPaused?: boolean;
   /** SETTING_CHECK_TAB on this deployment (server flag). */
   settingCheck?: boolean;
   /** COMBAT_POWER_SIM on this deployment (server flag). */
@@ -565,9 +569,11 @@ export function CharacterView({
                   <GuildTabEnabled.Provider value={guildTab}>
                     <RankHistoryEnabled.Provider value={rankHistory}>
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
-                      <LandingMotion>
-                        <CharacterContent {...props} />
-                      </LandingMotion>
+                      <CardsPaused.Provider value={cardsPaused}>
+                        <LandingMotion>
+                          <CharacterContent {...props} />
+                        </LandingMotion>
+                      </CardsPaused.Provider>
                     </CharacterEfficiencyEnabled.Provider>
                     </RankHistoryEnabled.Provider>
                   </GuildTabEnabled.Provider>

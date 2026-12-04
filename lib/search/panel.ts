@@ -44,6 +44,8 @@ export function menuMatches(query: string, flags: NavFlags, limit = 5): MenuHit[
     // share an address, and the page's own name is the better row.
     for (const link of [...(section.search ?? []), ...section.groups.flatMap((group) => group.links)]) {
       if (!link.href || (link.flag && flags[link.flag] !== true) || seen.has(link.href)) continue;
+      // WEB_PAUSED_TOOLS (2부 day): a paused tool is not offered (the flags are in before anything is typed).
+      if (flags.paused?.includes(link.href)) continue;
       const inLabel = fold(link.label).includes(q);
       if (!inLabel && !fold(link.description).includes(q)) continue;
       seen.add(link.href);

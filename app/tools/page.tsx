@@ -5,7 +5,8 @@ import { ArrowLeft, ChevronRight, Setting } from "@/components/ui/icons";
 import { SiteHeader } from "@/components/site/site-header";
 import { FpEnd } from "@/components/ui/fp-end";
 import { TOOLS, visibleTools } from "@/lib/tools/catalog";
-import { isAccessorySearchEnabled, isBraceletSimEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled } from "@/lib/tools/flags";
+import { isAccessorySearchEnabled, isBraceletSimEnabled, isCombatPowerEnabled, isCritSpeedEnabled, isHellRewardEnabled, pausedTools } from "@/lib/tools/flags";
+import { pausedPaths } from "@/lib/paused-tools";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "@/components/tools/tool-list.module.css";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -21,13 +22,15 @@ const GROUPS = [...new Set(TOOLS.map((tool) => tool.group))];
 export default async function ToolsPage() {
   // Runtime flags (crit-speed is hidden on production until it is re-checked).
   await connection();
+  // WEB_PAUSED_TOOLS (2부 day): a paused tool is not listed (its page says why).
+  const paused = pausedPaths(pausedTools());
   const tools = visibleTools({
     critSpeed: isCritSpeedEnabled(),
     combatPower: isCombatPowerEnabled(),
     accessorySearch: isAccessorySearchEnabled(),
     hellReward: isHellRewardEnabled(),
     braceletSim: isBraceletSimEnabled(),
-  });
+  }).filter((tool) => !paused.includes(tool.href));
   return (
     <div className={quote.page}>
       <a className={quote.skip} href="#tools-main">
