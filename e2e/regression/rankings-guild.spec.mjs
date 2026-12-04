@@ -31,7 +31,8 @@ for (const width of [320, 1280])
 
     await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
     await expect(guild).toBeEnabled();
-    await expect(guild).toHaveAttribute("placeholder", "길드 이름");
+    // The whole name (QA v0.3.19 C-5 P3-3): the api matches it entire, a part finds nothing.
+    await expect(guild).toHaveAttribute("placeholder", "길드 이름 전체");
 
     // What a guild name cannot hold is taken out as typed or pasted (real names: letters and digits only); the hidden
     // line says why, tied to the field; the bar does not move.
@@ -111,4 +112,41 @@ test("서버 없이 길드만 든 주소는 길드를 버리고 연다 @regressi
   await expect(page.getByRole("textbox", { name: "길드" })).toHaveValue("");
   await expect(heads(page).nth(2)).toHaveText("서버");
   await expect(table(page).locator("tbody tr").first()).toBeVisible();
+});
+
+// QA v0.3.19 C-5 P3-3: a guild name that finds no one asks for the whole name and points to the guild tab, where a part works.
+test("길드 이름으로 0명이면 이름 전체를 쓰라고 하고 길드 랭킹으로 잇는다 @regression", async ({ page }) => {
+  await gotoReady(page, `/rankings?server=${encodeURIComponent("아만")}&guild=${encodeURIComponent("없는길드")}`);
+  const note = page.locator("main p", { hasText: "길드 이름을 끝까지 모두 입력해 주세요." });
+  await expect(note).toHaveText("길드 이름을 끝까지 모두 입력해 주세요. 이름 일부로 찾으려면 길드 랭킹에서 찾아보세요.");
+  await expect(page.getByText("조건에 맞는 캐릭터가 없어요.")).toHaveCount(0);
+  const link = note.getByRole("link", { name: "길드 랭킹" });
+  await expect(link).toHaveAttribute("href", "/rankings?type=guilds");
+  await link.click();
+  await expect(page).toHaveURL(/[?&]type=guilds(&|$)/);
+  await expect(page.getByRole("searchbox", { name: "길드 찾기" })).toBeVisible();
+});
+
+// QA v0.3.19 C-5 P3-3: under the sample minimum the ranks are listed as reference (not promised for later), and each row
+// carries the reference mark as on the guild, roster and collectible tabs; a full sample has neither.
+test("표본이 30명보다 적으면 순위는 참고용이라고 말하고 줄마다 참고 표시를 단다 @regression", async ({ page }) => {
+  let status = "READY";
+  await page.route((url) => url.pathname === "/api/rankings", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.envelope.data.meta.sampleStatus = status;
+    await route.fulfill({ response, json });
+  });
+  await gotoReady(page, "/rankings");
+  const rows = page.locator("main table").first().locator("tbody tr");
+  await expect(rows.first()).toBeVisible();
+  await expect(page.locator("main tbody tr[data-reference]")).toHaveCount(0);
+  await expect(page.getByText("순위는 참고용이에요")).toHaveCount(0);
+
+  status = "COLLECTING";
+  await page.reload();
+  await expect(page.getByText("표본이 30명보다 적어서 순위는 참고용이에요.", { exact: false })).toBeVisible();
+  await expect(page.getByText("모이면 순위를 보여 드려요")).toHaveCount(0);
+  await expect(rows.first()).toHaveAttribute("data-reference", "true");
+  expect(await rows.evaluateAll((list) => list.every((row) => row.hasAttribute("data-reference")))).toBe(true);
 });

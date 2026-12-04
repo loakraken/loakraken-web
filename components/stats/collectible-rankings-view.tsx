@@ -153,7 +153,7 @@ export function CollectibleRankingsView({
             {data?.meta && <>
               {/* Fixed words first, as on the character ranking (A7, #594). */}
               공식 랭킹이 아니에요 · {sampleText(data.meta, "roster")}
-              {!ready && <strong> · 표본 {data.meta.minSample}개 원정대가 모이면 순위를 보여 드려요</strong>}
+              {!ready && <strong> · 표본이 {data.meta.minSample}개 원정대보다 적어서 순위는 참고용이에요.</strong>}
             </>}
           </p>
           {list.isError && !data ? (
