@@ -218,7 +218,7 @@ test("previousEra (api #1325, 2부 day): carried as a flag, no value; absent (an
 
 // The api's own era-2 answer (api #1331's test, the merged #1325 shape): one current record, one from before the rework.
 test("previousEra: the api's era-2 fixture validates and reads as one record plus one to read again", () => {
-  const envelope = JSON.parse(readFileSync(new URL("./fixtures/roster-combat-power-previous-era.json", import.meta.url), "utf8"));
+  const envelope = JSON.parse(readFileSync(new URL("./roster-fixtures/roster-combat-power-previous-era.json", import.meta.url), "utf8"));
   assert.equal(isRosterPowerEnvelope(envelope), true);
   const records = powerByName(envelope.data);
   const [current, older] = envelope.data.items.map((item: { characterName: string }) => records.get(item.characterName));
