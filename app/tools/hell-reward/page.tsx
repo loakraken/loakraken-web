@@ -7,7 +7,8 @@ import { isHellRewardEnabled } from "@/lib/tools/flags";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 const metadata: Metadata = pageMetadata({
-  title: "지옥 · 나락 보상",
+  // The tab and search title says what it does (a calculator); the page's own heading stays the short name.
+  title: "지옥 · 나락 보상 계산",
   description: "지옥 · 나락 열쇠 단계별 고정 보상을 지금 거래소 시세와 직접 정한 값으로 매겨 단계마다 비교해요.",
   path: "/tools/hell-reward",
 });
