@@ -492,9 +492,10 @@ function DistributionTab({ query }: { query: StatsQuery }) {
       )}
       {/* The axis line is there before the bars too (its height held), so they land without moving the note under it. */}
       {data && bins.length > 0 ? (
+        // In the table view the line keeps its height but not the bars' end values (no axis under a table), as the gem chart.
         <p className={styles.axis} aria-hidden="true" {...pendingProps(dist)}>
-          <span>{fmt(bins[0].from)}</span>
-          <span>{fmt(bins.at(-1)!.to)}</span>
+          <span>{asTable ? "\u00a0" : fmt(bins[0].from)}</span>
+          <span>{asTable ? "" : fmt(bins.at(-1)!.to)}</span>
         </p>
       ) : (
         !data && !dist.isError && (

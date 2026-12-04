@@ -15,6 +15,10 @@ const boxes = (page) =>
     }),
   );
 
+// The end values under the distribution and gem bars: shown with the bars, blank (height kept) under a table.
+const axisTexts = (page) =>
+  page.locator('main [class*="axis"]:not([class*="Slot"] *)').evaluateAll((list) => list.map((el) => el.textContent.trim()));
+
 for (const width of [1280, 360])
   test(`통계 분포: 표로 보기 ↔ 그래프로 보기를 두 번씩 눌러도 아래 내용이 움직이지 않는다 ${width} @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -29,11 +33,15 @@ for (const width of [1280, 360])
     await expect(page.getByRole("region", { name: "직업별 최고 전투력" })).toBeVisible();
     const before = await boxes(page);
     const binCount = await bars.getByRole("listitem").count();
+    const axes = await axisTexts(page);
+    expect(axes.length, "막대 아래 축 줄(분포 · 보석)").toBe(2);
+    for (const text of axes) expect(text).toMatch(/\d/);
 
     for (let round = 0; round < 2; round++) {
       const toTable = await shiftsDuring(page, () => page.getByRole("button", { name: "표로 보기" }).click());
       expect(toTable.all, `표로 보기 흔들림 (${toTable.moved})`).toBe(0);
       expect(await boxes(page), "표로 보기 뒤 제목·안내·바닥글 자리").toEqual(before);
+      expect(await axisTexts(page), "표 아래에는 축 숫자 없음").toEqual(["", ""]);
 
       // The table holds every bin, scrolls inside the bars' box, is a tab stop for that, and its header row stays on top.
       const region = page.getByRole("region", { name: "전투력 구간별 인원" });
@@ -50,5 +58,6 @@ for (const width of [1280, 360])
       expect(toBars.all, `그래프로 보기 흔들림 (${toBars.moved})`).toBe(0);
       expect(await boxes(page), "그래프로 보기 뒤 제목·안내·바닥글 자리").toEqual(before);
       await expect(bars.getByRole("listitem")).toHaveCount(binCount);
+      expect(await axisTexts(page)).toEqual(axes);
     }
   });
