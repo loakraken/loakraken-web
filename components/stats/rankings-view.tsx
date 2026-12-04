@@ -373,7 +373,7 @@ export function RankingsView({
               </thead>
               <tbody key={list.dataUpdatedAt}>
                 {data.rows.map((row) => (
-                  // Under the sample minimum the row is a reference rank, marked as on the other ranking tabs.
+                  // Under the sample minimum the row is a reference rank: an attribute only (no visual mark), as on the other ranking tabs.
                   <tr key={`${row.serverName}-${row.characterName}`} data-reference={data.meta.sampleStatus !== "READY" || undefined}>
                     <td>
                       <RankNumber rank={row.rank} />

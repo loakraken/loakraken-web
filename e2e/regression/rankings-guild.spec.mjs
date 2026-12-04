@@ -130,7 +130,7 @@ test("길드 이름으로 0명이면 이름 전체를 쓰라고 하고 길드 �
 });
 
 // QA v0.3.19 C-5 P3-3: under the sample minimum the ranks are listed as reference (not promised for later), and each row
-// carries the reference mark as on the guild, roster and collectible tabs; a full sample has neither.
+// carries the reference attribute (no visual mark) as on the guild, roster and collectible tabs; a full sample has neither.
 test("표본이 30명보다 적으면 순위는 참고용이라고 말하고 줄마다 참고 표시를 단다 @regression", async ({ page }) => {
   let status = "READY";
   await page.route((url) => url.pathname === "/api/rankings", async (route) => {
@@ -151,4 +151,36 @@ test("표본이 30명보다 적으면 순위는 참고용이라고 말하고 줄
   await expect(page.getByText("모이면 순위를 보여 드려요")).toHaveCount(0);
   await expect(rows.first()).toHaveAttribute("data-reference", "true");
   expect(await rows.evaluateAll((list) => list.every((row) => row.hasAttribute("data-reference")))).toBe(true);
+});
+
+// #2345 review: the COLLECTING line is longer than the old one. At 320 with the longest conditions the api can name
+// (period, both levels, server, role, representative only, a 7-digit count), the notice keeps the same height in READY
+// and COLLECTING, and the table under it does not move.
+test("320: 가장 긴 조건에서도 표본이 적을 때와 찼을 때 안내 줄 높이가 같고 표가 움직이지 않는다 @regression", async ({ page }) => {
+  let status = "READY";
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.route((url) => url.pathname === "/api/rankings", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const meta = json.envelope.data.meta;
+    meta.sampleStatus = status;
+    meta.population = 1234567;
+    meta.conditions = { ...meta.conditions, activeDays: 90, itemLevelMin: 1640, itemLevelMax: 1720, server: "아브렐슈드", role: "SUPPORT", representativeOnly: true };
+    await route.fulfill({ response, json });
+  });
+  const measure = async () => {
+    const notice = page.locator("main p", { hasText: "공식 랭킹이 아니에요" });
+    await expect(notice).toContainText("1,234,567명");
+    return page.evaluate(() => {
+      const p = [...document.querySelectorAll("main p")].find((el) => el.textContent.includes("공식 랭킹이 아니에요"));
+      const table = document.querySelector("main table");
+      return { notice: Math.round(p.getBoundingClientRect().height), tableTop: Math.round(table.getBoundingClientRect().top + scrollY) };
+    });
+  };
+  await gotoReady(page, "/rankings");
+  const ready = await measure();
+  status = "COLLECTING";
+  await page.reload();
+  await expect(page.getByText("표본이 30명보다 적어서 순위는 참고용이에요.", { exact: false })).toBeVisible();
+  expect(await measure(), "표본이 적을 때 안내 줄 높이 · 표 자리").toEqual(ready);
 });
