@@ -51,6 +51,13 @@
 /* Title and description: a hidden copy of the text (data-fp-label) and the
    real text share one grid cell, so the box has both lines from the start tag. */
 .heroTitle, .heroDescription { display: grid; }
+/* An engine without white-space-collapse (older Safari) drops the copy's line
+   break (globals.css), and the start tag alone drew one line where the text
+   has two. pre-line keeps it there; only here, since everywhere it would wrap
+   the nowrap 'Ctrl K' copy (#1566). */
+@supports not (white-space-collapse: preserve-breaks) {
+  .heroTitle[data-fp-label]::before, .heroDescription[data-fp-label]::before { white-space: pre-line; }
+}
 .fpText { grid-area: 1 / 1; }
 .heroDescription { margin-top: 24px !important; color: var(--muted-foreground); text-align: center; font-size: 20px; line-height: 1.55; letter-spacing: -0.4px; }
 /* The site named once with its Korean reading (/about only): a quiet line under the description. */
