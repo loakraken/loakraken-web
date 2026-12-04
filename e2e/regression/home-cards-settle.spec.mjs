@@ -15,12 +15,26 @@ const cards = (page) =>
 for (const width of [320, 768, 1440])
   test(`${width}: 홈 카드(인기 검색 캐릭터와 그 아래)는 깨어난 뒤에도 첫 HTML의 자리 · 높이 그대로다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    // The page's scripts wait until the first HTML is measured, so that read is always before the page wakes (one
+    // run read a width after it and saw nothing to compare).
+    let wake;
+    const asleep = new Promise((resolve) => (wake = resolve));
+    await page.route(
+      (url) => url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js"),
+      async (route) => {
+        await asleep;
+        await route.fallback();
+      },
+    );
     await page.goto("/", { waitUntil: "commit" });
     // The popular list is in the first HTML (no client fetch): its rows are there before the page wakes.
     await expect(page.locator('[aria-labelledby="popular-heading"] li').first()).toBeAttached();
     await expect(page.locator("#server-heading")).toBeAttached();
     const first = await cards(page);
     expect(first.some((box) => box.startsWith("popular-heading ")), "인기 검색 캐릭터 카드").toBe(true);
+    wake();
+    // Awake: the card's height keeper has run (its min-height is set).
+    await expect(page.locator('[aria-labelledby="popular-heading"] > div[style*="min-height"]')).toHaveCount(1);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(1_500);
     expect(await cards(page), "깨어난 뒤 카드 자리 · 높이").toEqual(first);
