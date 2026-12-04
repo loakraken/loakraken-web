@@ -113,6 +113,15 @@ for (const width of [320, 1440])
     if (width === 320) {
       const sizes = await wrap.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
       expect(sizes.scroll, "320: 표는 제 상자 안에서 옆으로 넘어감").toBeGreaterThan(sizes.client);
+      // Keyboard back to the first raid column from the far right: the cell is not left under the pinned name.
+      await wrap.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+      const firstBox = wrap.locator("tbody tr").first().getByRole("checkbox").first();
+      await firstBox.focus();
+      const [pinRight, boxLeft] = await firstBox.evaluate((el) => [
+        el.closest("tr").querySelector("th").getBoundingClientRect().right,
+        el.getBoundingClientRect().left,
+      ]);
+      expect(boxLeft, "포커스 받은 칸이 이름 칸 밑에 가려지지 않음").toBeGreaterThanOrEqual(pinRight - 1);
     }
     await expectNoHorizontalOverflow(page);
 

@@ -424,6 +424,11 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+@media (hover: hover) and (pointer: fine) {
+  .reorderToggle:hover {
+    background: var(--hover-surface);
+  }
+}
 .arrange {
   display: flex;
   justify-content: center;

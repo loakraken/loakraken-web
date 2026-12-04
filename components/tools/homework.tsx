@@ -698,6 +698,16 @@ function CellCheck({
           if (el) el.indeterminate = state === "some";
         }}
         onChange={() => onChange(setRaidCleared(plan, nextCleared(state)))}
+        onFocus={(e) => {
+          // Tabbing back left can leave the cell under the pinned name
+          // column; scroll the box just enough to show it.
+          const cell = e.currentTarget.closest("td");
+          const box = cell?.closest("[role=region]");
+          const pin = cell?.parentElement?.querySelector("th");
+          if (!cell || !box || !pin) return;
+          const covered = pin.getBoundingClientRect().right - cell.getBoundingClientRect().left;
+          if (covered > 0) box.scrollLeft -= covered;
+        }}
         aria-label={`${label}${gold ? ", 골드 받음" : ""}`}
       />
       <span>
@@ -797,7 +807,7 @@ function RosterTable({
           <tfoot>
             <tr>
               <th scope="row">합계</th>
-              <td colSpan={raids.length} />
+              {raids.length > 0 && <td colSpan={raids.length} />}
               <td className={styles.goldCell}>
                 {formatGold(total.earned)} / {formatGold(total.possible)}
                 <small>귀속 {formatGold(total.earnedBound)}</small>
