@@ -16,7 +16,7 @@ const scope = self as unknown as { document?: unknown };
 if (typeof scope.document === "undefined") scope.document = { createElement: () => new OffscreenCanvas(1, 1) };
 
 type Setup = { t: "setup"; id: number; canvas?: OffscreenCanvas; type: BotType; theme: "light" | "dark"; dpr: number; box: number; px: number };
-type Draw = { t: "draw"; id: number; pose: BotAvatarPose; wear: BotWear };
+type Draw = { t: "draw"; id: number; pose: BotAvatarPose; wear: BotWear; probe?: boolean };
 type Drop = { t: "drop"; id: number };
 
 type View = {
@@ -62,6 +62,10 @@ self.onmessage = (event: MessageEvent<Setup | Draw | Drop>) => {
   ctx.clearRect(0, 0, view.px, view.px);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   lib.drawBotAvatarFrame(ctx as unknown as CanvasRenderingContext2D, view.box, m.pose, cfg);
+  // Drawn: the page counts these (and fades the canvas in at the first). Probed (tests only): whether the bot's
+  // middle was left empty, as the page-drawn test reads it.
+  const blank = m.probe ? ctx.getImageData(Math.floor(view.px / 2), Math.floor(view.px * 0.55), 1, 1).data[3] === 0 : false;
+  self.postMessage({ t: "drawn", id: m.id, blank });
 };
 
 // Loaded and run: the page may hand canvases over now (until this, it draws them itself).

@@ -90,8 +90,22 @@ const STATE_WORDS: Record<BotState, string> = { default: "기다리는 중", wor
 let drawer: Worker | null | undefined;
 let starting: Promise<Worker | null> | undefined;
 const READY_MS = 10_000;
-const views = new WeakMap<HTMLCanvasElement, { id: number; fresh?: OffscreenCanvas }>();
+type View = { id: number; el: HTMLCanvasElement; fresh?: OffscreenCanvas; onFrame?: () => void };
+const views = new WeakMap<HTMLCanvasElement, View>();
+const byId = new Map<number, View>();
 let nextView = 1;
+// Mascots whose canvas went to a worker that later died: nothing can draw such a canvas again, so each starts over
+// on a new canvas (drawn here).
+const lost = new Set<() => void>();
+/** The worker drew a frame: counted on the canvas (tests read it), `blank` only when the page asked to probe. */
+function framed(id: number, blank: boolean) {
+  const view = byId.get(id);
+  if (!view) return;
+  const el = view.el;
+  el.dataset.botFrames = String(Number(el.dataset.botFrames ?? 0) + 1);
+  if (blank) el.dataset.botBlanks = String(Number(el.dataset.botBlanks ?? 0) + 1);
+  view.onFrame?.();
+}
 /** The ready worker, null (draw here), or a promise of one of those while the worker starts. */
 function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null> {
   if (drawer !== undefined) return drawer;
@@ -114,34 +128,56 @@ function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null
       settle(false);
       return;
     }
-    // Blocked (CSP), failed to load or to run, or no word in time: the page draws, as before.
-    worker.addEventListener("error", () => settle(false));
-    worker.addEventListener("message", (event: MessageEvent<{ t?: string }>) => {
-      if (event.data?.t === "ready") settle(true);
+    // Blocked (CSP), failed to load or to run, or no word in time: the page draws, as before. Failing later, with
+    // canvases already handed over: those mascots start over on new canvases, drawn here.
+    const failed = () => {
+      if (drawer === undefined) return settle(false);
+      if (drawer !== worker) return;
+      worker.terminate();
+      drawer = null;
+      byId.clear();
+      lost.forEach((again) => again());
+    };
+    worker.addEventListener("error", failed);
+    worker.addEventListener("messageerror", failed);
+    worker.addEventListener("message", (event: MessageEvent<{ t?: string; id?: number; blank?: boolean }>) => {
+      const m = event.data;
+      if (m?.t === "ready") settle(true);
+      else if (m?.t === "drawn" && typeof m.id === "number") framed(m.id, m.blank === true);
     });
     timer = window.setTimeout(() => settle(false), READY_MS);
   });
   return starting;
 }
-function viewOf(el: HTMLCanvasElement) {
+/** The canvas's view in the worker, made by handing it over; null when it can't be (already handed over: in dev,
+ *  a Fast Refresh of this module starts its maps afresh while the old canvas stays). */
+function viewOf(el: HTMLCanvasElement): View | null {
   let view = views.get(el);
   if (!view) {
-    view = { id: nextView++, fresh: el.transferControlToOffscreen() };
+    let fresh: OffscreenCanvas;
+    try {
+      fresh = el.transferControlToOffscreen();
+    } catch {
+      return null;
+    }
+    view = { id: nextView++, el, fresh };
     views.set(el, view);
+    byId.set(view.id, view);
   }
   return view;
 }
 /**
  * The mascot is gone: the worker lets its canvas go. Looked at a task later, and only for a canvas no longer in
- * the page: dev StrictMode runs the cleanup and then the effects again on the same canvas, which can be handed over
- * only once, so it keeps its view.
+ * the page: dev StrictMode and Fast Refresh run the cleanup and then the effects again on the same, still connected
+ * canvas, which can be handed over only once, so it keeps its view.
  */
 function release(el: HTMLCanvasElement) {
   setTimeout(() => {
     const view = views.get(el);
-    if (el.isConnected || !view || !drawer) return;
+    if (el.isConnected || !view) return;
     views.delete(el);
-    drawer.postMessage({ t: "drop", id: view.id });
+    byId.delete(view.id);
+    drawer?.postMessage({ t: "drop", id: view.id });
   }, 0);
 }
 
@@ -279,6 +315,13 @@ export function BotMascot({
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLSpanElement>(null);
   const [lib, setLib] = useState<Lib | null>(null);
+  // The canvas fades in at its first drawn frame (in a worker that is after its own start and bake, not when the
+  // library reaches the page), so the fade never runs on an empty canvas.
+  const [drawn, setDrawn] = useState(false);
+  const drawnOnce = useRef(false);
+  // A new canvas element when the old one can't be drawn any more (handed to a worker that died, or in dev a
+  // reloaded module): the key remounts it, and it is drawn here.
+  const [canvasKey, setCanvasKey] = useState(0);
   // The box as laid out (CSS may size it); the canvas is drawn for it.
   const [boxPx, setBoxPx] = useState(size);
 
@@ -307,6 +350,11 @@ export function BotMascot({
   useEffect(() => {
     const el = canvas.current;
     return () => { if (el) release(el); };
+  }, [canvasKey]);
+  useEffect(() => {
+    const again = () => setCanvasKey((key) => key + 1);
+    lost.add(again);
+    return () => { lost.delete(again); };
   }, []);
 
   // The loop reads these each frame; a change is something to answer, so it
@@ -356,14 +404,27 @@ export function BotMascot({
     const px = Math.round(boxPx * over * dpr);
     // Drawn in a worker where the browser can: baking the plastic form (~130 ms at 4× CPU on the home bot) and every
     // frame leave the main thread. Here: the rig, the poses and the events, as before. Else drawn here, as before.
+    // The first frame drawn (here, or the worker's word that it drew one) starts the fade-in.
+    const first = () => {
+      if (drawnOnce.current) return;
+      drawnOnce.current = true;
+      setDrawn(true);
+    };
     const there = (worker: Worker) => {
       const view = viewOf(el);
+      if (!view) {
+        setCanvasKey((key) => key + 1);
+        return null;
+      }
+      view.onFrame = first;
       // The canvas goes over once, with the first setup; a new body or size is a setup for the same canvas. The
       // worker applies a setup with the next pose, in one task, so nothing blank is shown between two bodies.
       const transfer = view.fresh;
       view.fresh = undefined;
       worker.postMessage({ t: "setup", id: view.id, canvas: transfer, type, theme, dpr, box: boxPx, px }, transfer ? [transfer] : []);
-      return (pose: BotAvatarPose) => worker.postMessage({ t: "draw", id: view.id, pose: { ...pose }, wear: worn.current });
+      // `probe` (tests only, data-bot-probe="1"): the worker also says whether the bot's middle was left empty.
+      return (pose: BotAvatarPose) =>
+        worker.postMessage({ t: "draw", id: view.id, pose: { ...pose }, wear: worn.current, probe: el.dataset.botProbe === "1" });
     };
     const here = () => {
       el.width = px;
@@ -377,6 +438,9 @@ export function BotMascot({
         ctx.clearRect(0, 0, px, px);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         lib.drawBotAvatarFrame(ctx, boxPx, pose, cfg);
+        // Drawn now: counted as the worker's frames are.
+        el.dataset.botFrames = String(Number(el.dataset.botFrames ?? 0) + 1);
+        first();
       };
     };
     let paint: ((pose: BotAvatarPose) => void) | null = null;
@@ -386,7 +450,8 @@ export function BotMascot({
     let gone = false;
     const put = (pose: BotAvatarPose) => {
       paint?.(pose);
-      // One per frame drawn (here or in the worker), for tests: a transferred canvas has no context to watch.
+      // One per frame asked for (here or in the worker), for tests: a transferred canvas has no context to watch.
+      // data-bot-frames counts the frames actually drawn (in the worker: its word back for each).
       el.dataset.botDraws = String(Number(el.dataset.botDraws ?? 0) + 1);
     };
     const got = drawerFor(el);
@@ -646,7 +711,7 @@ export function BotMascot({
       window.removeEventListener("pointerdown", aim);
       window.removeEventListener("pointerout", away);
     };
-  }, [lib, type, boxPx, theme, still, follow, restAfter, stillState, stillLook, greet, dozes, lookAt]);
+  }, [lib, type, boxPx, theme, still, follow, restAfter, stillState, stillLook, greet, dozes, lookAt, canvasKey]);
 
   // The box: `--bot-size` from the page's CSS when it sets one (so a
   // breakpoint never resizes it after hydration), else `size`. The canvas
@@ -661,6 +726,7 @@ export function BotMascot({
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": label ?? `${BOT_NAMES[type]} 봇, ${STATE_WORDS[state]}` })}
     >
       <canvas
+        key={canvasKey}
         ref={canvas}
         data-bot-loop="parked"
         data-bot-rest="awake"
@@ -670,7 +736,7 @@ export function BotMascot({
           top: `calc(${box} * -0.35)`,
           width: `calc(${box} * 1.5)`,
           height: `calc(${box} * 1.5)`,
-          opacity: lib ? 1 : 0,
+          opacity: drawn ? 1 : 0,
           transition: "opacity 300ms ease-out",
           pointerEvents: "none",
         }}

@@ -61,6 +61,8 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
       await watchShifts(page);
       await load(page, width);
       expect(await inWorker(page), "worker가 그림").toBe(true);
+      // worker가 실제로 그렸다고 알려 옴(보낸 수가 아니라 그린 수).
+      await expect.poll(async () => Number(await canvas(page).getAttribute("data-bot-frames"))).toBeGreaterThan(0);
       await page.waitForTimeout(800);
       const workerShifts = await shiftsSince(page, 0);
       expect(workerShifts.all, workerShifts.moved).toBe(0);
@@ -156,17 +158,48 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
       expect(errors).toEqual([]);
     });
 
-  test("worker 길: 움직이는 동안 data-bot-draws가 오르고, 쉬면 멈춘다", async ({ page }) => {
+  // 보낸 수(data-bot-draws)가 아니라 worker가 그렸다고 알려 온 수(data-bot-frames)로: 움직이는 동안 worker가 그리고,
+  // 보낸 것은 모두 그려지며, 쉬면 둘 다 멈춘다.
+  test("worker 길: 움직이는 동안 worker가 그린 수가 오르고, 보낸 만큼 그려지며, 쉬면 멈춘다", async ({ page }) => {
     await load(page, 1280, "no-preference");
     expect(await inWorker(page)).toBe(true);
+    const count = async () => ({
+      draws: Number(await canvas(page).getAttribute("data-bot-draws")),
+      frames: Number(await canvas(page).getAttribute("data-bot-frames") ?? 0),
+    });
     const area = await hero(page).boundingBox();
-    const before = Number(await canvas(page).getAttribute("data-bot-draws"));
+    const before = await count();
     await page.mouse.move(area.x + 4, area.y + 40, { steps: 10 });
     await page.mouse.move(area.x + area.width - 4, area.y + 40, { steps: 10 });
-    await expect.poll(async () => Number(await canvas(page).getAttribute("data-bot-draws")) - before).toBeGreaterThan(20);
+    await expect.poll(async () => (await count()).frames - before.frames).toBeGreaterThan(20);
     await expect(canvas(page)).toHaveAttribute("data-bot-loop", "parked", { timeout: 12_000 });
-    const parked = Number(await canvas(page).getAttribute("data-bot-draws"));
+    await expect.poll(async () => { const c = await count(); return c.frames - c.draws; }, { message: "보낸 만큼 그림" }).toBe(0);
+    const parked = await count();
     await page.waitForTimeout(1500);
-    expect(Number(await canvas(page).getAttribute("data-bot-draws"))).toBe(parked);
+    expect(await count()).toEqual(parked);
+  });
+
+  // 캔버스를 넘겨받은 worker가 그 뒤에 멈추면(오류): 그 캔버스는 아무도 그릴 수 없으니, 새 캔버스로 바꿔 페이지에서 그린다.
+  test("worker가 캔버스를 받은 뒤 멈추면 새 캔버스에 페이지에서 그린다, 흔들림 0", async ({ page }) => {
+    await page.addInitScript(() => {
+      const Real = window.Worker;
+      window.Worker = class extends Real {
+        constructor(...args) { super(...args); window.__drawer = this; }
+      };
+    });
+    await watchShifts(page);
+    await load(page, 1280);
+    expect(await inWorker(page)).toBe(true);
+    await expect.poll(async () => Number(await canvas(page).getAttribute("data-bot-frames"))).toBeGreaterThan(0);
+    const old = await canvas(page).elementHandle();
+    await page.evaluate(() => window.__drawer.dispatchEvent(new Event("error")));
+    await expect.poll(() => old.evaluate((el) => el.isConnected)).toBe(false);
+    await expect.poll(async () => Number(await canvas(page).getAttribute("data-bot-frames") ?? 0)).toBeGreaterThan(0);
+    expect(await inWorker(page), "새 캔버스는 페이지에서 그림").toBe(false);
+    const shot = await canvas(page).screenshot();
+    const result = await compare(page, shot, shot);
+    expect(result.inked, "봇이 그려져 있음").toBeGreaterThan(0.05);
+    const shifts = await shiftsSince(page, 0);
+    expect(shifts.all, shifts.moved).toBe(0);
   });
 });
