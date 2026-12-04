@@ -196,3 +196,33 @@ test("320: 고정 → 새로 갱신 → 다시 불러오기(바꾼 것 없음)�
   const seen = await page.evaluate(() => window.__pinSeen);
   expect(seen.filter((text) => text.includes("−10.00")), "예전 정보의 고정 값").toEqual([]);
 });
+
+// QA v0.3.19 C-5 P3-2: a change the api does not calculate (here the arm guard of '완갑읽지못함', '계산하지 않음') is in
+// the pinned edits and in the edits now, so both answers leave out the very same change and the gap of their afters is
+// like for like: a number, not '—'. The pinned answer is the character as it is plus nothing calculated, so the gap
+// equals the '지금 캐릭터보다' number. Asking that change at another value leaves out a different change: '—' again.
+test("1280: 계산하지 않는 같은 변경이 고정 상태와 지금 둘 다에 있으면 고정한 상태보다는 값, 그 변경이 다르면 '—' @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent("완갑읽지못함")}`);
+  const band = page.getByRole("region", { name: /^(예상 )?전투력$/ });
+  await chooseOption(page, page.getByRole("combobox", { name: "팔 보호구 단계" }), "15");
+  await expect(band).toContainText("계산하지 않음 1개");
+  await band.getByRole("button", { name: "이 상태 고정" }).click();
+  const pinLine = band.locator("p").filter({ hasText: "고정한 상태보다" });
+  await expect(pinLine).toHaveText("고정한 상태보다 0.00");
+
+  await chooseOption(page, page.getByRole("combobox", { name: "투구 품질" }), "100");
+  await expect(band).toContainText("바꾼 2개 중 계산된 항목만 반영했어요 · 계산하지 않음 1개.");
+  const nowLine = band.locator("p").filter({ hasText: "지금 캐릭터보다" });
+  await expect(nowLine).toHaveText(/^지금 캐릭터보다 ▲ \+\d/);
+  const gain = (await nowLine.textContent()).match(/\+([\d,]+\.\d{2})/)[1];
+  await expect(pinLine).toHaveText(`고정한 상태보다 ▲ +${gain}`);
+
+  // The arm guard at another value: the left-out change differs from the pinned one, so no like-for-like gap.
+  // Its answer in hand first, so the '—' below is that answer's, not a wait.
+  const answered = page.waitForResponse((r) => r.url().includes("/api/combat-power/simulate") && r.ok());
+  await chooseOption(page, page.getByRole("combobox", { name: "팔 보호구 단계" }), "16");
+  await answered;
+  await expect(nowLine).toContainText(`지금 캐릭터보다 ▲ +${gain}`);
+  await expect(pinLine).toHaveText("고정한 상태보다 —");
+});
