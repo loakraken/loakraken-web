@@ -9,6 +9,8 @@ import { GUILD_PERIOD_PARAM, popularGuildsPeriodOf } from "@/lib/stats/popular-g
 import { isPopularGuildsEnabled } from "@/lib/tools/flags";
 import { siteUrl } from "@/lib/site";
 import { jsonLdText, siteJsonLd } from "@/lib/site-jsonld";
+import { getDevNoteList } from "@/lib/dev-notes/server";
+import { latestUpdates } from "@/lib/home/updates";
 
 // Schedule and notices change through the day; render per request so the
 // first HTML already carries them (the backend caches 30 / 10 minutes).
@@ -56,7 +58,8 @@ export default async function Home({
     <HydrationBoundary state={dehydrate(client)}>
       {/* The site and its Korean name for search engines, in the first HTML (home only). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(siteJsonLd(siteUrl())) }} />
-      <HomeDashboard renderedAt={fetchedAt} popularGuilds={popularGuilds} />
+      {/* LOAKraken 업데이트 (N47): our own notes, files on this server — no call, in the first HTML. */}
+      <HomeDashboard renderedAt={fetchedAt} popularGuilds={popularGuilds} updates={latestUpdates(getDevNoteList())} />
     </HydrationBoundary>
   );
 }

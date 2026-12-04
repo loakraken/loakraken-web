@@ -822,6 +822,51 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+/* LOAKraken 업데이트 (N47): date first in its own column, the title wraps (never cut), NEW at the end. */
+.updates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.updates a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 0;
+  border-top: 1px solid var(--secondary);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.updates li:first-child a {
+  border-top: 0;
+}
+.updates time {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.updates a > span {
+  overflow-wrap: anywhere;
+}
+.updates a:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.updates b {
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--link) 12%, transparent);
+  color: var(--link);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
 .events a {
   display: flex;
   align-items: center;
