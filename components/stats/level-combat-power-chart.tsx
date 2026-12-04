@@ -42,8 +42,11 @@ export function LevelCombatPowerChart({
         아이템 레벨별 전투력
       </h2>
       {!data ? (
-        // A real failure (not a missing endpoint): the retry box in the line's place.
-        <div className={gemStyles.lineBox}>{problem(levels.error, () => levels.refetch())}</div>
+        // A real failure (not a missing endpoint): the retry box in the line's place, in the same 200px slot, so the
+        // answer after 다시 시도 moves nothing under it (#2351: the bare 180px box grew by 20px).
+        <div className={gemStyles.lineSlot}>
+          <div className={gemStyles.lineBox}>{problem(levels.error, () => levels.refetch())}</div>
+        </div>
       ) : (
         // One box for the line (with its axes) or the table (scrolling inside it): 표로 보기 moves nothing under it (#957).
         <div className={gemStyles.lineSlot}>
