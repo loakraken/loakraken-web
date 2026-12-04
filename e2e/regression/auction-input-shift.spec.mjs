@@ -19,7 +19,23 @@ for (const price of ["100000", "10000000"])
       await expect(page.locator("main table tbody").getByRole("button", { name: /복사$/ })).toHaveCount(0);
 
       const rows = () => page.locator("main table tbody tr").evaluateAll((all) => all.map((r) => Math.round(r.getBoundingClientRect().height)));
+      // The held boxes themselves, not only the shift log (a number that comes in as a new node is not in it):
+      // every table cell keeps its x and width, and the card its place and size.
+      const cells = () =>
+        page.locator("main table tbody").evaluate((body) =>
+          [...body.querySelectorAll("th, td")].map((cell) => {
+            const r = cell.getBoundingClientRect();
+            return `${Math.round(r.x)}+${Math.round(r.width)}`;
+          }),
+        );
+      const card = () =>
+        pick.evaluate((section) => {
+          const r = section.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height].map(Math.round);
+        });
       const before = await rows();
+      const cellsBefore = await cells();
+      const cardBefore = await card();
       const shift = await shiftsDuring(page, async () => {
         await page.getByRole("textbox", { name: PRICE }).fill(price);
         await expect(page.locator("tbody tr[data-pick]")).toHaveCount(1);
@@ -28,6 +44,8 @@ for (const price of ["100000", "10000000"])
         await page.locator("main").screenshot({ path: `${process.env.SHOTS_DIR}/auction-input-shift-${price}-${width}.png` });
       expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
       expect(await rows(), "표의 행 높이").toEqual(before);
+      expect(await cells(), "표 칸의 x · 폭").toEqual(cellsBefore);
+      expect(await card(), "추천 카드 자리 · 크기").toEqual(cardBefore);
 
       // One answer is read: the card's copy button and the six bid buttons, nothing from the held boxes.
       await expect(pick.getByRole("button", { name: /^추천 입찰 상한 [\d,]+G 복사$/ })).toHaveCount(1);
