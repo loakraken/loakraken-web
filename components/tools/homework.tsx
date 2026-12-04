@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useRemaining } from "@/components/home/clock";
 import { useMutation } from "@tanstack/react-query";
 import { Add, ArrowDown, ArrowLeft, CloseCircle, TaskSquare } from "@/components/ui/icons";
@@ -570,12 +570,14 @@ function RosterMemo({ memo, onChange }: { memo: string; onChange: (memo: string)
       </label>
       <textarea
         id={id}
+        name="memo"
+        autoComplete="off"
         className={styles.memo}
         rows={2}
         maxLength={MEMO_MAX}
         value={memo}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="이번 주에 챙길 일을 짧게 적어 두세요"
+        placeholder="이번 주에 챙길 일을 짧게…"
         aria-describedby={`${id}-count`}
       />
       <p id={`${id}-count`} className={styles.memoCount}>
@@ -714,18 +716,19 @@ function CellCheck({
  * It scrolls sideways inside its own box, never the page.
  */
 function RosterTable({
-  state,
+  characters,
   onChange,
 }: {
-  state: HomeworkState;
+  characters: Character[];
   onChange: (index: number, character: Character) => void;
 }) {
-  const raids = tableRaids(state.characters);
-  const total = rosterSummary(state);
+  const raids = tableRaids(characters);
+  const total = rosterSummary({ version: 1, week: 0, characters });
   return (
     <>
       <div className={styles.tableWrap} role="region" aria-label="원정대 숙제 표" tabIndex={0}>
         <table className={styles.table}>
+          <caption className={styles.sr}>원정대 숙제 표: 캐릭터마다 한 줄, 레이드마다 한 칸</caption>
           <thead>
             <tr>
               <th scope="col">캐릭터</th>
@@ -738,7 +741,7 @@ function RosterTable({
             </tr>
           </thead>
           <tbody>
-            {state.characters.map((character, row) => {
+            {characters.map((character, row) => {
               const gold = characterGold(character);
               return (
                 <tr key={character.name}>
@@ -811,6 +814,44 @@ function RosterTable({
   );
 }
 
+/**
+ * The roster in the chosen view, in a box a screen tall at least: whatever
+ * follows (the footer) stays below the fold when one view is shorter than the
+ * other. Memoized: typing in the memo does not redraw the cards.
+ */
+const RosterView = memo(function RosterView({
+  characters,
+  view,
+  onUpdate,
+  onRemove,
+}: {
+  characters: Character[];
+  view: HomeworkView;
+  onUpdate: (index: number, character: Character) => void;
+  onRemove: (index: number) => void;
+}) {
+  const goldFull = characters.filter((c) => c.gold).length >= GOLD_CHARACTERS;
+  return (
+    <div className={styles.view}>
+      {view === "table" ? (
+        <RosterTable characters={characters} onChange={onUpdate} />
+      ) : (
+        <div className={styles.grid}>
+          {characters.map((character, index) => (
+            <CharacterCard
+              key={character.name}
+              character={character}
+              goldFull={goldFull}
+              onChange={(next) => onUpdate(index, next)}
+              onRemove={() => onRemove(index)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
 export default function HomeworkTool() {
   const [now, setNow] = useState(() => Date.now());
   const [state, setState] = useState<HomeworkState>(() => load(Date.now()));
@@ -838,10 +879,17 @@ export default function HomeworkTool() {
     }
   }, [state]);
 
-  const goldFull = state.characters.filter((c) => c.gold).length >= GOLD_CHARACTERS;
   const view: HomeworkView = state.view ?? "cards";
-  const update = (index: number, next: Character) =>
-    setState((s) => ({ ...s, characters: s.characters.map((c, j) => (j === index ? next : c)) }));
+  // Stable, so the roster view skips a render when only the memo changes.
+  const update = useCallback(
+    (index: number, next: Character) =>
+      setState((s) => ({ ...s, characters: s.characters.map((c, j) => (j === index ? next : c)) })),
+    [],
+  );
+  const remove = useCallback(
+    (index: number) => setState((s) => ({ ...s, characters: s.characters.filter((_, j) => j !== index) })),
+    [],
+  );
 
   return (
     <div className={quote.page}>
@@ -916,27 +964,7 @@ export default function HomeworkTool() {
                     })
                   }
                 />
-                {/* A screen tall at least: whatever follows (the footer) stays
-                    below the fold when one view is shorter than the other. */}
-                <div className={styles.view}>
-                  {view === "table" ? (
-                    <RosterTable state={state} onChange={update} />
-                  ) : (
-                    <div className={styles.grid}>
-                      {state.characters.map((character, index) => (
-                        <CharacterCard
-                          key={character.name}
-                          character={character}
-                          goldFull={goldFull}
-                          onChange={(next) => update(index, next)}
-                          onRemove={() =>
-                            setState((s) => ({ ...s, characters: s.characters.filter((_, j) => j !== index) }))
-                          }
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <RosterView characters={state.characters} view={view} onUpdate={update} onRemove={remove} />
               </>
             )}
           </div>

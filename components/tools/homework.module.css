@@ -539,6 +539,9 @@
 /* The view box is a screen tall at least (svh, as .main): only the footer
    follows it, and it stays below the fold whichever view is shorter. */
 .view {
+  /* min-width 0: a grid item, which would otherwise take the table's width
+     and widen the page instead of letting the table scroll in its box. */
+  min-width: 0;
   min-height: 100svh;
 }
 .view > .legend {
@@ -613,12 +616,16 @@
 .noRaid {
   color: var(--faint);
 }
+/* The whole cell's label is the target: 44px tall to tap on phones (A36). */
 .cellCheck {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 44px;
   cursor: pointer;
+}
+.table td:has(> .cellCheck) {
+  padding-block: 0;
 }
 .cellCheck small {
   margin-left: var(--space-1);
