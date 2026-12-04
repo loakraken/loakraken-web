@@ -539,6 +539,12 @@
   font-size: 11px;
   font-weight: 700;
 }
+/* The bars or the table in one box of the bars' height (#957): the table scrolls inside it (DataTable fill, header
+   row on top in the page colour), so 표로 보기 ↔ 그래프로 보기 moves nothing under it. */
+.viewSlot {
+  height: 200px;
+  --table-bg: var(--background);
+}
 /* One column per bar, set from the bar count on the list itself (--bins):
    a page arriving in parts drew the first bars before the rest, each wide,
    and every later bar narrowed and moved them (/stats distribution at 1280,
