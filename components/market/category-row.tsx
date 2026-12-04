@@ -146,8 +146,10 @@ export function MarketCategoryRow({
             const current = e.key === value;
             const body = (
               <>
+                {/* Below 360px the marks go (#2355): at 320 the row's first screen then holds 재련 재료 · 보석 ·
+                    장신구 clear of the end fade. The label names the tab either way, and the tap area stays 44px. */}
                 {e.icon && (
-                  <span aria-hidden="true" className="inline-grid">
+                  <span aria-hidden="true" className="inline-grid max-[360px]:hidden">
                     {e.icon}
                   </span>
                 )}
