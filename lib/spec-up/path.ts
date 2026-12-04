@@ -241,15 +241,16 @@ export function pathCpStopNote(
 
 /**
  * Kinds every path takes, in the lead's order, with the WEB_REMOVED_KINDS name that takes each out (2부 day: the update
- * removes 상급 재련 · 품질 · 어빌리티 스톤, and the api leaves those steps out by the same names).
+ * removes 상급 재련 · 품질 · 어빌리티 스톤, and the api leaves those steps out by the same names; 재련 · 각인 · 완갑 only if
+ * the update note removes them, PM 총괄 12-04).
  */
 const LEAD_KINDS = [
   { name: "보석", removedBy: null },
-  { name: "재련", removedBy: null },
+  { name: "재련", removedBy: "EQUIPMENT_REFINE" },
   { name: "상급 재련", removedBy: "EQUIPMENT_ADVANCED_REFINE" },
   { name: "품질", removedBy: "EQUIPMENT_QUALITY" },
-  { name: "각인", removedBy: null },
-  { name: "완갑", removedBy: null },
+  { name: "각인", removedBy: "ENGRAVING_LEVEL" },
+  { name: "완갑", removedBy: "ARM_GUARD" },
   { name: "어빌리티 스톤", removedBy: "ABILITY_STONE" },
 ] as const;
 

@@ -4,6 +4,7 @@
 import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
 import { SIM_REMOVABLE } from "../combat-power/removed-kinds";
 import { parseWebRemovedKinds, unknownWebRemovedKinds, WEB_REMOVABLE } from "../removed-kinds";
+import { PAUSABLE_KEYS, parsePausedTools, unknownPausedTools, type PausableTool } from "../paused-tools";
 
 type Env = Record<string, string | undefined>;
 
@@ -449,7 +450,7 @@ let warnedUnknownKinds = false;
  * 2부 day on the web (WEB_REMOVED_KINDS, comma separated, exact upper-case names as the api's #1252): what the update
  * removes, each page hiding its part.
  * Accepted (lib/removed-kinds): EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE (the
- * api's names, #1252) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE. Empty or unset: nothing
+ * api's names, #1252; EQUIPMENT_REFINE, ARM_GUARD, ENGRAVING_LEVEL, the 2부 extension's) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE. Empty or unset: nothing
  * changes. Unknown names are ignored, with one console warning per server process (as the api ignores and warns);
  * 깨달음 cannot be listed.
  */
@@ -461,6 +462,26 @@ export function webRemovedKinds(env: Env = process.env) {
   }
   return parseWebRemovedKinds(env.WEB_REMOVED_KINDS);
 }
+
+let warnedUnknownTools = false;
+
+/**
+ * 2부 day, per tool (WEB_PAUSED_TOOLS, comma separated keys, PM 총괄 12-04): the tools listed show PausedPage, are not
+ * indexed, leave the sitemap and the site menu, and their own web routes answer 404 (lib/paused-tools). Accepted keys:
+ * material-quote, more-reward, raid-rewards, homework, auction, abidos-craft, life-energy, contribution, shop-exchange,
+ * loa-shop, card-collection. Empty or unset: nothing is paused. Unknown keys are ignored, with one console warning per
+ * server process.
+ */
+export function pausedTools(env: Env = process.env) {
+  const unknown = unknownPausedTools(env.WEB_PAUSED_TOOLS);
+  if (unknown.length && !warnedUnknownTools) {
+    warnedUnknownTools = true;
+    console.warn(`WEB_PAUSED_TOOLS: ignored unknown keys ${unknown.join(", ")}; accepted: ${PAUSABLE_KEYS.join(", ")}`);
+  }
+  return parsePausedTools(env.WEB_PAUSED_TOOLS);
+}
+
+export const isToolPaused = (tool: PausableTool, env: Env = process.env) => pausedTools(env).includes(tool);
 
 /** The simulator's part of WEB_REMOVED_KINDS (lib/combat-power/removed-kinds). */
 export function simRemovedKinds(env: Env = process.env) {

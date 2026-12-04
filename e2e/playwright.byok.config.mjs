@@ -66,6 +66,8 @@ export default defineConfig({
         LOAKRAKEN_API_ORIGIN: `http://127.0.0.1:${MOCK_PORT}`,
         BYOK_ENABLED: "true",
         BYOK_SEAL_KEY_FILE: process.env.E2E_BYOK_SEAL_FILE,
+        // Every pausable tool paused (WEB_PAUSED_TOOLS, 2부 day): byok/paused-tools.spec. No other spec here uses them.
+        WEB_PAUSED_TOOLS: "material-quote,more-reward,raid-rewards,homework,auction,abidos-craft,life-energy,contribution,shop-exchange,loa-shop,card-collection",
         // switches-off/: avatar rows drawn, the later 스펙업 pairs' switches left unset (production's default).
         SPEC_UP_AVATAR_GRADE: "on",
         PORT: String(WEB_PORT),

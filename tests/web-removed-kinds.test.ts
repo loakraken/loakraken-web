@@ -10,7 +10,7 @@ const ALL = "EQUIPMENT_QUALITY,POLISH,ABILITY_STONE,KARMA_LEVEL,BRACELET_EFFECT,
 test("one web list: the api's names (#1252) and the web-only ones; the simulator takes its part only", () => {
   assert.deepEqual(
     [...WEB_REMOVABLE],
-    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "EQUIPMENT_ADVANCED_REFINE", "BRACELET_EFFECT", "EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP", "SKILL_RUNE"],
+    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "EQUIPMENT_ADVANCED_REFINE", "EQUIPMENT_REFINE", "ARM_GUARD", "ENGRAVING_LEVEL", "BRACELET_EFFECT", "EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP", "SKILL_RUNE", "ESTHER_WEAPON", "CARD"],
   );
   assert.deepEqual(parseWebRemovedKinds("CUBE, EVOLUTION ,LEAP,BLOODSTONE_SHOP"), ["EVOLUTION", "LEAP", "CUBE", "BLOODSTONE_SHOP"]);
   // Other pages' names are known (no warning); the simulator takes its own (EVOLUTION / LEAP: the 진화 / 도약 points).
@@ -19,10 +19,10 @@ test("one web list: the api's names (#1252) and the web-only ones; the simulator
   assert.deepEqual(webRemovedKinds({ WEB_REMOVED_KINDS: "EVOLUTION, POLISH" }), ["POLISH", "EVOLUTION"]);
 });
 
-test("the simulator's names are the api's (#1252) plus BRACELET_EFFECT, EVOLUTION and LEAP", () => {
+test("the simulator's names are the api's (#1252, and the 2부 extension's) plus BRACELET_EFFECT, EVOLUTION and LEAP", () => {
   assert.deepEqual(
     [...SIM_REMOVABLE],
-    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "BRACELET_EFFECT", "EQUIPMENT_ADVANCED_REFINE", "EVOLUTION", "LEAP"],
+    ["EQUIPMENT_QUALITY", "POLISH", "ABILITY_STONE", "KARMA_LEVEL", "BRACELET_EFFECT", "EQUIPMENT_ADVANCED_REFINE", "EVOLUTION", "LEAP", "EQUIPMENT_REFINE", "ARM_GUARD", "ENGRAVING_LEVEL"],
   );
 });
 
@@ -35,7 +35,7 @@ test("WEB_REMOVED_KINDS: empty or unset removes nothing; known names in a fixed 
   assert.deepEqual(parseSimRemovedKinds("polish, equipment_quality"), []);
   assert.deepEqual(parseSimRemovedKinds("POLISH EQUIPMENT_QUALITY"), []);
   assert.deepEqual(unknownWebRemovedKinds("polish, POLISH EQUIPMENT_QUALITY"), ["polish", "POLISH EQUIPMENT_QUALITY"]);
-  assert.deepEqual(parseSimRemovedKinds(ALL.split(",").reverse().join(", ")), [...SIM_REMOVABLE]);
+  assert.deepEqual(parseSimRemovedKinds([...SIM_REMOVABLE].reverse().join(", ")), [...SIM_REMOVABLE]);
   // The short names of an earlier draft, and the simulator's own kind names, are not accepted.
   assert.deepEqual(parseSimRemovedKinds("QUALITY,KARMA,ADVANCED_REFINE,STONE_ENGRAVING,FOO"), []);
   assert.deepEqual(unknownWebRemovedKinds("QUALITY, POLISH, karma"), ["QUALITY", "karma"]);
@@ -53,7 +53,7 @@ test("unknown names are warned about once, with the accepted list", () => {
     console.warn = warn;
   }
   assert.equal(warned.length, 1);
-  assert.match(warned[0], /^WEB_REMOVED_KINDS: ignored unknown names QUALITY; accepted: EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE, BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE$/);
+  assert.match(warned[0], /^WEB_REMOVED_KINDS: ignored unknown names QUALITY; accepted: EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE, EQUIPMENT_REFINE, ARM_GUARD, ENGRAVING_LEVEL, BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE, ESTHER_WEAPON, CARD$/);
 });
 
 test("깨달음 can never be removed: no name reaches it, and KARMA_LEVEL takes the karma level only", () => {
