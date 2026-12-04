@@ -467,6 +467,8 @@ test.describe("히어로 봇 @regression", () => {
       canvas(page).evaluate((el) => ({ frames: Number(el.dataset.botFrames ?? 0), blanks: Number(el.dataset.botBlanks ?? 0) }));
     let before = null;
     if (worker) {
+      // The worker's first frame first: before it, the canvas may not have gone over yet (and reading it would stop that).
+      await expect.poll(() => canvas(page).evaluate((el) => Number(el.dataset.botFrames ?? 0)), { timeout: 15_000 }).toBeGreaterThan(0);
       // Handed over: no context here (the worker draws).
       expect(await canvas(page).evaluate((el) => { try { el.getContext("2d"); return false; } catch { return true; } })).toBe(true);
       await canvas(page).evaluate((el) => { el.dataset.botProbe = "1"; });

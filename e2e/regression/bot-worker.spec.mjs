@@ -53,6 +53,9 @@ async function load(page, width, motion = "reduce") {
   await page.emulateMedia({ reducedMotion: motion });
   await gotoReady(page, "/");
   await expect(canvas(page)).toHaveAttribute("data-bot-turn", /,/, { timeout: 15_000 });
+  // Drawn (here, or the worker's word): the pose is set before the worker is ready, and the canvas goes over only
+  // then. Looking at the canvas before that (getContext) would give it a context and keep it from going over.
+  await expect.poll(async () => Number((await canvas(page).getAttribute("data-bot-frames")) ?? 0), { timeout: 15_000 }).toBeGreaterThan(0);
 }
 
 test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
