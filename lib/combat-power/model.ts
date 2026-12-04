@@ -654,6 +654,13 @@ export const notComputedHere = (item: { reasonCode?: string | null }) =>
   isGameUpdate(item.reasonCode);
 
 /**
+ * The result band's label: '예상 전투력' once something is changed, '전투력' while nothing is, or while the 2부 guard
+ * holds every change (GAME_UPDATE_UNSUPPORTED): the value shown is then today's official one, not an estimate
+ * (2부-day guard walk, PM 총괄 12-04).
+ */
+export const bandLabel = (changed: number, guarded: boolean) => (changed > 0 && !guarded ? "예상 전투력" : "전투력");
+
+/**
  * The api could not read a value it needs from this character (팔 보호구의 기본 공격력(+N) and the like; QA v0.3.17
  * P2-2): not a formula being checked, so '계산하지 않음' with the api's sentence. The code is agreed with 백엔드
  * (11-30); until the api sends it these rows keep MODEL_UNCONFIRMED and today's '계산 준비 중'.
