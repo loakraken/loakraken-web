@@ -53,8 +53,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ArkGemRanking } from "./ark-gem-ranking";
 import { GemProcessingRanking, GemRankingEnabled } from "./gem-processing-ranking";
 import { SimRemovedKinds } from "./sim-removed";
-import { openNote } from "@/lib/combat-power/open-note";
-import { REMOVED_TREE, type SimRemovable } from "@/lib/combat-power/removed-kinds";
+import { engravingCardTitle, gearCardWords, openNote } from "@/lib/combat-power/open-note";
+import { REMOVED_TREE, type SimRemovable, withoutRemovedParts } from "@/lib/combat-power/removed-kinds";
 
 /** No kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
@@ -264,7 +264,11 @@ function currentOf(
   // 아바타 등급 (api #1169): only while the options offer parts and grades (empty lists while its switch is off).
   const avatar = currentAvatar(data.avatarGrades, options);
   // Armour 재련 · 상급 재련 (ARMOR_CP_SIM): the rows open and their edits go out.
-  return { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim, avatar };
+  // EQUIPMENT_REFINE / ARM_GUARD / ENGRAVING_LEVEL (2부 extension): those parts read as not there; none listed: as is.
+  return withoutRemovedParts(
+    { gems, gear, polish, bracelet, engravings, stones, arkPassive, karma, cores, arkGems, armGuard, armor: armorSim, avatar },
+    removed,
+  );
 }
 
 function Choice({
@@ -642,6 +646,7 @@ function Editors({
   // 2부 day (WEB_REMOVED_KINDS): a removed kind's card or field is not drawn, and the words naming it go.
   const removed = useContext(SimRemovedKinds);
   const gone = (kind: SimRemovable) => removed.includes(kind);
+  const gearWords = gearCardWords(gone);
   return (
     // Drawn once whole (data-fp-whole): the first HTML can arrive in parts, and a row's select half-in sat beside its
     // name, then wrapped under it (CI 11-30, 320); the 보석 heading dropped when its 모두 select came. Its end mark also
@@ -695,84 +700,86 @@ function Editors({
         )}
       </section>
 
-      <section className={styles.card} aria-labelledby="cp-gear">
-        <header className={styles.cardHead}>
-          <h2 id="cp-gear">{gone("EQUIPMENT_QUALITY") ? "장비 재련" : "장비 재련·품질"}</h2>
-        </header>
-        {refineBulkParts(current).length >= 2 && (
-          <RefineBulk parts={refineBulkParts(current)} values={refineValues} setEdits={setEdits} />
-        )}
-        {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
-        {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
-          <p className={styles.none}>
-            방어구 품질은 생명 활성력(체력)만 올려 딜러 전투력은 그대로예요. 전투력에는 무기 품질이 들어가요.
-          </p>
-        )}
-        {current.gear.length === 0 ? (
-          <p className={styles.none}>{gone("EQUIPMENT_QUALITY") ? "재련 단계를 읽은 장비가 없어요." : "재련 단계나 품질을 읽은 장비가 없어요."}</p>
-        ) : (
-          <ul className={styles.rows}>
-            {current.gear.map((item) => (
-              <li key={item.index}>
-                <span className={styles.rowName}>{item.name}</span>
-                {item.refine != null && !isRefineOpen(item.type, current.armor) ? (
-                  <Locked caption="재련" value={`+${item.refine}`} />
-                ) : item.refine != null ? (
-                  <Select
-                    label={`${item.type} 재련 단계`}
-                    caption="재련"
-                    value={
-                      refineEdit(edits.refine[item.index], item, { min: options.refineMin, max: options.refineMax }, current.armor) ??
-                      item.refine
-                    }
-                    original={item.refine}
-                    values={withCurrent(refineValues, item.refine)}
-                    onChange={(refine) =>
-                      setEdits((prev) => ({ ...prev, refine: { ...prev.refine, [item.index]: refine } }))
-                    }
-                  />
-                ) : (
-                  <span className={styles.rowFrom}>재련 —</span>
-                )}
-                {item.noAdvanced && (
-                  <span className={styles.rowFrom} title={NO_ADVANCED_REFINE}>
-                    상급 재련 없음
-                  </span>
-                )}
-                {item.advanced != null && !isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
-                  <Locked caption="상급" value={item.advanced} />
-                )}
-                {item.advanced != null && isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
-                  <Select
-                    label={`${item.type} 상급 재련 단계`}
-                    caption="상급"
-                    value={edits.advanced[item.index] ?? item.advanced}
-                    original={item.advanced}
-                    values={range(0, options.advancedRefineMax)}
-                    onChange={(level) =>
-                      setEdits((prev) => ({ ...prev, advanced: { ...prev.advanced, [item.index]: level } }))
-                    }
-                  />
-                )}
-                {item.quality != null ? (
-                  <Select
-                    label={`${item.type} 품질`}
-                    caption="품질"
-                    value={edits.quality[item.index] ?? item.quality}
-                    original={item.quality}
-                    values={qualityValues}
-                    onChange={(quality) =>
-                      setEdits((prev) => ({ ...prev, quality: { ...prev.quality, [item.index]: quality } }))
-                    }
-                  />
-                ) : gone("EQUIPMENT_QUALITY") ? null : (
-                  <span className={styles.rowFrom}>품질 —</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {gearWords.shown && (
+        <section className={styles.card} aria-labelledby="cp-gear">
+          <header className={styles.cardHead}>
+            <h2 id="cp-gear">{gearWords.heading}</h2>
+          </header>
+          {refineBulkParts(current).length >= 2 && (
+            <RefineBulk parts={refineBulkParts(current)} values={refineValues} setEdits={setEdits} />
+          )}
+          {/* 계산 검증 10-12 00:46: armour quality only raises 생명 활성력. */}
+          {current.gear.some((item) => item.type !== "무기" && item.quality != null) && (
+            <p className={styles.none}>
+              방어구 품질은 생명 활성력(체력)만 올려 딜러 전투력은 그대로예요. 전투력에는 무기 품질이 들어가요.
+            </p>
+          )}
+          {current.gear.length === 0 ? (
+            <p className={styles.none}>{gearWords.empty}</p>
+          ) : (
+            <ul className={styles.rows}>
+              {current.gear.map((item) => (
+                <li key={item.index}>
+                  <span className={styles.rowName}>{item.name}</span>
+                  {item.refine != null && !isRefineOpen(item.type, current.armor) ? (
+                    <Locked caption="재련" value={`+${item.refine}`} />
+                  ) : item.refine != null ? (
+                    <Select
+                      label={`${item.type} 재련 단계`}
+                      caption="재련"
+                      value={
+                        refineEdit(edits.refine[item.index], item, { min: options.refineMin, max: options.refineMax }, current.armor) ??
+                        item.refine
+                      }
+                      original={item.refine}
+                      values={withCurrent(refineValues, item.refine)}
+                      onChange={(refine) =>
+                        setEdits((prev) => ({ ...prev, refine: { ...prev.refine, [item.index]: refine } }))
+                      }
+                    />
+                  ) : gone("EQUIPMENT_REFINE") ? null : (
+                    <span className={styles.rowFrom}>재련 —</span>
+                  )}
+                  {item.noAdvanced && (
+                    <span className={styles.rowFrom} title={NO_ADVANCED_REFINE}>
+                      상급 재련 없음
+                    </span>
+                  )}
+                  {item.advanced != null && !isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
+                    <Locked caption="상급" value={item.advanced} />
+                  )}
+                  {item.advanced != null && isAdvancedRefineOpen(item.type, current.armor, item.upgrade) && (
+                    <Select
+                      label={`${item.type} 상급 재련 단계`}
+                      caption="상급"
+                      value={edits.advanced[item.index] ?? item.advanced}
+                      original={item.advanced}
+                      values={range(0, options.advancedRefineMax)}
+                      onChange={(level) =>
+                        setEdits((prev) => ({ ...prev, advanced: { ...prev.advanced, [item.index]: level } }))
+                      }
+                    />
+                  )}
+                  {item.quality != null ? (
+                    <Select
+                      label={`${item.type} 품질`}
+                      caption="품질"
+                      value={edits.quality[item.index] ?? item.quality}
+                      original={item.quality}
+                      values={qualityValues}
+                      onChange={(quality) =>
+                        setEdits((prev) => ({ ...prev, quality: { ...prev.quality, [item.index]: quality } }))
+                      }
+                    />
+                  ) : gone("EQUIPMENT_QUALITY") ? null : (
+                    <span className={styles.rowFrom}>품질 —</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {current.armGuard && (
         <Card id="cp-arm-guard" title="팔 보호구" locked={!isOpen("ARM_GUARD")}>
@@ -949,7 +956,7 @@ function Editors({
       )}
 
       {(current.engravings.length > 0 || current.stones.length > 0) && (
-        <Card id="cp-engravings" title={gone("ABILITY_STONE") ? "각인" : "각인·스톤"}>
+        <Card id="cp-engravings" title={engravingCardTitle(gone)}>
           {current.engravings.map((item) => (
             <li key={`e-${item.name}`}>
               <span className={styles.rowName}>{item.name}</span>

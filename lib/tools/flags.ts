@@ -432,7 +432,7 @@ let warnedUnknownKinds = false;
  * 2부 day on the web (WEB_REMOVED_KINDS, comma separated, exact upper-case names as the api's #1252): what the update
  * removes, each page hiding its part.
  * Accepted (lib/removed-kinds): EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE (the
- * api's names, #1252) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE. Empty or unset: nothing
+ * api's names, #1252; EQUIPMENT_REFINE, ARM_GUARD, ENGRAVING_LEVEL, the 2부 extension's) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE. Empty or unset: nothing
  * changes. Unknown names are ignored, with one console warning per server process (as the api ignores and warns);
  * 깨달음 cannot be listed.
  */

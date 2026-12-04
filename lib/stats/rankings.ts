@@ -208,6 +208,17 @@ export function arkPassiveSlots(removed: readonly string[] = []) {
   );
 }
 
+/** Where the 에스더 무기 column sits among the table's eleven (순위 … 직업 각인, 에스더 무기, 상위). */
+const ESTHER_COLUMN = 9;
+
+/** The 에스더 무기 column is drawn unless WEB_REMOVED_KINDS lists ESTHER_WEAPON (2부 day, only if the update note says so). */
+export const showsEstherColumn = (removed: readonly string[] = []) => !removed.includes("ESTHER_WEAPON");
+
+/** The table's column widths without the columns 2부 day removes (ESTHER_WEAPON: the 에스더 무기 one); none: as given. */
+export function rankingWidths(widths: readonly number[], removed: readonly string[] = []) {
+  return showsEstherColumn(removed) ? widths : widths.filter((_, i) => i !== ESTHER_COLUMN);
+}
+
 /** The column's header: "진화·깨달음·도약", or the slots left on 2부 day. */
 export function arkPassiveHeader(removed: readonly string[] = []) {
   return arkPassiveSlots(removed)

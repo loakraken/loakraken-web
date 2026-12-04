@@ -232,7 +232,8 @@ function PathAnswer({
   const cpStop = pathCpStopNote(path);
   const removed = useContext(SimRemovedKinds);
   const scope = pathScopeNote(path, removed);
-  const sim = simulatorPath(steps, gearTypeOf(data), useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
+  // A removed kind's step (WEB_REMOVED_KINDS) is left out of the simulator link (PM-프론트 #2321).
+  const sim = simulatorPath(steps, gearTypeOf(data), useContext(KarmaSimEnabled), useContext(ArmorSimEnabled), removed);
   const simulator = useContext(SimulatorEnabled);
   // One list row per step, numbered by its order (user 11-08): a target's later
   // steps keep their own place instead of folding under the first one.
