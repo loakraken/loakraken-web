@@ -358,6 +358,14 @@
   .strategyNote {
     display: none;
   }
+  /* The name, the 추천 badge and the help button go to the next line when the
+     column is narrow. Kept on one line, this row set the table's narrowest
+     width (100px of 295), and at 320 the table pushed the whole result column
+     past the screen (web #1176). */
+  .strategyName {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
   .copy {
     padding: 0 10px;
   }
