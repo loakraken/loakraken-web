@@ -24,6 +24,8 @@ for (const width of [1280, 360])
     // The two charts at the end come together after both answers; wait for them before the first box.
     await expect(page.getByRole("heading", { name: "아이템 레벨별 전투력" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "보석 레벨 분포" })).toBeVisible();
+    // The best-per-class table comes last of all (it may land after the charts); the footer box is taken after it.
+    await expect(page.getByRole("region", { name: "직업별 최고 전투력" })).toBeVisible();
     const before = await boxes(page);
     const binCount = await bars.getByRole("listitem").count();
 
