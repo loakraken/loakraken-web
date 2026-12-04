@@ -19,7 +19,8 @@ const boxes = (page) =>
 const axisTexts = (page) =>
   page.locator('main [class*="axis"]:not([class*="Slot"] *)').evaluateAll((list) => list.map((el) => el.textContent.trim()));
 
-for (const width of [1280, 360])
+// A7 at 320 too (wraps come first there), and 1440.
+for (const width of [1440, 1280, 360, 320])
   test(`통계 분포: 표로 보기 ↔ 그래프로 보기를 두 번씩 눌러도 아래 내용이 움직이지 않는다 ${width} @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
