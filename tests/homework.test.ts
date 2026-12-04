@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   GOLD_CHARACTERS,
+  MEMO_MAX,
   addCharacters,
   characterCheckState,
+  moveCharacter,
   moveRaid,
+  tableRaids,
   nextCleared,
   raidCheckState,
   setCharacterCleared,
@@ -22,6 +25,7 @@ import {
   rosterSummary,
   weekStart,
 } from "../lib/tools/homework";
+import { RAID_DATA } from "../lib/tools/raid-rewards";
 
 const kst = (iso: string) => Date.parse(`${iso}+09:00`);
 
@@ -248,4 +252,79 @@ test("전체 체크: raid and character tri-state, and bulk ticks keep bonus cho
   assert.equal(characterCheckState(setCharacterCleared(mixed, true)), "all");
   assert.equal(characterCheckState(setCharacterCleared(mixed, false)), "none");
   assert.equal(characterCheckState({ ...c, raids: [] }), "none");
+});
+
+/* N31: character order, 표 보기 / 카드 보기, account memo ------------------- */
+
+const n31Now = Date.parse("2026-12-05T03:00:00Z");
+const n31Roster = () =>
+  addCharacters(emptyState(n31Now), [
+    { name: "첫째", server: "루페온", className: "블래스터", itemLevel: 1730 },
+    { name: "둘째", server: "루페온", className: "바드", itemLevel: 1700 },
+    { name: "셋째", server: "루페온", className: "소서리스", itemLevel: 1640 },
+  ]);
+
+test("N31: homework saved before the new fields loads unchanged (no new keys, same text back)", () => {
+  // Saved as the tool wrote it before N31: version, week, characters only, with
+  // a tick and a bonus choice in it.
+  const roster = n31Roster();
+  const ticked = {
+    ...roster,
+    characters: roster.characters.map((c, i) =>
+      i === 0 ? { ...c, raids: [setRaidCleared(c.raids[0], true), ...c.raids.slice(1)] } : c,
+    ),
+  };
+  const old = JSON.stringify({ version: 1, week: ticked.week, characters: ticked.characters });
+  const loaded = parseState(old, n31Now);
+  assert.deepEqual(Object.keys(loaded), ["version", "week", "characters"]);
+  assert.equal(JSON.stringify(loaded), old, "saved back byte for byte");
+  assert.equal(loaded.view, undefined, "no view: the screen reads it as cards");
+  assert.equal(loaded.memo, undefined);
+  // An older week still resets the ticks and nothing else, as before.
+  const lastWeek = parseState(JSON.stringify({ version: 1, week: ticked.week - 7 * 86400_000, characters: ticked.characters }), n31Now);
+  assert.deepEqual(Object.keys(lastWeek), ["version", "week", "characters"]);
+  assert.equal(raidCheckState(lastWeek.characters[0].raids[0]), "none");
+});
+
+test("N31: view and memo are kept when well-formed, dropped or cut when not", () => {
+  const roster = n31Roster();
+  const save = (extra: Record<string, unknown>) => JSON.stringify({ ...roster, ...extra });
+  const table = parseState(save({ view: "table", memo: "하드 먼저" }), n31Now);
+  assert.equal(table.view, "table");
+  assert.equal(table.memo, "하드 먼저");
+  assert.equal(parseState(save({ view: "cards" }), n31Now).view, "cards");
+  // Unknown values read as if never saved.
+  const odd = parseState(save({ view: "grid", memo: 42 }), n31Now);
+  assert.equal("view" in odd, false);
+  assert.equal("memo" in odd, false);
+  assert.equal(parseState(save({ memo: "가".repeat(MEMO_MAX + 50) }), n31Now).memo?.length, MEMO_MAX);
+  // A new week clears the ticks but keeps the view and the memo.
+  const next = rollWeek(table, n31Now + 7 * 86400_000);
+  assert.equal(next.view, "table");
+  assert.equal(next.memo, "하드 먼저");
+});
+
+test("N31: moving a character reorders the stored roster and survives a save", () => {
+  const state = n31Roster();
+  const names = (s: { characters: { name: string }[] }) => s.characters.map((c) => c.name);
+  const moved = moveCharacter(state, 0, 2);
+  assert.deepEqual(names(moved), ["둘째", "셋째", "첫째"]);
+  // Gold stays with the character, not the position.
+  assert.deepEqual(moved.characters.map((c) => c.gold), [true, true, true]);
+  assert.equal(moveCharacter(state, 1, 1), state);
+  assert.equal(moveCharacter(state, -1, 0), state);
+  assert.equal(moveCharacter(state, 0, 3), state);
+  assert.deepEqual(names(parseState(JSON.stringify(moved), n31Now)), ["둘째", "셋째", "첫째"]);
+});
+
+test("N31: 표 보기 columns are the planned raids, once each, in the raid data's order", () => {
+  const state = n31Roster();
+  const columns = tableRaids(state.characters).map((r) => r.id);
+  const planned = new Set(state.characters.flatMap((c) => c.raids.map((p) => p.raidId)));
+  assert.deepEqual(columns, RAID_DATA.raids.map((r) => r.id).filter((id) => planned.has(id)));
+  assert.equal(new Set(columns).size, columns.length);
+  // A raid nobody plans has no column; none planned, no columns.
+  const dropped = state.characters.map((c) => ({ ...c, raids: c.raids.filter((p) => p.raidId !== columns[0]) }));
+  assert.equal(tableRaids(dropped).some((r) => r.id === columns[0]), false);
+  assert.deepEqual(tableRaids([]), []);
 });

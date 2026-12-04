@@ -12,9 +12,13 @@ import { CharacterQueryError, fetchSiblings } from "@/lib/character/client";
 import { onHomeworkSaved } from "@/lib/tools/homework-store";
 import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
+import { Chip } from "@/components/ui/chip";
 import {
+  MEMO_MAX,
   characterCheckState,
+  moveCharacter,
   moveRaid,
+  tableRaids,
   nextCleared,
   raidCheckState,
   setCharacterCleared,
@@ -33,6 +37,7 @@ import {
   unsettledModes,
   type Character,
   type HomeworkState,
+  type HomeworkView,
   type RaidPlan,
 } from "@/lib/tools/homework";
 import { DIFFICULTY_LABEL, RAID_DATA, formatGold } from "@/lib/tools/raid-rewards";
@@ -553,6 +558,259 @@ function CharacterCard({
   );
 }
 
+/* N31: account memo, character order, 표 보기 / 카드 보기 ------------------- */
+
+/** One short note for the roster, kept in this browser with the homework. */
+function RosterMemo({ memo, onChange }: { memo: string; onChange: (memo: string) => void }) {
+  const id = useId();
+  return (
+    <section className={styles.card} aria-labelledby={`${id}-title`}>
+      <label id={`${id}-title`} htmlFor={id} className={styles.cardTitle}>
+        원정대 메모
+      </label>
+      <textarea
+        id={id}
+        className={styles.memo}
+        rows={2}
+        maxLength={MEMO_MAX}
+        value={memo}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="이번 주에 챙길 일을 짧게 적어 두세요"
+        aria-describedby={`${id}-count`}
+      />
+      <p id={`${id}-count`} className={styles.memoCount}>
+        {memo.length}/{MEMO_MAX}자 · 이 브라우저에만 저장돼요
+      </p>
+    </section>
+  );
+}
+
+/**
+ * The view switch and the character order. The order uses the raid order's
+ * list (Bencho Arrange, the same keyboard path: ↑↓ on a row) and the same
+ * saved store: the characters' array order.
+ */
+function RosterBar({
+  characters,
+  view,
+  onView,
+  onMove,
+  onOrder,
+}: {
+  characters: Character[];
+  view: HomeworkView;
+  onView: (view: HomeworkView) => void;
+  onMove: (from: number, to: number) => void;
+  onOrder: (names: string[]) => void;
+}) {
+  const [arranging, setArranging] = useState(false);
+  const [moved, setMoved] = useState("");
+  const count = characters.length;
+  const move = (from: number, to: number) => {
+    if (from < 0 || to < 0 || from >= count || to >= count || from === to) return;
+    onMove(from, to);
+    setMoved(`${characters[from].name}: ${to + 1}번째로 옮겼어요.`);
+  };
+  return (
+    <div className={styles.bar}>
+      <div className={styles.barRow}>
+        <div role="group" aria-label="보기 방식" className={styles.views}>
+          <Chip pressed={view === "cards"} onClick={() => onView("cards")}>
+            카드 보기
+          </Chip>
+          <Chip pressed={view === "table"} onClick={() => onView("table")}>
+            표 보기
+          </Chip>
+        </div>
+        {count > 1 && (
+          <button
+            type="button"
+            className={styles.reorderToggle}
+            aria-expanded={arranging}
+            onClick={() => setArranging((v) => !v)}
+          >
+            <span className={styles.swap}>
+              <span aria-hidden={arranging || undefined} data-off={arranging || undefined}>
+                캐릭터 순서
+              </span>
+              <span aria-hidden={!arranging || undefined} data-off={!arranging || undefined}>
+                완료
+              </span>
+            </span>
+          </button>
+        )}
+      </div>
+      {arranging && count > 1 && (
+        <div className={styles.charOrder}>
+          <p className={styles.note}>끌거나, 줄에서 ↑↓로 옮겨요.</p>
+          <p className={styles.legend}>
+            <span className={styles.legendDot} aria-hidden="true" />
+            골드 받는 캐릭터
+          </p>
+          {/* Held at the list's own height (rows × 50, the last one 44) until
+              its chunk arrives, so the view below does not move. */}
+          <div className={styles.arrange} style={{ minHeight: (count - 1) * 50 + 44 }}>
+            <Arrange
+              label="캐릭터 순서"
+              describe={(name, position, gold) => `${name}, ${position}번째${gold ? ", 골드 받음" : ""}`}
+              items={characters.map((c) => ({ id: c.name, name: c.name, mark: c.gold, tint: "var(--primary)" }))}
+              onMove={(id, delta) => {
+                const from = characters.findIndex((c) => c.name === id);
+                move(from, from + delta);
+              }}
+              onReorder={(names) => {
+                onOrder(names);
+                setMoved("캐릭터 순서를 바꿨어요.");
+              }}
+            />
+          </div>
+        </div>
+      )}
+      <p className={styles.sr} role="status" aria-live="polite">
+        {moved}
+      </p>
+    </div>
+  );
+}
+
+/** One raid of one character in 표 보기: the raid's tri-state check. */
+function CellCheck({
+  plan,
+  label,
+  gold,
+  onChange,
+}: {
+  plan: RaidPlan;
+  label: string;
+  gold: boolean;
+  onChange: (plan: RaidPlan) => void;
+}) {
+  const state = raidCheckState(plan);
+  const done = plan.cleared.filter(Boolean).length;
+  return (
+    <label className={styles.cellCheck} data-gold={gold || undefined}>
+      <input
+        type="checkbox"
+        checked={state === "all"}
+        ref={(el) => {
+          if (el) el.indeterminate = state === "some";
+        }}
+        onChange={() => onChange(setRaidCleared(plan, nextCleared(state)))}
+        aria-label={`${label}${gold ? ", 골드 받음" : ""}`}
+      />
+      <span>
+        {DIFFICULTY_LABEL[plan.difficulty]}
+        <small>
+          {done}/{plan.cleared.length}
+        </small>
+      </span>
+    </label>
+  );
+}
+
+/**
+ * 표 보기: one row per character, one column per raid any of them plans
+ * (from the raid data, in its order), the same checks and gold as the cards.
+ * It scrolls sideways inside its own box, never the page.
+ */
+function RosterTable({
+  state,
+  onChange,
+}: {
+  state: HomeworkState;
+  onChange: (index: number, character: Character) => void;
+}) {
+  const raids = tableRaids(state.characters);
+  const total = rosterSummary(state);
+  return (
+    <>
+      <div className={styles.tableWrap} role="region" aria-label="원정대 숙제 표" tabIndex={0}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">캐릭터</th>
+              {raids.map((raid) => (
+                <th scope="col" key={raid.id}>
+                  {raid.shortName}
+                </th>
+              ))}
+              <th scope="col">이번 주 골드</th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.characters.map((character, row) => {
+              const gold = characterGold(character);
+              return (
+                <tr key={character.name}>
+                  <th scope="row">
+                    <span className={styles.rowName}>{character.name}</span>
+                    <small>
+                      {character.className} · {character.itemLevel.toLocaleString("ko-KR")}
+                    </small>
+                  </th>
+                  {raids.map((raid) => {
+                    const index = character.raids.findIndex((plan) => plan.raidId === raid.id);
+                    const plan = character.raids[index];
+                    return (
+                      <td key={raid.id}>
+                        {plan ? (
+                          <CellCheck
+                            plan={plan}
+                            label={`${character.name} ${raidName(plan.raidId)} ${DIFFICULTY_LABEL[plan.difficulty]}`}
+                            gold={character.gold && index < GOLD_RAIDS_PER_CHARACTER}
+                            onChange={(next) =>
+                              onChange(row, {
+                                ...character,
+                                raids: character.raids.map((r, j) => (j === index ? next : r)),
+                              })
+                            }
+                          />
+                        ) : (
+                          <span className={styles.noRaid}>
+                            <span aria-hidden="true">·</span>
+                            <span className={styles.sr}>안 함</span>
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
+                  <td className={styles.goldCell}>
+                    {character.gold ? (
+                      <>
+                        {formatGold(gold.earned)} / {formatGold(gold.possible)}
+                        <small>귀속 {formatGold(gold.earnedBound)}</small>
+                      </>
+                    ) : (
+                      <>
+                        골드 없이
+                        {gold.moreSpent > 0 && <small>더보기 −{formatGold(gold.moreSpent)}</small>}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">합계</th>
+              <td colSpan={raids.length} />
+              <td className={styles.goldCell}>
+                {formatGold(total.earned)} / {formatGold(total.possible)}
+                <small>귀속 {formatGold(total.earnedBound)}</small>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className={styles.legend}>
+        <span className={styles.legendDot} aria-hidden="true" />
+        주간 골드를 받는 레이드 — 캐릭터마다 위에서부터 {GOLD_RAIDS_PER_CHARACTER}개
+      </p>
+    </>
+  );
+}
+
 export default function HomeworkTool() {
   const [now, setNow] = useState(() => Date.now());
   const [state, setState] = useState<HomeworkState>(() => load(Date.now()));
@@ -581,6 +839,7 @@ export default function HomeworkTool() {
   }, [state]);
 
   const goldFull = state.characters.filter((c) => c.gold).length >= GOLD_CHARACTERS;
+  const view: HomeworkView = state.view ?? "cards";
   const update = (index: number, next: Character) =>
     setState((s) => ({ ...s, characters: s.characters.map((c, j) => (j === index ? next : c)) }));
 
@@ -626,21 +885,11 @@ export default function HomeworkTool() {
                 순서로 넣어 드려요(자동 구성은 추정 — 공식 규칙이 아닌 기본값이라 바꿔도 돼요).
               </p>
             ) : (
-              <div className={styles.grid}>
-                {state.characters.map((character, index) => (
-                  <CharacterCard
-                    key={character.name}
-                    character={character}
-                    goldFull={goldFull}
-                    onChange={(next) => update(index, next)}
-                    onRemove={() =>
-                      setState((s) => ({ ...s, characters: s.characters.filter((_, j) => j !== index) }))
-                    }
-                  />
-                ))}
-              </div>
+              <RosterMemo memo={state.memo ?? ""} onChange={(memo) => setState((s) => ({ ...s, memo }))} />
             )}
-            {/* One line on the page, the calc basis folded (#1112): nothing removed. */}
+            {/* One line on the page, the calc basis folded (#1112): nothing removed.
+                Above the roster (N31): nothing but the footer follows the view
+                box, so switching views moves nothing on screen. */}
             <p className={styles.footnote}>
               진행 상황은 이 브라우저에만 저장되고, 매주 수요일 06:00에 체크가 풀려요.
             </p>
@@ -651,6 +900,45 @@ export default function HomeworkTool() {
               하지 않으면 비용 없이 계산돼요. 자동 구성(레벨 높은 순 6명·레이드별 최대 골드
               난이도)은 추정이에요. <Link href="/tools/raid-rewards">레이드 보상표</Link>
             </MoreDetail>
+            {state.characters.length > 0 && (
+              <>
+                <RosterBar
+                  characters={state.characters}
+                  view={view}
+                  onView={(next) => setState((s) => ({ ...s, view: next }))}
+                  onMove={(from, to) => setState((s) => moveCharacter(s, from, to))}
+                  onOrder={(names) =>
+                    setState((s) => {
+                      const characters = names
+                        .map((name) => s.characters.find((c) => c.name === name))
+                        .filter((c): c is Character => !!c);
+                      return characters.length === s.characters.length ? { ...s, characters } : s;
+                    })
+                  }
+                />
+                {/* A screen tall at least: whatever follows (the footer) stays
+                    below the fold when one view is shorter than the other. */}
+                <div className={styles.view}>
+                  {view === "table" ? (
+                    <RosterTable state={state} onChange={update} />
+                  ) : (
+                    <div className={styles.grid}>
+                      {state.characters.map((character, index) => (
+                        <CharacterCard
+                          key={character.name}
+                          character={character}
+                          goldFull={goldFull}
+                          onChange={(next) => update(index, next)}
+                          onRemove={() =>
+                            setState((s) => ({ ...s, characters: s.characters.filter((_, j) => j !== index) }))
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </main>

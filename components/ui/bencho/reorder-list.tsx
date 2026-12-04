@@ -21,9 +21,11 @@
 //     받음"); ↑↓ or Alt+↑↓ on a row moves it one place through `onMove`
 //     (or the block's own order when nothing is handed in) and focus stays
 //     on that row. A focus ring is drawn; nothing else changes.
+// 10. The pool is 24 rows (a roster's characters, N31), made once with
+//     motionValue() in a lazy state instead of eight useMotionValue calls.
 import "./reorder-list.css";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { animate, m as motion, useMotionValue, useTransform } from "motion/react";
+import { animate, m as motion, motionValue, useMotionValue, useTransform } from "motion/react";
 
 /* ── what this block expects the page to provide ───────
 
@@ -213,9 +215,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 type Person = { id: string; name: string; here: boolean; tint: string };
 /* (ours) what a screen hands in: `mark` lights the dot `here` used to */
 export type ArrangeItem = { id: string; name: string; mark?: boolean; tint?: string };
-/* (ours) the pool of motion values: hooks cannot be called in a loop, so a
-   fixed count — more than any character has raids. */
-const POOL = 8;
+/* (ours) the pool of motion values: a fixed count — more than any character
+   has raids, and the characters a roster's homework holds (10.). */
+const POOL = 24;
 
 /* `id` is the avatar key in avatars.ts, so it stays put even when
    the name on the row changes — it names the photograph. */
@@ -382,16 +384,10 @@ export function Arrange({
   const REST = "var(--fill-slab, var(--surface-2))";
   const T = useTokens(stage, [REST, "--lift", "--warm", "--ink", "--ink-2", "--ink-3", "--ink-4"]);
 
-  /* One motion value per row, declared flat rather than mapped:
-     four names is uglier than a loop and cannot get the hook
-     order wrong if PEOPLE ever changes length. */
-  const y0 = useMotionValue(0), y1 = useMotionValue(0);
-  const y2 = useMotionValue(0), y3 = useMotionValue(0);
-  /* (ours) four more, and each id keeps the value it was given first, so a
-     row reordered by the screen moves rather than swapping values */
-  const y4 = useMotionValue(0), y5 = useMotionValue(0);
-  const y6 = useMotionValue(0), y7 = useMotionValue(0);
-  const pool = useMemo(() => [y0, y1, y2, y3, y4, y5, y6, y7], [y0, y1, y2, y3, y4, y5, y6, y7]);
+  /* (ours) one motion value per row, made once (10.); each id keeps the
+     value it was given first, so a row reordered by the screen moves rather
+     than swapping values */
+  const [pool] = useState(() => Array.from({ length: POOL }, () => motionValue(0)));
   const [owner] = useState(() => new Map<string, number>());
   const ys = useMemo(() => {
     const live = new Set(rows.map((p) => p.id));

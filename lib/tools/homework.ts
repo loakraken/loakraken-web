@@ -45,11 +45,20 @@ export type Character = {
   gold: boolean;
   raids: RaidPlan[];
 };
+/** 카드 보기 (one card per character) or 표 보기 (one row per character). */
+export type HomeworkView = "cards" | "table";
+/** The roster memo's length limit (one short note). */
+export const MEMO_MAX = 200;
 export type HomeworkState = {
   version: 1;
   /** weekStart() of the week the progress belongs to. */
   week: number;
+  /** In the order the screen shows them (the user can move them). */
   characters: Character[];
+  /** The chosen view; absent (saved before N31) reads as cards. */
+  view?: HomeworkView;
+  /** One short free-text note for the roster; absent = none. */
+  memo?: string;
 };
 
 export const emptyState = (now: number): HomeworkState => ({
@@ -271,7 +280,12 @@ export function parseState(text: string | null, now: number): HomeworkState {
           return mode && Array.isArray(r.cleared) && r.cleared.length === mode.gates.length;
         }),
       }));
-    return rollWeek({ version: 1, week: value.week, characters }, now);
+    // N31 fields, additive: kept only when present and well-formed, so text
+    // saved before them parses to exactly what it did (no new keys).
+    const extra: Pick<HomeworkState, "view" | "memo"> = {};
+    if (value.view === "cards" || value.view === "table") extra.view = value.view;
+    if (typeof value.memo === "string") extra.memo = value.memo.slice(0, MEMO_MAX);
+    return rollWeek({ version: 1, week: value.week, characters, ...extra }, now);
   } catch {
     return emptyState(now);
   }
@@ -294,6 +308,29 @@ export function moveRaid(character: Character, from: number, to: number): Charac
   const [moved] = raids.splice(from, 1);
   raids.splice(to, 0, moved);
   return { ...character, raids };
+}
+
+/**
+ * Moves a whole character in the roster (N31). The array order is what is
+ * stored, like raids[]: no new field. Gold is per character (the switch), so
+ * the order changes only what the screen shows first. Out of range: unchanged.
+ */
+export function moveCharacter(state: HomeworkState, from: number, to: number): HomeworkState {
+  const count = state.characters.length;
+  if (from === to || from < 0 || to < 0 || from >= count || to >= count) return state;
+  const characters = [...state.characters];
+  const [moved] = characters.splice(from, 1);
+  characters.splice(to, 0, moved);
+  return { ...state, characters };
+}
+
+/**
+ * 표 보기 columns: every raid some character plans, once, in the raid data's
+ * own order (never a fixed list), so a raid added to the data shows up here.
+ */
+export function tableRaids(characters: Pick<Character, "raids">[]): Raid[] {
+  const planned = new Set(characters.flatMap((c) => c.raids.map((plan) => plan.raidId)));
+  return RAID_DATA.raids.filter((raid) => planned.has(raid.id));
 }
 
 /** "all" · "none" · "some" over cleared gates, for a tri-state check box. */
