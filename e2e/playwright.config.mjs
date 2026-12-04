@@ -2,6 +2,7 @@
 // no Lost Ark API and no OpenAI calls. Ports are in the QA range (3200s).
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { DEV_NOTES_NOW } from "./support/dev-notes-now.mjs";
 
 // E2E_SERVER=standalone runs the production build (next build + standalone
 // server.js, like the container image) instead of `next dev`. It uses its own
@@ -44,6 +45,8 @@ const api = {
   // unset (rank-history-off.spec).
   RANK_HISTORY: process.env.RANK_HISTORY ?? "on",
   DEV_NOTES_DIR: fileURLToPath(new URL("./support/dev-notes", import.meta.url)),
+  // The clock the home card counts NEW from (e2e only), so the test notes have a NEW row on any day.
+  DEV_NOTES_NOW,
 };
 // E2E_BASE_URL points the suite at an already running preview (e.g. a PR
 // worktree on another port). The servers below are then not started.
