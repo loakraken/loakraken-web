@@ -1,4 +1,5 @@
-// 2부 page switches off (REFINING_TOOL=off, ACCESSORY_BOARD=off on this server; notice 13608, PM 총괄 12-01): the page
+// 2부 page switches off (REFINING_TOOL=off, ACCESSORY_BOARD=off, GEM_BOARD=off on this server; notice 13608, PM 총괄
+// 12-01, GEM_BOARD 12-04 with the api's auction stop #1311): the page
 // keeps its title, says in one line why it is not shown, shows none of the tool, and is not indexed or in the sitemap.
 // Off means no backend call at all (web #2113 P1): the pages' own web routes answer 404 without asking the api, also for
 // a tab opened before the switch.
@@ -10,6 +11,10 @@ const BACKEND_PATHS = [
   "/api/v1/markets/auctions/accessories",
   "/api/v1/markets/auctions/accessories/listings",
   "/api/v1/markets/auctions/accessories/history",
+  "/api/v1/markets/auctions/gems",
+  "/api/v1/markets/auctions/gems/listings",
+  "/api/v1/markets/auctions/gems/history",
+  "/api/v1/markets/auctions/gems/skills",
   "/api/v1/refining/plans",
   "/api/v1/refining/advanced-plans",
   "/api/v1/refining/special-stone-values",
@@ -22,6 +27,7 @@ const asked = async (request) => {
 for (const [path, title] of [
   ["/tools/refining", "재련 기대 비용"],
   ["/market/accessories", "장신구 시세"],
+  ["/market/gems", "보석 시세"],
 ])
   test(`${path}: 스위치를 끄면 제목과 안내 한 줄만, 검색에 안 잡힘`, async ({ page, request }) => {
     const response = await page.goto(path);
@@ -51,7 +57,7 @@ test("320: 멈춘 화면은 약관 화면과 같은 좁은 화면 여백 · 제�
     });
   await page.goto("/privacy");
   const legal = await look();
-  for (const path of ["/tools/refining", "/market/accessories"]) {
+  for (const path of ["/tools/refining", "/market/accessories", "/market/gems"]) {
     await page.goto(path);
     await expect(page.getByRole("main").locator("p")).toHaveText([PAUSED]);
     expect(await look(), path).toEqual({ ...legal, overflow: 0 });
@@ -59,13 +65,18 @@ test("320: 멈춘 화면은 약관 화면과 같은 좁은 화면 여백 · 제�
   expect(legal).toMatchObject({ sides: "16px 16px", title: "26px" });
 });
 
-test("스위치를 끄면 두 도구의 웹 경로 6개가 모두 404이고 백엔드에는 한 번도 묻지 않는다 @regression", async ({ page, request }) => {
+test("스위치를 끄면 세 화면의 웹 경로 10개가 모두 404이고 백엔드에는 한 번도 묻지 않는다 @regression", async ({ page, request }) => {
   const before = await asked(request);
   // What an open tab from before the switch would still ask. The switch is checked first, before any input check.
   const calls = [
     request.get("/api/markets/auctions/accessories"),
     request.get("/api/markets/auctions/accessories/listings"),
     request.get("/api/markets/auctions/accessories/history"),
+    // GEM_BOARD=off (PM 총괄 12-04): the gem board's four routes, also before any input check.
+    request.get("/api/markets/auctions/gems"),
+    request.get("/api/markets/auctions/gems/listings"),
+    request.get("/api/markets/auctions/gems/history"),
+    request.get("/api/markets/auctions/gems/skills"),
     ...["plans", "advanced-plans", "special-stone-values"].map((route) => request.post(`/api/refining/${route}`, { data: {} })),
   ];
   const answers = await Promise.all(calls);
@@ -77,5 +88,7 @@ test("스위치를 끄면 두 도구의 웹 경로 6개가 모두 404이고 백�
   await page.goto("/tools/refining");
   await page.goto("/market/accessories");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("장신구 시세");
+  await page.goto("/market/gems");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("보석 시세");
   expect(await asked(request)).toEqual(before);
 });

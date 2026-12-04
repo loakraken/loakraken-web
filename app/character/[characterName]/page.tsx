@@ -13,6 +13,7 @@ import {
   isSpecUpEnabled,
   isSpecUpPathEnabled,
   isGuildTabEnabled,
+  isRankHistoryEnabled,
   isTitleStatsEnabled,
   simRemovedKinds,
 } from "@/lib/tools/flags";
@@ -125,6 +126,7 @@ export default async function CharacterPage({
         titleStats={isTitleStatsEnabled()}
         critSpeed={isCritSpeedEnabled()}
         guildTab={isGuildTabEnabled()}
+        rankHistory={isRankHistoryEnabled()}
         characterEfficiency={isCharacterEfficiencyEnabled()}
         byok={byokEnabled()}
         simRemovedKinds={simRemovedKinds()}

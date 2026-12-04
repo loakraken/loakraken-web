@@ -1,0 +1,153 @@
+/* 직업 비율 추이 (api #1287). The chart box keeps one height in every state (loading, short, error, drawn). */
+.trend {
+  margin-top: 24px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.chips {
+  display: inline-flex;
+  gap: 4px;
+}
+.chips button,
+.picker button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.chips button[aria-pressed="true"] {
+  border-color: var(--foreground);
+  font-weight: 600;
+}
+.note {
+  margin: 6px 0 8px;
+  color: var(--muted-foreground);
+  font-size: var(--text-meta);
+}
+.box {
+  position: relative;
+  height: 220px;
+}
+.box > p,
+.box > .held {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  text-align: center;
+}
+.muted {
+  color: var(--muted-foreground);
+}
+.chart {
+  position: relative;
+  width: 100%;
+}
+.box[data-stale] .chart {
+  opacity: 0.55;
+  transition: opacity 160ms ease-out;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.grid {
+  stroke: var(--hairline);
+}
+.axis {
+  fill: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.dot {
+  fill: var(--line);
+}
+.reading {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.reading::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.picker button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.picker button[aria-pressed="true"] {
+  border-color: var(--line, var(--foreground));
+}
+/* The legend mark: the line's colour and dash when picked, a hairline otherwise (one size, so nothing moves). */
+.swatch {
+  flex: none;
+  width: 18px;
+  height: 4px;
+  overflow: visible;
+}
+.swatch line {
+  stroke: var(--hairline);
+  stroke-width: 2;
+}
+.picker button[aria-pressed="true"] .swatch line {
+  stroke: var(--line);
+}
+.picker button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/* Same hover as the stats segment buttons. */
+@media (hover: hover) and (pointer: fine) {
+  .chips button:not([aria-pressed="true"]):hover,
+  .picker button:not([aria-pressed="true"]):not([aria-disabled="true"]):hover {
+    background: var(--hover-surface);
+  }
+}
+.picker small {
+  /* A fixed slot: blank before the answer, the share after it, so no button changes width. */
+  display: inline-block;
+  min-width: 6.5ch; /* "14.21%": two decimals as the api sends them */
+  text-align: right;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

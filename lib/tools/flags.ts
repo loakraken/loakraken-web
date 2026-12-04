@@ -22,6 +22,15 @@ export function isAccessoryBoardEnabled(env: Env = process.env) {
 }
 
 /**
+ * 보석 시세 (/market/gems), the same 2부 pattern: on 2부 day the api stops auction calls (#1311, MARKET_AUCTION_ENABLED
+ * false), so the board would be all pending; `GEM_BOARD=off` shows the title and the one line instead, not indexed,
+ * and its web routes answer 404 without asking the api (PM 총괄 12-04).
+ */
+export function isGemBoardEnabled(env: Env = process.env) {
+  return env.GEM_BOARD?.trim().toLowerCase() !== "off";
+}
+
+/**
  * T4 악세 경매 검색기 (N13, backend #431). The backend route exists only with
  * loakraken.features.auction-search on, so the screen stays hidden on
  * production until both are opened. `ACCESSORY_SEARCH_TOOL=on|off` overrides,
@@ -335,6 +344,16 @@ export function isCharacterIndexingEnabled(env: Env = process.env) {
  */
 export function isEmblemStatsEnabled(env: Env = process.env) {
   return env.EMBLEM_STATS?.trim().toLowerCase() === "on";
+}
+
+/**
+ * 순위 기록 (api #1307, PM 총괄 12-03, v0.3.20): the character 통계 tab's daily rank charts and their route.
+ * Fail-closed: only where `RANK_HISTORY` is exactly `on` (case and spaces as the other switches), on every host; unset
+ * or any other value hides the section and the route answers 404 without asking the api. Turned on after the api
+ * with #1307 is live. The e2e server sets it on.
+ */
+export function isRankHistoryEnabled(env: Env = process.env) {
+  return env.RANK_HISTORY?.trim().toLowerCase() === "on";
 }
 
 /**

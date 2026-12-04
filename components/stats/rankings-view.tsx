@@ -15,13 +15,13 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { TIER_LABEL, TIER_LEGEND } from "@/lib/character/rank";
 import { fetchRankings } from "@/lib/stats/client";
 import { conditionsKey, fixed, percent, sampleText } from "@/lib/stats/model";
-import { MAX_PAGE, PAGE_SIZE, arkPassiveHeader, arkPassiveLabel, arkPassiveNumbers, estherText, rankingSearch, type RankingQuery } from "@/lib/stats/rankings";
+import { MAX_PAGE, PAGE_SIZE, arkPassiveHeader, arkPassiveLabel, arkPassiveNumbers, estherText, rankingSearch, comparesWithYesterday, compareDayText, rankChange, type RankingQuery } from "@/lib/stats/rankings";
 import type { WebRemovable } from "@/lib/removed-kinds";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
 import { LevelPresets } from "./level-presets";
 import { RankPodium } from "./rank-podium";
-import { RankNumber } from "./rank-number";
+import { RankChange, RankNumber } from "./rank-number";
 import { rankingColumns } from "./ranking-columns";
 import { BasisNote } from "./basis-note";
 import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
@@ -79,6 +79,10 @@ export function RankingsView({
   });
   const limit = useRateLimit(list.error);
   const data = list.data?.data;
+  // 어제 순위 비교 (api #1287): whether this view compares is the request's (the rank line is held from input time, PM
+  // 총괄 12-02); the day it compares with is the answer's (absent when yesterday's snapshot is not built).
+  const compares = comparesWithYesterday(query);
+  const previousDay = data?.meta.previousSnapshotDate ?? null;
   const pages = data ? Math.max(1, Math.min(MAX_PAGE, Math.ceil(data.meta.population / PAGE_SIZE))) : 1;
 
   function apply(next: RankingQuery) {
@@ -329,7 +333,10 @@ export function RankingsView({
               <tbody key={list.dataUpdatedAt}>
                 {data.rows.map((row) => (
                   <tr key={`${row.serverName}-${row.characterName}`}>
-                    <td><RankNumber rank={row.rank} /></td>
+                    <td>
+                      <RankNumber rank={row.rank} />
+                      {compares && <RankChange change={rankChange(row, previousDay)} />}
+                    </td>
                     <th scope="row" title={row.characterName}>
                       <Link href={`/character/${encodeURIComponent(row.characterName)}`} className={`${styles.charLink} hit-44`}>
                         {row.characterName}
@@ -378,7 +385,10 @@ export function RankingsView({
               </tbody>
             </DataTable>
           )}
-
+          {/* With the rows (inside the held room), so it moves nothing; only where the api compared. */}
+          {data && compares && previousDay && data.rows.length > 0 && (
+            <p className={styles.muted}>변동은 {compareDayText(previousDay)} 순위와 비교했어요.</p>
+          )}
         </div>
 
         {data && pages > 1 && (

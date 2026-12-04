@@ -6,6 +6,7 @@ import type { CardCollectionEnvelope, CardRefreshEnvelope } from "./card-collect
 import type { PopularEnvelope, PopularPeriod } from "./popular";
 import type { SuggestEnvelope } from "./suggest";
 import type { RankEnvelope } from "./rank";
+import type { RankHistoryEnvelope, RankHistoryMetric } from "./rank-history";
 import type { OwnershipEnvelope, StandingEnvelope } from "./collectible-standing";
 import type { TitlesEnvelope } from "./titles";
 import type { ReceiptEnvelope } from "./receipt";
@@ -118,6 +119,13 @@ export const fetchHistory = (
 ) =>
   getJson<HistoryEnvelope>(
     `/api/characters/history?${new URLSearchParams({ characterName: name, serverName: server })}`,
+    signal,
+  );
+
+/** 순위 기록 (api #1307): the request's own name and server label the answer (it echoes neither). */
+export const fetchRankHistory = (name: string, server: string, metric: RankHistoryMetric, signal: AbortSignal) =>
+  getJson<RankHistoryEnvelope>(
+    `/api/characters/rank-history?${new URLSearchParams({ characterName: name, serverName: server, metric })}`,
     signal,
   );
 
