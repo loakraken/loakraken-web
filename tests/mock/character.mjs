@@ -19,7 +19,9 @@ export async function characterRoster({ req, url, send }) {
       bestCombatPower: best,
     });
     const filled = req.method === "POST";
-    const roster = who === "원정대전투력" || who === "전투력쿨다운";
+    // 원정대개편전 (api #1325, 2부 day): the same roster, 전투력셋 holding only a record from before the rework
+    // (previousEra, no value) until the refill reads it; the other rows carry no field (an api before #1325).
+    const roster = who === "원정대전투력" || who === "전투력쿨다운" || who === "원정대개편전";
     const items = roster
       ? [
           row(who, "블래스터", 1780.83, 3180.29, 3.5, 3401.52),
@@ -29,6 +31,7 @@ export async function characterRoster({ req, url, send }) {
           row("전투력다섯", "도화가", 1680, filled ? 1500 : null, 0),
         ]
       : [{ ...row("원정대캐릭터", "바드", 1650, 2345.67, 5), serverName: "카단" }];
+    if (who === "원정대개편전") items[2] = { ...items[2], previousEra: !filled };
     const missingCount = items.filter((item) => item.combatPower == null).length;
     if (url.pathname.endsWith("/refresh") && filled) {
       if (who === "전투력쿨다운")
@@ -73,7 +76,7 @@ export async function characterRoster({ req, url, send }) {
     const base = JSON.parse(readFileSync(new URL("../siblings-fixtures/character-siblings.json", import.meta.url), "utf8"));
     base.data.characterName = who;
     // L19: the same five as the roster-combat-power records.
-    if (who === "원정대전투력" || who === "전투력쿨다운")
+    if (who === "원정대전투력" || who === "전투력쿨다운" || who === "원정대개편전")
       base.data.siblings = [
         [who, "블래스터", 1780.83],
         ["전투력둘", "바드", 1750],

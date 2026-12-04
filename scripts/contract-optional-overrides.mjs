@@ -62,6 +62,10 @@ export const OPTIONAL_OVERRIDES = {
     RefiningPlanResponse: ["failedAttemptsFrom"],
     StageResponse: ["startFailedAttempts"],
   },
+  // previousEra: api #1325 (2부 data era); optional until that api is deployed everywhere (false before 2부 day).
+  "roster-combat-power": {
+    RosterCombatPowerItemResponse: ["previousEra"],
+  },
   "roster-ranking": {
     RosterRankingRowResponse: ["imageUrl"],
   },

@@ -176,8 +176,17 @@ export function viewOfRefresh(refresh: RosterPowerRefresh): RosterPower {
   };
 }
 
-/** bestCombatPower: the highest combat power LOAKraken has seen (the character ranking's value), null when none. */
-export type PowerRecord = { combatPower: number | null; observedAt: string | null; bestCombatPower: number | null };
+/**
+ * bestCombatPower: the highest combat power LOAKraken has seen (the character ranking's value), null when none.
+ * previousEra (api #1325, 2부 day): the record is from before the rework, so its values are not given (null) and a
+ * read brings the new one; always false before 2부 day (and from an api without the field).
+ */
+export type PowerRecord = {
+  combatPower: number | null;
+  observedAt: string | null;
+  bestCombatPower: number | null;
+  previousEra: boolean;
+};
 
 /** Records by character name (the roster list and this response name the same characters). */
 export function powerByName(power: RosterPower): Map<string, PowerRecord> {
@@ -188,6 +197,7 @@ export function powerByName(power: RosterPower): Map<string, PowerRecord> {
         combatPower: item.combatPower ?? null,
         observedAt: item.combatPowerObservedAt ?? null,
         bestCombatPower: item.bestCombatPower ?? null,
+        previousEra: item.previousEra === true,
       },
     ]),
   );
