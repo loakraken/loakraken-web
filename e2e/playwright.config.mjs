@@ -34,6 +34,12 @@ const api = {
   // 스펙업 아바타 등급 줄 (api #1313), off unless exactly "on" everywhere; the armor-off server leaves it unset
   // (spec-up-avatar-off.spec).
   SPEC_UP_AVATAR_GRADE: process.env.SPEC_UP_AVATAR_GRADE ?? "on",
+  // The later 스펙업 pairs, each off unless exactly "on" everywhere: 아바타 비용 (api #1315), the avatar score line (api #1319),
+  // the supporter core gem swap (api #1321). Their off state (production's default) runs on the BYOK server with the grade
+  // switch on (switches-off/); the armor-off server leaves all four unset.
+  SPEC_UP_AVATAR_COST: process.env.SPEC_UP_AVATAR_COST ?? "on",
+  SPEC_UP_AVATAR_SCORE: process.env.SPEC_UP_AVATAR_SCORE ?? "on",
+  SPEC_UP_SUPPORT_CORE_COST: process.env.SPEC_UP_SUPPORT_CORE_COST ?? "on",
   // 순위 기록 on the character 통계 tab (api #1307), off unless exactly "on" everywhere; the armor-off server leaves it
   // unset (rank-history-off.spec).
   RANK_HISTORY: process.env.RANK_HISTORY ?? "on",

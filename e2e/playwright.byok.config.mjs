@@ -3,6 +3,9 @@
 // (the same standalone build, E2E_SKIP_BUILD=1 reuses it) on its own port with
 // BYOK_ENABLED=true and a throwaway seal key written to a temp file for this
 // run only. Run after the main suite: npx playwright test -c playwright.byok.config.mjs
+// The same server also checks switches at production's default (switches-off/, PM-프론트 #2330): the 스펙업 pairs' switches
+// (SPEC_UP_AVATAR_COST · SPEC_UP_AVATAR_SCORE · SPEC_UP_SUPPORT_CORE_COST) unset, with SPEC_UP_AVATAR_GRADE on so the avatar
+// rows they read are drawn (the main server has all four on; the armor-off server leaves the grade switch unset too).
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,7 +27,7 @@ if (!process.env.E2E_BYOK_SEAL_FILE) {
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["byok/**/*.spec.mjs"],
+  testMatch: ["byok/**/*.spec.mjs", "switches-off/**/*.spec.mjs"],
   outputDir: "test-results-byok",
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
@@ -65,6 +68,8 @@ export default defineConfig({
         BYOK_SEAL_KEY_FILE: process.env.E2E_BYOK_SEAL_FILE,
         // Every pausable tool paused (WEB_PAUSED_TOOLS, 2부 day): byok/paused-tools.spec. No other spec here uses them.
         WEB_PAUSED_TOOLS: "material-quote,more-reward,raid-rewards,homework,auction,abidos-craft,life-energy,contribution,shop-exchange,loa-shop,card-collection",
+        // switches-off/: avatar rows drawn, the later 스펙업 pairs' switches left unset (production's default).
+        SPEC_UP_AVATAR_GRADE: "on",
         PORT: String(WEB_PORT),
       },
       url: baseURL,

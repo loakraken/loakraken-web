@@ -44,6 +44,10 @@ import {
   splitKrakenCandidates,
   withAvatarRows,
   costPriceNote,
+  avatarBuyLine,
+  avatarScoreNote,
+  buildDrop,
+  costWords,
   costRoom,
   gemTarget,
   koreanGold,
@@ -74,7 +78,7 @@ import {
 } from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
-import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpPathEnabled } from "./tabs";
+import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpParts, SpecUpPathEnabled } from "./tabs";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expired";
@@ -85,12 +89,6 @@ import { pheonText, rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format
 
 /** Under a row whose 크라켄 점수 drops (PM 총괄 12-01: plain words, no build names). */
 const KRAKEN_DROP_NOTE = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어 점수가 낮아져요.";
-/**
- * The drop line's rows: a 크라켄 점수 that goes down, except a core gem swap's (CORE_GEM_SWAP_EXPECTED), whose drop can come
- * from the swapped gem's options leaving, not a build switch; the basis under the table says so (PM 총괄 12-02).
- */
-const buildDrop = (c: Candidate) =>
-  c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && c.cost?.code !== "CORE_GEM_SWAP_EXPECTED";
 
 function failureCopy(code: string) {
   switch (code) {
@@ -127,6 +125,9 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
   const note = now == null ? null : costPriceNote(cost, now);
   // A core gem swap's 페온, not in its gold (api #1261): a line under the amount, drawn with the row.
   const pheon = pheonText(cost?.pheonCount);
+  // An avatar bought at the cheapest 거래소 listing (api #1315): a line under the gold, drawn with the row.
+  const parts = useContext(SpecUpParts);
+  const buy = avatarBuyLine(candidate, parts);
   if (!cost)
     return (
       <td data-cell="cost" data-label="기대 비용">
@@ -150,26 +151,28 @@ function CostCell({ candidate, pulse, now }: { candidate: Candidate; pulse?: Pul
         // minute's refresh does not widen the column or the phone card (A7).
         data-room={cost.unit === "GOLD" ? costRoom(cost.amount) : undefined}
         data-stale={note?.stale || undefined}
-        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${pheon ? ` · ${pheon}` : ""}${note ? ` · ${note.text}` : ""}`}
+        title={`${cost.amount.toLocaleString("ko-KR")}${cost.unit === "GOLD" ? "G" : ` ${cost.unit}`}${buy ? ` · ${buy}` : ""}${pheon ? ` · ${pheon}` : ""}${note ? ` · ${note.text}` : ""}`}
       >
         {/* Right-aligned text rewritten in place starts elsewhere and counts as
             moving (A7): a new amount draws new text. */}
         <ChangeMark key={cost.amount} pulse={pulse}>
           {cost.unit === "GOLD" ? `${koreanGold(cost.amount)}G` : `${cost.amount.toLocaleString("ko-KR")} ${cost.unit}`}
         </ChangeMark>
+        {buy && <small className={styles.specUpCostTime}>{buy}</small>}
         {pheon && <small className={styles.specUpCostTime}>{pheon}</small>}
         {note && <small className={styles.specUpCostTime}>{note.text}</small>}
       </td>
     );
+  const words = costWords({ kind: candidate.kind, cost }, parts);
   return (
     // The phone label only where the text does not already say 비용 ('기대 비용 비용 미확인', QA v0.3.15 RC P3-2).
     <td
       data-cell="cost"
-      data-label={cost.status === "PENDING" ? "기대 비용" : undefined}
+      data-label={/비용/.test(words) ? undefined : "기대 비용"}
       className={styles.specUpMuted}
       title={cost.basis}
     >
-      {cost.status === "PENDING" ? "시세 대기" : "비용 미확인"}
+      {words}
     </td>
   );
 }
@@ -403,6 +406,8 @@ export default function SpecUpGuide({
   // (PM-프론트 #2314 P2: with the switch off the check compared the two and the line stuck). `guide` already has the
   // removed kinds' rows left out (WEB_REMOVED_KINDS, above), so this one list carries both filters (PM-프론트 #2321).
   const avatarRows = useContext(SpecUpAvatarEnabled);
+  // The three later pairs (api #1315 · #1319 · #1321), each its own switch (SpecUpParts).
+  const parts = useContext(SpecUpParts);
   const answered = useMemo(() => (guide ? withAvatarRows(guide.candidates, avatarRows) : []), [guide, avatarRows]);
   const answeredIds = useMemo(() => answered.map((c) => c.id), [answered]);
   const candidates = useMemo(
@@ -481,6 +486,8 @@ export default function SpecUpGuide({
         return [group.head, ...group.more].map((c, j) => {
         const sub = j > 0;
         const collapsed = sub && !open;
+        // An avatar row whose score was left empty (api #1319, its switch): seen under the target, read with the score.
+        const scoreNote = avatarScoreNote(c, parts);
         // The simulator is combat power: no link for a supporter, nor where it is off.
         // Not for a 연마 row: it changes several lines and `change` is only one (the path opens the whole step).
         const tryable =
@@ -528,9 +535,15 @@ export default function SpecUpGuide({
               {/* A score that drops: the score engine judged another build after this step (PM 총괄 12-01, no build
                   names). From the api's own Δ alone; drawn with the row, so nothing moves. Seen here, under the target;
                   read once with the score instead (inside the row header it would be read again on every cell). */}
-              {krakenShown && buildDrop(c) && (
+              {krakenShown && buildDrop(c, parts) && (
                 <small className={styles.specUpRowNote} aria-hidden="true">
                   {KRAKEN_DROP_NOTE}
+                </small>
+              )}
+              {/* An avatar row whose score was left empty (api #1319): the same place and reading as the drop line. */}
+              {krakenShown && scoreNote && (
+                <small className={styles.specUpRowNote} aria-hidden="true">
+                  {scoreNote}
                 </small>
               )}
               {!sub && group.more.length > 0 && (
@@ -562,7 +575,8 @@ export default function SpecUpGuide({
                 data-figure=""
               >
                 {c.deltaKrakenScore == null ? "—" : signedTwo(c.deltaKrakenScore)}
-                {buildDrop(c) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
+                {buildDrop(c, parts) && <span className={styles.sr}> {KRAKEN_DROP_NOTE}</span>}
+                {scoreNote && <span className={styles.sr}> {scoreNote}</span>}
               </td>
             ) : (
               <td data-cell="gain" data-label="전투력" className={styles.specUpGain} data-figure="">
@@ -601,7 +615,7 @@ export default function SpecUpGuide({
         );
         });
       });
-  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, guide?.sort, pulseOf, now]);
+  }, [groups, openGroups, simulator, supporter, gearType, armor, listKey, generation, name, data.fetchedAt, cooldownIncluded, listFree, krakenShown, guide?.sort, pulseOf, now, parts]);
 
   return (
     <SpecUpExpired.Provider value={expiry}>
