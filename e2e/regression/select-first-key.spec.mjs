@@ -111,11 +111,14 @@ for (const [name, leave] of [
 }
 
 // #1577: a letter typed while the code loads picks an item at once, as the full select's closed trigger does: '5' is
-// 5단계, and '1' then '0' is one word, 10단계 (not 1단계, then 0단계). The pick stays once the code is here, the list
-// stays closed and focus stays on the field.
+// 5단계, and '1' then '0' is one word, 10단계 (not 1단계, then 0단계). '1' '1' cycles to the next '1' item, 10단계
+// (no label here starts with a doubled letter); 'x' matches nothing and is dropped, so '5' after it is 5단계 (codex
+// #2379 P3-2). The pick stays once the code is here, the list stays closed and focus stays on the field.
 for (const [keys, want] of [
   [["5"], "5단계"],
   [["1", "0"], "10단계"],
+  [["1", "1"], "10단계"],
+  [["x", "5"], "5단계"],
 ]) {
   test(`처음 쓰는 Select: 코드를 기다리는 중 '${keys.join("")}' 입력 → ${want}(코드가 와도 그대로) @regression`, async ({ page }) => {
     await gotoReady(page, "/tools/hell-reward");
@@ -149,4 +152,53 @@ test("처음 쓰는 Select: 코드를 기다리는 중 빈 곳 누르기 → 코
   await chunks.arrived();
   expect(await focused(page), "코드가 온 뒤 포커스").toBe("BODY");
   await expect(page.getByRole("listbox")).toHaveCount(0);
+});
+
+// codex #2379 P2: where a label starts with a doubled letter ('11' on a 0–40 list), the same letter again makes the
+// word, as the full select does: '1' '1' is 11, not 1 then the next '1' item.
+test("처음 쓰는 Select: 코드를 기다리는 중 '11' 입력 → 0–40 목록에서 11 @regression", async ({ page }) => {
+  await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent("방어구문열림")}`);
+  const field = page.getByRole("combobox", { name: "투구 상급 재련 단계" });
+  await expect(field).toBeVisible();
+  await expect(field).not.toHaveText("11");
+  const chunks = await slowChunks(page);
+  await field.focus();
+  await page.keyboard.press("1");
+  await page.keyboard.press("1");
+  await expect(field).toHaveText("11");
+  await chunks.arrived();
+  await expect(page.getByRole("combobox", { name: "투구 상급 재련 단계" })).toHaveText("11");
+  await expect(page.getByRole("combobox", { name: "투구 상급 재련 단계" })).toBeFocused();
+});
+
+// codex #2379 P3-1: a letter, then Enter: the list opens as soon as the code is here, not 750ms after the letter (the
+// wait that keeps a typed word whole is for a field at rest only). Timed in the page from the later of Enter and
+// the last script chunk's arrival, so a slow load does not count against it.
+test("처음 쓰는 Select: 글자 다음 Enter → 코드가 오면 바로 목록이 열린다(글자 뒤 750ms를 기다리지 않음) @regression", async ({ page }) => {
+  await gotoReady(page, "/tools/hell-reward");
+  const field = page.getByRole("combobox", { name: "클리어 단계" });
+  await expect(field).toBeVisible();
+  await page.evaluate(() => {
+    window.__opened = 0;
+    window.__key = 0;
+    document.addEventListener("keydown", () => (window.__key = performance.now()), true);
+    new MutationObserver(() => {
+      if (!window.__opened && document.querySelector('[role=combobox][aria-expanded="true"]')) window.__opened = performance.now();
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  // Held briefly, so both keys land on the light button before the code (150ms: well under the 750ms wait).
+  await slowChunks(page, 150);
+  await field.focus();
+  await page.keyboard.press("5");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  const { opened, from } = await page.evaluate(() => {
+    const chunks = performance
+      .getEntriesByType("resource")
+      .filter((entry) => entry.name.includes("/_next/static/chunks/"))
+      .map((entry) => entry.responseEnd);
+    return { opened: window.__opened, from: Math.max(window.__key, ...chunks) };
+  });
+  expect(opened - from, "코드 · Enter 뒤 목록이 열리기까지(ms)").toBeLessThan(500);
+  await expect(page.getByRole("combobox", { name: "클리어 단계" })).toHaveText("5단계");
 });

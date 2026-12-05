@@ -4,6 +4,7 @@ import * as React from "react"
 import { ChevronDown } from "@/components/ui/icons"
 import { triggerClassName } from "@/components/ui/select-trigger"
 import type { SelectProps } from "@/components/ui/select-full"
+import { NOT_TYPING, TYPE_RESET_MS, typeKey } from "@/lib/ui/typeahead"
 
 // A styled single-choice list (user 10-11 P1: the native <select> opened the
 // OS's own list). The full part is Base UI Select (select-full.tsx): a
@@ -47,16 +48,16 @@ function Select<V extends string | number>(props: SelectProps<V>) {
   // not the user leaving.
   const swapping = React.useRef(false)
   // Letters typed before the full select is here pick an item right away
-  // (#1577), as its closed trigger does once loaded: one word while the keys
-  // come within 750ms, the same letter again moves on to the next match, and
-  // disabled items are skipped. Before, those letters were lost.
-  const typed = React.useRef({ text: "", at: 0 })
+  // (#1577), by the rules its closed trigger follows once loaded (Base UI
+  // useTypeahead; lib/ui/typeahead.ts). Before, those letters were lost.
+  const typed = React.useRef(NOT_TYPING)
   const want = (mode: "rest" | "open") => {
     setFull((was) => (mode === "open" ? "open" : (was ?? "rest")))
     const swap = (Full: Full) => {
       // Not in the middle of a typed word: the full select would start a new
-      // one with the next letter.
-      const wait = typed.current.at + 750 - performance.now()
+      // one with the next letter. An open list ends the word, so it never
+      // waits (as the full select drops its word when the list opens).
+      const wait = mode === "open" || !typed.current.text ? 0 : typed.current.at + TYPE_RESET_MS - performance.now()
       if (wait > 0) {
         setTimeout(() => swap(Full), wait)
         return
@@ -72,6 +73,7 @@ function Select<V extends string | number>(props: SelectProps<V>) {
   // (codex #1576 P2). Escape keeps the field but drops a pending open.
   const leave = () => {
     if (!swapping.current) setFull(null)
+    typed.current = NOT_TYPING
   }
   const pending = full !== null && !Loaded
   React.useEffect(() => {
@@ -88,21 +90,13 @@ function Select<V extends string | number>(props: SelectProps<V>) {
   }, [pending])
   const label = items.find((item) => item.value === value)?.label
   const typeahead = (key: string) => {
-    const now = performance.now()
-    const text = (now - typed.current.at < 750 ? typed.current.text : "") + key.toLocaleLowerCase()
-    typed.current = { text, at: now }
-    const repeat = [...text].every((letter) => letter === text[0])
-    const find = repeat ? text[0] : text
-    const current = items.findIndex((item) => item.value === value)
-    // A first or repeated letter starts after the chosen item; a longer word may keep it.
-    const from = repeat ? current + 1 : current
-    for (let step = 0; step < items.length; step += 1) {
-      const item = items[(((from + step) % items.length) + items.length) % items.length]
-      const name = typeof item.label === "string" || typeof item.label === "number" ? String(item.label) : ""
-      if (item.disabled || !name.toLocaleLowerCase().startsWith(find)) continue
-      if (item.value !== value) props.onValueChange(item.value)
-      return
-    }
+    const names = items.map((item) =>
+      typeof item.label === "string" || typeof item.label === "number" ? String(item.label).toLowerCase() : "",
+    )
+    const chosen = items.findIndex((item) => item.value === value)
+    const { state, index } = typeKey(typed.current, key, performance.now(), names, items.map((item) => !!item.disabled), chosen)
+    typed.current = state
+    if (index !== -1 && items[index].value !== value) props.onValueChange(items[index].value)
   }
 
   const light = (
