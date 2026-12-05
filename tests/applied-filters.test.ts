@@ -113,3 +113,23 @@ test("mock: a role on 휘장 (api #1343) counts that role's characters; the olde
   assert.equal(meta(older).population, 1200);
   assert.equal(meta(older).conditions.role, null);
 });
+
+test("mock: as the api, no listed 휘장 under minCell after a role cut; those wearers join the hidden line (codex #2399)", async () => {
+  type Emblems = { emblems: { characters: number }[]; hidden: { characters: number }; minCell: number };
+  for (const path of [
+    "/api/v1/emblems/equipped",
+    "/api/v1/emblems/equipped?role=SUPPORT",
+    "/api/v1/emblems/equipped?role=DEALER",
+    `/api/v1/emblems/equipped?server=${encodeURIComponent("아만")}&role=SUPPORT`,
+  ]) {
+    const data = (await mockAnswer(path)).data as unknown as Emblems;
+    for (const row of data.emblems) assert.ok(row.characters >= data.minCell, `${path}: ${row.characters} listed under ${data.minCell}`);
+  }
+  // SUPPORT: 520 310 144 61 12 × 0.25 → the 5th 휘장 (3) folds in, beside the hidden 7 × 0.25 → 2.
+  const support = (await mockAnswer("/api/v1/emblems/equipped?role=SUPPORT")).data as unknown as Emblems;
+  assert.deepEqual(support.emblems.map((row) => row.characters), [130, 78, 36, 15]);
+  assert.equal(support.hidden.characters, 5);
+  const aman = (await mockAnswer(`/api/v1/emblems/equipped?server=${encodeURIComponent("아만")}&role=SUPPORT`)).data as unknown as Emblems;
+  assert.deepEqual(aman.emblems, []);
+  assert.equal(aman.hidden.characters, 2 + 2 + 2);
+});

@@ -17,6 +17,21 @@ export type ServerRow = Schemas["StatsServerRowResponse"];
 export type Distribution = Schemas["StatsDistributionResponse"];
 export type Metric = Distribution["metric"];
 
+/** The api's lowest item level when a request sends none (StatsConditions: no itemLevelMin is read as 1640). */
+export const API_ITEM_LEVEL_MIN = 1640;
+
+/**
+ * The range pairs as the api checks them (min ≤ max), each with what the api reads for a missing minimum: an item-level
+ * maximum alone under 1640 is inverted too (a hand-edited `?itemLevelMax=1600` answered 400).
+ */
+export const RANGE_PAIRS = [
+  ["itemLevelMin", "itemLevelMax", API_ITEM_LEVEL_MIN],
+  ["combatPowerMin", "combatPowerMax", undefined],
+] as const;
+
+/** Min above max, with the api's reading of a missing minimum already put in. */
+export const rangeInverted = (min: number | undefined, max: number | undefined) => min != null && max != null && min > max;
+
 export const STATS_VIEWS = ["summary", "classes", "servers", "distribution"] as const;
 export type StatsView = (typeof STATS_VIEWS)[number];
 export type StatsEnvelopes = {
@@ -80,12 +95,10 @@ export function parseStatsQuery(input: URLSearchParams): StatsQuery | null {
     if (value !== undefined) out[key] = value;
   }
   // An inverted range (a shared link, a hand-edited address) answers 400 on every
-  // view: that pair is dropped, the other filters stay.
-  for (const [lo, hi] of [
-    ["itemLevelMin", "itemLevelMax"],
-    ["combatPowerMin", "combatPowerMax"],
-  ] as const)
-    if (out[lo] != null && out[hi] != null && out[lo] > out[hi]) {
+  // view: that pair is dropped, the other filters stay. A missing minimum is what the api reads for it (1640 for the
+  // item level), so a maximum alone under it is inverted too.
+  for (const [lo, hi, floor] of RANGE_PAIRS)
+    if (rangeInverted(out[lo] ?? floor, out[hi])) {
       delete out[lo];
       delete out[hi];
     }

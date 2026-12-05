@@ -5,6 +5,7 @@
 // lists at most `limit`; an answer without that minimum fails validation (emblem-equip.backend.ts). The screen follows EMBLEM_STATS (lib/tools/flags.ts).
 
 import type { components } from "../api/emblem-equip-schema";
+import { RANGE_PAIRS, rangeInverted } from "./model";
 
 type Schemas = components["schemas"];
 export type EmblemEquipEnvelope = Schemas["ApiResponseEmblemEquipResponse"];
@@ -53,11 +54,9 @@ export function emblemEquipQuery(input: {
     combatPowerMax: within(input.combatPowerMax, 100_000),
     representativeOnly: input.representativeOnly === true ? true : undefined,
   };
-  for (const [lo, hi] of [
-    ["itemLevelMin", "itemLevelMax"],
-    ["combatPowerMin", "combatPowerMax"],
-  ] as const)
-    if (out[lo] != null && out[hi] != null && out[lo] > out[hi]) out[lo] = out[hi] = undefined;
+  // As the api checks it: a missing item-level minimum is its 1640, so a maximum alone under it drops too.
+  for (const [lo, hi, floor] of RANGE_PAIRS)
+    if (rangeInverted(out[lo] ?? floor, out[hi])) out[lo] = out[hi] = undefined;
   return out;
 }
 

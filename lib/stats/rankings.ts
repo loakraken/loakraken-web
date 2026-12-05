@@ -4,7 +4,7 @@
 import type { components } from "../api/rankings-schema";
 import { isGameUpdate } from "../api/game-update";
 
-import { conditionsKey, parseStatsQuery, statsSearch, type Metric, type StatsQuery } from "./model";
+import { API_ITEM_LEVEL_MIN, conditionsKey, parseStatsQuery, statsSearch, type Metric, type StatsQuery } from "./model";
 import { classesOfGroup, isClassGroup, type CLASS_GROUPS } from "./class-groups";
 
 type Schemas = components["schemas"];
@@ -90,7 +90,6 @@ export function rankingSearch(query: RankingQuery) {
 
 /** The api's default conditions (StatsConditions.defaults): 30 days, item level from 1640. */
 const DEFAULT_DAYS = 30;
-const DEFAULT_ITEM_LEVEL_MIN = 1640;
 
 /**
  * Whether the api compares this ranking view with yesterday's daily snapshot (api #1287, StatsQueryService.
@@ -103,7 +102,7 @@ export function comparesWithYesterday(query: RankingQuery): boolean {
     query;
   if (classGroup || guild || role || representativeOnly) return false;
   if (activeDays != null && activeDays !== DEFAULT_DAYS) return false;
-  if (itemLevelMin != null && itemLevelMin !== DEFAULT_ITEM_LEVEL_MIN) return false;
+  if (itemLevelMin != null && itemLevelMin !== API_ITEM_LEVEL_MIN) return false;
   if (itemLevelMax != null || combatPowerMin != null || combatPowerMax != null) return false;
   return !(server && className);
 }

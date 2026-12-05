@@ -35,6 +35,7 @@ import { EMBLEM_LIMIT, emblemEquipQuery, emblemsNotYet } from "@/lib/stats/emble
 import { SERVER_AND_DAYS, appliedConditions, appliedFilters, unusedSentence } from "@/lib/stats/applied-filters";
 import { Select } from "@/components/ui/select";
 import {
+  API_ITEM_LEVEL_MIN,
   DISTRIBUTION_WIDTH,
   distributionKey,
   fixed,
@@ -1068,7 +1069,7 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
   const asked = {
     activeDays: emblemQuery.activeDays ?? 30,
     server: emblemQuery.server ?? null,
-    itemLevelMin: emblemQuery.itemLevelMin ?? 1640,
+    itemLevelMin: emblemQuery.itemLevelMin ?? API_ITEM_LEVEL_MIN,
     itemLevelMax: emblemQuery.itemLevelMax ?? null,
     role: emblemQuery.role ?? null,
     className: null,
