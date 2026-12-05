@@ -11,25 +11,65 @@ export type EmblemEquipEnvelope = Schemas["ApiResponseEmblemEquipResponse"];
 export type EmblemEquip = Schemas["EmblemEquipResponse"];
 export type EquippedEmblem = Schemas["EquippedEmblemResponse"];
 
-/** Only the server and the window apply (the api has no other condition); the api's default limit (20). */
-export type EmblemEquipQuery = { server?: string; activeDays?: 7 | 30 | 90 };
+/**
+ * The stats bar's filters (api #1343 uses them all; an api before it reads the server and the window and leaves the
+ * rest, which its answer says by sending no `appliedFilters`); the api's default limit (20).
+ */
+export type EmblemEquipQuery = {
+  server?: string;
+  activeDays?: 7 | 30 | 90;
+  role?: "DEALER" | "SUPPORT";
+  itemLevelMin?: number;
+  itemLevelMax?: number;
+  combatPowerMin?: number;
+  combatPowerMax?: number;
+  representativeOnly?: true;
+};
 
 const SERVER = /^[\p{L}\p{N}]+$/u;
+const within = (value: number | undefined, max: number) =>
+  value != null && Number.isFinite(value) && value >= 0 && value <= max ? value : undefined;
 
-/** From the stats screen's own filters: the server and the window only. */
-export function emblemEquipQuery(input: { server?: string; activeDays?: number }): EmblemEquipQuery {
+/** From the stats screen's own filters (anything out of range left out; an inverted range drops that pair, as the bar). */
+export function emblemEquipQuery(input: {
+  server?: string;
+  activeDays?: number;
+  role?: string;
+  itemLevelMin?: number;
+  itemLevelMax?: number;
+  combatPowerMin?: number;
+  combatPowerMax?: number;
+  representativeOnly?: boolean;
+}): EmblemEquipQuery {
   const server = input.server?.trim();
   const days = input.activeDays;
-  return {
+  const out: EmblemEquipQuery = {
     server: server && server.length <= 16 && SERVER.test(server) ? server : undefined,
     activeDays: days === 7 || days === 30 || days === 90 ? days : undefined,
+    role: input.role === "DEALER" || input.role === "SUPPORT" ? input.role : undefined,
+    itemLevelMin: within(input.itemLevelMin, 2000),
+    itemLevelMax: within(input.itemLevelMax, 2000),
+    combatPowerMin: within(input.combatPowerMin, 100_000),
+    combatPowerMax: within(input.combatPowerMax, 100_000),
+    representativeOnly: input.representativeOnly === true ? true : undefined,
   };
+  for (const [lo, hi] of [
+    ["itemLevelMin", "itemLevelMax"],
+    ["combatPowerMin", "combatPowerMax"],
+  ] as const)
+    if (out[lo] != null && out[hi] != null && out[lo] > out[hi]) out[lo] = out[hi] = undefined;
+  return out;
 }
 
+/** Search parameters in one fixed order (the server and the window first, as before). */
 export function emblemEquipSearch(query: EmblemEquipQuery) {
   const out = new URLSearchParams();
   if (query.server) out.set("server", query.server);
   if (query.activeDays) out.set("activeDays", String(query.activeDays));
+  if (query.role) out.set("role", query.role);
+  for (const key of ["itemLevelMin", "itemLevelMax", "combatPowerMin", "combatPowerMax"] as const)
+    if (query[key] != null) out.set(key, String(query[key]));
+  if (query.representativeOnly) out.set("representativeOnly", "true");
   return out;
 }
 
