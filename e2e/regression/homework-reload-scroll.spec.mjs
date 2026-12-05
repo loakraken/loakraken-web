@@ -3,6 +3,7 @@
 // 이제 위 · 가운데 · 끝 어디서 새로고침해도 흔들림 0이고, 숙제가 그려진 뒤 내린 자리로 돌아온다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
+import { frames, findChunk, holdChunk, reloadHeld } from "../support/hold-chunk.mjs";
 
 /** 26 characters saved before the page loads (no raids), kept across the reload. */
 const seed = (page) =>
@@ -25,45 +26,6 @@ const seed = (page) =>
       localStorage.setItem("loakraken-homework", JSON.stringify({ version: 1, week, characters }));
   });
 
-const frames = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-
-/**
- * Finds the 숙제 체크 page's own code (the chunk with its hero copy) as the page loads, so a reload can hold it
- * (codex #2383 P3-2): with it held, the loading shell is always what the browser restores the scroll on, as
- * on a slow connection, instead of a race with a warm chunk. Call before the first load.
- */
-function findChunk(page) {
-  let url = null;
-  page.on("response", async (response) => {
-    if (url || !/\/_next\/static\/chunks\/.*\.js(\?|$)/.test(response.url())) return;
-    const text = await response.text().catch(() => "");
-    if (text.includes("원정대 주간 레이드와 골드")) url = response.url();
-  });
-  return async () => {
-    await expect.poll(() => url, { message: "숙제 체크 코드 조각" }).not.toBeNull();
-    return url;
-  };
-}
-
-/** Holds that chunk from now on; `release()` lets it through. */
-async function holdChunk(page, url) {
-  let release;
-  const gate = new Promise((resolve) => (release = resolve));
-  await page.route(url, async (route) => {
-    await gate;
-    await route.continue();
-  });
-  return release;
-}
-
-/** Reloads with the page's code held until the loading shell has been painted. */
-async function reloadHeld(page, url) {
-  const release = await holdChunk(page, url);
-  await page.reload({ waitUntil: "commit" });
-  await expect(page.getByText("숙제 체크를 불러오고 있어요.")).toBeVisible();
-  await frames(page);
-  release();
-}
 
 for (const width of [320, 390, 1440]) {
   for (const [spot, at] of [
