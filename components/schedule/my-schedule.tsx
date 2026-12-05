@@ -182,6 +182,10 @@ function EntryForm({
  * 내 일정 for `date` (KST; null before the page knows its day), with today's date for clearing old one-off entries.
  * `alone`: the 내 일정 view.
  */
+// One-off entries a week past are cleared once per page load (PM 총괄 N29), not per mount: 공식 → 전체 mounts 내 일정
+// again, and a past entry the user has just saved must not go then (codex P3-1 on #2385).
+let prunedThisLoad = false;
+
 export function MySchedule({ date, today, alone }: { date: string | null; today: string | null; alone: boolean }) {
   const text = useSavedMySchedule();
   const { schedule, unsupported } = readMySchedule(text);
@@ -194,11 +198,10 @@ export function MySchedule({ date, today, alone }: { date: string | null; today:
   const editing = open && open !== "new" ? (schedule.entries.find((entry) => entry.id === open) ?? null) : null;
 
   // One-off entries a week past are cleared on load, so unseen ones do not fill the 50 (PM 총괄 N29). Once per load:
-  // not again after each save, which would drop a past entry the user has just saved (click-path audit).
-  const pruned = useRef(false);
+  // not again after each save or remount, which would drop a past entry the user has just saved (click-path audit).
   useEffect(() => {
-    if (text === undefined || today === null || pruned.current) return;
-    pruned.current = true;
+    if (text === undefined || today === null || prunedThisLoad) return;
+    prunedThisLoad = true;
     const now = fresh();
     if (now.unsupported) return;
     const kept = pruneOld(now.schedule, today);
