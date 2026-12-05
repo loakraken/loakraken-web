@@ -124,6 +124,8 @@ test("인쇄: 고른 보기의 관문 칸만(목록이면 목록), 단추 · 고
   // A white sheet under the ink, the dark theme's page color gone (when background graphics print).
   const paper = await page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor));
   expect(paper).toEqual(["rgb(255, 255, 255)", "rgb(255, 255, 255)"]);
+  // No screen-high room in print (one page area exactly; a margin above it would spill an empty page).
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".page-room")).minHeight)).toBe("0px");
   const ink = await gate.getByRole("heading", { level: 3, name: "어글자 3연타" }).evaluate((el) => getComputedStyle(el).color);
   expect(ink).toBe("rgb(0, 0, 0)");
 

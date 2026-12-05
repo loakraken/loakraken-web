@@ -313,6 +313,10 @@
   :global(body):has(.printPage) :global(.page-room) ~ * {
     display: none !important;
   }
+  /* The page's room is a screen high (100svh), exactly one page area: a margin above it could spill an empty page. */
+  :global(body):has(.printPage) :global(.page-room) {
+    min-height: 0;
+  }
   .printPage,
   .printPage * {
     color: #000 !important;
