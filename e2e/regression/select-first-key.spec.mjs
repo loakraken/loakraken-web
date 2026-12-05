@@ -109,3 +109,91 @@ for (const [name, leave] of [
     else await expect(field, `${name} 뒤 칸이 포커스를 다시 가져감`).not.toBeFocused();
   });
 }
+
+// #1577: a letter typed while the code loads picks an item at once, as the full select's closed trigger does: '5' is
+// 5단계, and '1' then '0' is one word, 10단계 (not 1단계, then 0단계). '1' '1' cycles to the next '1' item, 10단계
+// (no label here starts with a doubled letter); 'x' matches nothing and is dropped, so '5' after it is 5단계 (codex
+// #2379 P3-2). The pick stays once the code is here, the list stays closed and focus stays on the field.
+for (const [keys, want] of [
+  [["5"], "5단계"],
+  [["1", "0"], "10단계"],
+  [["1", "1"], "10단계"],
+  [["x", "5"], "5단계"],
+]) {
+  test(`처음 쓰는 Select: 코드를 기다리는 중 '${keys.join("")}' 입력 → ${want}(코드가 와도 그대로) @regression`, async ({ page }) => {
+    await gotoReady(page, "/tools/hell-reward");
+    const field = page.getByRole("combobox", { name: "클리어 단계" });
+    await expect(field).toHaveText("0단계");
+    const chunks = await slowChunks(page);
+    await field.focus();
+    for (const key of keys) await page.keyboard.press(key);
+    // Before the code: the light button shows the pick already.
+    await expect(field).toHaveText(want);
+    await chunks.arrived();
+    await expect(page.getByRole("combobox", { name: "클리어 단계" })).toHaveText(want);
+    await expect(page.getByRole("combobox", { name: "클리어 단계" })).toBeFocused();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`[?&]stage=${want.replace("단계", "")}(&|$)`));
+  });
+}
+
+// #1577 (2): focus only (no key), then a press on an empty part of the page while the code loads. Focus goes to the
+// page and the field must not take it back when the code arrives.
+test("처음 쓰는 Select: 코드를 기다리는 중 빈 곳 누르기 → 코드가 와도 칸이 포커스를 가져가지 않는다 @regression", async ({ page }) => {
+  await gotoReady(page, "/tools/hell-reward");
+  const field = page.getByRole("combobox", { name: "클리어 단계" });
+  await expect(field).toBeVisible();
+  const chunks = await slowChunks(page);
+  await field.focus();
+  // An empty spot: the page's left margin beside the main column, at the field's height.
+  const box = await field.boundingBox();
+  await page.mouse.click(2, box.y + box.height / 2);
+  expect(await focused(page), "빈 곳을 누른 뒤 포커스").toBe("BODY");
+  await chunks.arrived();
+  expect(await focused(page), "코드가 온 뒤 포커스").toBe("BODY");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+});
+
+// codex #2379 P2: where a label starts with a doubled letter ('11' on a 0–40 list), the same letter again makes the
+// word, as the full select does: '1' '1' is 11, not 1 then the next '1' item.
+test("처음 쓰는 Select: 코드를 기다리는 중 '11' 입력 → 0–40 목록에서 11 @regression", async ({ page }) => {
+  await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent("방어구문열림")}`);
+  const field = page.getByRole("combobox", { name: "투구 상급 재련 단계" });
+  await expect(field).toBeVisible();
+  await expect(field).not.toHaveText("11");
+  const chunks = await slowChunks(page);
+  await field.focus();
+  await page.keyboard.press("1");
+  await page.keyboard.press("1");
+  await expect(field).toHaveText("11");
+  await chunks.arrived();
+  await expect(page.getByRole("combobox", { name: "투구 상급 재련 단계" })).toHaveText("11");
+  await expect(page.getByRole("combobox", { name: "투구 상급 재련 단계" })).toBeFocused();
+});
+
+// codex #2379 P3-1: a letter, then Enter: the list opens as soon as the code is here, not 750ms after the letter (the
+// wait that keeps a typed word whole is for a field at rest only). Timed in the page from the letter's keydown: the
+// old wait cannot open before letter + 750ms however slow the load, so under 740ms tells the two apart, and late
+// chunks do not count (PM review).
+test("처음 쓰는 Select: 글자 다음 Enter → 코드가 오면 바로 목록이 열린다(글자 뒤 750ms를 기다리지 않음) @regression", async ({ page }) => {
+  await gotoReady(page, "/tools/hell-reward");
+  const field = page.getByRole("combobox", { name: "클리어 단계" });
+  await expect(field).toBeVisible();
+  await page.evaluate(() => {
+    window.__opened = 0;
+    window.__key = 0;
+    document.addEventListener("keydown", () => (window.__key ||= performance.now()), true);
+    new MutationObserver(() => {
+      if (!window.__opened && document.querySelector('[role=combobox][aria-expanded="true"]')) window.__opened = performance.now();
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  // Held briefly, so both keys land on the light button before the code (150ms: well under the 750ms wait).
+  await slowChunks(page, 150);
+  await field.focus();
+  await page.keyboard.press("5");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  const { opened, from } = await page.evaluate(() => ({ opened: window.__opened, from: window.__key }));
+  expect(opened - from, "글자를 누른 뒤 목록이 열리기까지(ms)").toBeLessThan(740);
+  await expect(page.getByRole("combobox", { name: "클리어 단계" })).toHaveText("5단계");
+});
