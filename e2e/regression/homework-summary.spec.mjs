@@ -122,6 +122,7 @@ for (const width of [320, 1440])
     const setMain = await shiftsDuring(page, () => page.getByRole("button", { name: `${first} 대표 캐릭터` }).click());
     expect(setMain.all, `대표 정할 때 흔들림 (${setMain.moved})`).toBe(0);
     expect((await line.boundingBox()).height, "대표 줄 높이: 있을 때 = 없을 때").toBe(noneHeight);
+    await summary(page).screenshot({ path: test.info().outputPath(`summary-${width}.png`) });
 
     // Checks on a card (전체 완료) and in the table: the raid rows keep their width.
     const card = page.getByRole("region", { name: `${first} 숙제` });

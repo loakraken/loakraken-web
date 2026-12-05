@@ -732,7 +732,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--foreground);
-  font-size: var(--text-body);
 }
 .mainSet > span {
   color: var(--muted-foreground);
