@@ -6,9 +6,7 @@
 
 `auction/cross-check-2026-10-09.json`은 2025-07-23 이전 규칙 때 두 계산기의 대조 기록이다. 두 계산기는 분배 수수료를 계산하지 않았고 표본이 모두 10만 골드 이하라 그때 규칙과 값이 같았지만, 지금 규칙과는 다르다. 기록으로만 두고 어떤 시험도 읽지 않는다.
 
-| 파일 | 원본 | 복사 시점 커밋 |
+| 파일 | 원본 | 백엔드 develop 병합 커밋 |
 |---|---|---|
-| `auction/official-share-fee-whole-bid-2026-12-05.json` | 백엔드 PR #1356 (`test/1355-auction-fixture-whole-bid`) | `2eb9e506` |
-| `auction/cross-check-2026-10-09.json` | 백엔드 PR #157 (`test/156-auction-cross-check`), `status`는 백엔드 PR #1356 | `9b4351c`, `09beab83` |
-
-두 PR이 develop에 병합되면 병합 커밋으로 이 표를 갱신한다.
+| `auction/official-share-fee-whole-bid-2026-12-05.json` | 백엔드 PR #1356 | `6bec6dfc` |
+| `auction/cross-check-2026-10-09.json` | 백엔드 PR #157, `status`는 백엔드 PR #1356 | `4c95b19c`, `6bec6dfc` |
