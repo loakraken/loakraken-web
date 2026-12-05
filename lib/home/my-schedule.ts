@@ -119,6 +119,15 @@ export function saveDraft(schedule: MySchedule, draft: MyDraft, editing: string 
   return { version: 1, entries: [...schedule.entries, entry] };
 }
 
+/** One-off entries this many days past are cleared (/schedule shows this week only: unseen, they filled the cap). */
+export const MY_KEEP_DAYS = 7;
+
+/** Without one-off entries more than MY_KEEP_DAYS before `today` (KST date); the same object when none goes. */
+export function pruneOld(schedule: MySchedule, today: string): MySchedule {
+  const entries = schedule.entries.filter((entry) => entry.weekly || dayNumber(today) - dayNumber(entry.date) <= MY_KEEP_DAYS);
+  return entries.length === schedule.entries.length ? schedule : { version: 1, entries };
+}
+
 export const removeEntry = (schedule: MySchedule, id: string): MySchedule => ({
   version: 1,
   entries: schedule.entries.filter((entry) => entry.id !== id),

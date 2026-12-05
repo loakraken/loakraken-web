@@ -9,6 +9,7 @@ import {
   fallsOn,
   isDate,
   parseMySchedule,
+  pruneOld,
   readShow,
   removeEntry,
   saveDraft,
@@ -126,4 +127,19 @@ test("보기: official · mine 말고는 전체", () => {
   assert.equal(readShow("official"), "official");
   assert.equal(readShow("mine"), "mine");
   for (const value of [undefined, null, "", "MINE", ["mine"]]) assert.equal(readShow(value), "all");
+});
+
+test("지난 한 번짜리 일정은 7일이 지나면 지우고, 매주 일정은 둔다(없으면 같은 것)", () => {
+  const schedule = {
+    version: 1 as const,
+    entries: [
+      entry({ id: "old", date: "2026-12-01" }),
+      entry({ id: "edge", date: "2026-12-02" }),
+      entry({ id: "weekly", date: "2026-10-01", weekly: true }),
+      entry({ id: "later", date: "2026-12-20" }),
+    ],
+  };
+  assert.deepEqual(pruneOld(schedule, "2026-12-09").entries.map((item) => item.id), ["edge", "weekly", "later"]);
+  const kept = { version: 1 as const, entries: [entry()] };
+  assert.equal(pruneOld(kept, "2026-12-09"), kept);
 });

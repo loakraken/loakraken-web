@@ -49,6 +49,8 @@ import own from "./schedule.module.css";
 import { countdownText, retryLabel } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
+import type { ScheduleShow } from "@/lib/home/my-schedule";
+import { MySchedule } from "./my-schedule";
 
 /** One schedule day; null is "today" (the key the server prefetch fills). */
 export const useSchedule = (date: string | null) =>
@@ -97,7 +99,8 @@ export function useCategoryNav() {
   const go = (slug: ScheduleCategory | null) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (slug !== category) window.history.pushState(null, "", schedulePath(slug));
+    // The 공식 / 내 일정 view (?show) stays with the move.
+    if (slug !== category) window.history.pushState(null, "", `${schedulePath(slug)}${window.location.search}`);
   };
   return { category, go };
 }
@@ -466,12 +469,23 @@ function RowIcon({ src }: { src: string | null | undefined }) {
  * On the page every official category gets its own section and the category
  * links filter them; the home card keeps the three main lists.
  */
+const SHOWS: { value: ScheduleShow; label: string }[] = [
+  { value: "all", label: "전체" },
+  { value: "official", label: "공식" },
+  { value: "mine", label: "내 일정" },
+];
+
 export function ScheduleBoard({
   renderedAt,
   variant = "home",
+  show = "all",
+  onShow,
 }: {
   renderedAt?: number;
   variant?: "home" | "page";
+  /** /schedule: the official calendar, 내 일정 (N29), or both. */
+  show?: ScheduleShow;
+  onShow?: (show: ScheduleShow) => void;
 }) {
   const page = variant === "page";
   const now = useNow(renderedAt);
@@ -574,6 +588,17 @@ export function ScheduleBoard({
           })}
         </div>
       )}
+      {page && onShow && (
+        // Which calendar (N29): kept in the address (?show), so the first HTML is already the view asked for.
+        <div className={own.chips} role="group" aria-label="일정 보기" data-fp-whole="">
+          {SHOWS.map((item) => (
+            <button key={item.value} type="button" aria-pressed={show === item.value} onClick={() => onShow(item.value)}>
+              {item.label}
+            </button>
+          ))}
+          <FpEnd />
+        </div>
+      )}
       {page && (
         // Drawn once whole (data-fp-whole, A7 rest sweep): the chips wrap, so a later one changed the lines (320).
         <nav className={own.chips} aria-label="일정 분류" data-fp-whole="">
@@ -619,7 +644,7 @@ export function ScheduleBoard({
           className={styles.sections}
           {...pendingProps(query)}
         >
-          {shownGroups.map((group) => (
+          {show !== "mine" && shownGroups.map((group) => (
             <Section
               key={group.key}
               title={group.label}
@@ -632,13 +657,15 @@ export function ScheduleBoard({
               clock={now}
             />
           ))}
-          {!shownGroups.some((group) => group.items.length > 0) && (
+          {show !== "mine" && !shownGroups.some((group) => group.items.length > 0) && (
             <p className={styles.muted}>
               {shownCategory
                 ? `이 날은 ${categoryLabel(shownCategory)} 일정이 없어요.`
                 : "이 날은 일정이 없어요."}
             </p>
           )}
+          {/* Last, after the official groups: what comes from this browser's storage only moves the footer (A7). */}
+          {show !== "official" && <MySchedule date={data.date} today={today} alone={show === "mine"} />}
         </div>
       ) : (
         <div
