@@ -244,17 +244,24 @@ for (const width of [320, 1280])
     await pinned;
     const status = page.getByRole("status").filter({ hasText: /고정한 상태의 바꾼 항목|입력을 저장했어요/ });
     await expect(status).toHaveText(PIN_GONE);
-    // From here the page's time moves only when the test moves it (timers, frames, Date).
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
+    // From here the page's time moves only when the test moves it (timers, frames, Date). The two saves are 1 s apart
+    // and must share a minute: past :58, the clock starts just after the next minute instead.
+    const at = await page.evaluate(() => {
+      const t = Date.now() + 500;
+      return new Date(t).getSeconds() >= 58 ? Math.ceil(t / 60_000) * 60_000 + 500 : t;
+    });
+    await page.clock.pauseAt(at);
     const save = page.getByRole("button", { name: "입력 저장" });
     await save.click();
     await expect(status).toContainText(SAVED);
     await expect(status).not.toContainText("고정한 상태의 바꾼 항목");
     const first = await status.textContent();
-    // Same minute (the clock stands still), same words: a no-break space added, nothing else.
+    // 1 s later, same minute, same words: a no-break space added, nothing else.
+    await page.clock.runFor(1_000);
     await save.click();
     await expect.poll(() => status.textContent()).toBe(`${first}\u00a0`);
-    // The slot goes back to the reason 5 s after the last notice, not before.
+    // The slot goes back to the reason 5 s after the LAST notice (the second save starts the 5 s again: a timer left
+    // from the first save would end 4 s from here), not before.
     await page.clock.runFor(4_900);
     await expect(status).toContainText(SAVED);
     await page.clock.runFor(100);
@@ -271,8 +278,11 @@ for (const width of [320, 1280])
     await page.clock.runFor(300);
     await expect(page.getByRole("listbox")).toHaveCount(0);
     // 이전 / 다음 / 초기화 too, with no time passing at all.
-    await save.click();
-    await expect(status).toContainText(SAVED);
-    await page.getByRole("toolbar", { name: "입력 기록" }).getByRole("button", { name: "이전" }).click();
-    await expect(status).toHaveText(PIN_GONE);
+    const history = page.getByRole("toolbar", { name: "입력 기록" });
+    for (const name of ["이전", "다음", "초기화"]) {
+      await save.click();
+      await expect(status).toContainText(SAVED);
+      await history.getByRole("button", { name }).click();
+      await expect(status, name).toHaveText(PIN_GONE);
+    }
   });
