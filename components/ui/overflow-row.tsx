@@ -86,13 +86,20 @@ function OverflowRow({
   const scrolled = React.useRef(false)
   // Where our last reveal left the row (null: not yet): a scroll landing there is ours.
   const ours = React.useRef<number | null>(null)
+  // The row's width and its items' width when it was last revealed or read (null: not yet).
+  const size = React.useRef<string | null>(null)
 
   React.useLayoutEffect(() => {
     chosen.current = reveal
     scrolled.current = false
     const row = box.current?.firstElementChild ?? null
     if (reveal) revealChosen(row, reveal)
-    if (row) ours.current = row.scrollLeft
+    // Taken with the reveal, so a width change before the size watch starts (codex #2381 P3-2: 359 ↔
+    // 360 or a font while the page wakes) is still a change from what was revealed.
+    if (row) {
+      ours.current = row.scrollLeft
+      size.current = sizeOf(row)
+    }
   }, [reveal, revealKey])
 
   React.useEffect(() => {
@@ -102,19 +109,19 @@ function OverflowRow({
 
     // Which ends hide items.
     let frame = 0
-    // The row's width and its items' width as last read. When either changes, the chosen item may
-    // have moved out of view: bring it back (#2366), unless the user has scrolled the row since.
-    let size = `${row.clientWidth}|${row.scrollWidth}`
+    // When the row's width or its items' width changes, the chosen item may have moved out of view:
+    // bring it back (#2366), unless the user has scrolled the row since.
+    size.current ??= sizeOf(row)
     // The first HTML's reveal is ours too.
     ours.current ??= row.scrollLeft
     const read = () => {
       frame = 0
-      const now = `${row.clientWidth}|${row.scrollWidth}`
-      if (now !== size && chosen.current && !scrolled.current) {
+      const now = sizeOf(row)
+      if (now !== size.current && chosen.current && !scrolled.current) {
         revealChosen(row, chosen.current)
         ours.current = row.scrollLeft
       }
-      size = now
+      size.current = now
       const overflow = row.scrollWidth > row.clientWidth + 1
       flag(root, "data-overflow-start", overflow && row.scrollLeft > 1)
       flag(root, "data-overflow-end", overflow && row.scrollLeft + row.clientWidth < row.scrollWidth - 1)
@@ -156,7 +163,7 @@ function OverflowRow({
     }
     const own = () => {
       if (performance.now() >= acting || row.scrollLeft === ours.current) return
-      if (`${row.clientWidth}|${row.scrollWidth}` !== size) return
+      if (sizeOf(row) !== size.current) return
       scrolled.current = true
     }
     root.addEventListener("wheel", act, { passive: true })
@@ -280,6 +287,11 @@ function turn(button: HTMLElement, direction: 1 | -1) {
   if (!(row instanceof HTMLElement)) return
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
   row.scrollBy({ left: direction * Math.max(row.clientWidth * 0.8, 64), behavior: calm ? "instant" : "smooth" })
+}
+
+/** The row's width and its items' width, together. */
+function sizeOf(row: Element) {
+  return `${row.clientWidth}|${row.scrollWidth}`
 }
 
 function flag(element: HTMLElement, name: string, on: boolean) {

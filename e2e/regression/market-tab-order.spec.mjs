@@ -174,3 +174,39 @@ for (const [how, scrollBack] of [
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     expect(await left(scroller), "넘긴 자리").toBe(0);
   });
+
+// codex #2381 P3-1: in the favourites row the 즐겨찾기만 toggle is pressed too while on. The row revealed the first
+// pressed button (the toggle, at the row's start) instead of the shown item's, and with #2366 it did so again on
+// every width change. Picked at the row's end with 즐겨찾기만 on, the item stays in view, and after 360 → 359 too.
+test("360 즐겨찾기 줄: '즐겨찾기만'을 켠 채 끝 품목을 고르면 그 품목이 보임(폭이 바뀌어도) @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  const favorites = Array.from({ length: 8 }, (_, i) => ({
+    itemId: 7100001 + i,
+    name: `합성 즐겨찾기 품목 ${i + 1}`,
+    tab: "LIFE",
+    tier: null,
+    icon: null,
+    grade: "일반",
+  }));
+  await page.addInitScript((list) => localStorage.setItem("loakraken:market-favorites", JSON.stringify(list)), favorites);
+  await gotoReady(page, "/market");
+  const list = page.getByRole("list", { name: "즐겨찾기 품목" });
+  const scroller = list;
+  await list.getByRole("button", { name: "즐겨찾기만" }).click();
+  await expect(list.getByRole("button", { name: "즐겨찾기만" })).toHaveAttribute("aria-pressed", "true");
+  const last = list.getByRole("button", { name: /합성 즐겨찾기 품목 8/ });
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  // Fully inside the scrolling list's box (not under its start, not cut at its end).
+  const inside = () =>
+    scroller.evaluate((ul) => {
+      const button = [...ul.querySelectorAll("button[data-fav-item]")].at(-1);
+      const a = ul.getBoundingClientRect();
+      const b = button.getBoundingClientRect();
+      return b.left >= a.left - 1 && b.right <= a.right + 1;
+    });
+  await expect.poll(inside, { message: "고른 품목이 줄 안에 보임" }).toBe(true);
+  await page.setViewportSize({ width: 359, height: 900 });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect.poll(inside, { message: "359로 바꾼 뒤에도 보임" }).toBe(true);
+});
