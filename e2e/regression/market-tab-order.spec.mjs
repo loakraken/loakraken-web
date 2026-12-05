@@ -139,6 +139,25 @@ test("/market?tab=AVATAR 360: 줄을 넘긴 뒤 높이만 바뀌면 넘긴 자�
 // scroll must not count as the user's either): only a width change with no user scroll since the choice brings the
 // chosen item back (the legs above).
 const left = (scroller) => scroller.evaluate((el) => el.scrollLeft);
+/** The row has stopped: Chrome glides wheel and smooth scrolls, so scrollLeft must hold for 5 frames (codex #2381 P3). */
+const settled = (scroller) =>
+  expect
+    .poll(() =>
+      scroller.evaluate(
+        (el) =>
+          new Promise((done) => {
+            const at = el.scrollLeft;
+            let frames = 0;
+            const step = () => {
+              if (el.scrollLeft !== at) return done(false);
+              if (++frames === 5) return done(true);
+              requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+          }),
+      ),
+    )
+    .toBe(true);
 for (const [how, scrollBack] of [
   [
     "휠",
@@ -157,13 +176,7 @@ for (const [how, scrollBack] of [
         const before = await left(scroller);
         await prev.click();
         await expect.poll(() => left(scroller)).toBeLessThan(before);
-        // The smooth turn has ended: two reads a frame apart agree.
-        await expect
-          .poll(() => scroller.evaluate((el) => new Promise((done) => {
-            const a = el.scrollLeft;
-            requestAnimationFrame(() => done(el.scrollLeft === a));
-          })))
-          .toBe(true);
+        await settled(scroller);
       }
     },
   ],
@@ -176,6 +189,7 @@ for (const [how, scrollBack] of [
     const revealed = await left(scroller);
     await scrollBack(page, scroller);
     await expect.poll(() => left(scroller)).toBeLessThan(revealed);
+    await settled(scroller);
     const kept = await left(scroller);
     const wide = await scroller.evaluate((el) => el.scrollWidth);
     await page.setViewportSize({ width: 359, height: 900 });
@@ -184,6 +198,35 @@ for (const [how, scrollBack] of [
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     expect(await left(scroller), "넘긴 자리").toBe(kept);
   });
+
+// codex #2381 (2nd review) P2: Tab into the row from outside. The keydown lands on the element before the row, so the
+// focus' own scroll (clear of the fades) did not count as the user's, and a width change then revealed the chosen
+// '아바타' at the end and hid the link the user had tabbed to. The focused link stays in view, and focused.
+test("/market?tab=AVATAR 360: 밖에서 Tab으로 줄에 들어간 뒤 폭이 바뀌어도 초점 링크가 보임 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await gotoReady(page, "/market?tab=AVATAR");
+  const scroller = row(page).locator(":scope > :first-child");
+  await expect.poll(() => left(scroller)).toBeGreaterThan(0);
+  // Focus the last stop before the row (outside it), then Tab: the keyboard's way in.
+  await row(page).evaluate((nav) => {
+    const stops = [...document.querySelectorAll("a[href], button:not([disabled]), input, select, textarea, [tabindex]")].filter(
+      (el) => el.tabIndex >= 0 && el.checkVisibility(),
+    );
+    stops[stops.findIndex((el) => nav.contains(el)) - 1].focus();
+  });
+  await page.keyboard.press("Tab");
+  const first = row(page).getByRole("link", { name: "재련 재료", exact: true });
+  await expect(first).toBeFocused();
+  await settled(scroller);
+  expect(await inView(page, "재련 재료"), "Tab 뒤 보임").toBe(true);
+  const wide = await scroller.evaluate((el) => el.scrollWidth);
+  await page.setViewportSize({ width: 359, height: 900 });
+  await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).not.toBe(wide);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await settled(scroller);
+  await expect(first).toBeFocused();
+  expect(await inView(page, "재련 재료"), "폭이 바뀐 뒤에도 초점 링크 보임").toBe(true);
+});
 
 // codex #2381 P3-1: in the favourites row the 즐겨찾기만 toggle is pressed too while on. The row revealed the first
 // pressed button (the toggle, at the row's start) instead of the shown item's, and with #2366 it did so again on

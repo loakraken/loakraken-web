@@ -110,16 +110,22 @@ function OverflowRow({
     // Which ends hide items.
     let frame = 0
     // When the row's width or its items' width changes, the chosen item may have moved out of view:
-    // bring it back (#2366), unless the user has scrolled the row since.
+    // bring it back (#2366), unless the user has scrolled the row since. A keyboard focus in the row is
+    // kept clear of the end fades instead (codex #2381: a reveal hid the link the user had tabbed to).
     size.current ??= sizeOf(row)
     // The first HTML's reveal is ours too.
     ours.current ??= row.scrollLeft
     const read = () => {
       frame = 0
       const now = sizeOf(row)
-      if (now !== size.current && chosen.current && !scrolled.current) {
-        revealChosen(row, chosen.current)
-        ours.current = row.scrollLeft
+      if (now !== size.current) {
+        const focused = document.activeElement
+        if (focused instanceof HTMLElement && focused !== row && row.contains(focused) && focused.matches(":focus-visible"))
+          clearOfFade(row, focused)
+        else if (chosen.current && !scrolled.current) {
+          revealChosen(row, chosen.current)
+          ours.current = row.scrollLeft
+        }
       }
       size.current = now
       const overflow = row.scrollWidth > row.clientWidth + 1
@@ -173,10 +179,15 @@ function OverflowRow({
     window.addEventListener("pointercancel", release)
     row.addEventListener("scroll", own, { passive: true })
 
-    // A keyboard focus rests clear of the end fades; a mouse or touch press never moves the row.
+    // A keyboard focus rests clear of the end fades; a mouse or touch press never moves the row. It is
+    // the user's spot, as their own scroll is: Tab from outside lands its keydown outside the row, and a
+    // screen reader moves focus with no key at all (codex #2381).
     const focus = (event: FocusEvent) => {
       const item = event.target
-      if (item instanceof HTMLElement && item !== row && item.matches(":focus-visible")) clearOfFade(row, item)
+      if (item instanceof HTMLElement && item !== row && item.matches(":focus-visible")) {
+        scrolled.current = true
+        clearOfFade(row, item)
+      }
     }
     row.addEventListener("focusin", focus)
 
