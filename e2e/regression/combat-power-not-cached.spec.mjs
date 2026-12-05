@@ -231,27 +231,58 @@ for (const width of [320, 1280])
 // PM-프론트 nit on #2318: an older 저장 notice gives way to the reason when it first shows, and a 저장 pressed while the
 // reason shows is not silent — its own notice takes the slot (the reason was hiding it before). PM-프론트 on #2393: it
 // hands the slot back to the reason after 5 s and at the next edit (never a bare '—' for long), and the same words
-// said again in one minute change (a no-break space), so the status line reads them again.
+// said again in one minute change (a no-break space), so the status line reads them again. Codex P3 on #2393: the
+// page's clock is the test's from the saves on, so the edit is seen giving the slot back with no time passing, the
+// 5 s is exactly 5 s, and the two saves are surely in one minute.
 for (const width of [320, 1280])
   test(`${width}: 고정 이유가 보일 때 누른 입력 저장도 저장했다고 알리고, 그 전의 저장 알림은 이유에 자리를 내준다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await page.clock.install();
     await expiredAfterAnswer(page, undefined, { pinFirst: true, pinnedGone: true, saveFirst: true });
     const pinned = page.waitForResponse((r) => simulate(r.request()) && r.status() === 409);
     await page.getByRole("button", { name: "다시 불러오기" }).click();
     await pinned;
     const status = page.getByRole("status").filter({ hasText: /고정한 상태의 바꾼 항목|입력을 저장했어요/ });
     await expect(status).toHaveText(PIN_GONE);
+    // From here the page's time moves only when the test moves it (timers, frames, Date). The two saves are 1 s apart
+    // and must share a minute: past :58, the clock starts just after the next minute instead.
+    const at = await page.evaluate(() => {
+      const t = Date.now() + 500;
+      return new Date(t).getSeconds() >= 58 ? Math.ceil(t / 60_000) * 60_000 + 500 : t;
+    });
+    await page.clock.pauseAt(at);
     const save = page.getByRole("button", { name: "입력 저장" });
     await save.click();
     await expect(status).toContainText(SAVED);
     await expect(status).not.toContainText("고정한 상태의 바꾼 항목");
     const first = await status.textContent();
+    // 1 s later, same minute, same words: a no-break space added, nothing else.
+    await page.clock.runFor(1_000);
     await save.click();
-    await expect.poll(() => status.textContent()).not.toBe(first);
+    await expect.poll(() => status.textContent()).toBe(`${first}\u00a0`);
+    // The slot goes back to the reason 5 s after the LAST notice (the second save starts the 5 s again: a timer left
+    // from the first save would end 4 s from here), not before.
+    await page.clock.runFor(4_900);
     await expect(status).toContainText(SAVED);
-    await expect(status).toHaveText(PIN_GONE, { timeout: 8_000 });
+    await page.clock.runFor(100);
+    await expect(status).toHaveText(PIN_GONE);
+    // An edit gives the slot back at once. The list's open and close run on frames, so the test moves them 0.3 s each
+    // (0.6 s in all, far from the 5 s): the timer cannot be what brings the reason.
     await save.click();
     await expect(status).toContainText(SAVED);
-    await chooseOption(page, page.getByRole("combobox", { name: REFINE }), "13");
-    await expect(status).toHaveText(PIN_GONE, { timeout: 2_000 });
+    await page.getByRole("combobox", { name: REFINE }).click();
+    await page.clock.runFor(300);
+    await expect(status).toContainText(SAVED);
+    await page.getByRole("option", { name: "13", exact: true }).click();
+    await expect(status).toHaveText(PIN_GONE);
+    await page.clock.runFor(300);
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    // 이전 / 다음 / 초기화 too, with no time passing at all.
+    const history = page.getByRole("toolbar", { name: "입력 기록" });
+    for (const name of ["이전", "다음", "초기화"]) {
+      await save.click();
+      await expect(status).toContainText(SAVED);
+      await history.getByRole("button", { name }).click();
+      await expect(status, name).toHaveText(PIN_GONE);
+    }
   });
