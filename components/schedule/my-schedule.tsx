@@ -178,14 +178,14 @@ function EntryForm({
   );
 }
 
-/**
- * 내 일정 for `date` (KST; null before the page knows its day), with today's date for clearing old one-off entries.
- * `alone`: the 내 일정 view.
- */
 // One-off entries a week past are cleared once per page load (PM 총괄 N29), not per mount: 공식 → 전체 mounts 내 일정
 // again, and a past entry the user has just saved must not go then (codex P3-1 on #2385).
 let prunedThisLoad = false;
 
+/**
+ * 내 일정 for `date` (KST; null before the page knows its day), with today's date for clearing old one-off entries.
+ * `alone`: the 내 일정 view.
+ */
 export function MySchedule({ date, today, alone }: { date: string | null; today: string | null; alone: boolean }) {
   const text = useSavedMySchedule();
   const { schedule, unsupported } = readMySchedule(text);
