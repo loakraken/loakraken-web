@@ -193,9 +193,12 @@ export function MySchedule({ date, today, alone }: { date: string | null; today:
   const list = useRef<HTMLUListElement>(null);
   const editing = open && open !== "new" ? (schedule.entries.find((entry) => entry.id === open) ?? null) : null;
 
-  // One-off entries a week past are cleared on load, so unseen ones do not fill the 50 (PM 총괄 N29).
+  // One-off entries a week past are cleared on load, so unseen ones do not fill the 50 (PM 총괄 N29). Once per load:
+  // not again after each save, which would drop a past entry the user has just saved (click-path audit).
+  const pruned = useRef(false);
   useEffect(() => {
-    if (text === undefined || today === null) return;
+    if (text === undefined || today === null || pruned.current) return;
+    pruned.current = true;
     const now = fresh();
     if (now.unsupported) return;
     const kept = pruneOld(now.schedule, today);

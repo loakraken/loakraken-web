@@ -96,6 +96,28 @@ test("수정 · 삭제: 매주 일정은 모든 주에서 지워진다고 묻고
   await expect(mine(page).getByRole("button", { name: "내 일정 추가" })).toBeFocused();
   await expect(mine(page).getByRole("listitem")).toHaveText([/한 번/]);
   expect((await saved(page)).entries.map((entry) => entry.id)).toEqual(["o1"]);
+
+  // The last one: the key goes (the next load holds no room), but this page keeps its room (click-path audit).
+  await mine(page).getByRole("button", { name: "한 번 수정" }).click();
+  await mine(page).getByRole("button", { name: "삭제" }).click();
+  await mine(page).getByRole("button", { name: "삭제" }).click();
+  await expect(mine(page).getByText("이 날은 내 일정이 없어요.")).toBeVisible();
+  expect(await saved(page)).toBeNull();
+  await expect(page.locator("[data-mine]")).toHaveCount(1);
+});
+
+test("지난 날짜로 넣은 한 번짜리 일정은 저장 뒤 바로 지워지지 않는다(정리는 열 때 한 번, click-path audit) @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await gotoReady(page, "/schedule");
+  const past = await page.evaluate(() => new Date(Date.now() + 9 * 3_600_000 - 10 * 86_400_000).toISOString().slice(0, 10));
+  await mine(page).getByRole("button", { name: "내 일정 추가" }).click();
+  await mine(page).getByRole("textbox", { name: "제목" }).fill("지난 기록");
+  await mine(page).getByLabel("날짜").fill(past);
+  await mine(page).getByLabel("시간").fill("09:00");
+  await mine(page).getByRole("button", { name: "저장" }).click();
+  await expect(mine(page).getByRole("status")).toHaveText("내 일정을 저장했어요.");
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect((await saved(page)).entries.map((entry) => entry.title)).toEqual(["지난 기록"]);
 });
 
 test("보기: 공식 · 내 일정은 주소(?show)에, 처음 HTML부터 그 보기, 모르는 값은 전체, 분류를 옮겨도 남는다 @regression", async ({ page }) => {

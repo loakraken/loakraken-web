@@ -521,6 +521,9 @@ export function ScheduleBoard({
   // the visitor limit, on the picked day (or the answer's day, else today).
   const mineShown = page && show !== "official";
   const savedMine = useSavedMySchedule();
+  // Once held in this page view, the room stays: deleting the last entry does not pull the page up under the user.
+  const [heldMine, setHeldMine] = useState(false);
+  if (savedMine && !heldMine) setHeldMine(true);
   const myDate = picked ?? data?.date ?? today;
   // The view rides along on the category links too, so a new tab or a copied link keeps it (codex P3-3).
   const showQuery = show === "all" ? "" : `?show=${show}`;
@@ -738,7 +741,7 @@ export function ScheduleBoard({
         // The board and 내 일정 (last, after the official groups). With anything saved, the script holds a screen of
         // room before the first paint (data-mine), so the entries coming after the page wakes only move what is
         // below the fold; with nothing saved no room is held (codex P3-5 on #2385).
-        <div className={own.board} data-mine={mineShown && savedMine ? "" : undefined} suppressHydrationWarning>
+        <div className={own.board} data-mine={mineShown && (heldMine || savedMine) ? "" : undefined} suppressHydrationWarning>
           {mineShown && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: MY_ROOM_SCRIPT }} suppressHydrationWarning />}
           {show !== "mine" && official}
           {mineShown && <MySchedule date={myDate} today={today} alone={show === "mine"} />}
