@@ -80,6 +80,8 @@ test("320: 새로고침 중(코드를 기다리는 동안) 홈으로 옮기면 �
   await page.reload({ waitUntil: "commit" });
   await expect(page.getByText("숙제 체크를 불러오고 있어요.")).toBeVisible();
   await page.waitForFunction(() => window.__lkHydrated);
+  // The page's code was asked for and is held before leaving (if its import had not started, it never would).
+  await release.expectCaught();
   await page.getByRole("link", { name: "LOAKraken 홈" }).click();
   await expect(page).toHaveURL(/\/$/);
   release();

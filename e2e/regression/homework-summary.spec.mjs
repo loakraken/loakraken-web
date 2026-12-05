@@ -3,6 +3,7 @@
 // 요청을 가로채지 않는다: 원정대는 시험 서버의 '상세' 원정대를 화면에서 불러온다.
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 import { watchShifts, shiftsDuring, shiftsSince } from "../support/shifts.mjs";
+import { LONG, seedLongName, longCard, checkLongNameCard, checkLongNameTable } from "../support/homework-long-name.mjs";
 
 const NONE = "대표 캐릭터 없음 · 카드나 표에서 ‘대표’를 눌러 정해요";
 
@@ -158,74 +159,23 @@ for (const width of [320, 1440])
 
 // A name of 12 Hangul characters, saved before the page loads (no request is mocked): at 320 it ends in "…"
 // on one line, 대표 and 빼기 stay inside the card, and the page does not scroll sideways, 대표 on or off.
-const LONG = "가나다라마바사아자차카타";
+// The same checks run in real WebKit (e2e/webkit/homework-long-name.spec.mjs).
 test("320 긴 이름: 카드 머리에서 이름은 줄임표로 끝나고 대표 · 빼기는 카드 안, 표의 이름 칸도 넘치지 않는다 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
-  await page.addInitScript((name) => {
-    const KST = 9 * 3600_000;
-    const now = Date.now();
-    const kst = new Date(now + KST);
-    const day = (kst.getUTCDay() + 7 - 3) % 7;
-    let week = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - day, 6) - KST;
-    if (week > now) week -= 7 * 86400_000;
-    const characters = [name, "짧은이름"].map((n, i) => ({
-      name: n,
-      server: "시험서버",
-      className: "블레이드",
-      itemLevel: 1700 - i,
-      gold: true,
-      raids: [],
-    }));
-    if (!localStorage.getItem("loakraken-homework"))
-      localStorage.setItem("loakraken-homework", JSON.stringify({ version: 1, week, characters }));
-  }, LONG);
+  await seedLongName(page);
   await watchShifts(page);
   await gotoReady(page, "/tools/homework");
-  const card = page.getByRole("region", { name: `${LONG} 숙제` });
+  const card = longCard(page);
   const heading = card.getByRole("heading", { level: 3 });
-  await expect(heading).toHaveText(LONG);
 
-  const inside = async (where) => {
-    const box = await card.boundingBox();
-    for (const name of [`${LONG} 대표 캐릭터`, `${LONG} 빼기`]) {
-      const b = await card.getByRole("button", { name }).boundingBox();
-      expect(b.x, `${where}: ${name} 왼쪽`).toBeGreaterThanOrEqual(box.x);
-      expect(b.x + b.width, `${where}: ${name} 오른쪽`).toBeLessThanOrEqual(box.x + box.width + 0.5);
-    }
-    expect(await heading.evaluate((h) => h.scrollWidth > h.clientWidth), `${where}: 이름은 줄임표`).toBe(true);
-    const short = await page.getByRole("region", { name: "짧은이름 숙제" }).getByRole("heading", { level: 3 }).boundingBox();
-    expect((await heading.boundingBox()).height, `${where}: 이름은 한 줄 (짧은 이름과 같은 높이)`).toBe(short.height);
-    await expectNoHorizontalOverflow(page);
-  };
-  await inside("대표 없음");
-  // The cut name is still whole for a pointer hover (title) and for a reader (the heading text above).
-  await expect(heading).toHaveAttribute("title", LONG);
+  await checkLongNameCard(page, "대표 없음");
   const headHeight = (await heading.boundingBox()).height;
   const setMain = await shiftsDuring(page, () => card.getByRole("button", { name: `${LONG} 대표 캐릭터` }).click());
   expect(setMain.all, `긴 이름 대표 정할 때 흔들림 (${setMain.moved})`).toBe(0);
-  await inside("대표");
+  await checkLongNameCard(page, "대표");
   expect((await heading.boundingBox()).height).toBe(headHeight);
   await card.screenshot({ path: test.info().outputPath("long-name-320.png") });
 
-  // 표 보기: the name stays within its 10em cap (cut there if longer) and ends before 대표, both inside the name
-  // cell; 대표 is in reach; the table scrolls inside its own box only. Whether 12 Hangul are cut depends on the
-  // face drawn: 10.24em in Kraken Sans (cut by 3px at 13px), 9.93em in its metric-matched fallback (fits), and
-  // Kraken Sans is display: optional, so a run may draw either. What must hold is the same for both.
   await page.getByRole("button", { name: "표 보기" }).click();
-  const table = page.getByRole("region", { name: "원정대 숙제 표" });
-  const cellName = table.getByTitle(LONG);
-  await expect(cellName).toHaveText(LONG);
-  const mainInTable = table.getByRole("button", { name: `${LONG} 대표 캐릭터` });
-  const fit = await cellName.evaluate((s) => {
-    const box = s.getBoundingClientRect();
-    const cell = s.closest("th").getBoundingClientRect();
-    return { width: box.width, cap: parseFloat(getComputedStyle(s).maxWidth), right: box.right, cellLeft: cell.left, cellRight: cell.right, left: box.left };
-  });
-  expect(fit.width, "표 이름은 10em 안").toBeLessThanOrEqual(fit.cap + 0.5);
-  expect(fit.left, "표 이름은 이름 칸 안").toBeGreaterThanOrEqual(fit.cellLeft);
-  const button = await mainInTable.boundingBox();
-  expect(fit.right, "표 이름은 대표 앞에서 끝남").toBeLessThanOrEqual(button.x);
-  expect(button.x + button.width, "대표는 이름 칸 안").toBeLessThanOrEqual(fit.cellRight + 0.5);
-  await expect(mainInTable).toBeInViewport();
-  await expectNoHorizontalOverflow(page);
+  await checkLongNameTable(page);
 });
