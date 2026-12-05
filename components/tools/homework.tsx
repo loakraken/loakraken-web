@@ -20,6 +20,9 @@ import {
   moveCharacter,
   moveRaid,
   orderByNames,
+  raidProgress,
+  removeCharacter,
+  toggleMain,
   tableRaids,
   nextCleared,
   raidCheckState,
@@ -72,11 +75,28 @@ function ResetLeft({ now }: { now: number }) {
 function Summary({ state, now }: { state: HomeworkState; now: number }) {
   const s = rosterSummary(state);
   const unsettled = unsettledModes(state.characters);
+  // N28: drawn in this same pass, from the same saved state, so nothing
+  // arrives after the first paint to grow the summary.
+  const lead = state.main ? state.characters.find((c) => c.name === state.main) : undefined;
+  const rows = raidProgress(state.characters);
   return (
     <section className={styles.summary} aria-labelledby="hw-summary">
       <h2 id="hw-summary" className={styles.sr}>
         이번 주 요약
       </h2>
+      {/* Both lines in one cell: the taller one holds the room (PM 총괄 N28). */}
+      <p className={styles.mainLine}>
+        <span className={styles.mainSet} data-off={!lead || undefined} aria-hidden={!lead || undefined}>
+          {lead && (
+            <>
+              <span>대표 캐릭터</span> <b>{lead.name}</b> <span>· {lead.itemLevel.toLocaleString("ko-KR")}</span>
+            </>
+          )}
+        </span>
+        <span className={styles.mainNone} data-off={lead ? true : undefined} aria-hidden={lead ? true : undefined}>
+          대표 캐릭터 없음 · 카드나 표에서 ‘대표’를 눌러 정해요
+        </span>
+      </p>
       <div className={styles.headline}>
         <p className={styles.label}>이번 주 골드</p>
         <p className={styles.big}>
@@ -127,6 +147,30 @@ function Summary({ state, now }: { state: HomeworkState; now: number }) {
           </dd>
         </div>
       </dl>
+      {rows.length > 0 && (
+        <div className={styles.raidRows}>
+          <p id="hw-raid-rows" className={styles.label}>
+            레이드별 완료 / 대상
+          </p>
+          <ul aria-labelledby="hw-raid-rows">
+            {rows.map(({ raid, difficulty, done, planned }) => {
+              const name = `${raid.shortName} ${DIFFICULTY_LABEL[difficulty]}`;
+              return (
+                <li key={`${raid.id}-${difficulty}`} data-done={done === planned || undefined}>
+                  <span aria-hidden="true">{name}</span>
+                  {/* As wide as the widest count it can show: checks never reflow the rows. */}
+                  <b aria-hidden="true" style={{ minWidth: `${String(planned).length * 2 + 1}ch` }}>
+                    {done}/{planned}
+                  </b>
+                  <span className={styles.sr}>
+                    {name}, {planned}명 중 {done}명 완료
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -340,14 +384,33 @@ function RaidRow({
   );
 }
 
+/** 대표 on a card or a table row: one at a time, pressed = this one (N28). */
+function MainToggle({ name, pressed, onMain }: { name: string; pressed: boolean; onMain: (name: string) => void }) {
+  return (
+    <button
+      type="button"
+      className={styles.mainToggle}
+      aria-pressed={pressed}
+      aria-label={`${name} 대표 캐릭터`}
+      onClick={() => onMain(name)}
+    >
+      대표
+    </button>
+  );
+}
+
 function CharacterCard({
   character,
   goldFull,
+  isMain,
+  onMain,
   onChange,
   onRemove,
 }: {
   character: Character;
   goldFull: boolean;
+  isMain: boolean;
+  onMain: (name: string) => void;
   onChange: (character: Character) => void;
   onRemove: () => void;
 }) {
@@ -369,21 +432,26 @@ function CharacterCard({
   return (
     <section className={styles.card} aria-label={`${character.name} 숙제`}>
       <div className={styles.charHead}>
-        <div>
-          <h3 className={styles.charName}>{character.name}</h3>
+        <div className={styles.charTitle}>
+          <h3 className={styles.charName} title={character.name}>
+            {character.name}
+          </h3>
           <p className={styles.note}>
             {character.className} · {character.itemLevel.toLocaleString("ko-KR")}
             {character.server && ` · ${character.server}`}
           </p>
         </div>
-        <button
-          type="button"
-          className={styles.removeButton}
-          onClick={onRemove}
-          aria-label={`${character.name} 빼기`}
-        >
-          <CloseCircle size={18} aria-hidden="true" />
-        </button>
+        <div className={styles.headActions}>
+          <MainToggle name={character.name} pressed={isMain} onMain={onMain} />
+          <button
+            type="button"
+            className={styles.removeButton}
+            onClick={onRemove}
+            aria-label={`${character.name} 빼기`}
+          >
+            <CloseCircle size={18} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <label className={styles.goldToggle}>
         <input
@@ -754,9 +822,13 @@ function CellCheck({
  */
 function RosterTable({
   characters,
+  main,
+  onMain,
   onChange,
 }: {
   characters: Character[];
+  main: string | undefined;
+  onMain: (name: string) => void;
   onChange: (index: number, character: Character) => void;
 }) {
   const raids = tableRaids(characters);
@@ -783,10 +855,17 @@ function RosterTable({
               return (
                 <tr key={character.name}>
                   <th scope="row">
-                    <span className={styles.rowName}>{character.name}</span>
-                    <small>
-                      {character.className} · {character.itemLevel.toLocaleString("ko-KR")}
-                    </small>
+                    <div className={styles.rowHead}>
+                      <div>
+                        <span className={styles.rowName} title={character.name}>
+                          {character.name}
+                        </span>
+                        <small>
+                          {character.className} · {character.itemLevel.toLocaleString("ko-KR")}
+                        </small>
+                      </div>
+                      <MainToggle name={character.name} pressed={character.name === main} onMain={onMain} />
+                    </div>
                   </th>
                   {raids.map((raid) => {
                     const index = character.raids.findIndex((plan) => plan.raidId === raid.id);
@@ -859,11 +938,15 @@ function RosterTable({
 const RosterView = memo(function RosterView({
   characters,
   view,
+  main,
+  onMain,
   onUpdate,
   onRemove,
 }: {
   characters: Character[];
   view: HomeworkView;
+  main: string | undefined;
+  onMain: (name: string) => void;
   onUpdate: (index: number, character: Character) => void;
   onRemove: (index: number) => void;
 }) {
@@ -871,7 +954,7 @@ const RosterView = memo(function RosterView({
   return (
     <div className={styles.view}>
       {view === "table" ? (
-        <RosterTable characters={characters} onChange={onUpdate} />
+        <RosterTable characters={characters} main={main} onMain={onMain} onChange={onUpdate} />
       ) : (
         <div className={styles.grid}>
           {characters.map((character, index) => (
@@ -879,6 +962,8 @@ const RosterView = memo(function RosterView({
               key={character.name}
               character={character}
               goldFull={goldFull}
+              isMain={character.name === main}
+              onMain={onMain}
               onChange={(next) => onUpdate(index, next)}
               onRemove={() => onRemove(index)}
             />
@@ -951,9 +1036,25 @@ export default function HomeworkTool() {
     [],
   );
   const remove = useCallback(
-    (index: number) => setState((s) => ({ ...s, characters: s.characters.filter((_, j) => j !== index) })),
+    (index: number) => setState((s) => removeCharacter(s, index)),
     [],
   );
+  // 대표 (N28): the press goes through the latest saved state; the note is
+  // decided on the next render from what was kept, like the order note (#2380).
+  const [asked, setAsked] = useState<string | null>(null);
+  const [mainNote, setMainNote] = useState("");
+  const toggle = useCallback((name: string) => {
+    setState((s) => toggleMain(s, name));
+    setAsked(name);
+  }, []);
+  if (asked !== null) {
+    setAsked(null);
+    if (state.characters.some((c) => c.name === asked)) {
+      const text = state.main === asked ? `${asked}: 대표 캐릭터로 정했어요.` : `${asked}: 대표 캐릭터에서 뺐어요.`;
+      // The same words twice in a row would be silent: a no-break space makes them new.
+      setMainNote((last) => (last === text ? `${text} ` : text));
+    }
+  }
 
   return (
     <div className={quote.page}>
@@ -1026,9 +1127,19 @@ export default function HomeworkTool() {
                     })
                   }
                 />
-                <RosterView characters={state.characters} view={view} onUpdate={update} onRemove={remove} />
+                <RosterView
+                  characters={state.characters}
+                  view={view}
+                  main={state.main}
+                  onMain={toggle}
+                  onUpdate={update}
+                  onRemove={remove}
+                />
               </>
             )}
+            <p className={styles.sr} role="status" aria-live="polite">
+              {mainNote}
+            </p>
           </div>
         </div>
       </main>
