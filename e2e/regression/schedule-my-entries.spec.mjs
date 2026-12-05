@@ -163,7 +163,10 @@ test("공식 일정을 기다리거나 받지 못해도 내 일정은 고른 날
     Array.from({ length: 7 }, (_, i) => ({ id: `d${i}`, title: `요일 ${i}`, days: -7 + i, time: "10:00", weekly: true })),
   );
   let hold = true;
-  await page.route("**/api/home/schedule?date=*", (route) => (hold ? undefined : route.abort()));
+  // Held, then a server error (a 5xx the fixture does not count: the visible message is checked).
+  await page.route("**/api/home/schedule?date=*", (route) =>
+    hold ? undefined : route.fulfill({ status: 503, contentType: "application/json", body: "{}" }),
+  );
   await gotoReady(page, "/schedule?show=mine");
   await expect(mine(page).getByRole("listitem")).toHaveCount(1);
   const days = page.getByRole("button", { name: /^\d+일 [월화수목금토일]요일/ });
