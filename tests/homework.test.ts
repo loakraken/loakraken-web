@@ -24,6 +24,7 @@ import {
   parseState,
   rollWeek,
   rosterSummary,
+  serializeState,
   weekStart,
 } from "../lib/tools/homework";
 import { RAID_DATA } from "../lib/tools/raid-rewards";
@@ -303,6 +304,21 @@ test("N31: view and memo are kept when well-formed, dropped or cut when not", ()
   const next = rollWeek(table, n31Now + 7 * 86400_000);
   assert.equal(next.view, "table");
   assert.equal(next.memo, "하드 먼저");
+});
+
+test("N31: a save read back and saved again is the same text, whatever order the screen set the fields in", () => {
+  // Memo typed first, 표 보기 after: the screen's state has memo before view.
+  const roster = n31Roster();
+  const typed = { ...{ ...roster, memo: "하드 먼저" }, view: "table" as const };
+  assert.deepEqual(Object.keys(typed).slice(-2), ["memo", "view"], "the order this test is about");
+  const text = serializeState(typed);
+  // Another tab reads it and saves it back: no different text, so no storage event back.
+  assert.equal(serializeState(parseState(text, n31Now)), text);
+  assert.deepEqual(parseState(text, n31Now), { ...roster, view: "table", memo: "하드 먼저" });
+  // Saved before N31: the same text as before.
+  const old = JSON.stringify({ version: 1, week: roster.week, characters: roster.characters });
+  assert.equal(serializeState(parseState(old, n31Now)), old);
+  assert.equal(serializeState(roster), old);
 });
 
 test("N31: moving a character reorders the stored roster and survives a save", () => {
