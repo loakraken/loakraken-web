@@ -304,6 +304,15 @@
   .noPrint {
     display: none !important;
   }
+  /* Only while this page is open: a white sheet under the black ink (a dark theme kept its dark page when background
+     graphics print), and no site footer (it sits outside the page, after the page's room). */
+  :global(html):has(.printPage),
+  :global(body):has(.printPage) {
+    background: #fff !important;
+  }
+  :global(body):has(.printPage) :global(.page-room) ~ * {
+    display: none !important;
+  }
   .printPage,
   .printPage * {
     color: #000 !important;
