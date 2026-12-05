@@ -1,7 +1,9 @@
-// 숙제 체크 표 보기: the first row's first box is off to the right; brought into view for the tap,
-// at 375 and 390 wide it sits partly under the pinned name column. The first tap on it must tick it. (It used to
-// scroll the table on focus, between press and release, so the release landed beside the box and the tap did nothing;
-// 414 moved only 1px and worked.) Keyboard focus still scrolls a covered box into view.
+// 숙제 체크 표 보기: a box whose cell is partly under the pinned name column (on a phone: the first row's first box,
+// scrolled into view, 12-20px under at 375 / 390) must tick on the first tap. (It used to scroll the table on focus,
+// between press and release, so the release landed beside the box and the tap did nothing.) Keyboard focus still
+// scrolls a covered box into view.
+// The test sets the table's scroll itself (the box's middle 7px clear of the pin, its cell partly under) instead of
+// leaving it to the tap's own scroll-into-view, which depends on sub-pixel layout and on the tool's retry alignment.
 // Fresh context per test (light theme, the default). Requests are not intercepted: the roster is the test server's
 // '상세' roster, loaded on screen.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
@@ -26,6 +28,23 @@ const covered = (box) =>
     return pin.getBoundingClientRect().right - cell.getBoundingClientRect().left;
   });
 
+/** Where the tap lands: the box's middle, this far right of the pin's edge. */
+const CLEAR = 7;
+
+/**
+ * Scrolls the table so the middle of `box` is CLEAR px right of the pinned name column, its cell partly under it.
+ * Returns the box's half width.
+ */
+async function setUnderPin(box) {
+  await box.evaluate((input, clear) => {
+    const wrap = input.closest("[role=region]");
+    const pin = input.closest("tr").querySelector("th");
+    const b = input.getBoundingClientRect();
+    wrap.scrollLeft += (b.left + b.right) / 2 - pin.getBoundingClientRect().right - clear;
+  }, CLEAR);
+  return box.evaluate((input) => ({ half: input.getBoundingClientRect().width / 2 }));
+}
+
 for (const touch of [false, true])
   test.describe(touch ? "터치 있음" : "터치 없음", () => {
     test.use({ hasTouch: touch });
@@ -35,7 +54,8 @@ for (const touch of [false, true])
         const table = await openTable(page);
         const box = table.locator("tbody tr").first().getByRole("checkbox").first();
         await expect(box).not.toBeChecked();
-        // Where the table stands at the press and at the click (the tap scrolls the box into view first).
+        const { half } = await setUnderPin(box);
+        // Where the table stands at the press and at the click.
         await box.evaluate((input) => {
           const wrap = input.closest("[role=region]");
           const cell = input.closest("td");
@@ -49,8 +69,9 @@ for (const touch of [false, true])
         else await box.click();
         await expect(box).toBeChecked();
         const press = await page.evaluate(() => window.__press);
-        // The case QA hit: at the press the box's cell is partly under the pinned column.
-        expect(press.covered, "누르는 순간 칸이 이름 칸에 일부 가려짐").toBeGreaterThan(0);
+        // The case under test: at the press the cell is under the pinned column by more than the box's half width,
+        // so a focus scroll by that much would move the press point (the box's middle) off the box.
+        expect(press.covered, "누르는 순간 칸이 이름 칸에 반 칸 넘게 가려짐").toBeGreaterThan(half);
         // A pointer focus never scrolls the table between press and release.
         expect(await page.evaluate(() => window.__click)).toBe(press.scrollLeft);
       });
