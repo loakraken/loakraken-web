@@ -10,11 +10,12 @@
 export const SCROLL_KEY = "loakraken-homework-scroll";
 
 /**
- * The loading shell's inline script, run while the server HTML is read (before the browser restores the
- * scroll): on a reload or a back / forward load with a saved spot, the browser does not restore it, and
- * the spot waits on window for the page (takeScroll).
+ * The loading shell's inline script, run while the server HTML is read: on a reload or a back / forward
+ * load with a saved spot, the browser stops restoring the scroll, and the spot waits on window for the
+ * page (pendingScroll). Chrome has often restored it on the shell already by then (the shell's end, 225
+ * at 320): back to the top, where the footer is below the fold while the roster grows.
  */
-export const SCROLL_SCRIPT = `try{var k=${JSON.stringify(SCROLL_KEY)},y=+sessionStorage.getItem(k),n=performance.getEntriesByType("navigation")[0];sessionStorage.removeItem(k);if(y>0&&n&&(n.type==="reload"||n.type==="back_forward")){history.scrollRestoration="manual";window.__hwScroll=y}}catch(e){}`;
+export const SCROLL_SCRIPT = `try{var k=${JSON.stringify(SCROLL_KEY)},y=+sessionStorage.getItem(k),n=performance.getEntriesByType("navigation")[0];sessionStorage.removeItem(k);if(y>0&&n&&(n.type==="reload"||n.type==="back_forward")){history.scrollRestoration="manual";window.__hwScroll=y;if(scrollY)scrollTo(0,0)}}catch(e){}`;
 
 type Spot = { __hwScroll?: number };
 

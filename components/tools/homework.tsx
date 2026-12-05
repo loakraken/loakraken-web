@@ -901,9 +901,9 @@ export default function HomeworkTool() {
     }
   }, [state]);
 
-  // Reloaded while scrolled (#2378): the shell held the browser's restore back. The roster is drawn at
-  // the top first (the footer stays below the fold as it grows), then the page goes back to the spot a
-  // frame later, so nothing on screen moves. Not if the user has scrolled since.
+  // Reloaded while scrolled (#2378): the shell held the browser's restore back and put the page at the
+  // top. The roster is drawn there first (the footer stays below the fold as it grows), then the page
+  // goes back to the spot a frame later, so nothing on screen moves. Not if the user has scrolled since.
   useEffect(() => {
     addEventListener("pagehide", saveScroll);
     const spot = pendingScroll();
