@@ -95,7 +95,8 @@ for (const highlight of [false, true])
     });
 
 for (const highlight of [false, true])
-  test(`390 표 보기${highlight ? "(모든 포커스 강조)" : ""}: 키보드로 이름 칸 밑에 가려진 칸에 오면 그 칸이 보이게 옆으로 넘어간다 @regression`, async ({ page }) => {
+  for (const cancelled of [false, true])
+  test(`390 표 보기${highlight ? "(모든 포커스 강조)" : ""}${cancelled ? "(칸 누름이 취소된 뒤)" : ""}: 키보드로 이름 칸 밑에 가려진 칸에 오면 그 칸이 보이게 옆으로 넘어간다 @regression`, async ({ page }) => {
     if (highlight) await highlightEveryFocus(page);
     await page.setViewportSize({ width: 390, height: 844 });
     const table = await openTable(page);
@@ -103,6 +104,8 @@ for (const highlight of [false, true])
     const box = row.getByRole("checkbox").first();
     // Scrolled to the far end, the first raid column is under the pinned name column.
     await table.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    // A press on the cell that the browser cancels (it became a scroll) brings no focus; the next keyboard focus must still scroll.
+    if (cancelled) for (const type of ["pointerdown", "pointercancel"]) await box.locator("..").dispatchEvent(type);
     expect(await covered(box), "끝까지 넘기면 첫 칸이 이름 칸 밑").toBeGreaterThan(0);
     // From the last focusable thing before it in the row (the name cell), Tab onto the box.
     await row.locator("th").getByRole("button").last().focus();

@@ -794,6 +794,11 @@ function CellCheck({
       onPointerDown={() => {
         pressed.current = true;
       }}
+      // A press can end without bringing focus: it turns into a scroll (cancel), or the box does not take focus
+      // from the click (the box's onClick). Clear the mark there too, or the next keyboard focus would not scroll.
+      onPointerCancel={() => {
+        pressed.current = false;
+      }}
     >
       <input
         type="checkbox"
@@ -802,6 +807,9 @@ function CellCheck({
           if (el) el.indeterminate = state === "some";
         }}
         onChange={() => onChange(setRaidCleared(plan, nextCleared(state)))}
+        onClick={() => {
+          pressed.current = false;
+        }}
         onFocus={(e) => {
           // Tabbing back left can leave the cell under the pinned name
           // column; scroll the box just enough to show it. Keyboard focus
