@@ -1575,6 +1575,13 @@ export function CombatPowerSimulator({
   // why and what to do, never a bare '—' (PM-프론트 on #2306). Words only: the pin's key and numbers are as before.
   const pinGone =
     !!pin && pinned.error instanceof CombatPowerQueryError && pinned.error.info.code === "CHANGE_TARGET_NOT_FOUND";
+  // When the reason first shows, an older 저장 / 불러오기 notice gives way to it; a 저장 or 불러오기 pressed after that shows
+  // its own notice in its place, so the press is never silent (PM-프론트 nit on #2318).
+  const [noticeGone, setNoticeGone] = useState(pinGone);
+  if (pinGone !== noticeGone) {
+    setNoticeGone(pinGone);
+    if (pinGone) setNotice("");
+  }
   // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
   // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
   // answer as before.
@@ -1757,7 +1764,7 @@ export function CombatPowerSimulator({
                 one line or three, moves what is below. */}
             <div className={styles.noteSlot}>
               <p className={styles.toolbarNote} role="status">
-                {(lineInRoom ? null : droppedLine) ?? (pinGone ? PIN_GONE_NOTICE : notice)}
+                {(lineInRoom ? null : droppedLine) ?? (notice || (pinGone ? PIN_GONE_NOTICE : ""))}
               </p>
               {NOTICE_SIZERS.map((text) => (
                 <span key={text} className={styles.noteSizer} aria-hidden="true">

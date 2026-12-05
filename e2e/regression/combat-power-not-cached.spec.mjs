@@ -124,7 +124,7 @@ const stopFrames = (page) =>
  * The character's copy runs out after a first answer: the next edit answers 404, and 다시 불러오기 reads the character
  * again — NEW data (`fetchedAt` NEW_AT, the 투구 상급 재련 `worn` when given), answers on it held 800 ms and 500 higher.
  */
-async function expiredAfterAnswer(page, worn, { pinFirst = false, pinnedGone = false } = {}) {
+async function expiredAfterAnswer(page, worn, { pinFirst = false, pinnedGone = false, saveFirst = false } = {}) {
   const state = { phase: "ok", asked: [] };
   await page.route("**/api/combat-power/simulate", async (route) => {
     if (state.phase === "gone") return route.fulfill({ status: 404, json: NOT_CACHED });
@@ -157,6 +157,10 @@ async function expiredAfterAnswer(page, worn, { pinFirst = false, pinnedGone = f
   await first;
   await expect(bandValue(page)).not.toHaveText("—");
   const old = (await bandValue(page).textContent()).trim();
+  if (saveFirst) {
+    await page.getByRole("button", { name: "입력 저장" }).click();
+    await expect(page.getByRole("status").filter({ hasText: SAVED })).toBeVisible();
+  }
   if (pinFirst) await page.getByRole("button", { name: "이 상태 고정" }).click();
   state.phase = "gone";
   await chooseOption(page, page.getByRole("combobox", { name: REFINE }), "12");
@@ -222,4 +226,20 @@ for (const width of [320, 1280])
     await expect(said).toBeVisible();
     await page.getByRole("button", { name: "고정 풀기" }).click();
     await expect(said).toHaveCount(0);
+  });
+// PM-프론트 nit on #2318: an older 저장 notice gives way to the reason when it first shows, and a 저장 pressed while the
+// reason shows is not silent — its own notice takes the slot (the reason was hiding it before).
+const SAVED = "입력을 저장했어요(";
+for (const width of [320, 1280])
+  test(`${width}: 고정 이유가 보일 때 누른 입력 저장도 저장했다고 알리고, 그 전의 저장 알림은 이유에 자리를 내준다 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await expiredAfterAnswer(page, undefined, { pinFirst: true, pinnedGone: true, saveFirst: true });
+    const pinned = page.waitForResponse((r) => simulate(r.request()) && r.status() === 409);
+    await page.getByRole("button", { name: "다시 불러오기" }).click();
+    await pinned;
+    const status = page.getByRole("status").filter({ hasText: /고정한 상태의 바꾼 항목|입력을 저장했어요/ });
+    await expect(status).toHaveText(PIN_GONE);
+    await page.getByRole("button", { name: "입력 저장" }).click();
+    await expect(status).toContainText(SAVED);
+    await expect(status).not.toContainText("고정한 상태의 바꾼 항목");
   });
