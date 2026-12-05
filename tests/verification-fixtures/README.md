@@ -9,4 +9,4 @@
 | 파일 | 출처 | 백엔드 develop 병합 커밋 |
 |---|---|---|
 | `auction/official-share-fee-whole-bid-2026-12-05.json` | 백엔드 PR #1356 | `6bec6dfc` |
-| `auction/cross-check-2026-10-09.json` | 값은 백엔드 PR #157, 파일 이름과 대조 대상 이름은 #1238, `status`는 #1356 | `2c964529`, `6bec6dfc` |
+| `auction/cross-check-2026-10-09.json` | 값은 백엔드 PR #157(백엔드 파일 이름은 #1238에서 정리), `status`는 #1356. 파일 이름과 대조 대상 이름은 이 저장소 #621에서 바꿈 | `2c964529`, `6bec6dfc` |
