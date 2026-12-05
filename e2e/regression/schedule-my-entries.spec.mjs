@@ -24,8 +24,19 @@ const seed = async (page, entries, { raw = [], text = null } = {}) => {
     { key: KEY, entries, raw, text },
   );
 };
+// The server answers by its own clock, not the page's held one: a test started just before KST midnight could see the
+// official day turn over mid-test while the seeded dates stay on the day before (codex P3-3 #2385). Start after it.
+test.beforeEach(async () => {
+  const left = 86_400_000 - ((Date.now() + 9 * 3_600_000) % 86_400_000);
+  if (left > 90_000) return;
+  test.setTimeout(test.info().timeout + left + 1_000);
+  await new Promise((resolve) => setTimeout(resolve, left + 1_000));
+});
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), KEY);
 const mine = (page) => page.getByRole("region", { name: "내 일정" });
+/** Room below 내 일정 inside the board: 0 when the board ends with its content (no held room). */
+const roomBelow = (page) =>
+  mine(page).evaluate((section) => section.parentElement.getBoundingClientRect().bottom - section.getBoundingClientRect().bottom);
 
 test("내 일정 추가 → 저장하면 그날 줄에 보이고, 초점은 그 줄의 수정, 새로고침 뒤에도 남는다 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -119,6 +130,75 @@ test("지난 날짜로 넣은 한 번짜리 일정은 저장 뒤 바로 지워�
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect((await saved(page)).entries.map((entry) => entry.title)).toEqual(["지난 기록"]);
 });
+
+test("지난 날짜로 넣은 일정은 공식 → 전체로 다시 보여도 남는다(정리는 열 때 한 번, 다시 그릴 때마다가 아님, codex P3-1 #2385) @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await gotoReady(page, "/schedule");
+  const past = await page.evaluate(() => new Date(Date.now() + 9 * 3_600_000 - 10 * 86_400_000).toISOString().slice(0, 10));
+  await mine(page).getByRole("button", { name: "내 일정 추가" }).click();
+  await mine(page).getByRole("textbox", { name: "제목" }).fill("지난 기록");
+  await mine(page).getByLabel("날짜").fill(past);
+  await mine(page).getByLabel("시간").fill("09:00");
+  await mine(page).getByRole("button", { name: "저장" }).click();
+  await expect(mine(page).getByRole("status")).toHaveText("내 일정을 저장했어요.");
+  const view = page.getByRole("group", { name: "일정 보기" });
+  await view.getByRole("button", { name: "공식" }).click();
+  await expect(mine(page)).toHaveCount(0);
+  await view.getByRole("button", { name: "전체" }).click();
+  await expect(mine(page)).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect((await saved(page)).entries.map((entry) => entry.title)).toEqual(["지난 기록"]);
+});
+
+// codex on #2391: cleared once per day, not once per JS load. Back the next day by links (no reload), the page clears
+// again — a once-per-load flag kept stale entries until a reload, and with 50 of them every add said "full".
+test("다음 날 새로고침 없이 링크로 돌아오면 지난 한 번짜리 일정을 다시 정리한다(codex #2391) @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await gotoReady(page, "/schedule");
+  const today = await page.evaluate(() => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10));
+  await mine(page).getByRole("button", { name: "내 일정 추가" }).click();
+  await mine(page).getByRole("textbox", { name: "제목" }).fill("오늘 한 번");
+  await mine(page).getByLabel("날짜").fill(today);
+  await mine(page).getByLabel("시간").fill("09:00");
+  await mine(page).getByRole("button", { name: "저장" }).click();
+  await expect(mine(page).getByRole("status")).toHaveText("내 일정을 저장했어요.");
+  expect((await saved(page)).entries.map((entry) => entry.title)).toEqual(["오늘 한 번"]);
+  await page.evaluate(() => (window.__sameLoad = true));
+
+  await page.clock.setFixedTime(start + 9 * 86_400_000);
+  await page.getByRole("link", { name: "LOAKraken 홈" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("main").getByRole("link", { name: "주간 일정", exact: true }).click();
+  await expect(page).toHaveURL(/\/schedule$/);
+  await expect(mine(page)).toBeVisible();
+  expect(await page.evaluate(() => window.__sameLoad)).toBe(true);
+  await expect.poll(() => saved(page)).toBeNull();
+});
+
+// codex P3-2 #2385: the room is held only while 내 일정 is shown. Emptied in another tab while the view is 공식,
+// 내 일정 then opens without an empty screen-tall room — whether it was held before (전체 first) or not (공식 first).
+for (const first of ["", "?show=official"])
+  test(`/schedule${first}: 공식 보기 동안 다른 탭에서 모두 지우면 내 일정을 눌러도 빈 자리를 잡지 않는다(codex P3-2 #2385) @regression`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seed(page, [{ id: "a", title: "내 것", days: 0, time: "12:00", weekly: false }]);
+    await gotoReady(page, `/schedule${first}`);
+    const view = page.getByRole("group", { name: "일정 보기" });
+    if (!first) {
+      await expect(page.locator("[data-mine]")).toHaveCount(1);
+      await view.getByRole("button", { name: "공식" }).click();
+      await expect(mine(page)).toHaveCount(0);
+    }
+    const other = await page.context().newPage();
+    await gotoReady(other, "/schedule?show=official");
+    await other.evaluate((key) => localStorage.removeItem(key), KEY);
+    await other.close();
+    await view.getByRole("button", { name: "내 일정" }).click();
+    await expect(mine(page).getByText("아직 내 일정이 없어요.", { exact: false })).toBeVisible();
+    await expect(page.locator("[data-mine]")).toHaveCount(0);
+    expect(await roomBelow(page)).toBeLessThan(1);
+  });
 
 test("보기: 공식 · 내 일정은 주소(?show)에, 처음 HTML부터 그 보기, 모르는 값은 전체, 분류를 옮겨도 남는다 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -237,7 +317,9 @@ for (const width of [320, 360, 390, 768, 1440])
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const shifts = await shiftsSince(page);
         expect(shifts.all, `흔들림: ${shifts.moved}`).toBe(0);
-        // No room held when nothing is saved (codex P3-5): the board ends with its content.
+        // No room held when nothing is saved (codex P3-5): the board ends with its content (codex P3-4: measured, so
+        // the leg fails on a room held another way, as on 0275caea).
         const held = await page.evaluate(() => document.querySelector("[data-mine]") !== null);
         expect(held).toBe(withEntries);
+        if (!withEntries) expect(await roomBelow(page)).toBeLessThan(1);
       });
