@@ -8,8 +8,8 @@
 //   of 1 gold or less pays none. Sources (PM 총괄 2026-10-13, E36): the
 //   exemption is the official game guide "거래소" (updated 2025-07-30,
 //   https://lostark.game.onstove.com/GameGuide/Pages/%EA%B1%B0%EB%9E%98%EC%86%8C),
-//   which states the fee without a rate; the 5% rate is the allowed single-site
-//   measurement (auction calculator, checked 2026-10-13).
+//   which states the fee without a rate; the 5% rate is the official notice of
+//   2023-04-12 ('판매 수수료 (5%)', 계산 검증 12-05).
 // - A counter-bid must be 10% higher, so bidding break-even ÷ 1.1 leaves no
 //   room for a profitable counter-bid. The official rule text was not checked, so the UI marks it "추정".
 // - Every winning bid loses a 5% share fee before it is shared, whatever its
@@ -18,8 +18,10 @@
 //   notice of 2023-01-18 (계산 검증 12-05, PM 총괄 12-05). Each other member
 //   gets 0.95 × y ÷ (n − 1), and the break-even solves S − y = 0.95 × y ÷ (n − 1):
 //   y = S × (n − 1) ÷ (n − 0.05).
-// - The same notice caps a bid at 500% of the item's 7-day average winning
-//   price; the tool does not know that average, so the UI only says so.
+// - A bid is capped at 1,000% of the item's 7-day average winning price (the
+//   2025-07-23 notice set 500%, the 2025-08-06 notice raised it to 1,000%, the
+//   2025-08-13 notice made the cap at least 30,000 gold; end-content 명예 보상
+//   has none). The tool does not know that average, so the UI only says so.
 // Bids and shares round down to whole gold. Everything stays in integer
 // arithmetic (×20 keeps 5% whole) so large prices never drift.
 
