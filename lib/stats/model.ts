@@ -117,6 +117,30 @@ export function parseStatsQuery(input: URLSearchParams): StatsQuery | null {
   return out;
 }
 
+/**
+ * A choice on the condition bar against a range left from the address (#2415): the bound just picked stays and the
+ * other one of its pair is dropped, so the bar, the address and the request say the same thing. Without it the proxy
+ * dropped the whole pair while the bar kept showing the pick, or the api answered 400 (a minimum cleared under a
+ * maximum below 1640). A pair whose both bounds changed, or that still inverts against the api's default minimum, is
+ * dropped whole, as on parseStatsQuery.
+ */
+export function settleRanges(next: StatsQuery, prev: StatsQuery): StatsQuery {
+  let out = next;
+  for (const [lo, hi, floor] of RANGE_PAIRS) {
+    if (!rangeInverted(out[lo] ?? floor, out[hi])) continue;
+    out = { ...out };
+    const loMoved = out[lo] !== prev[lo];
+    const hiMoved = out[hi] !== prev[hi];
+    if (loMoved && !hiMoved) delete out[hi];
+    else if (hiMoved && !loMoved) delete out[lo];
+    if (rangeInverted(out[lo] ?? floor, out[hi])) {
+      delete out[lo];
+      delete out[hi];
+    }
+  }
+  return out;
+}
+
 export function statsSearch(query: StatsQuery) {
   const out = new URLSearchParams();
   for (const [key, value] of Object.entries(query))

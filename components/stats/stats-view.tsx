@@ -44,6 +44,7 @@ import {
   quantileScale,
   share,
   sampleText,
+  settleRanges,
   statsKey,
   statsSearch,
   whole,
@@ -1286,7 +1287,8 @@ export function StatsView({
     return () => clearTimeout(timer);
   }, [emblems, tab, prefetchEmblems]);
 
-  function apply(next: StatsQuery, nextTab = tab) {
+  function apply(picked: StatsQuery, nextTab = tab) {
+    const next = settleRanges(picked, query);
     setQuery(next);
     const params = statsSearch(next);
     if (nextTab !== "classes") params.set("tab", nextTab);
