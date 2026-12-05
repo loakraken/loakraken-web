@@ -207,12 +207,25 @@ test("320 긴 이름: 카드 머리에서 이름은 줄임표로 끝나고 대�
   expect((await heading.boundingBox()).height).toBe(headHeight);
   await card.screenshot({ path: test.info().outputPath("long-name-320.png") });
 
-  // 표 보기: the name cell ends in "…" too and keeps 대표 in reach; the table scrolls inside its own box only.
+  // 표 보기: the name stays within its 10em cap (cut there if longer) and ends before 대표, both inside the name
+  // cell; 대표 is in reach; the table scrolls inside its own box only. Whether 12 Hangul are cut depends on the
+  // face drawn: 10.24em in Kraken Sans (cut by 3px at 13px), 9.93em in its metric-matched fallback (fits), and
+  // Kraken Sans is display: optional, so a run may draw either. What must hold is the same for both.
   await page.getByRole("button", { name: "표 보기" }).click();
   const table = page.getByRole("region", { name: "원정대 숙제 표" });
   const cellName = table.getByTitle(LONG);
   await expect(cellName).toHaveText(LONG);
-  expect(await cellName.evaluate((s) => s.scrollWidth > s.clientWidth), "표 이름 줄임표").toBe(true);
-  await expect(table.getByRole("button", { name: `${LONG} 대표 캐릭터` })).toBeInViewport();
+  const mainInTable = table.getByRole("button", { name: `${LONG} 대표 캐릭터` });
+  const fit = await cellName.evaluate((s) => {
+    const box = s.getBoundingClientRect();
+    const cell = s.closest("th").getBoundingClientRect();
+    return { width: box.width, cap: parseFloat(getComputedStyle(s).maxWidth), right: box.right, cellLeft: cell.left, cellRight: cell.right, left: box.left };
+  });
+  expect(fit.width, "표 이름은 10em 안").toBeLessThanOrEqual(fit.cap + 0.5);
+  expect(fit.left, "표 이름은 이름 칸 안").toBeGreaterThanOrEqual(fit.cellLeft);
+  const button = await mainInTable.boundingBox();
+  expect(fit.right, "표 이름은 대표 앞에서 끝남").toBeLessThanOrEqual(button.x);
+  expect(button.x + button.width, "대표는 이름 칸 안").toBeLessThanOrEqual(fit.cellRight + 0.5);
+  await expect(mainInTable).toBeInViewport();
   await expectNoHorizontalOverflow(page);
 });
