@@ -272,8 +272,12 @@ for (const width of [320, 1440])
       expect(sizes.scroll, "320: 표는 제 상자 안에서 옆으로 넘어감").toBeGreaterThan(sizes.client);
       // Keyboard back to the first raid column from the far right: the cell is not left under the pinned name.
       await wrap.evaluate((el) => (el.scrollLeft = el.scrollWidth));
-      const firstBox = wrap.locator("tbody tr").first().getByRole("checkbox").first();
-      await firstBox.focus();
+      const firstRow = wrap.locator("tbody tr").first();
+      const firstBox = firstRow.getByRole("checkbox").first();
+      // A real Tab from the name cell (only keyboard focus scrolls; a tap must not, P2-2).
+      await firstRow.locator("th").getByRole("button").last().focus();
+      await page.keyboard.press("Tab");
+      await expect(firstBox).toBeFocused();
       const [pinRight, boxLeft] = await firstBox.evaluate((el) => [
         el.closest("tr").querySelector("th").getBoundingClientRect().right,
         el.getBoundingClientRect().left,
