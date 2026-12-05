@@ -8,7 +8,7 @@
 
 | 파일 | 원본 | 복사 시점 커밋 |
 |---|---|---|
-| `auction/official-share-fee-whole-bid-2026-12-05.json` | 백엔드 PR #1356 (`test/1355-auction-fixture-whole-bid`) | `09beab83` |
+| `auction/official-share-fee-whole-bid-2026-12-05.json` | 백엔드 PR #1356 (`test/1355-auction-fixture-whole-bid`) | `2eb9e506` |
 | `auction/cross-check-2026-10-09.json` | 백엔드 PR #157 (`test/156-auction-cross-check`), `status`는 백엔드 PR #1356 | `9b4351c`, `09beab83` |
 
 두 PR이 develop에 병합되면 병합 커밋으로 이 표를 갱신한다.
