@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  MY_ENTRIES_MAX,
+  MY_TITLE_MAX,
+  draftProblem,
+  emptyMySchedule,
+  entriesOn,
+  fallsOn,
+  isDate,
+  parseMySchedule,
+  readShow,
+  removeEntry,
+  saveDraft,
+  serializeMySchedule,
+  type MyEntry,
+} from "../lib/home/my-schedule";
+
+const entry = (over: Partial<MyEntry> = {}): MyEntry => ({
+  id: "a",
+  title: "길드 레이드",
+  date: "2026-12-09",
+  time: "21:00",
+  weekly: false,
+  ...over,
+});
+
+test("저장된 글이 없거나 우리 것이 아니면 빈 내 일정(예전 상태: 키 없음)", () => {
+  for (const text of [null, undefined, "", "{", "[]", "null", '{"version":2,"entries":[]}', '{"version":1}', '{"version":1,"entries":{}}'])
+    assert.deepEqual(parseMySchedule(text), emptyMySchedule(), String(text));
+});
+
+test("읽을 수 없는 항목만 빼고 나머지는 그대로, 모르는 필드는 버림", () => {
+  const text = JSON.stringify({
+    version: 1,
+    extra: true,
+    entries: [
+      { ...entry(), color: "red" },
+      { ...entry({ id: "b" }), date: "2026-02-30" },
+      { ...entry({ id: "c" }), time: "24:00" },
+      { ...entry({ id: "d" }), title: "   " },
+      { ...entry({ id: "a" }), title: "같은 id" },
+      { ...entry({ id: "e", weekly: true }), title: "x".repeat(MY_TITLE_MAX + 5) },
+      { ...entry({ id: "f" }), weekly: "yes" },
+      42,
+      null,
+    ],
+  });
+  const parsed = parseMySchedule(text);
+  assert.deepEqual(
+    parsed.entries.map((item) => [item.id, item.title.length, item.weekly]),
+    [
+      ["a", 6, false],
+      ["e", MY_TITLE_MAX, true],
+      ["f", 6, false],
+    ],
+  );
+  assert.equal("color" in parsed.entries[0], false);
+});
+
+test("최대 개수까지만 읽는다", () => {
+  const entries = Array.from({ length: MY_ENTRIES_MAX + 3 }, (_, i) => entry({ id: `n${i}` }));
+  assert.equal(parseMySchedule(JSON.stringify({ version: 1, entries })).entries.length, MY_ENTRIES_MAX);
+});
+
+test("저장 글은 키 순서가 하나, 읽고 다시 저장해도 같다", () => {
+  const schedule = { version: 1 as const, entries: [entry({ weekly: true })] };
+  const text = serializeMySchedule(schedule);
+  assert.equal(text, '{"version":1,"entries":[{"id":"a","title":"길드 레이드","date":"2026-12-09","time":"21:00","weekly":true}]}');
+  assert.equal(serializeMySchedule(parseMySchedule(text)), text);
+});
+
+test("날짜: 실제 있는 날만", () => {
+  assert.equal(isDate("2026-12-09"), true);
+  assert.equal(isDate("2028-02-29"), true);
+  assert.equal(isDate("2026-02-29"), false);
+  assert.equal(isDate("2026-1-09"), false);
+});
+
+test("매주 반복은 시작한 날부터 같은 요일에만", () => {
+  const weekly = entry({ weekly: true });
+  assert.equal(fallsOn(weekly, "2026-12-09"), true);
+  assert.equal(fallsOn(weekly, "2026-12-16"), true);
+  assert.equal(fallsOn(weekly, "2027-01-06"), true, "해를 넘어도");
+  assert.equal(fallsOn(weekly, "2026-12-02"), false, "시작 전");
+  assert.equal(fallsOn(weekly, "2026-12-10"), false);
+  assert.equal(fallsOn(entry(), "2026-12-16"), false, "한 번만");
+});
+
+test("그날 일정은 시간, 그다음 제목 순", () => {
+  const schedule = {
+    version: 1 as const,
+    entries: [
+      entry({ id: "1", time: "21:00", title: "나" }),
+      entry({ id: "2", time: "09:30", title: "다" }),
+      entry({ id: "3", time: "21:00", title: "가" }),
+      entry({ id: "4", date: "2026-12-02", weekly: true, time: "12:00", title: "라" }),
+      entry({ id: "5", date: "2026-12-10" }),
+    ],
+  };
+  assert.deepEqual(entriesOn(schedule, "2026-12-09").map((item) => item.id), ["2", "4", "3", "1"]);
+});
+
+test("저장할 수 없는 이유: 제목, 날짜 · 시간, 가득 참(고칠 때는 빼고)", () => {
+  const draft = { title: "레이드", date: "2026-12-09", time: "21:00", weekly: false };
+  const empty = emptyMySchedule();
+  assert.equal(draftProblem(empty, draft, null), null);
+  assert.equal(draftProblem(empty, { ...draft, title: "  " }, null), "title");
+  assert.equal(draftProblem(empty, { ...draft, date: "" }, null), "when");
+  assert.equal(draftProblem(empty, { ...draft, time: "9:00" }, null), "when");
+  const full = { version: 1 as const, entries: Array.from({ length: MY_ENTRIES_MAX }, (_, i) => entry({ id: `n${i}` })) };
+  assert.equal(draftProblem(full, draft, null), "full");
+  assert.equal(draftProblem(full, draft, "n0"), null);
+});
+
+test("추가 · 고치기 · 삭제", () => {
+  const draft = { title: "  레이드  ", date: "2026-12-09", time: "21:00", weekly: true };
+  const added = saveDraft(emptyMySchedule(), draft, null, "x1");
+  assert.deepEqual(added.entries, [{ id: "x1", title: "레이드", date: "2026-12-09", time: "21:00", weekly: true }]);
+  const changed = saveDraft(added, { ...draft, title: "길드", weekly: false }, "x1", "unused");
+  assert.deepEqual(changed.entries, [{ id: "x1", title: "길드", date: "2026-12-09", time: "21:00", weekly: false }]);
+  assert.deepEqual(removeEntry(changed, "x1").entries, []);
+});
+
+test("보기: official · mine 말고는 전체", () => {
+  assert.equal(readShow("official"), "official");
+  assert.equal(readShow("mine"), "mine");
+  for (const value of [undefined, null, "", "MINE", ["mine"]]) assert.equal(readShow(value), "all");
+});
