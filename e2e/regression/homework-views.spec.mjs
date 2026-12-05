@@ -153,6 +153,36 @@ test("캐릭터 순서(26명, 끌기): 바뀐 순서만 저장 · 알림, 끌던
   await expect.poll(async () => (await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
 });
 
+test("캐릭터 순서(끌기): 다른 탭 저장이 그려지기 전에 손을 떼도 저장도 알림도 저장된 결과를 따른다 @regression", async ({ page }) => {
+  // #2380 (P3): another tab's save and the drop in one task, so React has not drawn the save when the drop lands.
+  await seed26(page);
+  await gotoReady(page, "/tools/homework");
+  await page.getByRole("button", { name: "캐릭터 순서" }).click();
+  const list = page.getByRole("list", { name: "캐릭터 순서" });
+  await expect(list.getByRole("listitem")).toHaveCount(26);
+  await holdAndMove(page, list.getByRole("listitem", { name: /^캐릭01, 1번째/ }), 60);
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("loakraken-homework"));
+    saved.characters = saved.characters.filter((c) => c.name !== "캐릭26");
+    localStorage.setItem("loakraken-homework", JSON.stringify(saved));
+    // What a second tab's save raises here (the browser fires it in its own task; here it shares the drop's).
+    window.dispatchEvent(new StorageEvent("storage", { key: "loakraken-homework" }));
+    document
+      .querySelector('[role=list][aria-label="캐릭터 순서"] [data-held]')
+      .dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(changedNote(page)).toHaveCount(0);
+  await expect.poll(async () => (await cardNames(page)).length).toBe(25);
+  expect((await cardNames(page)).slice(0, 2)).toEqual(["캐릭01", "캐릭02"]);
+  await expect(list.getByRole("listitem")).toHaveCount(25);
+  await expect(list.getByRole("listitem", { name: /^캐릭01, 1번째/ })).toBeAttached();
+  await page.reload();
+  await expect.poll(async () => (await cardNames(page)).length).toBe(25);
+  expect((await cardNames(page)).slice(0, 2)).toEqual(["캐릭01", "캐릭02"]);
+});
+
 test("캐릭터 순서: 열어 둔 채 한 명만 남으면 목록이 닫히고, 다시 늘어도 저절로 열리지 않는다 @regression", async ({ page }) => {
   // click-path audit #2377: the open state used to outlive the list (hidden at one character, back open at two).
   await seed26(page, 2);
