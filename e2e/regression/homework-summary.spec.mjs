@@ -84,8 +84,9 @@ test("대표 캐릭터: 그 캐릭터를 빼면 대표도 풀리고, 다른 캐�
   await expect.poll(() => mainLine(page)).toBe(NONE);
   await expect(page.getByRole("button", { name: /대표 캐릭터$/, pressed: true })).toHaveCount(0);
   await page.reload();
-  await expect.poll(() => cardNames(page)).not.toContain(second);
-  expect(await cardNames(page)).toContain(first);
+  // Wait for the saved roster to be drawn before checking who is missing (an empty list contains no one).
+  await expect.poll(() => cardNames(page)).toContain(first);
+  expect(await cardNames(page)).not.toContain(second);
   await expect.poll(() => mainLine(page)).toBe(NONE);
 });
 
