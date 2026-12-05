@@ -28,15 +28,22 @@ for (const [board, open, path] of [
   });
 
 test("통계: 전투력을 넣고 400ms 안에 탭을 바꿔도 바꾼 탭이 주소와 화면에 남는다 @regression", async ({ page }) => {
+  // The page's timers move only when the test moves them (#2422 review): the tab is surely picked before the 400 ms
+  // apply, on any runner, so develop (the apply of the typed render, with its old tab) cannot pass by being slow.
+  await page.clock.install();
   await gotoReady(page, "/stats");
-  // The summary is asked on every tab: it waits for the late apply whichever tab it writes.
-  const request = asked(page, "/api/stats/summary", (p) => p.get("combatPowerMin") === "2000");
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
   await page.getByRole("textbox", { name: "전투력 최소" }).fill("2000");
   await page.getByRole("tab", { name: "서버" }).click();
+  await expect(page.getByRole("tab", { name: "서버", selected: true })).toBeVisible();
+  expect(address(page).get("tab"), "탭을 고른 뒤 주소의 탭").toBe("servers");
+  expect(address(page).get("combatPowerMin"), "늦은 적용 전").toBeNull();
+  // The summary is asked on every tab: it waits for the late apply whichever tab it writes.
+  const request = asked(page, "/api/stats/summary", (p) => p.get("combatPowerMin") === "2000");
+  await page.clock.runFor(500);
   await request;
-  await expect.poll(() => address(page).get("combatPowerMin")).toBe("2000");
-  // The late apply ran with the tab of the moment it was typed: the address went back to the first tab, and the tab with it.
-  await page.waitForTimeout(400);
+  expect(address(page).get("combatPowerMin")).toBe("2000");
+  // Before #2419 the late apply wrote the tab of the moment it was typed: the address went back to the first tab.
   expect(address(page).get("tab"), "주소의 탭").toBe("servers");
   await expect(page.getByRole("tab", { name: "서버", selected: true })).toBeVisible();
 });

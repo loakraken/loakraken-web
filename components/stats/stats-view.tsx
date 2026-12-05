@@ -1250,9 +1250,11 @@ export function StatsView({
   // from the live address, not the server's prop: our own replaceState moves the
   // address too, so a link back to the first tab still counts as a change.
   const search = useSearchParams();
-  const asked = search.get("tab") === "best" ? "distribution" : search.get("tab");
-  const addressTab: Tab =
-    TABS.find((t) => t.id === asked && shown(t.id))?.id ?? "classes";
+  const tabOf = (params: { get(name: string): string | null }): Tab => {
+    const asked = params.get("tab") === "best" ? "distribution" : params.get("tab");
+    return TABS.find((t) => t.id === asked && shown(t.id))?.id ?? "classes";
+  };
+  const addressTab = tabOf(search);
   const [urlTab, setUrlTab] = useState<Tab>(initialTab);
   // Tabs already shown on this visit: their bars come back at rest, not
   // regrown from the axis (user report 10-31: back and forth, every chart
@@ -1288,15 +1290,13 @@ export function StatsView({
   }, [emblems, tab, prefetchEmblems]);
 
   // The combat-power fields apply 400 ms after typing stops, through the apply of the render they were typed in: it
-  // reads the tab and the query of now, not of then (#2419: a tab picked in between went back into the address, and the
-  // page followed the address back to it).
-  const now = useRef({ query, tab });
-  useEffect(() => {
-    now.current = { query, tab };
-  }, [query, tab]);
-  function apply(picked: StatsQuery, nextTab = now.current.tab) {
-    const next = settleRanges(picked, now.current.query);
-    now.current = { query: next, tab: nextTab };
+  // reads the tab and the query of now, not of then (#2419: a tab picked in between went back into the address). The
+  // tab comes from the live address, read as above: a tab click writes it before the state is drawn, and a Back or menu
+  // link moves it before the sync above runs, so no frame holds an older tab. Only apply stores the query.
+  const last = useRef(query);
+  function apply(picked: StatsQuery, nextTab = tabOf(new URLSearchParams(window.location.search))) {
+    const next = settleRanges(picked, last.current);
+    last.current = next;
     setQuery(next);
     const params = statsSearch(next);
     if (nextTab !== "classes") params.set("tab", nextTab);
@@ -1332,7 +1332,7 @@ export function StatsView({
           onValueChange={(next) => {
             if (next !== tab) leave(tab);
             setTab(next as Tab);
-            apply(query, next as Tab);
+            apply(last.current, next as Tab);
           }}
           panels={
             <PillTabsPanel value={tab} className={styles.panel}>
