@@ -46,7 +46,8 @@ test("auction: every value of the 12-05 sample (5% of the whole bid) matches", (
 
 test("auction: the break-even is the last bid where the winner keeps at least a share (sample rule, n = 2..30)", () => {
   // The share compared here is the exact 0.95 × y ÷ (n − 1), before rounding down (×20(n − 1), all whole numbers):
-  // the rounded share ties at y + 1 for small bids (keep 0, share 0), so it cannot tell the last bid.
+  // the rounded share can tie at y + 1 (it does in 15 of the 16 sample cases, large bids too), so it cannot tell the last
+  // bid.
   for (const { price } of sample.cases)
     for (let n = MIN_PARTY; n <= MAX_PARTY; n += 1) {
       const { saleGold: s, breakEven: y } = calculateAuction(price, n);
