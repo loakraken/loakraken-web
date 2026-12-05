@@ -19,13 +19,20 @@ test("320 긴 이름(WebKit): 카드 머리 대표 · 빼기는 카드 안, 이�
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "터치 화면").toBe(true);
   expect((await main.boundingBox()).height, "대표는 터치에서 44px").toBeGreaterThanOrEqual(44);
 
-  // 대표 on: the head keeps its place and height (no layout-shift API in WebKit, so measured directly).
-  const before = { head: await heading.boundingBox(), card: await card.boundingBox() };
+  // 대표 on: the head keeps its place and height (no layout-shift API in WebKit, so measured directly, in page
+  // coordinates: the click scrolls the card into view, which moves it on screen but not on the page).
+  const onPage = (locator) =>
+    locator.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const at = (v) => Math.round(v * 100) / 100;
+      return { x: at(r.x + scrollX), y: at(r.y + scrollY), width: at(r.width), height: at(r.height) };
+    });
+  const before = { head: await onPage(heading), card: await onPage(card) };
   await main.click();
   await expect(main).toHaveAttribute("aria-pressed", "true");
   await checkLongNameCard(page, "대표");
-  expect(await heading.boundingBox(), "대표를 켜도 이름 자리 · 크기 그대로").toEqual(before.head);
-  expect(await card.boundingBox(), "대표를 켜도 카드 자리 · 크기 그대로").toEqual(before.card);
+  expect(await onPage(heading), "대표를 켜도 이름 자리 · 크기 그대로").toEqual(before.head);
+  expect(await onPage(card), "대표를 켜도 카드 자리 · 크기 그대로").toEqual(before.card);
   await card.screenshot({ path: test.info().outputPath("long-name-webkit-320.png") });
 
   await page.getByRole("button", { name: "표 보기" }).click();
