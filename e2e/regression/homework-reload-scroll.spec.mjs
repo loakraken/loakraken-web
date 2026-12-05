@@ -82,7 +82,7 @@ test("320: 새로고침 중(코드를 기다리는 동안) 홈으로 옮기면 �
   await page.waitForFunction(() => window.__lkHydrated);
   await page.getByRole("link", { name: "LOAKraken 홈" }).click();
   await expect(page).toHaveURL(/\/$/);
-  release.expectCaught();
+  await release.expectCaught();
   release();
   await expect.poll(() => page.evaluate(() => history.scrollRestoration), { message: "되살리기를 브라우저에 돌려줌" }).toBe("auto");
 

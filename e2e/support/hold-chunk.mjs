@@ -24,7 +24,7 @@ export function findChunk(page) {
 }
 
 /**
- * Holds that chunk from now on; `release()` lets it through. Call `release.expectCaught()` before releasing: it
+ * Holds that chunk from now on; `release()` lets it through. Await `release.expectCaught()` before releasing: it
  * checks the hold really caught the chunk once (a dev rebuild can change the chunk's URL, and the hold would
  * then miss without a word).
  */
@@ -37,7 +37,8 @@ export async function holdChunk(page, url) {
     await gate;
     await route.continue();
   });
-  release.expectCaught = () => expect(hits, "붙잡은 페이지 코드 요청 수").toBe(1);
+  // Polled: the page's code may be asked for only after hydration (next/dynamic, ssr: false), after the shell shows.
+  release.expectCaught = () => expect.poll(() => hits, { message: "붙잡은 페이지 코드 요청 수" }).toBe(1);
   return release;
 }
 
@@ -47,6 +48,6 @@ export async function reloadHeld(page, url) {
   await page.reload({ waitUntil: "commit" });
   await expect(page.getByText("숙제 체크를 불러오고 있어요.")).toBeVisible();
   await frames(page);
-  release.expectCaught();
+  await release.expectCaught();
   release();
 }
