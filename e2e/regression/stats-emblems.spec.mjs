@@ -179,7 +179,11 @@ test("휘장 탭에서 딜러를 눌러도, 쓰지 않는다는 문장이 보여
   const notice = page.getByText(/^LOAKraken이 확인한 캐릭터 중 그 휘장을/);
   const box = page.locator("[class*=emblemBox]");
   const unused = page.getByText("역할·아이템 레벨·전투력·대표 캐릭터 조건은 이 표에 쓰지 않아요.", { exact: false });
-  const measure = async () => ({ notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y });
+  // The box against the notice (the bar's sample line above names the server and the role, so it can wrap on its own).
+  const measure = async () => {
+    const [n, b] = [await notice.boundingBox(), await box.boundingBox()];
+    return { notice: n.height, box: Math.round((b.y - n.y) * 100) / 100 };
+  };
   const kamain = encodeURIComponent("카마인");
   for (const width of [320, 340, 360, 375, 390, 412, 430]) {
     await page.setViewportSize({ width, height: 900 });
