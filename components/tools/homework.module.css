@@ -174,9 +174,19 @@
   align-items: flex-start;
   gap: var(--space-2);
 }
+/* The name block gives way to 대표 and 빼기: a long name ends in "…" on one
+   line (the full name stays in the heading text and its title), so the
+   buttons stay inside the card at 320 and the head keeps its height. */
+.charTitle {
+  flex: 1;
+  min-width: 0;
+}
 .charName {
+  overflow: hidden;
   font-size: var(--text-figure);
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .iconButton {
   display: inline-grid;
@@ -794,6 +804,12 @@
 .mainToggle:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+/* 44px tall to tap on phones (A36); same height pressed or not. */
+@media (pointer: coarse) {
+  .mainToggle {
+    min-height: 44px;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .mainToggle[aria-pressed="false"]:hover {

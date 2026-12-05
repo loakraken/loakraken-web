@@ -432,8 +432,10 @@ function CharacterCard({
   return (
     <section className={styles.card} aria-label={`${character.name} 숙제`}>
       <div className={styles.charHead}>
-        <div>
-          <h3 className={styles.charName}>{character.name}</h3>
+        <div className={styles.charTitle}>
+          <h3 className={styles.charName} title={character.name}>
+            {character.name}
+          </h3>
           <p className={styles.note}>
             {character.className} · {character.itemLevel.toLocaleString("ko-KR")}
             {character.server && ` · ${character.server}`}
@@ -855,7 +857,9 @@ function RosterTable({
                   <th scope="row">
                     <div className={styles.rowHead}>
                       <div>
-                        <span className={styles.rowName}>{character.name}</span>
+                        <span className={styles.rowName} title={character.name}>
+                          {character.name}
+                        </span>
                         <small>
                           {character.className} · {character.itemLevel.toLocaleString("ko-KR")}
                         </small>

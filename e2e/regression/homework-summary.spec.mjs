@@ -142,13 +142,76 @@ for (const width of [320, 1440])
     expect((await line.boundingBox()).height).toBe(noneHeight);
     await expectNoHorizontalOverflow(page);
 
-    // Saved with a 대표: opened again (not reloaded, see #2378), nothing moves while it is read.
+    // Saved with a 대표: read on a real reload (#2378 is fixed in #2383), nothing moves while it is read.
     await page.getByRole("button", { name: "카드 보기" }).click();
     await page.getByRole("button", { name: `${first} 대표 캐릭터` }).click();
-    await gotoReady(page, "/tools/homework");
+    await page.reload();
     await expect.poll(() => mainLine(page)).toContain(first);
-    await page.waitForTimeout(800);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
     const load = await shiftsSince(page);
     expect(load.all, `저장된 대표 읽기 흔들림 (${load.moved})`).toBe(0);
     await expectNoHorizontalOverflow(page);
   });
+
+// A name of 12 Hangul characters, saved before the page loads (no request is mocked): at 320 it ends in "…"
+// on one line, 대표 and 빼기 stay inside the card, and the page does not scroll sideways, 대표 on or off.
+const LONG = "가나다라마바사아자차카타";
+test("320 긴 이름: 카드 머리에서 이름은 줄임표로 끝나고 대표 · 빼기는 카드 안, 표의 이름 칸도 넘치지 않는다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.addInitScript((name) => {
+    const KST = 9 * 3600_000;
+    const now = Date.now();
+    const kst = new Date(now + KST);
+    const day = (kst.getUTCDay() + 7 - 3) % 7;
+    let week = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - day, 6) - KST;
+    if (week > now) week -= 7 * 86400_000;
+    const characters = [name, "짧은이름"].map((n, i) => ({
+      name: n,
+      server: "시험서버",
+      className: "블레이드",
+      itemLevel: 1700 - i,
+      gold: true,
+      raids: [],
+    }));
+    if (!localStorage.getItem("loakraken-homework"))
+      localStorage.setItem("loakraken-homework", JSON.stringify({ version: 1, week, characters }));
+  }, LONG);
+  await watchShifts(page);
+  await gotoReady(page, "/tools/homework");
+  const card = page.getByRole("region", { name: `${LONG} 숙제` });
+  const heading = card.getByRole("heading", { level: 3 });
+  await expect(heading).toHaveText(LONG);
+  await expect(heading).toHaveAttribute("title", LONG);
+
+  const inside = async (where) => {
+    const box = await card.boundingBox();
+    for (const name of [`${LONG} 대표 캐릭터`, `${LONG} 빼기`]) {
+      const b = await card.getByRole("button", { name }).boundingBox();
+      expect(b.x, `${where}: ${name} 왼쪽`).toBeGreaterThanOrEqual(box.x);
+      expect(b.x + b.width, `${where}: ${name} 오른쪽`).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    }
+    expect(await heading.evaluate((h) => h.scrollWidth > h.clientWidth), `${where}: 이름은 줄임표`).toBe(true);
+    const short = await page.getByRole("region", { name: "짧은이름 숙제" }).getByRole("heading", { level: 3 }).boundingBox();
+    expect((await heading.boundingBox()).height, `${where}: 이름은 한 줄 (짧은 이름과 같은 높이)`).toBe(short.height);
+    await expectNoHorizontalOverflow(page);
+  };
+  await inside("대표 없음");
+  const headHeight = (await heading.boundingBox()).height;
+  const setMain = await shiftsDuring(page, () => card.getByRole("button", { name: `${LONG} 대표 캐릭터` }).click());
+  expect(setMain.all, `긴 이름 대표 정할 때 흔들림 (${setMain.moved})`).toBe(0);
+  await inside("대표");
+  expect((await heading.boundingBox()).height).toBe(headHeight);
+  await card.screenshot({ path: test.info().outputPath("long-name-320.png") });
+
+  // 표 보기: the name cell ends in "…" too and keeps 대표 in reach; the table scrolls inside its own box only.
+  await page.getByRole("button", { name: "표 보기" }).click();
+  const table = page.getByRole("region", { name: "원정대 숙제 표" });
+  const cellName = table.getByTitle(LONG);
+  await expect(cellName).toHaveText(LONG);
+  expect(await cellName.evaluate((s) => s.scrollWidth > s.clientWidth), "표 이름 줄임표").toBe(true);
+  await expect(table.getByRole("button", { name: `${LONG} 대표 캐릭터` })).toBeInViewport();
+  await expectNoHorizontalOverflow(page);
+});
