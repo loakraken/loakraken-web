@@ -65,7 +65,7 @@ test("a choice on the bar against a range from the address keeps the pick, drops
   const cp = { server: "루페온", combatPowerMin: 2000, combatPowerMax: 3000 };
   assert.deepEqual(settleRanges({ ...cp, combatPowerMin: 3500 }, cp), { server: "루페온", combatPowerMin: 3500 });
   // The rankings boards (#2419): their own keys (metric, page, class) ride through untouched.
-  const board = { metric: "ITEM_LEVEL", page: 1, className: "바드", itemLevelMin: 1680, itemLevelMax: 1700 };
+  const board = { metric: "ITEM_LEVEL" as const, page: 1, className: "바드", itemLevelMin: 1680, itemLevelMax: 1700 };
   assert.deepEqual(settleRanges({ ...board, itemLevelMin: 1750 }, board), { metric: "ITEM_LEVEL", page: 1, className: "바드", itemLevelMin: 1750 });
 });
 
