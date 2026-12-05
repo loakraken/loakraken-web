@@ -12,6 +12,10 @@ import { nextReset } from "@/lib/tools/homework";
 import { Rewards, ScheduleBoard, useCategoryNav, useSchedule } from "./schedule-board";
 import styles from "./schedule.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+import { oneOfCodec, useUrlState } from "@/lib/tools/url-state";
+import type { ScheduleShow } from "@/lib/home/my-schedule";
+
+const SHOW_CODEC = oneOfCodec<ScheduleShow>(["all", "official", "mine"]);
 
 /** Today's next round per category; only while today's schedule is loaded. */
 function Upcoming({ renderedAt }: { renderedAt?: number }) {
@@ -123,6 +127,9 @@ function ResetLine({ renderedAt }: { renderedAt?: number }) {
 }
 
 export function SchedulePage({ renderedAt }: { renderedAt?: number }) {
+  // 공식 / 내 일정 (N29): in the address with a plain replaceState (useUrlState), never a router round trip that would
+  // remount this per-request page; an unknown value is 전체, and 전체 leaves the address.
+  const [show, setShow] = useUrlState<ScheduleShow>("show", "all", SHOW_CODEC);
   return (
     <div className={home.page}>
       <a className={home.skip} href="#schedule-main">
@@ -136,7 +143,7 @@ export function SchedulePage({ renderedAt }: { renderedAt?: number }) {
         </header>
         <Upcoming renderedAt={renderedAt} />
         <div className={home.grid}>
-          <ScheduleBoard renderedAt={renderedAt} variant="page" />
+          <ScheduleBoard renderedAt={renderedAt} variant="page" show={show} onShow={setShow} />
           <aside className={home.column} aria-label="이번 주 모험 섬">
             <WeekIslands renderedAt={renderedAt} />
           </aside>
