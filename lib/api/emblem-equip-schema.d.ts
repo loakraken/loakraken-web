@@ -66,6 +66,8 @@ export interface components {
              * @example 5
              */
             minCell: number;
+            /** @description 이 표에 적용한 필터(요청 파라미터 이름). 화면은 여기 없는 공통 필터를 이 표에서는 적용되지 않는다고 보이거나 숨긴다 */
+            appliedFilters?: string[];
         };
         /** @description 공통 메타. 모집단은 LOAKraken이 관측한 캐릭터 중 최근 activeDays일 안에 프로필(전투력)을 확인한 캐릭터이며 게임 전체 인구가 아닙니다. */
         StatsMetaResponse: {
@@ -176,10 +178,21 @@ export interface operations {
     emblems: {
         parameters: {
             query?: {
-                /** @description 서버 이름. 없으면 전체 */
+                /** @description 서버명. 생략하면 전체 */
                 server?: string;
-                /** @description 최근 며칠 안에 관측한 캐릭터(7·30·90, 기본 30) */
+                /** @description DEALER 또는 SUPPORT. 생략하면 전체 */
+                role?: "DEALER" | "SUPPORT";
+                /** @description 직업명. 생략하면 전체 */
+                className?: string;
+                /** @description 최근 확인 기간(일): 7, 30, 90 */
                 activeDays?: number;
+                /** @description 최소 아이템 레벨 */
+                itemLevelMin?: number;
+                itemLevelMax?: number;
+                combatPowerMin?: number;
+                combatPowerMax?: number;
+                /** @description 원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만 */
+                representativeOnly?: boolean;
                 /** @description 보여 줄 휘장 수(기본 20, 최대 50) */
                 limit?: number;
             };

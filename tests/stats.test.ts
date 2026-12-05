@@ -36,6 +36,13 @@ test("an inverted range is dropped (the api answers 400), the other filters stay
   assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMin=1720&itemLevelMax=1700&combatPowerMin=1000")), { combatPowerMin: 1000 });
   // Equal bounds are a valid one-value range.
   assert.deepEqual(parseStatsQuery(new URLSearchParams("combatPowerMin=3000&combatPowerMax=3000")), { combatPowerMin: 3000, combatPowerMax: 3000 });
+  // A missing item-level minimum is the api's 1640: a maximum alone under it is inverted too; at or over it, it stays.
+  // A combat-power maximum alone has no such floor.
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMax=1600&role=SUPPORT")), { role: "SUPPORT" });
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMax=1639")), {});
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMax=1640")), { itemLevelMax: 1640 });
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMin=1600&itemLevelMax=1620")), { itemLevelMin: 1600, itemLevelMax: 1620 });
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("combatPowerMax=10")), { combatPowerMax: 10 });
 });
 
 test("the distribution tab's choices ride in the address apart from the filters", () => {

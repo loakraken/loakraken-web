@@ -197,6 +197,13 @@
                 "type": "null"
               }
             ]
+          },
+          "appliedFilters": {
+            "type": "array",
+            "description": "이 표에 적용한 필터(요청 파라미터 이름). 화면은 여기 없는 공통 필터를 이 표에서는 적용되지 않는다고 보이거나 숨긴다",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

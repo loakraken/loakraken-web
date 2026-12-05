@@ -7,9 +7,46 @@ import { isEmblemEquipEnvelope, requestEmblemEquip } from "../lib/stats/emblem-e
 import { isEmblemStatsEnabled } from "../lib/tools/flags";
 import { guildsRankings } from "./mock/rankings-stats.mjs";
 
-test("query: only the server and the window; anything else is dropped", () => {
-  assert.deepEqual(emblemEquipQuery({ server: "루페온", activeDays: 7 }), { server: "루페온", activeDays: 7 });
-  assert.deepEqual(emblemEquipQuery({ server: "a b", activeDays: 14 }), { server: undefined, activeDays: undefined });
+/** The query without its unset keys (the cache key and the address leave them out alike). */
+const set = (query: object) => Object.fromEntries(Object.entries(query).filter(([, value]) => value !== undefined));
+
+test("query: every filter of the bar (api #1343), each checked; anything invalid is dropped", () => {
+  assert.deepEqual(set(emblemEquipQuery({ server: "루페온", activeDays: 7 })), { server: "루페온", activeDays: 7 });
+  assert.deepEqual(set(emblemEquipQuery({ server: "a b", activeDays: 14 })), {});
+  const all = emblemEquipQuery({
+    server: "카단",
+    activeDays: 90,
+    role: "SUPPORT",
+    itemLevelMin: 1680,
+    itemLevelMax: 1700,
+    combatPowerMin: 2000,
+    combatPowerMax: 3000,
+    representativeOnly: true,
+  });
+  assert.deepEqual(set(all), {
+    server: "카단",
+    activeDays: 90,
+    role: "SUPPORT",
+    itemLevelMin: 1680,
+    itemLevelMax: 1700,
+    combatPowerMin: 2000,
+    combatPowerMax: 3000,
+    representativeOnly: true,
+  });
+  assert.equal(
+    emblemEquipSearch(all).toString(),
+    `server=${encodeURIComponent("카단")}&activeDays=90&role=SUPPORT&itemLevelMin=1680&itemLevelMax=1700&combatPowerMin=2000&combatPowerMax=3000&representativeOnly=true`,
+  );
+  // Out of range, an unknown role, a false box: left out. An inverted range drops that pair only (the api answers 400).
+  assert.deepEqual(
+    set(emblemEquipQuery({ role: "TANK", itemLevelMin: 2001, combatPowerMin: -1, representativeOnly: false })),
+    {},
+  );
+  assert.deepEqual(set(emblemEquipQuery({ itemLevelMin: 1700, itemLevelMax: 1680, combatPowerMin: 10 })), { combatPowerMin: 10 });
+  // A maximum alone is read against the api's default minimum 1640 (codex #2399): under it, dropped, not a 400.
+  assert.deepEqual(set(emblemEquipQuery({ itemLevelMax: 1600, role: "DEALER" })), { role: "DEALER" });
+  assert.deepEqual(set(emblemEquipQuery({ itemLevelMax: 1700 })), { itemLevelMax: 1700 });
+  assert.deepEqual(set(emblemEquipQuery({ itemLevelMin: 1600, itemLevelMax: 1620 })), { itemLevelMin: 1600, itemLevelMax: 1620 });
   assert.equal(emblemEquipSearch({ server: "루페온", activeDays: 90 }).toString(), `server=${encodeURIComponent("루페온")}&activeDays=90`);
   assert.equal(emblemEquipSearch({}).toString(), "");
   assert.equal(EMBLEM_LIMIT, 20);
