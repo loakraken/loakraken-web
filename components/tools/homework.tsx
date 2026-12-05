@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/site/site-header";
 import dynamic from "next/dynamic";
 import { CharacterQueryError, fetchSiblings } from "@/lib/character/client";
 import { onHomeworkSaved } from "@/lib/tools/homework-store";
-import { doneScroll, pendingScroll, saveScroll } from "@/lib/tools/homework-scroll";
+import { claimScroll, doneScroll, releaseScroll, saveScroll } from "@/lib/tools/homework-scroll";
 import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { Chip } from "@/components/ui/chip";
@@ -918,10 +918,11 @@ export default function HomeworkTool() {
 
   // Reloaded while scrolled (#2378): the shell held the browser's restore back and put the page at the
   // top. The roster is drawn there first (the footer stays below the fold as it grows), then the page
-  // goes back to the spot a frame later, so nothing on screen moves. Not if the user has scrolled since.
+  // goes back to the spot a frame later, so nothing on screen moves. Not if the page is no longer at the
+  // top (the user scrolled meanwhile).
   useEffect(() => {
     addEventListener("pagehide", saveScroll);
-    const spot = pendingScroll();
+    const spot = claimScroll();
     let frame = 0;
     if (spot !== undefined) {
       frame = requestAnimationFrame(() => {
@@ -934,7 +935,11 @@ export default function HomeworkTool() {
     }
     return () => {
       removeEventListener("pagehide", saveScroll);
-      if (frame) cancelAnimationFrame(frame);
+      if (frame) {
+        // Gone before its frame: the spot is unused (codex #2383 P2), unless a remount takes it again.
+        cancelAnimationFrame(frame);
+        releaseScroll();
+      }
     };
   }, []);
 

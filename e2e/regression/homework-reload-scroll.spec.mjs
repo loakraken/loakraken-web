@@ -27,6 +27,44 @@ const seed = (page) =>
 
 const frames = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
+/**
+ * Finds the 숙제 체크 page's own code (the chunk with its hero copy) as the page loads, so a reload can hold it
+ * (codex #2383 P3-2): with it held, the loading shell is always what the browser restores the scroll on, as
+ * on a slow connection, instead of a race with a warm chunk. Call before the first load.
+ */
+function findChunk(page) {
+  let url = null;
+  page.on("response", async (response) => {
+    if (url || !/\/_next\/static\/chunks\/.*\.js(\?|$)/.test(response.url())) return;
+    const text = await response.text().catch(() => "");
+    if (text.includes("원정대 주간 레이드와 골드")) url = response.url();
+  });
+  return async () => {
+    await expect.poll(() => url, { message: "숙제 체크 코드 조각" }).not.toBeNull();
+    return url;
+  };
+}
+
+/** Holds that chunk from now on; `release()` lets it through. */
+async function holdChunk(page, url) {
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return release;
+}
+
+/** Reloads with the page's code held until the loading shell has been painted. */
+async function reloadHeld(page, url) {
+  const release = await holdChunk(page, url);
+  await page.reload({ waitUntil: "commit" });
+  await expect(page.getByText("숙제 체크를 불러오고 있어요.")).toBeVisible();
+  await frames(page);
+  release();
+}
+
 for (const width of [320, 390, 1440]) {
   for (const [spot, at] of [
     ["위", () => 0],
@@ -37,6 +75,7 @@ for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await seed(page);
       await watchShifts(page);
+      const chunk = findChunk(page);
       await gotoReady(page, "/tools/homework");
       const last = page.getByRole("region", { name: "캐릭26 숙제" });
       await expect(last).toBeAttached();
@@ -46,7 +85,7 @@ for (const width of [320, 390, 1440]) {
       await frames(page);
       const saved = await page.evaluate(() => scrollY);
 
-      await page.reload();
+      await reloadHeld(page, await chunk());
       await expect(last).toBeAttached();
       await frames(page);
       const shifts = await shiftsSince(page);
@@ -60,3 +99,46 @@ for (const width of [320, 390, 1440]) {
     });
   }
 }
+
+// codex #2383 P2: leaving inside the site while the page's code is still coming left the browser's restore off
+// ("manual") and the spot behind. Entries pushed after copy that mode, so Back / Forward stopped restoring the
+// scroll on every page until a full load, and coming back to 숙제 체크 jumped to the old spot.
+test("320: 새로고침 중(코드를 기다리는 동안) 홈으로 옮기면 → 뒤로 · 앞으로의 스크롤 되살리기가 그대로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await seed(page);
+  const chunk = findChunk(page);
+  await gotoReady(page, "/tools/homework");
+  const last = page.getByRole("region", { name: "캐릭26 숙제" });
+  await expect(last).toBeAttached();
+  await page.evaluate(() => scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
+  await frames(page);
+  expect(await page.evaluate(() => scrollY), "숙제 가운데").toBeGreaterThan(400);
+
+  const release = await holdChunk(page, await chunk());
+  await page.reload({ waitUntil: "commit" });
+  await expect(page.getByText("숙제 체크를 불러오고 있어요.")).toBeVisible();
+  await page.waitForFunction(() => window.__lkHydrated);
+  await page.getByRole("link", { name: "LOAKraken 홈" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  release();
+  await expect.poll(() => page.evaluate(() => history.scrollRestoration), { message: "되살리기를 브라우저에 돌려줌" }).toBe("auto");
+
+  const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  expect(max, "홈이 화면보다 김").toBeGreaterThan(200);
+  const spot = Math.min(600, max);
+  await page.evaluate((y) => scrollTo(0, y), spot);
+  await frames(page);
+
+  // Back to 숙제 체크 inside the site: it opens where that entry was (the top), not at the old spot.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tools\/homework$/);
+  await expect(last).toBeAttached();
+  await frames(page);
+  await frames(page);
+  expect(await page.evaluate(() => Math.round(scrollY)), "예전 자리로 뛰지 않음").toBe(0);
+
+  // Forward to the home: the browser restores where it was.
+  await page.goForward();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "홈 스크롤 되살림" }).toBe(spot);
+});
