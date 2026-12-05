@@ -702,3 +702,117 @@
     transition: none;
   }
 }
+
+/* N28 ---------------------------------------------------------------------
+   대표 캐릭터: the set line and the none line share one grid cell, so the
+   line keeps the taller one's room (the none line wraps at 320) whichever
+   shows: toggling 대표 moves nothing. The set line stays on one line, the
+   name cut with an ellipsis. */
+.mainLine {
+  display: grid;
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-caption);
+}
+.mainLine > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.mainLine > span[data-off] {
+  visibility: hidden;
+}
+.mainSet {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.mainSet > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--foreground);
+  font-size: var(--text-body);
+}
+.mainSet > span {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.mainNone {
+  color: var(--muted-foreground);
+}
+/* 레이드별 완료 / 대상: compact rows that wrap inside the section; the count
+   keeps its width (tabular, sized to the planned count) so a check never
+   reflows the rows. */
+.raidRows {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.raidRows ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.raidRows li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 4px var(--space-3);
+  border-radius: 999px;
+  background: var(--muted);
+  font-size: var(--text-caption);
+}
+.raidRows li b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.raidRows li[data-done] b {
+  color: var(--link);
+}
+/* 대표 toggle: on the card next to 빼기, and in 표 보기's name cell. */
+.mainToggle {
+  flex: none;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+.mainToggle[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.mainToggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mainToggle[aria-pressed="false"]:hover {
+    background: var(--hover-surface);
+    color: var(--foreground);
+  }
+}
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.rowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.rowHead > div {
+  min-width: 0;
+}
