@@ -8,7 +8,10 @@ import {
   moveCharacter,
   moveRaid,
   orderByNames,
+  raidProgress,
+  removeCharacter,
   tableRaids,
+  toggleMain,
   nextCleared,
   raidCheckState,
   setCharacterCleared,
@@ -355,4 +358,89 @@ test("N31: 표 보기 columns are the planned raids, once each, in the raid data
   const dropped = state.characters.map((c) => ({ ...c, raids: c.raids.filter((p) => p.raidId !== columns[0]) }));
   assert.equal(tableRaids(dropped).some((r) => r.id === columns[0]), false);
   assert.deepEqual(tableRaids([]), []);
+});
+
+/* N28: 대표 캐릭터, 레이드별 완료 / 대상 ---------------------------------- */
+
+test("N28: a save without 대표 loads and saves back unchanged; 대표 is kept only while that character is in the roster", () => {
+  const roster = n31Roster();
+  const old = serializeState(roster);
+  const loaded = parseState(old, n31Now);
+  assert.equal("main" in loaded, false);
+  assert.equal(serializeState(loaded), old, "no new key, same text");
+
+  const save = (main: unknown) => JSON.stringify({ ...roster, memo: "메모", main });
+  const kept = parseState(save("둘째"), n31Now);
+  assert.equal(kept.main, "둘째");
+  // Keys in the reading order, so another tab saving it back writes the same text.
+  assert.equal(serializeState(parseState(serializeState(kept), n31Now)), serializeState(kept));
+  assert.deepEqual(Object.keys(JSON.parse(serializeState(kept))), ["version", "week", "characters", "memo", "main"]);
+  for (const odd of ["없는캐릭", 7, null, ""]) assert.equal("main" in parseState(save(odd), n31Now), false, String(odd));
+  // A new week clears ticks, not the 대표.
+  assert.equal(rollWeek(kept, n31Now + 7 * 86400_000).main, "둘째");
+});
+
+test("N28: 대표 is one character at a time: pressing another moves it, pressing it again clears it", () => {
+  const roster = n31Roster();
+  const first = toggleMain(roster, "첫째");
+  assert.equal(first.main, "첫째");
+  assert.equal(toggleMain(first, "셋째").main, "셋째");
+  const cleared = toggleMain(first, "첫째");
+  assert.equal("main" in cleared, false, "the key is gone, not left undefined");
+  assert.equal(serializeState(cleared), serializeState(roster));
+  assert.equal(toggleMain(first, "없는캐릭"), first, "a name not in the roster changes nothing");
+});
+
+test("N28: removing the 대표 character clears it; removing another keeps it", () => {
+  const roster = toggleMain(n31Roster(), "둘째");
+  const withoutSecond = removeCharacter(roster, 1);
+  assert.deepEqual(withoutSecond.characters.map((c) => c.name), ["첫째", "셋째"]);
+  assert.equal("main" in withoutSecond, false);
+  const withoutFirst = removeCharacter(roster, 0);
+  assert.equal(withoutFirst.main, "둘째");
+  assert.deepEqual(withoutFirst.characters.map((c) => c.name), ["둘째", "셋째"]);
+  assert.equal(removeCharacter(roster, 9), roster, "out of range: unchanged");
+});
+
+test("N28: 레이드별 완료 / 대상 counts characters per raid and difficulty, in the raid data's order", () => {
+  const raid = RAID_DATA.raids.find((r) => r.modes.length >= 2)!;
+  const other = RAID_DATA.raids.find((r) => r.id !== raid.id)!;
+  const [a, b] = raid.modes;
+  const plan = (r: typeof raid, mode: (typeof raid.modes)[number], cleared: (i: number) => boolean) => ({
+    raidId: r.id,
+    difficulty: mode.difficulty,
+    cleared: mode.gates.map((_, i) => cleared(i)),
+    more: mode.gates.map(() => false),
+  });
+  const all = () => true;
+  const none = () => false;
+  const firstGate = (i: number) => i === 0;
+  const characters = [
+    { raids: [plan(raid, a, all), plan(other, other.modes[0], none)] },
+    { raids: [plan(raid, a, none)] },
+    { raids: [plan(raid, b, all)] },
+    { raids: [plan(raid, a, a.gates.length > 1 ? firstGate : none)] }, // some gates: not done
+    { raids: [] },
+  ];
+  const rows = raidProgress(characters).map((r) => `${r.raid.id}/${r.difficulty} ${r.done}/${r.planned}`);
+  const expected = [
+    { at: [RAID_DATA.raids.indexOf(raid), 0], row: `${raid.id}/${a.difficulty} 1/3` },
+    { at: [RAID_DATA.raids.indexOf(raid), 1], row: `${raid.id}/${b.difficulty} 1/1` },
+    { at: [RAID_DATA.raids.indexOf(other), 0], row: `${other.id}/${other.modes[0].difficulty} 0/1` },
+  ]
+    .sort((x, y) => x.at[0] - y.at[0] || x.at[1] - y.at[1])
+    .map((x) => x.row);
+  assert.deepEqual(rows, expected);
+  assert.deepEqual(raidProgress([]), []);
+
+  // The same check state as the Summary's 레이드 count.
+  const roster = n31Roster();
+  const ticked = {
+    ...roster,
+    characters: roster.characters.map((c, i) => (i === 0 ? setCharacterCleared(c, true) : c)),
+  };
+  const progress = raidProgress(ticked.characters);
+  const summary = rosterSummary(ticked);
+  assert.equal(progress.reduce((n, r) => n + r.done, 0), summary.raidsDone);
+  assert.equal(progress.reduce((n, r) => n + r.planned, 0), summary.raids);
 });

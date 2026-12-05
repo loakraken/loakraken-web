@@ -19,6 +19,7 @@ import {
   moveCharacter,
   moveRaid,
   orderByNames,
+  removeCharacter,
   tableRaids,
   nextCleared,
   raidCheckState,
@@ -923,7 +924,7 @@ export default function HomeworkTool() {
     [],
   );
   const remove = useCallback(
-    (index: number) => setState((s) => ({ ...s, characters: s.characters.filter((_, j) => j !== index) })),
+    (index: number) => setState((s) => removeCharacter(s, index)),
     [],
   );
 
