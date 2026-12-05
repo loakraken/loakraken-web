@@ -27,6 +27,7 @@ import {
   GOLD_CHARACTERS,
   GOLD_RAIDS_PER_CHARACTER,
   STORAGE_KEY,
+  serializeState,
   addCharacters,
   characterGold,
   eligibleModes,
@@ -611,10 +612,28 @@ function RosterBar({
   // Bumped when a handed-out order is refused: the list remounts on the saved one.
   const [listKey, setListKey] = useState(0);
   const count = characters.length;
+  // Down to one character (a card removed while the list was open): close it,
+  // so a character added later does not open the list unasked.
+  if (arranging && count < 2) setArranging(false);
+  // The same words twice (two drags in a row) change nothing in the status
+  // box, so a screen reader would stay silent: a trailing no-break space
+  // makes the second one new text.
+  const say = (text: string) => setMoved((last) => (last === text ? `${text} ` : text));
+  // A dropped order is handed to the page, whose update checks it against the
+  // latest saved roster (another tab's save may land first). The note follows
+  // what was kept: the next render compares the order handed out with the
+  // roster it got, and says '바꿨어요' only when they match; otherwise the list
+  // starts again from the saved order (codex #2377 P3).
+  const [handed, setHanded] = useState<string | null>(null);
+  if (handed !== null) {
+    setHanded(null);
+    if (handed === characters.map((c) => c.name).join("\n")) say("캐릭터 순서를 바꿨어요.");
+    else setListKey((k) => k + 1);
+  }
   const move = (from: number, to: number) => {
     if (from < 0 || to < 0 || from >= count || to >= count || from === to) return;
     onMove(from, to);
-    setMoved(`${characters[from].name}: ${to + 1}번째로 옮겼어요.`);
+    say(`${characters[from].name}: ${to + 1}번째로 옮겼어요.`);
   };
   return (
     <div className={styles.bar}>
@@ -665,15 +684,11 @@ function RosterBar({
                 move(from, from + delta);
               }}
               onReorder={(names) => {
-                // Saved and announced only when the list still matches the
-                // roster (codex #2377); otherwise the list starts again from
-                // the saved order, so it never shows an order that was not kept.
-                if (!orderByNames(characters, names)) {
-                  setListKey((k) => k + 1);
-                  return;
-                }
+                // Saved only when the list still matches the roster (the
+                // page's update decides); announced or redrawn on the next
+                // render, by what was kept (see `handed`).
                 onOrder(names);
-                setMoved("캐릭터 순서를 바꿨어요.");
+                setHanded(names.join("\n"));
               }}
             />
           </div>
@@ -894,7 +909,7 @@ export default function HomeworkTool() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(STORAGE_KEY, serializeState(state));
     } catch {
       // Storage can be unavailable (private mode); the page still works.
     }
