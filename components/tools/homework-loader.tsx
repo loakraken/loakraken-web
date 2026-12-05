@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { SiteHeader } from "@/components/site/site-header";
 import { useNonce } from "@/components/site/nonce";
-import { SCROLL_SCRIPT, releaseScroll } from "@/lib/tools/homework-scroll";
+import { SCROLL_SCRIPT, holdScroll, releaseScroll } from "@/lib/tools/homework-scroll";
 import quote from "./material-quote.module.css";
 import styles from "./homework.module.css";
 
@@ -20,8 +20,11 @@ export const HomeworkLoader = dynamic(() => import("./homework"), {
 function Shell() {
   const nonce = useNonce();
   // Left without the page taking the spot (a move inside the site while the code loads, the code failing):
-  // the browser restores the scroll again.
-  useEffect(() => releaseScroll, []);
+  // the browser restores the scroll again. Held while shown, so a development remount keeps it.
+  useEffect(() => {
+    holdScroll();
+    return releaseScroll;
+  }, []);
   return (
     <div className={quote.page}>
       {/* Before the browser restores the scroll on this short shell (#2378): the page does it once the

@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/site/site-header";
 import dynamic from "next/dynamic";
 import { CharacterQueryError, fetchSiblings } from "@/lib/character/client";
 import { onHomeworkSaved } from "@/lib/tools/homework-store";
-import { claimScroll, doneScroll, releaseScroll, saveScroll } from "@/lib/tools/homework-scroll";
+import { claimScroll, doneScroll, heldScroll, releaseScroll, saveScroll } from "@/lib/tools/homework-scroll";
 import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { Chip } from "@/components/ui/chip";
@@ -919,7 +919,7 @@ export default function HomeworkTool() {
   // Reloaded while scrolled (#2378): the shell held the browser's restore back and put the page at the
   // top. The roster is drawn there first (the footer stays below the fold as it grows), then the page
   // goes back to the spot a frame later, so nothing on screen moves. Not if the page is no longer at the
-  // top (the user scrolled meanwhile).
+  // top (the user scrolled meanwhile) or the spot is gone (the user moved on meanwhile).
   useEffect(() => {
     addEventListener("pagehide", saveScroll);
     const spot = claimScroll();
@@ -928,7 +928,7 @@ export default function HomeworkTool() {
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => {
           frame = 0;
-          if (window.scrollY === 0) window.scrollTo({ top: spot, behavior: "instant" });
+          if (heldScroll() === spot && window.scrollY === 0) window.scrollTo({ top: spot, behavior: "instant" });
           doneScroll();
         });
       });

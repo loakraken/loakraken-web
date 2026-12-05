@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
-import { SCROLL_KEY, SCROLL_SCRIPT, claimScroll, doneScroll, releaseScroll, saveScroll } from "../lib/tools/homework-scroll";
+import { SCROLL_KEY, SCROLL_SCRIPT, claimScroll, doneScroll, heldScroll, holdScroll, releaseScroll, saveScroll } from "../lib/tools/homework-scroll";
 
 type Page = { restoration: string; spot: number | undefined; saved: unknown; y: number };
 
@@ -40,7 +40,7 @@ function run(type: string | undefined, entry: string | null, saved: unknown, at 
   return { restoration: page.history.scrollRestoration, spot: window.__hwScroll, saved: parsed(left), y: page.scrollY };
 }
 
-/** Like run, then the page navigates with these types; returns the restore mode after each. */
+/** Like run, then the page navigates with these types; returns the restore mode and the waiting spot after each. */
 function runThen(types: string[]) {
   const store = new Map<string, string>([[SCROLL_KEY, JSON.stringify({ A: 1366 })]]);
   const listeners: ((event: { navigationType: string }) => void)[] = [];
@@ -61,17 +61,23 @@ function runThen(types: string[]) {
   };
   vm.runInNewContext(SCROLL_SCRIPT, page);
   const modes = [page.history.scrollRestoration];
+  const held = [page.window.__hwScroll];
   for (const navigationType of types) {
     for (const listener of [...listeners]) listener({ navigationType });
     modes.push(page.history.scrollRestoration);
+    held.push(page.window.__hwScroll);
     page.history.scrollRestoration = "manual";
   }
-  return { modes, left: listeners.length };
+  return { modes, held, left: listeners.length };
 }
 
 test("다른 곳으로 옮기기(push · 뒤로/앞으로) 전에 되살리기를 브라우저에 돌려준다, Next의 replace는 빼고 한 번만(codex #2383 P2)", () => {
-  assert.deepEqual(runThen(["replace", "push", "push"]), { modes: ["manual", "manual", "auto", "manual"], left: 0 });
-  assert.deepEqual(runThen(["traverse"]), { modes: ["manual", "auto"], left: 0 });
+  assert.deepEqual(runThen(["replace", "push", "push"]), {
+    modes: ["manual", "manual", "auto", "manual"],
+    held: [1366, 1366, undefined, undefined],
+    left: 0,
+  });
+  assert.deepEqual(runThen(["traverse"]), { modes: ["manual", "auto"], held: [1366, undefined], left: 0 });
 });
 
 function parsed(text: string | undefined) {
@@ -116,6 +122,13 @@ test("새로 열기, 남긴 자리 없음 · 0 · 숫자 아님 · 예전 모양
     assert.equal(page.spot, undefined);
     assert.equal(page.y, 225);
   }
+});
+
+test("남긴 글이 배열이면 남긴 자리가 없는 것으로(항목 키 '0'도, codex #2383 P3)", () => {
+  const page = run("reload", "0", [1366], 225);
+  assert.equal(page.restoration, "auto");
+  assert.equal(page.spot, undefined);
+  assert.equal(page.y, 225);
 });
 
 test("저장소를 쓸 수 없어도 오류 없이 그대로", () => {
@@ -186,6 +199,18 @@ test("남긴 글이 깨져 있어도 새로 남긴다", () => {
   }
 });
 
+test("남긴 글이 배열이어도 새로 남긴다(codex #2383 P3)", () => {
+  const page = browser("A");
+  try {
+    sessionStorage.setItem(SCROLL_KEY, "[1366]");
+    page.window.scrollY = 500;
+    saveScroll();
+    assert.deepEqual(page.saved(), { A: 500 });
+  } finally {
+    page.restore();
+  }
+});
+
 test("Navigation API가 없으면 'reload' 자리로 남긴다", () => {
   const page = browser(null);
   try {
@@ -224,6 +249,28 @@ test("불러오기 화면이 떠난 뒤 같은 틱에 페이지가 자리를 가
     doneScroll();
     assert.equal(page.history.scrollRestoration, "auto");
     assert.equal(page.window.__hwScroll, undefined);
+  } finally {
+    page.restore();
+  }
+});
+
+test("개발 모드에서 불러오기 화면이 붙었다 떨어졌다 다시 붙어도 자리는 그대로(StrictMode, codex #2383 P3)", async () => {
+  const page = browser("A");
+  try {
+    page.window.__hwScroll = 1366;
+    page.history.scrollRestoration = "manual";
+    holdScroll();
+    releaseScroll();
+    holdScroll();
+    await tick();
+    assert.equal(page.history.scrollRestoration, "manual");
+    assert.equal(heldScroll(), 1366);
+    releaseScroll();
+    assert.equal(claimScroll(), 1366);
+    await tick();
+    assert.equal(heldScroll(), 1366);
+    doneScroll();
+    assert.equal(heldScroll(), undefined);
   } finally {
     page.restore();
   }
