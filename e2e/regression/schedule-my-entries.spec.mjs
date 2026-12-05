@@ -189,7 +189,7 @@ test("읽을 수 없는 저장 글(나중 버전)은 그대로 두고 넣기를 
   const later = JSON.stringify({ version: 2, entries: [{ id: "x", title: "새 모양" }] });
   await seed(page, [], { text: later });
   await gotoReady(page, "/schedule?show=mine");
-  await expect(mine(page).getByText("저장된 내 일정을 읽을 수 없어 그대로 두었어요. 지금은 넣거나 고칠 수 없어요.")).toBeVisible();
+  await expect(mine(page).getByText("저장된 내 일정을 읽을 수 없어 그대로 두었어요. 지금은 넣거나 고칠 수 없어요. 페이지를 새로고침해 보세요.")).toBeVisible();
   await expect(mine(page).getByRole("button", { name: "내 일정 추가" })).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(later);
 });

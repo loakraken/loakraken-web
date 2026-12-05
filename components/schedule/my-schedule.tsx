@@ -30,7 +30,7 @@ const PROBLEM: Record<MyDraftProblem, string> = {
   full: "내 일정은 50개까지 넣을 수 있어요. 안 쓰는 일정을 지운 뒤 넣어 주세요.",
 };
 const BLOCKED = "이 브라우저에서는 저장할 수 없어요.";
-const UNSUPPORTED = "저장된 내 일정을 읽을 수 없어 그대로 두었어요. 지금은 넣거나 고칠 수 없어요.";
+const UNSUPPORTED = "저장된 내 일정을 읽을 수 없어 그대로 두었어요. 지금은 넣거나 고칠 수 없어요. 페이지를 새로고침해 보세요.";
 // The same error again is read out again: the text differs by a no-break space at its end (as #2382).
 const AGAIN = "\u00a0";
 
