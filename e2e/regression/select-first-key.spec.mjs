@@ -172,8 +172,9 @@ test("처음 쓰는 Select: 코드를 기다리는 중 '11' 입력 → 0–40 �
 });
 
 // codex #2379 P3-1: a letter, then Enter: the list opens as soon as the code is here, not 750ms after the letter (the
-// wait that keeps a typed word whole is for a field at rest only). Timed in the page from the later of Enter and
-// the last script chunk's arrival, so a slow load does not count against it.
+// wait that keeps a typed word whole is for a field at rest only). Timed in the page from the letter's keydown: the
+// old wait cannot open before letter + 750ms however slow the load, so under 740ms tells the two apart, and late
+// chunks do not count (PM review).
 test("처음 쓰는 Select: 글자 다음 Enter → 코드가 오면 바로 목록이 열린다(글자 뒤 750ms를 기다리지 않음) @regression", async ({ page }) => {
   await gotoReady(page, "/tools/hell-reward");
   const field = page.getByRole("combobox", { name: "클리어 단계" });
@@ -181,7 +182,7 @@ test("처음 쓰는 Select: 글자 다음 Enter → 코드가 오면 바로 목�
   await page.evaluate(() => {
     window.__opened = 0;
     window.__key = 0;
-    document.addEventListener("keydown", () => (window.__key = performance.now()), true);
+    document.addEventListener("keydown", () => (window.__key ||= performance.now()), true);
     new MutationObserver(() => {
       if (!window.__opened && document.querySelector('[role=combobox][aria-expanded="true"]')) window.__opened = performance.now();
     }).observe(document.body, { childList: true, subtree: true, attributes: true });
@@ -192,13 +193,7 @@ test("처음 쓰는 Select: 글자 다음 Enter → 코드가 오면 바로 목�
   await page.keyboard.press("5");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toBeVisible();
-  const { opened, from } = await page.evaluate(() => {
-    const chunks = performance
-      .getEntriesByType("resource")
-      .filter((entry) => entry.name.includes("/_next/static/chunks/"))
-      .map((entry) => entry.responseEnd);
-    return { opened: window.__opened, from: Math.max(window.__key, ...chunks) };
-  });
-  expect(opened - from, "코드 · Enter 뒤 목록이 열리기까지(ms)").toBeLessThan(500);
+  const { opened, from } = await page.evaluate(() => ({ opened: window.__opened, from: window.__key }));
+  expect(opened - from, "글자를 누른 뒤 목록이 열리기까지(ms)").toBeLessThan(740);
   await expect(page.getByRole("combobox", { name: "클리어 단계" })).toHaveText("5단계");
 });
