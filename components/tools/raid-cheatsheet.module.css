@@ -132,6 +132,11 @@
 .chips button:active {
   transform: scale(0.97);
 }
+@media (hover: hover) {
+  .chips button:not([aria-pressed="true"]):hover {
+    color: var(--foreground);
+  }
+}
 .chips button[aria-pressed="true"] {
   background: var(--foreground);
   color: var(--background);
