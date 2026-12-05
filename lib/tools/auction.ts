@@ -8,8 +8,9 @@
 //   of 1 gold or less pays none. Sources (PM 총괄 2026-10-13, E36): the
 //   exemption is the official game guide "거래소" (updated 2025-07-30,
 //   https://lostark.game.onstove.com/GameGuide/Pages/%EA%B1%B0%EB%9E%98%EC%86%8C),
-//   which states the fee without a rate; the 5% rate is the official notice of
-//   2023-04-12 ('판매 수수료 (5%)', 계산 검증 12-05).
+//   which states the fee without a rate. The 5% rate is official (update notice
+//   2023-04-12, UI text "판매 수수료 (5%)"), and so is the per-item × quantity
+//   basis (update notice 2026-01-07). The round-up has no official text yet.
 // - A counter-bid must be 10% higher, so bidding break-even ÷ 1.1 leaves no
 //   room for a profitable counter-bid. The official rule text was not checked, so the UI marks it "추정".
 // - Every winning bid loses a 5% share fee before it is shared, whatever its
