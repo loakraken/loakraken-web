@@ -80,8 +80,8 @@ const PAGES = [
   {
     name: "경매 입찰",
     open: (page) => gotoReady(page, "/tools/auction"),
-    lead: "경매에 쓴 골드는 낙찰자 몫 없이 나머지 인원에게 고르게 돌아가요.",
-    folded: /10만 골드를 넘는 낙찰액/,
+    lead: "경매에 쓴 골드는 수수료 5%를 뗀 뒤, 낙찰자를 뺀 나머지 인원에게 고르게 돌아가요.",
+    folded: /낙찰액 전체에서 5%를 떼고/,
   },
   {
     name: "길드 랭킹",

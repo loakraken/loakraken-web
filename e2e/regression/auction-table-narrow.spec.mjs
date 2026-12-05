@@ -55,7 +55,7 @@ const measure = (page) =>
 
 const CASES = [
   ...["light", "dark"].flatMap((theme) => [320, 360, 390, 1280].map((width) => ({ theme, width, price: "100000" }))),
-  // A 7-digit bid ('8,364,150G') widens the bid column (#2346).
+  // A 7-digit bid ('8,364,779G') widens the bid column (#2346).
   ...[320, 360, 390].map((width) => ({ theme: "light", width, price: "10000000" })),
 ];
 
