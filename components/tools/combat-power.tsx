@@ -1442,14 +1442,23 @@ export function CombatPowerSimulator({
     return first ? historyReducer(empty, { type: "load", edits: first }) : empty;
   });
   const edits = history.present;
-  const setEdits = useCallback(
-    (update: (prev: Edits) => Edits) => dispatch({ type: "set", next: update }),
-    [],
-  );
+  const [notice, setNotice] = useState("");
+  // The same words again (two saves in one minute) toggle a no-break space, so the status line reads them again.
+  const say = (text: string) => setNotice((prev) => (prev === text ? `${text}${AGAIN}` : text));
+  // While the pin's reason shows, the user's own 저장 / 불러오기 notice holds the slot only until the next edit (or 5 s,
+  // below), so the pin line's '—' gets its reason back (PM-프론트 P2 on #2393). Read from the edit handlers, so a ref.
+  const pinGoneNow = useRef(false);
+  const setEdits = useCallback((update: (prev: Edits) => Edits) => {
+    dispatch({ type: "set", next: update });
+    if (pinGoneNow.current) setNotice("");
+  }, []);
+  const edit = (action: { type: "undo" } | { type: "redo" } | { type: "reset" }) => {
+    dispatch(action);
+    if (pinGoneNow.current) setNotice("");
+  };
   const saved = useSavedEdits(name);
   // GEM_RANKING (web #1969): provided by the tool page and the character page.
   const rankingOn = useContext(GemRankingEnabled);
-  const [notice, setNotice] = useState("");
 
   const character = useQuery({
     queryKey: ["character", name],
@@ -1575,6 +1584,20 @@ export function CombatPowerSimulator({
   // why and what to do, never a bare '—' (PM-프론트 on #2306). Words only: the pin's key and numbers are as before.
   const pinGone =
     !!pin && pinned.error instanceof CombatPowerQueryError && pinned.error.info.code === "CHANGE_TARGET_NOT_FOUND";
+  // When the reason first shows, an older 저장 / 불러오기 notice gives way to it; a 저장 or 불러오기 pressed after that shows
+  // its own notice in its place, so the press is never silent (PM-프론트 nit on #2318), and hands the slot back to the
+  // reason after 5 s or at the next edit (PM-프론트 P2 on #2393).
+  const [lastPinGone, setLastPinGone] = useState(pinGone);
+  if (pinGone !== lastPinGone) {
+    setLastPinGone(pinGone);
+    if (pinGone) setNotice("");
+  }
+  useEffect(() => {
+    pinGoneNow.current = pinGone;
+    if (!pinGone || !notice) return;
+    const timer = setTimeout(() => setNotice(""), 5_000);
+    return () => clearTimeout(timer);
+  }, [pinGone, notice]);
   // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
   // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
   // answer as before.
@@ -1646,9 +1669,9 @@ export function CombatPowerSimulator({
       if (!current) return;
       localStorage.setItem(savedKey(name), serializeSaved(edits, at, current));
       window.dispatchEvent(new Event(SAVED_EVENT));
-      setNotice(`입력을 저장했어요(${savedTime(at.toISOString())}).`);
+      say(`입력을 저장했어요(${savedTime(at.toISOString())}).`);
     } catch {
-      setNotice("이 브라우저에서는 저장할 수 없어요.");
+      say("이 브라우저에서는 저장할 수 없어요.");
     }
   }
 
@@ -1657,11 +1680,11 @@ export function CombatPowerSimulator({
     // Only what still points at the same gear (PM 총괄 10-12 01:54).
     const applied = applySaved(saved, current);
     if ("legacy" in applied) {
-      setNotice(LEGACY_NOTICE);
+      say(LEGACY_NOTICE);
       return;
     }
     dispatch({ type: "load", edits: applied.edits });
-    setNotice(loadNotice(savedTime(saved.savedAt), applied.skipped));
+    say(loadNotice(savedTime(saved.savedAt), applied.skipped));
   }
 
   return (
@@ -1718,7 +1741,7 @@ export function CombatPowerSimulator({
                 type="button"
                 className={quote.outlinePill}
                 aria-disabled={history.past.length === 0 || undefined}
-                onClick={() => dispatch({ type: "undo" })}
+                onClick={() => edit({ type: "undo" })}
               >
                 <UndoArrow size={14} aria-hidden="true" /> 이전
               </button>
@@ -1726,7 +1749,7 @@ export function CombatPowerSimulator({
                 type="button"
                 className={quote.outlinePill}
                 aria-disabled={history.future.length === 0 || undefined}
-                onClick={() => dispatch({ type: "redo" })}
+                onClick={() => edit({ type: "redo" })}
               >
                 <UndoArrow size={14} aria-hidden="true" className={styles.redoIcon} /> 다음
               </button>
@@ -1734,7 +1757,7 @@ export function CombatPowerSimulator({
                 type="button"
                 className={quote.outlinePill}
                 aria-disabled={isEmpty(edits) || undefined}
-                onClick={() => dispatch({ type: "reset" })}
+                onClick={() => edit({ type: "reset" })}
               >
                 <RotateLeft size={14} aria-hidden="true" /> 초기화
               </button>
@@ -1757,7 +1780,7 @@ export function CombatPowerSimulator({
                 one line or three, moves what is below. */}
             <div className={styles.noteSlot}>
               <p className={styles.toolbarNote} role="status">
-                {(lineInRoom ? null : droppedLine) ?? (pinGone ? PIN_GONE_NOTICE : notice)}
+                {(lineInRoom ? null : droppedLine) ?? (notice || (pinGone ? PIN_GONE_NOTICE : ""))}
               </p>
               {NOTICE_SIZERS.map((text) => (
                 <span key={text} className={styles.noteSizer} aria-hidden="true">
@@ -1876,6 +1899,8 @@ const savedTime = (iso: string) =>
 const LEGACY_NOTICE = "예전 방식으로 저장한 입력이라 장비를 확인할 수 없어 불러오지 않았어요. 다시 저장해 주세요.";
 const loadNotice = (time: string, skipped: number) =>
   `${time}에 저장한 입력을 불러왔어요.` + (skipped > 0 ? ` 장비가 바뀌어 ${skipped}개는 불러오지 않았어요.` : "");
+/** Toggled onto a notice said again, so role=status reads it again (as on #2385). */
+const AGAIN = "\u00a0";
 /** The longest notices: the widest date and time and a three-digit skip count. A literal date, never formatted, so
  *  the server's and the browser's text cannot differ (a different space would fail hydration). */
 const PIN_GONE_NOTICE =
