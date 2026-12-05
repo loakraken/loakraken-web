@@ -34,11 +34,14 @@ for (const face of ["사이트 글꼴", "대체 글꼴"])
         await gotoReady(page, "/market");
         const note = board(page).locator("[class*=freshness] > p").first();
         await expect(note).toBeVisible();
+        // The site face exists and every file of it failed (blocked), so nothing could be drawn in it.
         if (face === "대체 글꼴")
-          expect(
-            await page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, "").toLowerCase() === "kraken" && f.status === "loaded")),
-            "사이트 글꼴은 쓰이지 않았다",
-          ).toBe(false);
+          await expect
+            .poll(async () => {
+              const states = await page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/"/g, "").toLowerCase() === "kraken").map((f) => f.status));
+              return states.length && states.every((s) => s === "error") ? "모두 오류" : `[${states}]`;
+            }, { message: "사이트 글꼴은 있고, 모두 막혀 오류" })
+            .toBe("모두 오류");
         const widths = [];
         for (const [i, act] of [
           () => board(page).getByRole("group", { name: "정렬" }).getByRole("button", { name: "고가" }).click(),
