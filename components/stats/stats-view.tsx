@@ -2,7 +2,7 @@
 
 import { FpEnd } from "@/components/ui/fp-end";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTallest } from "@/components/ui/use-tallest";
 import { classBuildsPath } from "@/lib/stats/class-builds";
 import { useSearchParams } from "next/navigation";
@@ -1287,8 +1287,16 @@ export function StatsView({
     return () => clearTimeout(timer);
   }, [emblems, tab, prefetchEmblems]);
 
-  function apply(picked: StatsQuery, nextTab = tab) {
-    const next = settleRanges(picked, query);
+  // The combat-power fields apply 400 ms after typing stops, through the apply of the render they were typed in: it
+  // reads the tab and the query of now, not of then (#2419: a tab picked in between went back into the address, and the
+  // page followed the address back to it).
+  const now = useRef({ query, tab });
+  useEffect(() => {
+    now.current = { query, tab };
+  }, [query, tab]);
+  function apply(picked: StatsQuery, nextTab = now.current.tab) {
+    const next = settleRanges(picked, now.current.query);
+    now.current = { query: next, tab: nextTab };
     setQuery(next);
     const params = statsSearch(next);
     if (nextTab !== "classes") params.set("tab", nextTab);
