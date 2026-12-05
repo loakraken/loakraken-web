@@ -21,8 +21,9 @@
 //     받음"); ↑↓ or Alt+↑↓ on a row moves it one place through `onMove`
 //     (or the block's own order when nothing is handed in) and focus stays
 //     on that row. A focus ring is drawn; nothing else changes.
-// 10. The pool is 24 rows (a roster's characters, N31), made once with
-//     motionValue() in a lazy state instead of eight useMotionValue calls.
+// 10. The pool starts at 24 rows and grows with the list (a roster's
+//     characters, N31; no cap), made with motionValue() in a lazy state
+//     instead of eight useMotionValue calls.
 import "./reorder-list.css";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { animate, m as motion, motionValue, useMotionValue, useTransform } from "motion/react";
@@ -215,8 +216,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 type Person = { id: string; name: string; here: boolean; tint: string };
 /* (ours) what a screen hands in: `mark` lights the dot `here` used to */
 export type ArrangeItem = { id: string; name: string; mark?: boolean; tint?: string };
-/* (ours) the pool of motion values: a fixed count — more than any character
-   has raids, and the characters a roster's homework holds (10.). */
+/* (ours) the pool of motion values to start with: more than any character
+   has raids; a longer list grows it (10.). */
 const POOL = 24;
 
 /* `id` is the avatar key in avatars.ts, so it stays put even when
@@ -300,7 +301,6 @@ export function Arrange({
   const rows = useMemo<Person[]>(
     () =>
       (given ?? PEOPLE.map((p) => ({ id: p.id, name: p.name, mark: p.here, tint: p.tint })))
-        .slice(0, POOL)
         .map((p) => ({ id: p.id, name: p.name, here: !!p.mark, tint: p.tint ?? "var(--ink-3)" })),
     [given],
   );
@@ -390,6 +390,8 @@ export function Arrange({
   const [pool] = useState(() => Array.from({ length: POOL }, () => motionValue(0)));
   const [owner] = useState(() => new Map<string, number>());
   const ys = useMemo(() => {
+    /* (ours) 10. no cap: more rows than the pool grow it, one value each */
+    while (pool.length < rows.length) pool.push(motionValue(0));
     const live = new Set(rows.map((p) => p.id));
     for (const [id] of owner) if (!live.has(id)) owner.delete(id);
     const taken = new Set(owner.values());

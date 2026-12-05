@@ -46,6 +46,38 @@ test("캐릭터 순서: 순서 목록 줄에서 ↓로 옮기면 카드 순서�
   await expect.poll(() => rowNames(page)).toEqual(moved);
 });
 
+test("캐릭터 순서: 24명을 넘는 원정대도 모든 줄이 목록에 있고 마지막 캐릭터를 옮길 수 있다 @regression", async ({ page }) => {
+  // There is no cap on how many characters a roster's homework holds (PM-프론트 #2377): 26 saved, no raids.
+  await page.addInitScript(() => {
+    const KST = 9 * 3600_000;
+    const now = Date.now();
+    const kst = new Date(now + KST);
+    const day = (kst.getUTCDay() + 7 - 3) % 7;
+    let week = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - day, 6) - KST;
+    if (week > now) week -= 7 * 86400_000;
+    const characters = Array.from({ length: 26 }, (_, i) => ({
+      name: `캐릭${String(i + 1).padStart(2, "0")}`,
+      server: "시험서버",
+      className: "블레이드",
+      itemLevel: 1700 - i,
+      gold: i < 6,
+      raids: [],
+    }));
+    if (!localStorage.getItem("loakraken-homework"))
+      localStorage.setItem("loakraken-homework", JSON.stringify({ version: 1, week, characters }));
+  });
+  await gotoReady(page, "/tools/homework");
+  await page.getByRole("button", { name: "캐릭터 순서" }).click();
+  const list = page.getByRole("list", { name: "캐릭터 순서" });
+  await expect(list.getByRole("listitem")).toHaveCount(26);
+  await list.getByRole("listitem", { name: /^캐릭26, 26번째/ }).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(list.getByRole("listitem", { name: /^캐릭26, 25번째/ })).toBeFocused();
+  await expect.poll(async () => (await cardNames(page)).slice(-2)).toEqual(["캐릭26", "캐릭25"]);
+  await page.reload();
+  await expect.poll(async () => (await cardNames(page)).slice(-2)).toEqual(["캐릭26", "캐릭25"]);
+});
+
 test("표 보기: 표로 바꾸면 새로고침 뒤에도 표, 같은 체크와 같은 골드 합 @regression", async ({ page }) => {
   await addRoster(page);
   // Columns come from what the roster plans: every raid once.
