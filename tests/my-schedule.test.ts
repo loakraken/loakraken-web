@@ -8,6 +8,7 @@ import {
   entriesOn,
   fallsOn,
   isDate,
+  isLaterVersion,
   parseMySchedule,
   pruneOld,
   readShow,
@@ -16,6 +17,7 @@ import {
   serializeMySchedule,
   type MyEntry,
 } from "../lib/home/my-schedule";
+import { saveMySchedule } from "../lib/home/my-schedule-store";
 
 const entry = (over: Partial<MyEntry> = {}): MyEntry => ({
   id: "a",
@@ -59,9 +61,42 @@ test("읽을 수 없는 항목만 빼고 나머지는 그대로, 모르는 필�
   assert.equal("color" in parsed.entries[0], false);
 });
 
-test("최대 개수까지만 읽는다", () => {
+test("최대 개수를 넘어도 모두 읽어 다음 저장에서 잘리지 않고, 새로 넣기만 막는다(PM-프론트 #2385)", () => {
   const entries = Array.from({ length: MY_ENTRIES_MAX + 3 }, (_, i) => entry({ id: `n${i}` }));
-  assert.equal(parseMySchedule(JSON.stringify({ version: 1, entries })).entries.length, MY_ENTRIES_MAX);
+  const read = parseMySchedule(JSON.stringify({ version: 1, entries }));
+  assert.equal(read.entries.length, MY_ENTRIES_MAX + 3);
+  const draft = { title: "레이드", date: "2026-12-09", time: "21:00", weekly: false };
+  assert.equal(draftProblem(read, draft, null), "full");
+  const changed = saveDraft(read, draft, "n52", "unused");
+  assert.equal(parseMySchedule(serializeMySchedule(changed)).entries.length, MY_ENTRIES_MAX + 3);
+});
+
+test("나중 버전이 저장한 글은 덮어쓰지 않는다(이 버전에서는 빈 내 일정으로 읽고, 저장은 실패로, PM-프론트 #2385)", () => {
+  assert.equal(isLaterVersion('{"version":2,"entries":[{"id":"x"}]}'), true);
+  for (const text of [null, "", "{", "null", "[]", '{"version":1,"entries":[]}', '{"version":"2"}', '{"entries":[]}'])
+    assert.equal(isLaterVersion(text), false, String(text));
+  const store = new Map<string, string>();
+  const g = globalThis as Record<string, unknown>;
+  const before = g.window;
+  g.window = {
+    localStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    },
+    dispatchEvent: () => true,
+  };
+  try {
+    const later = '{"version":2,"entries":[{"id":"x","title":"새 모양"}]}';
+    store.set("loakraken-my-schedule", later);
+    assert.equal(parseMySchedule(later).entries.length, 0);
+    assert.equal(saveMySchedule(saveDraft(emptyMySchedule(), { title: "레이드", date: "2026-12-09", time: "21:00", weekly: false }, null, "n1")), false);
+    assert.equal(store.get("loakraken-my-schedule"), later);
+    store.set("loakraken-my-schedule", "{not json");
+    assert.equal(saveMySchedule(emptyMySchedule()), true);
+    assert.equal(store.get("loakraken-my-schedule"), '{"version":1,"entries":[]}');
+  } finally {
+    g.window = before;
+  }
 });
 
 test("저장 글은 키 순서가 하나, 읽고 다시 저장해도 같다", () => {

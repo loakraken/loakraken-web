@@ -48,7 +48,9 @@ function readEntry(value: unknown): MyEntry | null {
 
 /**
  * The saved text, read leniently: nothing saved, text that is not ours or a later version reads as no
- * entries; entries that are not readable are dropped and the others kept (at most MY_ENTRIES_MAX, by id once).
+ * entries; entries that are not readable are dropped and the others kept (by id once). Every readable entry is
+ * kept, past MY_ENTRIES_MAX too (another tab, a later cap), so the next save does not cut any: the cap only stops
+ * new ones (draftProblem).
  */
 export function parseMySchedule(text: string | null | undefined): MySchedule {
   if (!text) return emptyMySchedule();
@@ -62,11 +64,24 @@ export function parseMySchedule(text: string | null | undefined): MySchedule {
       if (!entry || seen.has(entry.id)) continue;
       seen.add(entry.id);
       entries.push(entry);
-      if (entries.length === MY_ENTRIES_MAX) break;
     }
     return { version: 1, entries };
   } catch {
     return emptyMySchedule();
+  }
+}
+
+/**
+ * Saved by a later version of the site (a version above 1): read as no entries here, and never written over, so
+ * going back to this version does not lose them.
+ */
+export function isLaterVersion(text: string | null | undefined): boolean {
+  if (!text) return false;
+  try {
+    const value = JSON.parse(text) as { version?: unknown } | null;
+    return !!value && typeof value.version === "number" && value.version > 1;
+  } catch {
+    return false;
   }
 }
 

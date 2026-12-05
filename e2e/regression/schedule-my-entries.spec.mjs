@@ -6,9 +6,13 @@ import { watchShifts, shiftsSince } from "../support/shifts.mjs";
 
 const KEY = "loakraken-my-schedule";
 
-/** Entries saved before the page loads (once per context); dates are days from today (KST). */
-const seed = (page, entries) =>
-  page.addInitScript(
+/**
+ * Entries saved before the page loads (once per context); dates are days from today (KST). The page's clock is held
+ * at this moment, so these dates and the page's today are one day even across KST midnight (PM-프론트 #2385).
+ */
+const seed = async (page, entries) => {
+  await page.clock.setFixedTime(Date.now());
+  await page.addInitScript(
     ({ key, entries }) => {
       if (localStorage.getItem(key)) return;
       const kst = (days) => new Date(Date.now() + 9 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
@@ -19,6 +23,7 @@ const seed = (page, entries) =>
     },
     { key: KEY, entries },
   );
+};
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), KEY);
 const mine = (page) => page.getByRole("region", { name: "내 일정" });
 
