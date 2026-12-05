@@ -178,9 +178,10 @@ function EntryForm({
   );
 }
 
-// One-off entries a week past are cleared once per page load (PM 총괄 N29), not per mount: 공식 → 전체 mounts 내 일정
-// again, and a past entry the user has just saved must not go then (codex P3-1 on #2385).
-let prunedThisLoad = false;
+// One-off entries a week past are cleared once per KST day of this page (PM 총괄 N29), not per mount: 공식 → 전체 mounts
+// 내 일정 again, and a past entry the user has just saved must not go then (codex P3-1 on #2385). A new day clears
+// again, also when the user comes back by a link without a reload or the page stays open past midnight (codex on #2391).
+let prunedFor: string | null = null;
 
 /**
  * 내 일정 for `date` (KST; null before the page knows its day), with today's date for clearing old one-off entries.
@@ -197,11 +198,11 @@ export function MySchedule({ date, today, alone }: { date: string | null; today:
   const list = useRef<HTMLUListElement>(null);
   const editing = open && open !== "new" ? (schedule.entries.find((entry) => entry.id === open) ?? null) : null;
 
-  // One-off entries a week past are cleared on load, so unseen ones do not fill the 50 (PM 총괄 N29). Once per load:
+  // One-off entries a week past are cleared on load, so unseen ones do not fill the 50 (PM 총괄 N29). Once a day (above):
   // not again after each save or remount, which would drop a past entry the user has just saved (click-path audit).
   useEffect(() => {
-    if (text === undefined || today === null || prunedThisLoad) return;
-    prunedThisLoad = true;
+    if (text === undefined || today === null || prunedFor === today) return;
+    prunedFor = today;
     const now = fresh();
     if (now.unsupported) return;
     const kept = pruneOld(now.schedule, today);

@@ -150,6 +150,33 @@ test("지난 날짜로 넣은 일정은 공식 → 전체로 다시 보여도 �
   expect((await saved(page)).entries.map((entry) => entry.title)).toEqual(["지난 기록"]);
 });
 
+// codex on #2391: cleared once per day, not once per JS load. Back the next day by links (no reload), the page clears
+// again — a once-per-load flag kept stale entries until a reload, and with 50 of them every add said "full".
+test("다음 날 새로고침 없이 링크로 돌아오면 지난 한 번짜리 일정을 다시 정리한다(codex #2391) @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await gotoReady(page, "/schedule");
+  const today = await page.evaluate(() => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10));
+  await mine(page).getByRole("button", { name: "내 일정 추가" }).click();
+  await mine(page).getByRole("textbox", { name: "제목" }).fill("오늘 한 번");
+  await mine(page).getByLabel("날짜").fill(today);
+  await mine(page).getByLabel("시간").fill("09:00");
+  await mine(page).getByRole("button", { name: "저장" }).click();
+  await expect(mine(page).getByRole("status")).toHaveText("내 일정을 저장했어요.");
+  expect((await saved(page)).entries.map((entry) => entry.title)).toEqual(["오늘 한 번"]);
+  await page.evaluate(() => (window.__sameLoad = true));
+
+  await page.clock.setFixedTime(start + 9 * 86_400_000);
+  await page.getByRole("link", { name: "LOAKraken 홈" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("main").getByRole("link", { name: "주간 일정", exact: true }).click();
+  await expect(page).toHaveURL(/\/schedule$/);
+  await expect(mine(page)).toBeVisible();
+  expect(await page.evaluate(() => window.__sameLoad)).toBe(true);
+  await expect.poll(() => saved(page)).toBeNull();
+});
+
 // codex P3-2 #2385: the room is held only while 내 일정 is shown. Emptied in another tab while the view is 공식,
 // 내 일정 then opens without an empty screen-tall room — whether it was held before (전체 first) or not (공식 first).
 for (const first of ["", "?show=official"])
