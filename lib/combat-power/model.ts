@@ -832,10 +832,23 @@ export const fullyComputed = (data: Simulation) =>
   data.after != null && !data.partial && data.contributions.every((item) => item.status === "OK" && item.delta != null);
 
 /**
+ * The changes an answer left out or held (no verified number), each as what was asked (kind, target, from → to), in
+ * one order: two answers that left out the very same changes both give `after` without them (QA v0.3.19 C-5 P3-2).
+ */
+const leftOut = (data: Simulation) =>
+  data.contributions
+    .filter((item) => item.status !== "OK" || item.delta == null)
+    .map((item) => JSON.stringify([item.kind, item.target, item.from, item.to]))
+    .sort();
+
+/**
  * 고정한 상태보다 (N36, PM 총괄 12-02): the api's value for the edits now less its value for the pinned edits — two api
  * answers, no combat power worked out here. Now with no edits is the character as it is (the pinned answer's `before`).
- * null ('—') when either answer left a change out or is not in, or the two were worked out on different character data
- * (a refresh between them: 계산 검증 on #2227: −411.70 mixed vs −194.41 fresh); rounded to the cent the api gives.
+ * null ('—') when the answers did not leave out the very same changes (a change only one of them counts, so the gap
+ * would mix it in), or one is not in, or the two were worked out on different character data (a refresh between
+ * them: 계산 검증 on #2227: −411.70 mixed vs −194.41 fresh); rounded to the cent the api gives. Both leaving out the
+ * same change (armour refine 계산하지 않음 on both sides, QA C-5 P3-2) is a like-for-like gap: both `after`s are
+ * without it.
  */
 export function pinDelta(
   now: Simulation | null,
@@ -844,10 +857,26 @@ export function pinDelta(
   /** The character data on screen: with no edits, the pinned answer must be on it too (계산 검증 on 1bd3804a). */
   screenAt?: string | null,
 ): number | null {
-  if (!pinned || !fullyComputed(pinned) || pinned.after == null) return null;
+  if (!pinned || pinned.after == null) return null;
   if (edited && now && now.fetchedAt !== pinned.fetchedAt) return null;
   if (!edited && screenAt !== undefined && pinned.fetchedAt !== screenAt) return null;
-  const value = edited ? (now && fullyComputed(now) ? now.after : null) : pinned.before;
+  // No edits now: the character as it is left nothing out, so the pinned answer must not have either.
+  if (!edited) return fullyComputed(pinned) && pinned.before != null ? Math.round((pinned.before - pinned.after) * 100) / 100 : null;
+  // `partial` with no left-out row says the answer left out something it does not name: not comparable.
+  const named = (data: Simulation) => !data.partial || leftOut(data).length > 0;
+  // A left-out ark grid gem swap is not fully named by (kind, target, from, to): its `to` leaves out the will
+  // efficiency, so two different swaps (both WILL_SHORT) would read the same. Fail closed (#2343 review P3).
+  const unnamedGem = (data: Simulation) =>
+    data.contributions.some((item) => (item.status !== "OK" || item.delta == null) && item.kind === "ARK_GRID_GEM");
+  const same =
+    now != null &&
+    now.after != null &&
+    named(now) &&
+    named(pinned) &&
+    !unnamedGem(now) &&
+    !unnamedGem(pinned) &&
+    leftOut(now).join("\n") === leftOut(pinned).join("\n");
+  const value = same ? now.after : null;
   if (value == null) return null;
   return Math.round((value - pinned.after) * 100) / 100;
 }
