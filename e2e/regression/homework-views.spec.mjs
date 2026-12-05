@@ -46,16 +46,16 @@ test("캐릭터 순서: 순서 목록 줄에서 ↓로 옮기면 카드 순서�
   await expect.poll(() => rowNames(page)).toEqual(moved);
 });
 
-/** 26 characters saved before the page loads (no raids), once per browser context. */
-const seed26 = (page) =>
-  page.addInitScript(() => {
+/** `count` characters (26 unless given) saved before the page loads (no raids), once per browser context. */
+const seed26 = (page, count = 26) =>
+  page.addInitScript((count) => {
     const KST = 9 * 3600_000;
     const now = Date.now();
     const kst = new Date(now + KST);
     const day = (kst.getUTCDay() + 7 - 3) % 7;
     let week = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - day, 6) - KST;
     if (week > now) week -= 7 * 86400_000;
-    const characters = Array.from({ length: 26 }, (_, i) => ({
+    const characters = Array.from({ length: count }, (_, i) => ({
       name: `캐릭${String(i + 1).padStart(2, "0")}`,
       server: "시험서버",
       className: "블레이드",
@@ -65,7 +65,7 @@ const seed26 = (page) =>
     }));
     if (!localStorage.getItem("loakraken-homework"))
       localStorage.setItem("loakraken-homework", JSON.stringify({ version: 1, week, characters }));
-  });
+  }, count);
 
 /** Holds a list row with the pointer and moves it `dy` px at a hand's pace (one move a frame). */
 async function holdAndMove(page, row, dy) {
@@ -117,6 +117,14 @@ test("캐릭터 순서(26명, 끌기): 바뀐 순서만 저장 · 알림, 끌던
   await page.mouse.up();
   await expect(changedNote(page)).toHaveCount(1);
   await expect.poll(async () => (await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
+  // A second drag in a row says it again: the same words come back as new text (a trailing no-break space), so a
+  // screen reader reads them a second time (click-path audit #2377).
+  const said = () => changedNote(page).evaluate((el) => el.textContent);
+  expect(await said()).toBe("캐릭터 순서를 바꿨어요.");
+  await holdAndMove(page, list.getByRole("listitem", { name: /^캐릭03, 3번째/ }), 60);
+  await page.mouse.up();
+  await expect.poll(said).toBe("캐릭터 순서를 바꿨어요. ");
+  await expect.poll(async () => (await cardNames(page)).slice(0, 4)).toEqual(["캐릭02", "캐릭01", "캐릭04", "캐릭03"]);
   await page.reload();
   await expect.poll(async () => (await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
 
@@ -143,6 +151,24 @@ test("캐릭터 순서(26명, 끌기): 바뀐 순서만 저장 · 알림, 끌던
   expect((await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
   await page.reload();
   await expect.poll(async () => (await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
+});
+
+test("캐릭터 순서: 열어 둔 채 한 명만 남으면 목록이 닫히고, 다시 늘어도 저절로 열리지 않는다 @regression", async ({ page }) => {
+  // click-path audit #2377: the open state used to outlive the list (hidden at one character, back open at two).
+  await seed26(page, 2);
+  await gotoReady(page, "/tools/homework");
+  await page.getByRole("button", { name: "캐릭터 순서" }).click();
+  await expect(page.getByRole("list", { name: "캐릭터 순서" }).getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: "캐릭02 빼기" }).click();
+  await expect(page.getByRole("list", { name: "캐릭터 순서" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(캐릭터 순서|완료)$/ })).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("상세");
+  await page.getByRole("button", { name: "불러오기" }).click();
+  await page.getByRole("button", { name: /^\d+명 추가$/ }).click();
+  await expect(page.getByRole("region", { name: "상세 숙제" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "캐릭터 순서" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("list", { name: "캐릭터 순서" })).toHaveCount(0);
 });
 
 test("표 보기: 표로 바꾸면 새로고침 뒤에도 표, 같은 체크와 같은 골드 합 @regression", async ({ page }) => {

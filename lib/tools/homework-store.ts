@@ -3,7 +3,7 @@
 // so a raid turned on in one is on in the other. Writes from this tab tell the
 // other readers at once; the browser's storage event covers other tabs.
 import { useSyncExternalStore } from "react";
-import { STORAGE_KEY, parseState, weekStart, type HomeworkState } from "./homework";
+import { STORAGE_KEY, parseState, serializeState, weekStart, type HomeworkState } from "./homework";
 
 const CHANGED = "loakraken-homework-changed";
 
@@ -54,7 +54,7 @@ export function savedState(text: string | null | undefined, now: number): Homewo
 /** Saves and tells this tab's readers (the homework tool, the 주간 획득 골드 panel). */
 export function saveHomework(state: HomeworkState) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY, serializeState(state));
   } catch {
     // Not saved (private mode): the panel, which reads the store, stays as it was.
   }

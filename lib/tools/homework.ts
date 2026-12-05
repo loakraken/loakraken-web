@@ -263,6 +263,24 @@ export function rosterSummary(state: HomeworkState) {
   };
 }
 
+/**
+ * The text to store: keys in the order parseState gives back, whatever order
+ * the screen set them in. A tab that reads a save and saves it back then
+ * writes the same text, which raises no new storage event, so two open tabs
+ * do not echo each other (a memo typed before 표 보기 would otherwise come
+ * back reordered and could drop a keystroke). Old saves keep their text.
+ */
+export function serializeState(state: HomeworkState): string {
+  const { version, week, characters, view, memo } = state;
+  return JSON.stringify({
+    version,
+    week,
+    characters,
+    ...(view !== undefined && { view }),
+    ...(memo !== undefined && { memo }),
+  });
+}
+
 /** Parses stored JSON defensively; anything unexpected starts fresh. */
 export function parseState(text: string | null, now: number): HomeworkState {
   if (!text) return emptyState(now);
