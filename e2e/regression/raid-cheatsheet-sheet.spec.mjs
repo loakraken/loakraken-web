@@ -55,13 +55,17 @@ test("총 줄 수가 없는 관문(세르카)은 가장 높은 줄부터, 줄이
   await expect(unlined(page)).toHaveCount(0);
 });
 
-test("줄 정보가 하나도 없는 관문은 사다리 없이 목록만 @regression", async ({ page }) => {
+// No gate of the data is without lines since the 벨가르딘 2관문 gimmicks (12-05); that case is a unit test (gateSheet).
+test("벨가르딘 2관문: 줄이 알려진 기믹 넷만 사다리에, 짧은 대응은 따로 쓴 한 줄, 통상 · 잡기는 '줄 정보 없음' @regression", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await gotoReady(page, `${PATH}?raid=belgardin&gate=2&view=sheet`);
   const gate = card(page, "2관문 · 페투스 안 크라그마");
-  await expect(gate).toContainText("이 관문은 패턴이 나오는 줄 정보가 아직 없어요.");
-  await expect(gate.locator("ol")).toHaveCount(0);
-  await expect(gate).not.toContainText("줄 간격은 실제 체력 비율과 달라요.");
+  const lines = await gate.locator("ol > li > span:first-child").allTextContents();
+  expect(lines).toEqual(["360줄", "320줄", "280줄", "200줄"]);
+  await expect(gate.locator("ol")).toContainText("촉수 딜 나눠 넣고 주력기 아끼기");
+  await expect(gate.locator("ol")).not.toContainText("주력기는 아껴 두었다가");
+  await expect(gate).toContainText("총 줄 수 정보가 없어, 패턴이 나오는 가장 높은 줄부터 그렸어요.");
+  await expect(gate).not.toContainText("이 관문은 패턴이 나오는 줄 정보가 아직 없어요.");
   await expect(unlined(page).getByRole("listitem")).toHaveCount(13);
 });
 

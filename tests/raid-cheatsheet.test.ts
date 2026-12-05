@@ -135,9 +135,20 @@ test("a pattern without hp bars must say why, and one with bars must not (PM 총
 });
 
 test("bars stay out where sources disagree or are missing (벨가르딘·종막 2관문)", () => {
+  // 벨가르딘 2관문: the 통상 · 잡기 patterns come at any line; only the four gimmicks one source places have a line (12-05).
   const belgardin = cheatSheetFor("belgardin", "NIGHTMARE")!.gates[1];
-  assert.ok(belgardin.patterns.length > 0);
-  assert.ok(belgardin.patterns.every((p) => p.hpBars === null && p.hpBarsReason), "belgardin G2");
+  const common = belgardin.patterns.filter((p) => !p.hpBars);
+  assert.equal(common.length, 13);
+  assert.ok(common.every((p) => p.hpBarsReason), "belgardin G2 reasons");
+  assert.deepEqual(
+    belgardin.patterns.filter((p) => p.hpBars).map((p) => [p.id, p.hpBars!.from, p.hpBars!.to, p.sources]),
+    [
+      ["tentacles-360", 360, 360, ["belgardin-g2-run"]],
+      ["elders-320", 320, 320, ["belgardin-g2-run"]],
+      ["guard-280", 280, 280, ["belgardin-g2-run"]],
+      ["stagger-200", 200, 200, ["belgardin-g2-run"]],
+    ],
+  );
   // 종막 2관문: only the lines the sources agree on (12-05 fold). A known end alone keeps `from` null, never a guess.
   const final = cheatSheetFor("kazeros-final", "HARD")!.gates[1];
   assert.deepEqual(
@@ -245,6 +256,15 @@ test("the ladder groups patterns by line range from the highest down, and keeps 
   assert.deepEqual(
     sheet.unlined.map((p) => p.id),
     ["time"],
+  );
+});
+
+test("a gate whose patterns have no line gets no ladder, only the list", () => {
+  const sheet = gateSheet(gateOf([pattern("a", null), pattern("b", null)]));
+  assert.deepEqual(sheet.stops, []);
+  assert.deepEqual(
+    sheet.unlined.map((p) => p.id),
+    ["a", "b"],
   );
 });
 
