@@ -8,17 +8,23 @@
 //   of 1 gold or less pays none. Sources (PM 총괄 2026-10-13, E36): the
 //   exemption is the official game guide "거래소" (updated 2025-07-30,
 //   https://lostark.game.onstove.com/GameGuide/Pages/%EA%B1%B0%EB%9E%98%EC%86%8C),
-//   which states the fee without a rate; the 5% rate is the allowed single-site
-//   measurement (auction calculator, checked 2026-10-13).
+//   which states the fee without a rate. The 5% rate is official (update notice
+//   2023-04-12, UI text "판매 수수료 (5%)"), and so is the per-item × quantity
+//   basis (update notice 2026-01-07). The round-up has no official text yet.
 // - A counter-bid must be 10% higher, so bidding break-even ÷ 1.1 leaves no
 //   room for a profitable counter-bid. The official rule text was not checked, so the UI marks it "추정".
-// - A winning bid over 100,000G loses 5% of the part above 100,000 before it
-//   is shared (계산 검증 10-11 16:42, PM 총괄 반영 결정).
-//   Shared total D(y) = y − 0.05 × max(0, y − 100,000), each gets D ÷ (n − 1),
-//   and the break-even above 100,000 solves S − y = D(y) ÷ (n − 1):
-//   y = ((n − 1) × S − 5,000) ÷ (n − 0.05).
+// - Every winning bid loses a 5% share fee before it is shared, whatever its
+//   size: the official update notice of 2025-07-23 moved the fee from the part
+//   over 100,000 to the whole winning bid; the 5% rate is from the official
+//   notice of 2023-01-18 (계산 검증 12-05, PM 총괄 12-05). Each other member
+//   gets 0.95 × y ÷ (n − 1), and the break-even solves S − y = 0.95 × y ÷ (n − 1):
+//   y = S × (n − 1) ÷ (n − 0.05).
+// - A bid is capped at 1,000% of the item's 7-day average winning price (the
+//   2025-07-23 notice set 500%, the 2025-08-06 notice raised it to 1,000%, the
+//   2025-08-13 notice made the cap at least 30,000 gold; end-content 명예 보상
+//   has none). The tool does not know that average, so the UI only says so.
 // Bids and shares round down to whole gold. Everything stays in integer
-// arithmetic so large prices never drift.
+// arithmetic (×20 keeps 5% whole) so large prices never drift.
 
 export const MARKET_FEE_PERCENT = 5;
 /** Sales at or below this price pay no market fee (official guide "거래소"). */
@@ -26,9 +32,10 @@ export const MARKET_FEE_FREE_UPTO = 1;
 export const MIN_PARTY = 2;
 export const MAX_PARTY = 30;
 export const MAX_PRICE = 1_000_000_000;
-/** Above this winning bid, 5% of the excess is taken before sharing. */
-export const SHARE_FEE_FROM = 100_000;
+/** Taken from the whole winning bid before it is shared (official notice 2025-07-23). */
 export const SHARE_FEE_PERCENT = 5;
+/** In twentieths, the fee is whole: a bid shares 19/20 of itself (1/20 = 5%). */
+const FEE_20THS = (20 * SHARE_FEE_PERCENT) / 100;
 
 export const PARTY_PRESETS = [
   { size: 4, label: "4인" },
@@ -95,23 +102,15 @@ export function marketFee(price: number) {
   return Math.ceil((price * MARKET_FEE_PERCENT) / 100);
 }
 
-/** Gold each other member receives when `bid` wins (after the 100,000G fee). */
+/** Gold each other member receives when `bid` wins: ⌊bid × 0.95 ÷ (n − 1)⌋, any bid. */
 export function shareOf(bid: number, party: number) {
-  // ×20 keeps 5% in whole numbers: 20·D = 20·bid − max(0, bid − 100,000).
-  const shared20 = 20 * bid - Math.max(0, bid - SHARE_FEE_FROM);
-  return Math.floor(shared20 / (20 * (party - 1)));
+  return scale(bid, 20 - FEE_20THS, 20 * (party - 1));
 }
 
-/** The bid where the winner keeps exactly what each other member gets. */
+/** The bid where the winner keeps exactly what each other member gets: ⌊S × (n − 1) ÷ (n − 0.05)⌋. */
 function evenBid(gold: number, party: number) {
-  const others = party - 1;
-  const plain = scale(gold, others, party);
-  if (plain <= SHARE_FEE_FROM) return plain;
-  // y = ((n − 1)·S − 5,000) ÷ (n − 0.05), ×20 top and bottom.
-  return Math.max(
-    SHARE_FEE_FROM,
-    Math.floor((20 * others * gold - SHARE_FEE_FROM) / (20 * party - 1)),
-  );
+  // ×20 top and bottom: S·(n − 1)·20 ÷ (20n − 1).
+  return scale(gold, 20 * (party - 1), 20 * party - FEE_20THS);
 }
 
 export function calculateAuction(price: number, party: number): AuctionResult {
