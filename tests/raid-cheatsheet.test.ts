@@ -303,6 +303,20 @@ test("every pattern of the real data is on the ladder or in the 줄 정보 없�
       }
 });
 
+// The 한 장 보기's empty-ladder screen ('이 관문은 패턴이 나오는 줄 정보가 아직 없어요.') shows for a gate with patterns
+// but no line at all. No real gate is like that since the 벨가르딘 2관문 gimmicks (12-05), so no e2e reaches it.
+test("every real gate with patterns has at least one on the ladder (else the empty-ladder screen needs its e2e back)", () => {
+  for (const raid of CHEATSHEET_DATA.raids)
+    for (const difficulty of raid.difficulties)
+      for (const gate of difficulty.gates) {
+        if (gate.patterns.length === 0) continue;
+        assert.ok(
+          gateSheet(gate).stops.length > 0,
+          `${raid.raidId} ${difficulty.difficulty} G${gate.gate} has no lined pattern: the 한 장 보기 empty-ladder screen is reachable again with real data; give it an e2e again`,
+        );
+      }
+});
+
 test("the view is 목록 unless the address says sheet", () => {
   assert.equal(CHEATSHEET_VIEW_CODEC.parse("sheet"), "sheet");
   assert.equal(CHEATSHEET_VIEW_CODEC.parse("list"), "list");

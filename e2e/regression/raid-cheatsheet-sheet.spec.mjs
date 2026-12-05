@@ -55,14 +55,21 @@ test("총 줄 수가 없는 관문(세르카)은 가장 높은 줄부터, 줄이
 });
 
 // No gate of the data is without lines since the 벨가르딘 2관문 gimmicks (12-05); that case is a unit test (gateSheet).
-test("벨가르딘 2관문: 줄이 알려진 기믹 넷만 사다리에, 짧은 대응은 따로 쓴 한 줄, 통상 · 잡기는 '줄 정보 없음' @regression", async ({ page }) => {
+test("벨가르딘 2관문: 줄이 알려진 기믹 넷만 사다리에, 짧은 대응은 따로 쓴 한 줄(없으면 대응 전체), 통상 · 잡기는 '줄 정보 없음' @regression", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await gotoReady(page, `${PATH}?raid=belgardin&gate=2&view=sheet`);
   const gate = card(page, "2관문 · 페투스 안 크라그마");
   const lines = await gate.locator("ol > li > span:first-child").allTextContents();
   expect(lines).toEqual(["360줄", "320줄", "280줄", "200줄"]);
-  await expect(gate.locator("ol")).toContainText("촉수 딜 나눠 넣고 주력기 아끼기");
-  await expect(gate.locator("ol")).not.toContainText("주력기는 아껴 두었다가");
+  const ladder = gate.locator("ol");
+  // Long counterplays (rows 1-2): the short line, not the whole text.
+  await expect(ladder).toContainText("촉수마다 필요한 딜만, 주력기는 그로기에");
+  await expect(ladder).not.toContainText("주력기는 아껴 두었다가");
+  await expect(ladder).toContainText("남길 장로 수 미리 정하기");
+  await expect(ladder).not.toContainText("두 마리를 남긴 채");
+  // Short counterplays (rows 3-4, 저스트 가드 · 무력화): no short line, the whole counterplay.
+  await expect(ladder).toContainText("보스의 백·헤드 위치를 미리 맞춰 두고, 가드 뒤에 생기는 틈을 딜 시간으로 쓴다.");
+  await expect(ladder).toContainText("보스의 백·헤드 위치를 맞춰 두고 무력화와 딜을 같이 넣는다.");
   await expect(gate).toContainText("총 줄 수 정보가 없어, 패턴이 나오는 가장 높은 줄부터 그렸어요.");
   await expect(gate).not.toContainText("이 관문은 패턴이 나오는 줄 정보가 아직 없어요.");
   await expect(unlined(page).getByRole("listitem")).toHaveCount(13);

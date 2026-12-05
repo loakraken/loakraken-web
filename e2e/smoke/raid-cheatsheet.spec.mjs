@@ -32,8 +32,8 @@ test.describe("레이드 컨닝페이퍼 @smoke", () => {
     for (const [name, line] of [
       ["촉수 네 개 처리", "360줄"],
       ["장로 처리", "320줄"],
-      ["280줄 저스트 가드", "280줄"],
-      ["200줄 무력화", "200줄"],
+      ["저스트 가드", "280줄"],
+      ["무력화", "200줄"],
     ]) {
       const row = gate.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });
       await expect(row).not.toContainText("줄 구간 정보 없음");
