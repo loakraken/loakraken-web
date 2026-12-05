@@ -46,9 +46,9 @@ test("캐릭터 순서: 순서 목록 줄에서 ↓로 옮기면 카드 순서�
   await expect.poll(() => rowNames(page)).toEqual(moved);
 });
 
-test("캐릭터 순서: 24명을 넘는 원정대도 모든 줄이 목록에 있고 마지막 캐릭터를 옮길 수 있다 @regression", async ({ page }) => {
-  // There is no cap on how many characters a roster's homework holds (PM-프론트 #2377): 26 saved, no raids.
-  await page.addInitScript(() => {
+/** 26 characters saved before the page loads (no raids), once per browser context. */
+const seed26 = (page) =>
+  page.addInitScript(() => {
     const KST = 9 * 3600_000;
     const now = Date.now();
     const kst = new Date(now + KST);
@@ -66,6 +66,25 @@ test("캐릭터 순서: 24명을 넘는 원정대도 모든 줄이 목록에 있
     if (!localStorage.getItem("loakraken-homework"))
       localStorage.setItem("loakraken-homework", JSON.stringify({ version: 1, week, characters }));
   });
+
+/** Holds a list row with the pointer and moves it `dy` px at a hand's pace (one move a frame). */
+async function holdAndMove(page, row, dy) {
+  await row.scrollIntoViewIfNeeded();
+  const box = await row.boundingBox();
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  const steps = Math.max(1, Math.round(Math.abs(dy) / 5));
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(box.x + 60, box.y + box.height / 2 + (dy * i) / steps);
+    await page.waitForTimeout(16);
+  }
+}
+
+const changedNote = (page) => page.getByRole("status").filter({ hasText: "캐릭터 순서를 바꿨어요." });
+
+test("캐릭터 순서: 24명을 넘는 원정대도 모든 줄이 목록에 있고 마지막 캐릭터를 옮길 수 있다 @regression", async ({ page }) => {
+  // There is no cap on how many characters a roster's homework holds (PM-프론트 #2377): 26 saved, no raids.
+  await seed26(page);
   await gotoReady(page, "/tools/homework");
   await page.getByRole("button", { name: "캐릭터 순서" }).click();
   const list = page.getByRole("list", { name: "캐릭터 순서" });
@@ -76,6 +95,54 @@ test("캐릭터 순서: 24명을 넘는 원정대도 모든 줄이 목록에 있
   await expect.poll(async () => (await cardNames(page)).slice(-2)).toEqual(["캐릭26", "캐릭25"]);
   await page.reload();
   await expect.poll(async () => (await cardNames(page)).slice(-2)).toEqual(["캐릭26", "캐릭25"]);
+});
+
+test("캐릭터 순서(26명, 끌기): 바뀐 순서만 저장 · 알림, 끌던 중 다른 탭에서 캐릭터가 빠지면 저장도 알림도 없이 저장된 순서로 @regression", async ({ page }) => {
+  // codex #2377: '바꿨어요' only when the order was really saved; the drag path (onReorder), not the keyboard one.
+  await seed26(page);
+  await gotoReady(page, "/tools/homework");
+  await page.getByRole("button", { name: "캐릭터 순서" }).click();
+  const list = page.getByRole("list", { name: "캐릭터 순서" });
+  await expect(list.getByRole("listitem")).toHaveCount(26);
+
+  // Dropped back where it was: nothing saved, nothing said.
+  await holdAndMove(page, list.getByRole("listitem", { name: /^캐릭01, 1번째/ }), 15);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(changedNote(page)).toHaveCount(0);
+  expect((await cardNames(page)).slice(0, 2)).toEqual(["캐릭01", "캐릭02"]);
+
+  // One place down: saved, said once, kept after a reload.
+  await holdAndMove(page, list.getByRole("listitem", { name: /^캐릭01, 1번째/ }), 60);
+  await page.mouse.up();
+  await expect(changedNote(page)).toHaveCount(1);
+  await expect.poll(async () => (await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
+  await page.reload();
+  await expect.poll(async () => (await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
+
+  // Another tab removes the last character while a row is held: the drop is not saved and not announced, and the
+  // list starts again from the saved order (25 rows).
+  await page.getByRole("button", { name: "캐릭터 순서" }).click();
+  const again = page.getByRole("list", { name: "캐릭터 순서" });
+  await expect(again.getByRole("listitem")).toHaveCount(26);
+  await holdAndMove(page, again.getByRole("listitem", { name: /^캐릭02, 1번째/ }), 60);
+  const other = await page.context().newPage();
+  await gotoReady(other, "/tools/homework");
+  await other.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("loakraken-homework"));
+    saved.characters = saved.characters.filter((c) => c.name !== "캐릭26");
+    localStorage.setItem("loakraken-homework", JSON.stringify(saved));
+  });
+  await other.close();
+  await expect.poll(async () => (await cardNames(page)).length).toBe(25);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(changedNote(page)).toHaveCount(0);
+  await expect(again.getByRole("listitem")).toHaveCount(25);
+  await expect(again.getByRole("listitem", { name: /^캐릭02, 1번째/ })).toBeAttached();
+  expect((await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
+  await page.reload();
+  await expect.poll(async () => (await cardNames(page)).slice(0, 2)).toEqual(["캐릭02", "캐릭01"]);
 });
 
 test("표 보기: 표로 바꾸면 새로고침 뒤에도 표, 같은 체크와 같은 골드 합 @regression", async ({ page }) => {

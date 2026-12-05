@@ -18,6 +18,7 @@ import {
   characterCheckState,
   moveCharacter,
   moveRaid,
+  orderByNames,
   tableRaids,
   nextCleared,
   raidCheckState,
@@ -607,6 +608,8 @@ function RosterBar({
 }) {
   const [arranging, setArranging] = useState(false);
   const [moved, setMoved] = useState("");
+  // Bumped when a handed-out order is refused: the list remounts on the saved one.
+  const [listKey, setListKey] = useState(0);
   const count = characters.length;
   const move = (from: number, to: number) => {
     if (from < 0 || to < 0 || from >= count || to >= count || from === to) return;
@@ -653,6 +656,7 @@ function RosterBar({
               its chunk arrives, so the view below does not move. */}
           <div className={styles.arrange} style={{ minHeight: (count - 1) * 50 + 44 }}>
             <Arrange
+              key={listKey}
               label="캐릭터 순서"
               describe={(name, position, gold) => `${name}, ${position}번째${gold ? ", 골드 받음" : ""}`}
               items={characters.map((c) => ({ id: c.name, name: c.name, mark: c.gold, tint: "var(--primary)" }))}
@@ -661,6 +665,13 @@ function RosterBar({
                 move(from, from + delta);
               }}
               onReorder={(names) => {
+                // Saved and announced only when the list still matches the
+                // roster (codex #2377); otherwise the list starts again from
+                // the saved order, so it never shows an order that was not kept.
+                if (!orderByNames(characters, names)) {
+                  setListKey((k) => k + 1);
+                  return;
+                }
                 onOrder(names);
                 setMoved("캐릭터 순서를 바꿨어요.");
               }}
@@ -967,10 +978,8 @@ export default function HomeworkTool() {
                   onMove={(from, to) => setState((s) => moveCharacter(s, from, to))}
                   onOrder={(names) =>
                     setState((s) => {
-                      const characters = names
-                        .map((name) => s.characters.find((c) => c.name === name))
-                        .filter((c): c is Character => !!c);
-                      return characters.length === s.characters.length ? { ...s, characters } : s;
+                      const characters = orderByNames(s.characters, names);
+                      return characters ? { ...s, characters } : s;
                     })
                   }
                 />

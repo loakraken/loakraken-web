@@ -7,6 +7,7 @@ import {
   characterCheckState,
   moveCharacter,
   moveRaid,
+  orderByNames,
   tableRaids,
   nextCleared,
   raidCheckState,
@@ -315,6 +316,17 @@ test("N31: moving a character reorders the stored roster and survives a save", (
   assert.equal(moveCharacter(state, -1, 0), state);
   assert.equal(moveCharacter(state, 0, 3), state);
   assert.deepEqual(names(parseState(JSON.stringify(moved), n31Now)), ["둘째", "셋째", "첫째"]);
+});
+
+test("N31: a reorder list's names are taken only when they still match the roster (codex #2377)", () => {
+  const { characters } = n31Roster();
+  const names = (list: { name: string }[] | null) => list?.map((c) => c.name) ?? null;
+  assert.deepEqual(names(orderByNames(characters, ["셋째", "첫째", "둘째"])), ["셋째", "첫째", "둘째"]);
+  // A character removed (or added) while the list was held, an unknown name, a name twice: refused.
+  assert.equal(orderByNames(characters.slice(0, 2), ["셋째", "첫째", "둘째"]), null);
+  assert.equal(orderByNames(characters, ["첫째", "둘째"]), null);
+  assert.equal(orderByNames(characters, ["첫째", "둘째", "넷째"]), null);
+  assert.equal(orderByNames(characters, ["첫째", "첫째", "둘째"]), null);
 });
 
 test("N31: 표 보기 columns are the planned raids, once each, in the raid data's order", () => {

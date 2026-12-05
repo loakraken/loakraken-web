@@ -422,7 +422,9 @@ export function Arrange({
      the finger for it. */
   useEffect(() => {
     order.forEach((id, slot) => {
-      if (id === held) return;
+      /* (ours) a row the screen removed while another is held has no value
+         left until the order is adopted again */
+      if (id === held || !ys[id]) return;
       animate(ys[id], slot * step, LIQUID);
     });
   }, [order, step, held, ys]);

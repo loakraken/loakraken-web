@@ -325,6 +325,17 @@ export function moveCharacter(state: HomeworkState, from: number, to: number): H
 }
 
 /**
+ * The roster in the order a reorder list handed out (names), or null when that
+ * list no longer matches the roster (a character added or removed meanwhile,
+ * a name twice): then nothing is saved and nothing is announced.
+ */
+export function orderByNames(characters: Character[], names: string[]): Character[] | null {
+  if (names.length !== characters.length || new Set(names).size !== names.length) return null;
+  const ordered = names.map((name) => characters.find((c) => c.name === name));
+  return ordered.every((c): c is Character => !!c) ? ordered : null;
+}
+
+/**
  * 표 보기 columns: every raid some character plans, once, in the raid data's
  * own order (never a fixed list), so a raid added to the data shows up here.
  */
