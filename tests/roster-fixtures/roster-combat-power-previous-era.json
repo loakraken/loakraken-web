@@ -1,0 +1,30 @@
+{
+  "code": "CHARACTER_ROSTER_COMBAT_POWER_SUCCESS",
+  "message": "원정대 캐릭터별 전투력 조회에 성공했습니다.",
+  "data": {
+    "items": [
+      {
+        "characterName": "시기원정가",
+        "serverName": "시기서버",
+        "className": "바드",
+        "itemLevel": 1700,
+        "combatPower": 3100.0,
+        "combatPowerObservedAt": "2026-12-03T23:41:01.109Z",
+        "bestCombatPower": null,
+        "previousEra": false
+      },
+      {
+        "characterName": "시기원정나",
+        "serverName": "시기서버",
+        "className": "바드",
+        "itemLevel": 1690,
+        "combatPower": null,
+        "combatPowerObservedAt": null,
+        "bestCombatPower": null,
+        "previousEra": true
+      }
+    ],
+    "missingCount": 1,
+    "refreshAvailableAt": null
+  }
+}

@@ -11,6 +11,11 @@
 
 /* 레벨별 전투력 (B3): the median line in a 180px box (held while loading),
    the highest and lowest median at its left, levels under it. */
+/* The line with its axes (180px box + the x labels under it) or the table in one box (#957), as .viewSlot. */
+.lineSlot {
+  height: 200px;
+  --table-bg: var(--background);
+}
 .lineWrap {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

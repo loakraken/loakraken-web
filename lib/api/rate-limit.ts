@@ -5,6 +5,14 @@
 import { remainingText } from "../time/remaining";
 
 export const RATE_LIMITED = "LOST_ARK_RATE_LIMITED";
+/** This visitor's own share of official calls; a route that allow-lists it passes it on as is. */
+export const CLIENT_RATE_LIMITED = "CLIENT_RATE_LIMITED";
+
+/**
+ * Either 429 wait. A route that lists CLIENT_RATE_LIMITED under 429 keeps that code (lib/api/backend.ts), so a
+ * screen that only knew RATE_LIMITED showed its plain failure line and an enabled retry (user 12-05, 장신구 매물).
+ */
+export const isRateLimitCode = (code: string | undefined) => code === RATE_LIMITED || code === CLIENT_RATE_LIMITED;
 
 type Failure = { code: string; retryAt?: number; limit?: "client" };
 
@@ -31,6 +39,16 @@ export function rateLimitCopy(failure?: { code?: string; limit?: string } | null
   if (failure?.limit === "client" || failure?.code === "CLIENT_RATE_LIMITED")
     return { title: "짧은 시간에 검색이 많아 잠깐 쉬어 가요", text: "잠시 뒤 다시 시도해 주세요." };
   return { title: "요청이 많아 잠시 쉬어 가요", text: "잠시 뒤 다시 시도해 주세요." };
+}
+
+/**
+ * A failure line while it waits: a 429 (either share) in the notice's own words, the seconds left then on the
+ * retry button ('N초 뒤 다시 시도', one count on screen); a busy code the caller named keeps the time left.
+ */
+export function waitSentence(failure: { code?: string; limit?: string } | null | undefined, seconds: number) {
+  if (!isRateLimitCode(failure?.code)) return countdownText(seconds);
+  const copy = rateLimitCopy(failure);
+  return `${copy.title}. ${copy.text}`;
 }
 
 /** Time left (shared format), for text outside live regions. */

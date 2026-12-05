@@ -298,3 +298,24 @@ test("weekly gold: a first panel change saves this server's characters as the ho
     tool.characters.map((c) => [c.name, c.gold]),
   );
 });
+
+test("weekly gold: a panel change keeps the homework tool's view, memo and character order (N31)", () => {
+  const roster = [sibling("가", 1770), sibling("나", 1760), sibling("다", 1750)];
+  const tool = addCharacters(emptyState(0), roster.map((s) => ({ name: s.characterName, server: "아만", className: "블레이드", itemLevel: s.itemLevel! })));
+  const saved = savedState(
+    JSON.stringify({ ...tool, characters: [...tool.characters].reverse(), view: "table", memo: "메모" }),
+    weekStart(0),
+  )!;
+  const next = panelSave(roster, "아만", weekStart(0), saved, "나", (c) => withRaid(c, raidChoices(c)[0], false))!;
+  assert.equal(next.view, "table");
+  assert.equal(next.memo, "메모");
+  assert.deepEqual(next.characters.map((c) => c.name), ["다", "나", "가"]);
+});
+
+test("weekly gold: a panel change keeps the homework tool's 대표 캐릭터 (N28)", () => {
+  const roster = [sibling("가", 1770), sibling("나", 1760)];
+  const tool = addCharacters(emptyState(0), roster.map((s) => ({ name: s.characterName, server: "아만", className: "블레이드", itemLevel: s.itemLevel! })));
+  const saved = savedState(JSON.stringify({ ...tool, main: "가" }), weekStart(0))!;
+  const next = panelSave(roster, "아만", weekStart(0), saved, "나", (c) => withRaid(c, raidChoices(c)[0], false))!;
+  assert.equal(next.main, "가");
+});

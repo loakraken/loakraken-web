@@ -174,9 +174,19 @@
   align-items: flex-start;
   gap: var(--space-2);
 }
+/* The name block gives way to 대표 and 빼기: a long name ends in "…" on one
+   line (the full name stays in the heading text and its title), so the
+   buttons stay inside the card at 320 and the head keeps its height. */
+.charTitle {
+  flex: 1;
+  min-width: 0;
+}
 .charName {
+  overflow: hidden;
   font-size: var(--text-figure);
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .iconButton {
   display: inline-grid;
@@ -424,6 +434,11 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+@media (hover: hover) and (pointer: fine) {
+  .reorderToggle:hover {
+    background: var(--hover-surface);
+  }
+}
 .arrange {
   display: flex;
   justify-content: center;
@@ -482,4 +497,337 @@
 .removeButton:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* N31 ---------------------------------------------------------------------
+   Account memo: two fixed rows (no auto-grow, so typing moves nothing). */
+.memo {
+  display: block;
+  width: 100%;
+  height: calc(3em + 2 * var(--space-2) + 2px);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-field);
+  line-height: 1.5;
+  resize: none;
+}
+.memo:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--ring-halo);
+}
+.memoCount {
+  margin-top: var(--space-1);
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* View switch and the character order. */
+.bar {
+  display: grid;
+  gap: var(--space-2);
+}
+.barRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.views {
+  display: flex;
+  gap: var(--space-2);
+}
+.charOrder {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+/* The view box is a screen tall at least (svh, as .main): only the footer
+   follows it, and it stays below the fold whichever view is shorter. */
+.view {
+  /* min-width 0: a grid item, which would otherwise take the table's width
+     and widen the page instead of letting the table scroll in its box. */
+  min-width: 0;
+  min-height: 100svh;
+}
+.view > .legend {
+  margin-top: var(--space-2);
+}
+
+/* 표 보기: scrolls sideways in its own box; the name column stays put. */
+/* position: the cells' screen-reader text (.sr, absolute) is placed and
+   clipped inside this box; without it, it escaped the scroller and widened
+   the page at 320. */
+.tableWrap {
+  position: relative;
+  overflow-x: auto;
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.tableWrap:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-meta);
+}
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.table thead th {
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.table tbody tr:last-child > *,
+.table tfoot > tr > * {
+  border-bottom: 0;
+}
+.table tfoot > tr > * {
+  border-top: 1px solid var(--input);
+}
+.table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 8.5em;
+  background: var(--card);
+}
+.table th[scope="row"] small,
+.goldCell small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-weight: 400;
+}
+.rowName {
+  display: block;
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.goldCell {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.table th:last-child,
+.table td:last-child {
+  text-align: right;
+}
+.noRaid {
+  color: var(--faint);
+}
+/* The whole cell's label is the target: 44px tall to tap on phones (A36). */
+.cellCheck {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+.table td:has(> .cellCheck) {
+  padding-block: 0;
+}
+.cellCheck small {
+  margin-left: var(--space-1);
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+/* A raid that pays gold this week: the order list's green dot. */
+.cellCheck[data-gold] > span::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--space-1);
+  border-radius: 50%;
+  background: var(--ok, var(--success));
+  vertical-align: middle;
+}
+/* The same drawn check as a gate row; some gates done draws a bar. */
+.cellCheck input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--input);
+  border-radius: 5px;
+  background: var(--background);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+.cellCheck input::before {
+  content: "";
+  width: 10px;
+  height: 8px;
+  background: var(--primary-foreground);
+  clip-path: polygon(0 52%, 14% 38%, 38% 62%, 86% 0, 100% 14%, 38% 90%);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+.cellCheck input:checked,
+.cellCheck input:indeterminate {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.cellCheck input:checked::before {
+  transform: scaleX(1);
+}
+.cellCheck input:indeterminate::before {
+  height: 2px;
+  clip-path: none;
+  transform: scaleX(1);
+}
+.cellCheck input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cellCheck input,
+  .cellCheck input::before {
+    transition: none;
+  }
+}
+
+/* N28 ---------------------------------------------------------------------
+   대표 캐릭터: the set line and the none line share one grid cell, so the
+   line keeps the taller one's room (the none line wraps at 320) whichever
+   shows: toggling 대표 moves nothing. The set line stays on one line, the
+   name cut with an ellipsis. */
+.mainLine {
+  display: grid;
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-caption);
+}
+.mainLine > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.mainLine > span[data-off] {
+  visibility: hidden;
+}
+.mainSet {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.mainSet > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--foreground);
+}
+.mainSet > span {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.mainNone {
+  color: var(--muted-foreground);
+}
+/* 레이드별 완료 / 대상: compact rows that wrap inside the section; the count
+   keeps its width (tabular, sized to the planned count) so a check never
+   reflows the rows. */
+.raidRows {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.raidRows ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.raidRows li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 4px var(--space-3);
+  border-radius: 999px;
+  background: var(--muted);
+  font-size: var(--text-caption);
+}
+.raidRows li b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.raidRows li[data-done] b {
+  color: var(--link);
+}
+/* 대표 toggle: on the card next to 빼기, and in 표 보기's name cell. */
+.mainToggle {
+  flex: none;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+.mainToggle[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.mainToggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* 44px tall to tap on phones (A36); same height pressed or not. */
+@media (pointer: coarse) {
+  .mainToggle {
+    min-height: 44px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .mainToggle[aria-pressed="false"]:hover {
+    background: var(--hover-surface);
+    color: var(--foreground);
+  }
+}
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.rowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.rowHead > div {
+  min-width: 0;
 }

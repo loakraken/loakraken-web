@@ -29,7 +29,21 @@ for (const width of [1280, 360, 320])
     await expect(head.getByRole("definition").nth(2)).toHaveText("1,091G");
     await expect(page.getByText("어느 상자를 열어도 기본 보상이 같이 나와요.")).toBeVisible();
     // 0G로 센 직접 값 품목: 용암 · 전이 돌파석 · 운명/혼돈의 돌 중 센 하나 · 스톤 키트 · 팔찌 · 젬.
-    await expect(page.getByText("직접 값 없이 0G로 센 품목 6개")).toBeVisible();
+    await expect(page.getByText("직접 정한 값 없이 0G로 센 품목 6개")).toBeVisible();
+    await expect(page.getByText("1개 값을 넣으면 합계에 들어가요.")).toBeVisible();
+    // 고정 줄은 한 줄씩(320에서도 넘치지 않음), 설명 줄마다 가운뎃점은 하나까지(#1528): 둘 중 하나 표시는 제 줄에.
+    const zeroLines = page.locator("p").filter({ hasText: /0G로 센 품목|합계에 들어가요/ });
+    await expect(zeroLines).toHaveCount(2);
+    for (const p of await zeroLines.all()) {
+      const fit = await p.evaluate((el) => ({ over: el.scrollWidth - el.clientWidth, right: el.getBoundingClientRect().right }));
+      expect(fit.over, "고정 줄이 넘침").toBeLessThanOrEqual(0);
+      expect(fit.right, "화면 밖").toBeLessThanOrEqual(width);
+    }
+    // 운명의 돌 · 혼돈의 돌: 둘 다 있고, 각자 제 줄에 둘 중 하나 표시.
+    expect(await list.locator("li small").filter({ hasText: /^둘 중 하나만 셈$/ }).count()).toBeGreaterThanOrEqual(2);
+    const dots = await list.locator("li small").allTextContents();
+    expect(dots.length).toBeGreaterThan(0);
+    expect(dots.filter((text) => (text.match(/·/g) ?? []).length > 1), "한 줄에 가운뎃점 둘").toEqual([]);
     await expect(line("운명의 파괴석 결정")).toContainText("거래 가능 여부 확인 전");
     // The price time line (codex QA v0.3.11 P2): mock prices are fresh.
     await expect(page.getByText(/^시세 (방금|\d+분 전) 수집$/)).toBeVisible();
@@ -73,7 +87,7 @@ for (const width of [1280, 360, 320])
     await page.getByRole("spinbutton", { name: "용암의 숨결 1개 값(골드)" }).fill("10");
     await expect(box("재련 보조 상자")).toContainText("16,691G");
     await expect(bestValue).toHaveText("21,416G");
-    await expect(page.getByText("직접 값 없이 0G로 센 품목 4개")).toBeVisible();
+    await expect(page.getByText("직접 정한 값 없이 0G로 센 품목 4개")).toBeVisible();
 
     // 나락 1750 · 0단계: 나락 상자에는 기본 보상이 없다. 재련 보조(용암 60 × 10 + 빙하 180 × 430 = 78,000)가 가장 좋다.
     await page.getByRole("radiogroup", { name: "종류" }).getByRole("radio", { name: "나락" }).click();

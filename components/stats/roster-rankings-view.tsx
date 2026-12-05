@@ -24,6 +24,7 @@ import {
 } from "@/lib/stats/roster-ranking";
 import quote from "@/components/tools/material-quote.module.css";
 import styles from "./stats.module.css";
+import { EraFillingNote } from "./era-filling-note";
 import { RankPodium } from "./rank-podium";
 import { RankNumber } from "./rank-number";
 import { rankingColumns } from "./ranking-columns";
@@ -52,7 +53,16 @@ const SERVERS = [
  * combat power or item level. Each row shows the representative character,
  * how many characters made the value, and the members on demand.
  */
-export function RosterRankingsView({ initial, types }: { initial: RosterQuery; types: readonly RankingType[] }) {
+export function RosterRankingsView({
+  initial,
+  types,
+  filling = false,
+}: {
+  initial: RosterQuery;
+  types: readonly RankingType[];
+  /** ERA_FILLING_NOTICE (2부 day, server switch): the 'records are filling up' line in the hero. */
+  filling?: boolean;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState<RosterQuery>(initial);
   const latest = useRef(initial);
@@ -105,6 +115,7 @@ export function RosterRankingsView({ initial, types }: { initial: RosterQuery; t
             LOAKraken이 확인한 원정대를 {basisLabel} {aggregateLabel} 순으로
             보여줘요.
           </p>
+          {filling && <EraFillingNote what="순위" />}
         </section>
         <RankingTypeTabs value="roster" types={types} />
 
@@ -172,8 +183,7 @@ export function RosterRankingsView({ initial, types }: { initial: RosterQuery; t
               {!ready && (
                 <strong>
                   {" "}
-                  · 표본 {data.meta.minSample}개 원정대가 모이면 순위를 보여
-                  드려요
+                  · 표본이 {data.meta.minSample}개 원정대보다 적어서 순위는 참고용이에요.
                 </strong>
               )}
             </>}

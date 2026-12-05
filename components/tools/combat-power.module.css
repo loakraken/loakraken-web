@@ -270,6 +270,21 @@
 .outdated {
   font-size: var(--text-caption);
 }
+/* The old data's 바꾼 것 rows while a re-read's answer loads (#2306): their room only, never their numbers. */
+.heldRoom {
+  position: relative;
+}
+.heldList {
+  visibility: hidden;
+}
+/* Every edit dropped (#2306): the room says why at its top instead of standing blank; on top, so it moves nothing. */
+.heldLine {
+  position: absolute;
+  inset: 0 0 auto 0;
+  margin: 0;
+  color: var(--slate);
+  font-size: var(--text-caption);
+}
 .link {
   padding: 0;
   border: 0;

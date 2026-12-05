@@ -1,7 +1,8 @@
 "use client";
 
-// The market's one category row (user 11-12): the exchange categories, then 보석 and 장신구,
-// instead of separate top tabs. The exchange categories switch in place on /market; 보석 and
+// The market's one category row (user 11-12): the exchange categories with 보석 and 장신구 in it,
+// instead of separate top tabs. Order (user 12-05): 재련 재료, 보석, 장신구, then the other exchange
+// categories, so the two auction boards are in view on phones without a swipe. The exchange categories switch in place on /market; 보석 and
 // 장신구 are pages of their own (own URL, title and canonical), so picking one goes there, and
 // on those pages an exchange category goes back to /market with it chosen.
 //
@@ -43,7 +44,7 @@ const TAB_ICON: Record<string, ReactNode> = {
   AVATAR: <Diamonds />,
 };
 
-/** The auction-house boards, last in the row. */
+/** The auction-house boards, right after 재련 재료 in the row. */
 export const AUCTION_CATEGORIES = [
   { value: "GEM", label: "보석", href: "/market/gems", icon: <Diamonds /> },
   { value: "ACCESSORY", label: "장신구", href: "/market/accessories", icon: <Heart /> },
@@ -96,25 +97,30 @@ export function MarketCategoryRow({
     onExchange(tab);
   };
 
+  const exchange = TAB_FALLBACK.map((t) => ({
+    key: t.tab,
+    label: t.label,
+    icon: TAB_ICON[t.tab],
+    href: `/market?tab=${t.tab}`,
+    open: !live || live.includes(t.tab),
+    onClick: inPlace(t.tab),
+    prefetch: false,
+  }));
+  const auction = AUCTION_CATEGORIES.map((c) => ({
+    key: c.value,
+    label: c.label,
+    icon: c.icon,
+    href: c.href,
+    open: true,
+    onClick: undefined,
+    prefetch: undefined,
+  }));
+  // 재련 재료 (REFINING, the /market default: readBoardQuery in lib/market/board.ts), then 보석 · 장신구, then the
+  // rest: one fixed order on the server and in the browser, and the keyboard goes in the order drawn.
   const entries = [
-    ...TAB_FALLBACK.map((t) => ({
-      key: t.tab,
-      label: t.label,
-      icon: TAB_ICON[t.tab],
-      href: `/market?tab=${t.tab}`,
-      open: !live || live.includes(t.tab),
-      onClick: inPlace(t.tab),
-      prefetch: false,
-    })),
-    ...AUCTION_CATEGORIES.map((c) => ({
-      key: c.value,
-      label: c.label,
-      icon: c.icon,
-      href: c.href,
-      open: true,
-      onClick: undefined,
-      prefetch: undefined,
-    })),
+    ...exchange.filter((e) => e.key === "REFINING"),
+    ...auction,
+    ...exchange.filter((e) => e.key !== "REFINING"),
   ];
 
   return (
@@ -140,8 +146,10 @@ export function MarketCategoryRow({
             const current = e.key === value;
             const body = (
               <>
+                {/* Below 360px the marks go (#2355): at 320 the row's first screen then holds 재련 재료 · 보석 ·
+                    장신구 clear of the end fade. The label names the tab either way, and the tap area stays 44px. */}
                 {e.icon && (
-                  <span aria-hidden="true" className="inline-grid">
+                  <span aria-hidden="true" className="inline-grid max-[360px]:hidden">
                     {e.icon}
                   </span>
                 )}

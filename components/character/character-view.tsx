@@ -43,12 +43,14 @@ import { CritSpeedEnabled } from "./analysis-menu";
 import { GemRankingEnabled } from "@/components/tools/gem-processing-ranking";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
+import { NO_SPEC_UP_PARTS, type SpecUpParts as SpecUpPartsFlags } from "@/lib/spec-up/parts";
 
 /** No simulator kind removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly SimRemovable[] = [];
-import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpEnabled, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
+import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpParts, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
+import { CardsPaused } from "./card-collection-panel";
 import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
@@ -489,6 +491,7 @@ function CharacterContent({
 
 export function CharacterView({
   receipt = true,
+  cardsPaused = false,
   settingCheck = true,
   simulator = true,
   karmaSim = false,
@@ -497,10 +500,13 @@ export function CharacterView({
   gemRanking = false,
   specUp = true,
   specUpPath = true,
+  specUpAvatar = false,
+  specUpParts = NO_SPEC_UP_PARTS,
   armoryPage = true,
   titleStats = true,
   critSpeed = true,
   guildTab = true,
+  rankHistory = false,
   characterEfficiency = true,
   simRemovedKinds = NO_REMOVED,
   ...props
@@ -510,6 +516,8 @@ export function CharacterView({
   renderedAt: number;
   /** RECEIPT_TOOL on this deployment (server flag). */
   receipt?: boolean;
+  /** WEB_PAUSED_TOOLS lists card-collection (server flag, 2부 day): 원정대 카드 기록 says why instead. */
+  cardsPaused?: boolean;
   /** SETTING_CHECK_TAB on this deployment (server flag). */
   settingCheck?: boolean;
   /** COMBAT_POWER_SIM on this deployment (server flag). */
@@ -526,6 +534,10 @@ export function CharacterView({
   specUp?: boolean;
   /** SPEC_UP_PATH on this deployment (server flag): the 추천 순서 section. */
   specUpPath?: boolean;
+  /** SPEC_UP_AVATAR_GRADE on this deployment (server flag, fail-closed): 아바타 등급 rows in the 스펙업 list. */
+  specUpAvatar?: boolean;
+  /** SPEC_UP_AVATAR_COST · SPEC_UP_AVATAR_SCORE · SPEC_UP_SUPPORT_CORE_COST (server flags, fail-closed): api #1315 · #1319 · #1321 in the 스펙업 list. */
+  specUpParts?: SpecUpPartsFlags;
   /** ARMORY_PAGE on this deployment (server flag). */
   armoryPage?: boolean;
   /** TITLE_STATS on this deployment (server flag): roster title shares. */
@@ -534,6 +546,8 @@ export function CharacterView({
   critSpeed?: boolean;
   /** GUILD_TAB on this deployment (server flag): the guild tab. */
   guildTab?: boolean;
+  /** RANK_HISTORY on this deployment (server flag, fail-closed): the 통계 tab's 순위 기록 (api #1307). */
+  rankHistory?: boolean;
   /** CHARACTER_EFFICIENCY on this deployment (server flag): 아크 그리드·팔찌 효율 rows. */
   characterEfficiency?: boolean;
   /** BYOK on this deployment (server flag): the shared-quota notice links to /settings/api-key. */
@@ -552,19 +566,27 @@ export function CharacterView({
           <SimRemovedKinds.Provider value={simRemovedKinds}>
           <SpecUpEnabled.Provider value={specUp}>
           <SpecUpPathEnabled.Provider value={specUpPath}>
+          <SpecUpAvatarEnabled.Provider value={specUpAvatar}>
+          <SpecUpParts.Provider value={specUpParts}>
             <ArmoryPageEnabled.Provider value={armoryPage}>
               <TitleStatsEnabled.Provider value={titleStats}>
                 <CritSpeedEnabled.Provider value={critSpeed}>
                   <GuildTabEnabled.Provider value={guildTab}>
+                    <RankHistoryEnabled.Provider value={rankHistory}>
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
-                      <LandingMotion>
-                        <CharacterContent {...props} />
-                      </LandingMotion>
+                      <CardsPaused.Provider value={cardsPaused}>
+                        <LandingMotion>
+                          <CharacterContent {...props} />
+                        </LandingMotion>
+                      </CardsPaused.Provider>
                     </CharacterEfficiencyEnabled.Provider>
+                    </RankHistoryEnabled.Provider>
                   </GuildTabEnabled.Provider>
                 </CritSpeedEnabled.Provider>
               </TitleStatsEnabled.Provider>
             </ArmoryPageEnabled.Provider>
+          </SpecUpParts.Provider>
+          </SpecUpAvatarEnabled.Provider>
           </SpecUpPathEnabled.Provider>
           </SpecUpEnabled.Provider>
           </SimRemovedKinds.Provider>

@@ -48,7 +48,7 @@ test("길드 랭킹: 탭·열·기준 전환·서버·안내 @regression", async
   await chooseOption(page, page.getByRole("combobox", { name: "서버" }), "아만");
   await expect(table.getByRole("rowheader")).toHaveText(["합성길드아만", "짧은길드"]);
   await expect(table.locator("tbody tr td").first()).toHaveText("-");
-  await expect(page.getByText(/표본 30개 길드가 모이면 순위를 보여 드려요/)).toBeVisible();
+  await expect(page.getByText(/표본이 30개 길드보다 적어서 순위는 참고용이에요\./)).toBeVisible();
 });
 
 test("@M21 길드 찾기: 이름 일부로 거르고 순위는 전체 순위 그대로, 빠진 길드는 이유를 말한다 @regression", async ({ page }) => {

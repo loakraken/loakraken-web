@@ -1049,7 +1049,9 @@ function MarketContent({
           ) : (
             // Scrolls sideways when the favourites outgrow the line (OverflowRow): ‹ › on a mouse, drag,
             // the shown item's favourite in view (no first-paint script: storage, browser only).
-            <OverflowRow reveal="[aria-pressed=true]" revealKey={active?.itemId} revealScript={false}>
+            // The shown item's own button (data-fav-item), not the 즐겨찾기만 toggle, which is also pressed
+            // while on (codex #2381 P3-1: the row went back to its start).
+            <OverflowRow reveal="[data-fav-item][aria-pressed=true]" revealKey={active?.itemId} revealScript={false}>
               <ul className={styles.favorites} aria-label="즐겨찾기 품목">
                 {/* 즐겨찾기만 (Wave C #22): the board shows only these items, priced in one request. */}
                 <li>
@@ -1061,6 +1063,7 @@ function MarketContent({
                   <li key={f.itemId}>
                     <button
                       type="button"
+                      data-fav-item=""
                       aria-pressed={active?.itemId === f.itemId}
                       onClick={() => update({ tab: f.tab, tier: f.tier, sort: "default", page: 1, grade: null }, f.itemId)}
                     >

@@ -6,6 +6,8 @@ import type { components } from "../api/spec-up-schema";
 import type { Character } from "../character/model";
 import { ADVANCED_REFINE_MAX, ARM_GUARD_GRADES, GRADES, isAdvancedRefineOpen, isRefineOpen, isUpgradeGear, KARMA_MAX, KARMA_TREE, POLISH_NONE, type Edits, type Grade } from "../combat-power/model";
 import { freeNames, freeParam } from "./free-currencies";
+import { isRemovedChange, type SimRemovable } from "../combat-power/removed-kinds";
+import type { SpecUpParts } from "./parts";
 
 const isGrade = (value: unknown): value is Grade => (GRADES as readonly unknown[]).includes(value);
 
@@ -137,7 +139,24 @@ export const SPEC_UP_KIND_LABEL: Record<string, string> = {
   ARK_GRID_CORE: "아크 그리드",
   KARMA_LEVEL: "카르마",
   ABILITY_STONE: "어빌리티 스톤",
+  // 아바타 등급 rows (api #1313): one part to a higher grade, list only; shown with SPEC_UP_AVATAR_GRADE (withAvatarRows).
+  AVATAR_GRADE: "아바타",
 };
+
+/**
+ * 아바타 등급 rows (api #1313, the api's spec-up.avatar-grade.enabled with the simulator's avatar switch): one part
+ * (무기·머리·상의·하의) to a higher grade (영웅·전설), cost not confirmed (AVATAR_COST_UNCONFIRMED, no amount), list only.
+ * The web shows them only with its own switch (SPEC_UP_AVATAR_GRADE, fail-closed); off, they are left out as if the api
+ * had sent none.
+ */
+export const AVATAR_GRADE_KIND = "AVATAR_GRADE";
+export const withAvatarRows = <T extends { kind: string }>(list: readonly T[], shown: boolean): T[] =>
+  shown ? [...list] : list.filter((c) => c.kind !== AVATAR_GRADE_KIND);
+/** The parts and target grades a list row carries (api #1313: never ALL, never NONE); the simulator takes them as they are. */
+const LIST_AVATAR_PARTS: readonly unknown[] = ["WEAPON", "HEAD", "TOP", "BOTTOM"];
+const LIST_AVATAR_GRADES: readonly unknown[] = ["HERO", "LEGENDARY"];
+const isListAvatarPart = (value: unknown): value is string => LIST_AVATAR_PARTS.includes(value);
+const isListAvatarGrade = (value: unknown): value is string => LIST_AVATAR_GRADES.includes(value);
 export const UNKNOWN_KIND_LABEL = "기타";
 
 /**
@@ -246,6 +265,76 @@ export function costPriceNote(
 }
 
 /**
+ * 아바타 비용 (api #1315, PM 총괄 12-04): an avatar row bought at the cheapest 거래소 listing of its class, part and grade
+ * (AVATAR_BUY, status OK with an amount; the api's sentence says the worn avatar is not subtracted) shows its gold with
+ * this line under it, as a gem cost's price time. Only with the avatarCost switch.
+ */
+export const AVATAR_BUY = "AVATAR_BUY";
+export const AVATAR_BUY_LINE = "거래소 최저가 구매 기준";
+export const avatarBuyLine = (
+  candidate: { kind: string; cost?: { status: string; code: string; amount?: number | null } | null },
+  parts: SpecUpParts,
+) =>
+  parts.avatarCost &&
+  candidate.kind === AVATAR_GRADE_KIND &&
+  candidate.cost?.code === AVATAR_BUY &&
+  candidate.cost.status === "OK" &&
+  candidate.cost.amount != null
+    ? AVATAR_BUY_LINE
+    : null;
+
+/**
+ * Core gem-swap costs (api #1267; the supporter's own since api #1321, with the supportCoreCost switch): the row's Δ is an
+ * expected value over the new gem's outcomes, and its drop can come from the swapped gem's options leaving, not a build
+ * switch.
+ */
+export const CORE_GEM_SWAP_CODE = "CORE_GEM_SWAP_EXPECTED";
+export const CORE_GEM_SWAP_SUPPORT_CODE = "CORE_GEM_SWAP_EXPECTED_SUPPORT";
+/**
+ * The '빌드가 바뀌어' drop line's rows: a 크라켄 점수 that goes down, except a core gem swap's, whose drop can come from the
+ * swapped gem's options leaving; the basis under the table says so (PM 총괄 12-02).
+ */
+export const buildDrop = (c: { deltaKrakenScore?: number | null; cost?: { code: string } | null }, parts: SpecUpParts) => {
+  const code = c.cost?.code;
+  const swap = code === CORE_GEM_SWAP_CODE || (parts.supportCoreCost && code === CORE_GEM_SWAP_SUPPORT_CODE);
+  return c.deltaKrakenScore != null && c.deltaKrakenScore < 0 && !swap;
+};
+
+/**
+ * An avatar row with no 크라켄 점수 because the two readers of the worn avatar's % disagree (api #1319,
+ * KRAKEN_SCORE_AVATAR_MISMATCH): a short plain line under the target on the 크라켄 list (PM 총괄 12-04), only with the
+ * avatarScore switch. Any other reason code, known or not, adds nothing: the row is the plain '—' tail row.
+ */
+export const AVATAR_MISMATCH = "KRAKEN_SCORE_AVATAR_MISMATCH";
+export const AVATAR_MISMATCH_NOTE = "지금 아바타 수치를 확인할 수 없어 점수를 비워 뒀어요.";
+export const avatarScoreNote = (
+  candidate: { kind: string; deltaKrakenScore?: number | null; krakenScoreReasonCode?: string | null },
+  parts: SpecUpParts,
+) =>
+  parts.avatarScore &&
+  candidate.kind === AVATAR_GRADE_KIND &&
+  candidate.deltaKrakenScore == null &&
+  candidate.krakenScoreReasonCode === AVATAR_MISMATCH
+    ? AVATAR_MISMATCH_NOTE
+    : null;
+
+/**
+ * The words of a cost with no figure (any status but an OK amount): 시세 대기 (PENDING), else 비용 미확인. With the
+ * avatarCost switch (api #1315): '—' for a status this build does not know (the api's field is an open string: a new value
+ * never breaks the row), and an avatar row says 확인 중 while its price is pending (never a number) and 매물 없음 when no
+ * listing was found (AVATAR_NO_LISTING).
+ */
+export function costWords(candidate: { kind: string; cost: { status: string; code: string } }, parts: SpecUpParts): string {
+  const { status, code } = candidate.cost;
+  if (!parts.avatarCost) return status === "PENDING" ? "시세 대기" : "비용 미확인";
+  const avatar = candidate.kind === AVATAR_GRADE_KIND;
+  if (status === "PENDING") return avatar ? "확인 중" : "시세 대기";
+  if (status === "UNKNOWN") return avatar && code === "AVATAR_NO_LISTING" ? "매물 없음" : "비용 미확인";
+  if (status === "OK") return "비용 미확인";
+  return "—";
+}
+
+/**
  * CHARACTER_NOT_CACHED on the character page: the page shows the character, but
  * the backend's copy of it ran out while the page stayed open, so "load it first"
  * read as wrong (user 11-08). `again` is what to do after 갱신 ("열어", "찾아").
@@ -294,14 +383,15 @@ export function keepOrder(list: Candidate[], ids: readonly string[] | null) {
  * other stages follow under it, in the same order. A candidate without a
  * change is a target of its own. A core is told by its slotIndex (api #1259: slot, index and name are null on a core
  * row), so each core is its own target and its points are its stages (F1 12-02: all 16 core rows of 4 cores were
- * one target before); a karma step by its tree.
+ * one target before); a karma step by its tree; an avatar row by its part (api #1313: slot, index and name are null
+ * there too, so all parts were one target).
  */
 export function groupStages(list: Candidate[]): { head: Candidate; more: Candidate[] }[] {
   const groups = new Map<string, { head: Candidate; more: Candidate[] }>();
   for (const c of list) {
     const ch = c.change;
     const key = ch
-      ? `${ch.kind}:${ch.slot ?? ""}:${ch.index ?? ""}:${ch.name ?? ""}:${ch.slotIndex ?? ""}:${ch.tree ?? ""}`
+      ? `${ch.kind}:${ch.slot ?? ""}:${ch.index ?? ""}:${ch.name ?? ""}:${ch.slotIndex ?? ""}:${ch.tree ?? ""}:${ch.part ?? ""}`
       : `id:${c.id}`;
     const group = groups.get(key);
     if (group) group.more.push(c);
@@ -394,6 +484,27 @@ export function armorHeldNotice(folded: readonly { code: string; reason: string 
 }
 
 /**
+ * A change WEB_REMOVED_KINDS removes (2부 day): the simulator refuses it (lib/combat-power/removed-kinds), so the
+ * spec-up screens never offer it. A change with no kind of its own reads by the row's kind.
+ */
+export const isRemovedSpecUpChange = (change: SpecUpChange | null | undefined, kind: string, removed: readonly SimRemovable[]) =>
+  removed.length > 0 && isRemovedChange((change ?? { kind }) as never, removed);
+
+/**
+ * The list without the rows of a kind WEB_REMOVED_KINDS removes (PM-프론트 #2321 P2: the api may still send them, e.g.
+ * EQUIPMENT_REFINE / ARM_GUARD / ENGRAVING_LEVEL before its own list grows, and 적용해 보기 would open a change the
+ * proxy refuses). Nothing listed, or no such row: the very same answer, so nothing changes.
+ */
+export function withoutRemovedRows<T extends { candidates: readonly Candidate[] }>(
+  guide: T | undefined,
+  removed: readonly SimRemovable[],
+): T | undefined {
+  if (!guide || removed.length === 0) return guide;
+  const kept = guide.candidates.filter((c) => !isRemovedSpecUpChange(c.change, c.kind, removed));
+  return kept.length === guide.candidates.length ? guide : { ...guide, candidates: kept };
+}
+
+/**
  * The simulator's inputs for one candidate (적용해 보기): the change the
  * backend ran, in the simulator's own edit shape. Kinds the simulator does
  * not edit yet give null, and the screen shows no button for them.
@@ -476,6 +587,12 @@ export function editsFor(
     case "ARK_GRID_CORE":
       return isCoreSlot(change.slotIndex) && isCorePoint(change.point) && isCoreGrade(change.grade)
         ? { ...base, core: { ...base.core, [change.slotIndex]: { grade: change.grade, point: change.point } } }
+        : null;
+    // 아바타 등급 (api #1313): the row's part and target grade, as the simulator's own avatar edit (Edits.avatar[part]),
+    // sent as they came. A part or grade the list never sends opens nothing.
+    case AVATAR_GRADE_KIND:
+      return isListAvatarPart(change.part) && isListAvatarGrade(change.grade)
+        ? { ...base, avatar: { ...base.avatar, [change.part]: change.grade } }
         : null;
     default:
       return null;
@@ -570,6 +687,8 @@ function changeOf(value: unknown): SpecUpChange | null {
     ...(v.kind === "ARK_GRID_CORE" && isCoreSlot(v.slotIndex) && isCorePoint(v.point) && isCoreGrade(v.grade)
       ? { slotIndex: v.slotIndex, point: v.point, grade: v.grade }
       : {}),
+    // 아바타 등급 rows (api #1313): the part and the target grade. Dropped, the row opened nothing.
+    ...(v.kind === AVATAR_GRADE_KIND && isListAvatarPart(v.part) && isListAvatarGrade(v.grade) ? { part: v.part, grade: v.grade } : {}),
   };
 }
 
@@ -585,7 +704,10 @@ export function splitKrakenCandidates(list: Candidate[]) {
   // before a combat-power one (a supporter's UNSUPPORTED row carries both).
   return splitCandidates(
     list,
-    (c) => c.deltaKrakenScore != null,
+    // 아바타 등급 rows (api #1313) without a score (PM 총괄 12-04, option A): listed in the tail as the other rows with no
+    // sort key (F1: '—', 순위 없음), not folded as 'not computed', whatever their score reason (api #1319: a known one adds
+    // its short line, avatarScoreNote; an unknown one is the plain '—' row). A priced one with a score (#1319) ranks.
+    (c) => c.deltaKrakenScore != null || (c.kind === AVATAR_GRADE_KIND && c.status === "OK"),
     (c) => (c.krakenScoreReasonCode ? { code: c.krakenScoreReasonCode, reason: c.krakenScoreReason ?? KRAKEN_UNSCORED_REASON } : null),
   );
 }

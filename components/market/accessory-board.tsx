@@ -14,9 +14,10 @@ import { Select } from "@/components/ui/select";
 import { Diamonds } from "@/components/ui/icons";
 import { PendingText } from "@/components/ui/pending-text";
 import { useTallest } from "@/components/ui/use-tallest";
-import { countdownText, retryLabel } from "@/lib/api/rate-limit";
+import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
+import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { fetchAccessoryBoard, fetchAccessoryHistory, fetchAccessoryListings } from "@/lib/market/client";
 import { CellTrend } from "./cell-trend";
 import { accessoryGapNote } from "@/lib/market/warmup-since";
@@ -282,7 +283,8 @@ export function AccessoryBoardView({
         <div ref={boardRef} style={boardHeight ? { minHeight: boardHeight } : undefined}>
           {board.isError && !data ? (
             <div className={stats.problem}>
-              <p>{boardLimit.limited ? countdownText(boardLimit.seconds) : "장신구 시세를 불러오지 못했어요."}</p>
+              <p>{boardLimit.limited ? waitSentence(boardLimit.failure, boardLimit.seconds) : "장신구 시세를 불러오지 못했어요."}</p>
+              {boardLimit.limited && <RateLimitNote seconds={boardLimit.seconds} buttonCounts />}
               <button type="button" onClick={() => board.refetch()} disabled={boardLimit.seconds > 0}>
                 {retryLabel(boardLimit.seconds)}
               </button>
@@ -322,7 +324,8 @@ export function AccessoryBoardView({
             <p className={stats.muted}>위에서 조합을 누르면 즉시 구매가가 싼 매물 10개를 보여 드려요.</p>
           ) : listings.isError && !page ? (
             <div className={stats.problem}>
-              <p>{listingLimit.limited ? countdownText(listingLimit.seconds) : "매물을 불러오지 못했어요."}</p>
+              <p>{listingLimit.limited ? waitSentence(listingLimit.failure, listingLimit.seconds) : "매물을 불러오지 못했어요."}</p>
+              {listingLimit.limited && <RateLimitNote seconds={listingLimit.seconds} buttonCounts />}
               <button type="button" onClick={() => listings.refetch()} disabled={listingLimit.seconds > 0}>
                 {retryLabel(listingLimit.seconds)}
               </button>

@@ -32,13 +32,15 @@ const hops = async (page) => Number((await canvas(page).getAttribute("data-bot-h
 const tilts = async (page) => Number((await canvas(page).getAttribute("data-bot-tilts")) ?? 0);
 const search = (page) => hero(page).getByRole("button", { name: "캐릭터 검색" });
 
-// 그린 시각을 모은다(캔버스의 clearRect = 한 번 그림): 갸우뚱이 한 번에 바뀌지 않고 프레임마다 그려지는지 본다.
+// 그린 시각을 모은다(data-bot-draws가 하나 오름 = 한 번 그림; 캔버스는 worker에서 그려질 수 있어 여기서 볼
+// 그리기 맥락이 없다): 갸우뚱이 한 번에 바뀌지 않고 프레임마다 그려지는지 본다.
 async function watchDraws(page) {
   await canvas(page).evaluate((el) => {
     window.__draws = [];
-    const ctx = el.getContext("2d");
-    const clear = ctx.clearRect;
-    ctx.clearRect = function (...args) { window.__draws.push(performance.now()); return clear.apply(this, args); };
+    new MutationObserver((records) => records.forEach(() => window.__draws.push(performance.now()))).observe(el, {
+      attributes: true,
+      attributeFilter: ["data-bot-draws"],
+    });
   });
 }
 

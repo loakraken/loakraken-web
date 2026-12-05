@@ -654,6 +654,13 @@ export const notComputedHere = (item: { reasonCode?: string | null }) =>
   isGameUpdate(item.reasonCode);
 
 /**
+ * The result band's label: '예상 전투력' once something is changed, '전투력' while nothing is, or while the 2부 guard
+ * holds every change (GAME_UPDATE_UNSUPPORTED): the value shown is then today's official one, not an estimate
+ * (2부-day guard walk, PM 총괄 12-04).
+ */
+export const bandLabel = (changed: number, guarded: boolean) => (changed > 0 && !guarded ? "예상 전투력" : "전투력");
+
+/**
  * The api could not read a value it needs from this character (팔 보호구의 기본 공격력(+N) and the like; QA v0.3.17
  * P2-2): not a formula being checked, so '계산하지 않음' with the api's sentence. The code is agreed with 백엔드
  * (11-30); until the api sends it these rows keep MODEL_UNCONFIRMED and today's '계산 준비 중'.
@@ -825,10 +832,23 @@ export const fullyComputed = (data: Simulation) =>
   data.after != null && !data.partial && data.contributions.every((item) => item.status === "OK" && item.delta != null);
 
 /**
+ * The changes an answer left out or held (no verified number), each as what was asked (kind, target, from → to), in
+ * one order: two answers that left out the very same changes both give `after` without them (QA v0.3.19 C-5 P3-2).
+ */
+const leftOut = (data: Simulation) =>
+  data.contributions
+    .filter((item) => item.status !== "OK" || item.delta == null)
+    .map((item) => JSON.stringify([item.kind, item.target, item.from, item.to]))
+    .sort();
+
+/**
  * 고정한 상태보다 (N36, PM 총괄 12-02): the api's value for the edits now less its value for the pinned edits — two api
  * answers, no combat power worked out here. Now with no edits is the character as it is (the pinned answer's `before`).
- * null ('—') when either answer left a change out or is not in, or the two were worked out on different character data
- * (a refresh between them: 계산 검증 on #2227: −411.70 mixed vs −194.41 fresh); rounded to the cent the api gives.
+ * null ('—') when the answers did not leave out the very same changes (a change only one of them counts, so the gap
+ * would mix it in), or one is not in, or the two were worked out on different character data (a refresh between
+ * them: 계산 검증 on #2227: −411.70 mixed vs −194.41 fresh); rounded to the cent the api gives. Both leaving out the
+ * same change (armour refine 계산하지 않음 on both sides, QA C-5 P3-2) is a like-for-like gap: both `after`s are
+ * without it.
  */
 export function pinDelta(
   now: Simulation | null,
@@ -837,13 +857,53 @@ export function pinDelta(
   /** The character data on screen: with no edits, the pinned answer must be on it too (계산 검증 on 1bd3804a). */
   screenAt?: string | null,
 ): number | null {
-  if (!pinned || !fullyComputed(pinned) || pinned.after == null) return null;
+  if (!pinned || pinned.after == null) return null;
   if (edited && now && now.fetchedAt !== pinned.fetchedAt) return null;
   if (!edited && screenAt !== undefined && pinned.fetchedAt !== screenAt) return null;
-  const value = edited ? (now && fullyComputed(now) ? now.after : null) : pinned.before;
+  // No edits now: the character as it is left nothing out, so the pinned answer must not have either.
+  if (!edited) return fullyComputed(pinned) && pinned.before != null ? Math.round((pinned.before - pinned.after) * 100) / 100 : null;
+  // `partial` with no left-out row says the answer left out something it does not name: not comparable.
+  const named = (data: Simulation) => !data.partial || leftOut(data).length > 0;
+  // A left-out ark grid gem swap is not fully named by (kind, target, from, to): its `to` leaves out the will
+  // efficiency, so two different swaps (both WILL_SHORT) would read the same. Fail closed (#2343 review P3).
+  const unnamedGem = (data: Simulation) =>
+    data.contributions.some((item) => (item.status !== "OK" || item.delta == null) && item.kind === "ARK_GRID_GEM");
+  const same =
+    now != null &&
+    now.after != null &&
+    named(now) &&
+    named(pinned) &&
+    !unnamedGem(now) &&
+    !unnamedGem(pinned) &&
+    leftOut(now).join("\n") === leftOut(pinned).join("\n");
+  const value = same ? now.after : null;
   if (value == null) return null;
   return Math.round((value - pinned.after) * 100) / 100;
 }
+
+/** What a change points at (not the value it asks for): the same edit on other character data has the same target. */
+const TARGET_FIELDS: Record<string, readonly string[]> = {
+  BRACELET_EFFECT: ["line"],
+  POLISH: ["index", "line"],
+};
+const ANY_TARGET = ["index", "slot", "slotIndex", "tree", "part", "line", "name"] as const;
+export function changeTarget(change: Change): string {
+  const record = change as unknown as Record<string, unknown>;
+  const fields = TARGET_FIELDS[change.kind] ?? ANY_TARGET;
+  return JSON.stringify([change.kind, ...fields.map((field) => record[field] ?? null)]);
+}
+
+/**
+ * How many of the changes worked out on the old character data have no change on the new data (the target is gone,
+ * or the character now has that value): a re-read never drops an edit silently (PM 총괄 12-04 on #2306).
+ */
+export function droppedChanges(before: readonly Change[], after: readonly Change[]): number {
+  const kept = new Set(after.map(changeTarget));
+  return before.filter((change) => !kept.has(changeTarget(change))).length;
+}
+
+// '정보' not '장비': the dropped edit can be a gem (PM-프론트 on #2306).
+export const droppedNotice = (count: number) => `캐릭터 정보가 바뀌어 바꾼 항목 ${count}개를 뺐어요.`;
 
 export function combatPowerFailureCopy(error: { code: string }) {
   switch (error.code) {
@@ -857,7 +917,13 @@ export function combatPowerFailureCopy(error: { code: string }) {
         title: "캐릭터를 찾지 못했어요",
         text: "이름을 한 번 더 확인하고 다시 검색해 볼까요?",
       };
+    // The backend's copy of the character ran out (5-min summary cache, or a deploy dropped it): nothing changed on
+    // the character, so not the 409 line (PM 총괄 12-04). The button reads the character again on a click.
     case "CHARACTER_NOT_CACHED":
+      return {
+        title: "캐릭터 정보를 받은 지 오래되었어요",
+        text: "다시 불러오기를 누르면 캐릭터 정보를 다시 받아 계산해요.",
+      };
     case "CHANGE_TARGET_NOT_FOUND":
       return {
         title: "캐릭터 정보가 바뀌었어요",
