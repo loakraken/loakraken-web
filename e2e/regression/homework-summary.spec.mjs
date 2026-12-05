@@ -184,7 +184,6 @@ test("320 긴 이름: 카드 머리에서 이름은 줄임표로 끝나고 대�
   const card = page.getByRole("region", { name: `${LONG} 숙제` });
   const heading = card.getByRole("heading", { level: 3 });
   await expect(heading).toHaveText(LONG);
-  await expect(heading).toHaveAttribute("title", LONG);
 
   const inside = async (where) => {
     const box = await card.boundingBox();
@@ -199,6 +198,8 @@ test("320 긴 이름: 카드 머리에서 이름은 줄임표로 끝나고 대�
     await expectNoHorizontalOverflow(page);
   };
   await inside("대표 없음");
+  // The cut name is still whole for a pointer hover (title) and for a reader (the heading text above).
+  await expect(heading).toHaveAttribute("title", LONG);
   const headHeight = (await heading.boundingBox()).height;
   const setMain = await shiftsDuring(page, () => card.getByRole("button", { name: `${LONG} 대표 캐릭터` }).click());
   expect(setMain.all, `긴 이름 대표 정할 때 흔들림 (${setMain.moved})`).toBe(0);
