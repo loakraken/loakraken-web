@@ -1031,6 +1031,68 @@
                     "belgardin-g2",
                     "belgardin-g2-run"
                   ]
+                },
+                {
+                  "id": "tentacles-360",
+                  "phase": "360줄",
+                  "name": "촉수 네 개 처리",
+                  "description": "네 방향에 촉수가 생기고, 카운터 장판과 구슬로도 촉수에 피해가 들어간다.",
+                  "counterplay": "카운터 장판과 구슬로 들어가는 피해를 빼고 촉수마다 필요한 만큼만 딜을 넣는다. 주력기는 아껴 두었다가 이어지는 그로기에 쓴다.",
+                  "counterShort": "촉수마다 필요한 딜만, 주력기는 그로기에",
+                  "hpBars": {
+                    "from": 360,
+                    "to": 360
+                  },
+                  "hpBarsReason": null,
+                  "sources": [
+                    "belgardin-g2-run"
+                  ]
+                },
+                {
+                  "id": "elders-320",
+                  "phase": "320줄",
+                  "name": "장로 처리",
+                  "description": "남아 있는 장로 한 마리마다 보스가 받는 피해가 25%씩 줄어든다.",
+                  "counterplay": "장로를 다 잡지 않고 두 마리를 남긴 채 보스를 치는 방법도 있다. 남길 수를 미리 정해 두면 무력화 뒤에 장로를 잡으러 다시 흩어지지 않는다.",
+                  "counterShort": "남길 장로 수 미리 정하기",
+                  "hpBars": {
+                    "from": 320,
+                    "to": 320
+                  },
+                  "hpBarsReason": null,
+                  "sources": [
+                    "belgardin-g2-run"
+                  ]
+                },
+                {
+                  "id": "guard-280",
+                  "phase": "280줄",
+                  "name": "저스트 가드",
+                  "description": "280줄에 저스트 가드가 필요한 기믹이 나온다.",
+                  "counterplay": "보스의 백·헤드 위치를 미리 맞춰 두고, 가드 뒤에 생기는 틈을 딜 시간으로 쓴다.",
+                  "hpBars": {
+                    "from": 280,
+                    "to": 280
+                  },
+                  "hpBarsReason": null,
+                  "sources": [
+                    "belgardin-g2-run"
+                  ]
+                },
+                {
+                  "id": "stagger-200",
+                  "phase": "200줄",
+                  "name": "무력화",
+                  "description": "200줄에 보스를 무력화해야 하는 기믹이 나온다.",
+                  "counterplay": "보스의 백·헤드 위치를 맞춰 두고 무력화와 딜을 같이 넣는다.",
+                  "hpBars": {
+                    "from": 200,
+                    "to": 200
+                  },
+                  "hpBarsReason": null,
+                  "sources": [
+                    "belgardin-g2-run"
+                  ]
                 }
               ]
             }

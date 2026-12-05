@@ -135,9 +135,20 @@ test("a pattern without hp bars must say why, and one with bars must not (PM 총
 });
 
 test("bars stay out where sources disagree or are missing (벨가르딘·종막 2관문)", () => {
+  // 벨가르딘 2관문: the 통상 · 잡기 patterns come at any line; only the four gimmicks one source places have a line (12-05).
   const belgardin = cheatSheetFor("belgardin", "NIGHTMARE")!.gates[1];
-  assert.ok(belgardin.patterns.length > 0);
-  assert.ok(belgardin.patterns.every((p) => p.hpBars === null && p.hpBarsReason), "belgardin G2");
+  const common = belgardin.patterns.filter((p) => !p.hpBars);
+  assert.equal(common.length, 13);
+  assert.ok(common.every((p) => p.hpBarsReason), "belgardin G2 reasons");
+  assert.deepEqual(
+    belgardin.patterns.filter((p) => p.hpBars).map((p) => [p.id, p.hpBars!.from, p.hpBars!.to, p.sources]),
+    [
+      ["tentacles-360", 360, 360, ["belgardin-g2-run"]],
+      ["elders-320", 320, 320, ["belgardin-g2-run"]],
+      ["guard-280", 280, 280, ["belgardin-g2-run"]],
+      ["stagger-200", 200, 200, ["belgardin-g2-run"]],
+    ],
+  );
   // 종막 2관문: only the lines the sources agree on (12-05 fold). A known end alone keeps `from` null, never a guess.
   const final = cheatSheetFor("kazeros-final", "HARD")!.gates[1];
   assert.deepEqual(
@@ -252,6 +263,15 @@ test("the ladder groups patterns by line range from the highest down, and keeps 
   );
 });
 
+test("a gate whose patterns have no line gets no ladder, only the list", () => {
+  const sheet = gateSheet(gateOf([pattern("a", null), pattern("b", null)]));
+  assert.deepEqual(sheet.stops, []);
+  assert.deepEqual(
+    sheet.unlined.map((p) => p.id),
+    ["a", "b"],
+  );
+});
+
 test("on one line the '-까지' comes first, and rungs known only by their end keep the line order (PM 총괄 12-05)", () => {
   const sheet = gateSheet(
     gateOf([
@@ -280,6 +300,20 @@ test("every pattern of the real data is on the ladder or in the 줄 정보 없�
           assert.ok(unlined.includes(p), `${raid.raidId} G${gate.gate} ${p.id} kept off the ladder`);
         const starts = stops.map((stop) => stop.from ?? stop.to ?? 0);
         assert.deepEqual(starts, [...starts].sort((a, b) => b - a), `${raid.raidId} G${gate.gate} order`);
+      }
+});
+
+// The 한 장 보기's empty-ladder screen ('이 관문은 패턴이 나오는 줄 정보가 아직 없어요.') shows for a gate with patterns
+// but no line at all. No real gate is like that since the 벨가르딘 2관문 gimmicks (12-05), so no e2e reaches it.
+test("every real gate with patterns has at least one on the ladder (else the empty-ladder screen needs its e2e back)", () => {
+  for (const raid of CHEATSHEET_DATA.raids)
+    for (const difficulty of raid.difficulties)
+      for (const gate of difficulty.gates) {
+        if (gate.patterns.length === 0) continue;
+        assert.ok(
+          gateSheet(gate).stops.length > 0,
+          `${raid.raidId} ${difficulty.difficulty} G${gate.gate} has no lined pattern: the 한 장 보기 empty-ladder screen is reachable again with real data; give it an e2e again`,
+        );
       }
 });
 
