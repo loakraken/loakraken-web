@@ -44,7 +44,7 @@ test.describe("경매 입찰가 @smoke", () => {
     await expect(summary).toContainText("63,974G");
     await expect(summary).toContainText("212,658G");
     // The rule is folded under '자세히' (feedback #20), never removed.
-    const more = page.locator("details").filter({ hasText: "낙찰액 전체에서 5%를 떼고" });
+    const more = page.locator("details").filter({ has: page.locator("summary", { hasText: "자세히" }) });
     await more.locator("summary").click();
     await expect(more.getByText("낙찰액 전체에서 5%를 떼고 나눠요.", { exact: false })).toBeVisible();
   });
