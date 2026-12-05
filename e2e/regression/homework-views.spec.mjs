@@ -1,9 +1,10 @@
 // 숙제 체크 N31: 캐릭터 순서, 표 보기 / 카드 보기, 원정대 메모. 모두 이 브라우저에만 저장되고 새로고침 뒤에도 남는다.
 // 캐릭터 순서는 레이드 순서와 같은 순서 목록(줄에서 ↑↓), 표는 캐릭터마다 한 줄 · 레이드마다 한 칸에 같은 체크와 같은 골드 합.
 // 보기를 바꾸거나 저장된 보기를 읽어도 흔들림 0(320 · 1440), 320에서 표는 제 상자 안에서만 옆으로 넘어간다.
-// 요청을 가로채지 않는다: 원정대는 시험 서버의 '상세' 원정대를 화면에서 불러온다.
+// 요청을 가로채지 않는다: 원정대는 시험 서버의 '상세' 원정대를 화면에서 불러온다(새로고침 때 페이지 코드는 잠시 붙잡았다가 그대로 보낸다).
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 import { watchShifts, shiftsDuring, shiftsSince } from "../support/shifts.mjs";
+import { frames, findChunk, reloadHeld } from "../support/hold-chunk.mjs";
 
 async function addRoster(page) {
   await gotoReady(page, "/tools/homework");
@@ -259,6 +260,7 @@ for (const width of [320, 1440])
   test(`${width} 보기를 바꾸거나 저장된 보기를 읽어도 흔들림 0, 표는 제 상자 안에서만 넘어간다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
+    const chunk = findChunk(page);
     await addRoster(page);
 
     const toTable = await shiftsDuring(page, () => page.getByRole("button", { name: "표 보기" }).click());
@@ -280,11 +282,17 @@ for (const width of [320, 1440])
     }
     await expectNoHorizontalOverflow(page);
 
-    // Saved as 표 보기: read on a real reload, wherever the page was scrolled, and nothing moves. (It used to reopen
-    // the page instead: a reload put the scroll back over the short loading shell, #2378, fixed in #2383.)
-    const midway = () => page.evaluate(() => scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
+    // Saved as 표 보기: read on a real reload from mid-page, and nothing moves. (It used to reopen the page instead:
+    // a reload put the scroll back over the short loading shell, #2378, fixed in #2383.) The reload holds the
+    // page's own code until that shell is painted (passed through, not answered), so the restored scroll always
+    // lands on it, as on a slow connection, and the leg checks the page really was scrolled first.
+    const midway = async () => {
+      await page.evaluate(() => scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
+      await frames(page);
+      expect(await page.evaluate(() => scrollY), "새로고침 전 가운데까지 내림").toBeGreaterThan(0);
+    };
     await midway();
-    await page.reload();
+    await reloadHeld(page, await chunk());
     await page.waitForLoadState("networkidle");
     await expect(wrap.getByRole("table")).toBeVisible();
     await page.waitForTimeout(800);
@@ -296,7 +304,7 @@ for (const width of [320, 1440])
     expect(toCards.all, `카드 보기로 바꿀 때 흔들림 (${toCards.moved})`).toBe(0);
 
     await midway();
-    await page.reload();
+    await reloadHeld(page, await chunk());
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("region", { name: "상세 숙제" })).toBeVisible();
     await page.waitForTimeout(800);
