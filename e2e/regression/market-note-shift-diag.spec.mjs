@@ -2,6 +2,7 @@
 // 되풀이한다. 실패시키지 않고 기록만 남긴다: 레이아웃 흔들림 항목의 원본 출처(소수점 상자, 노드 경로), 그때의 스크롤 위치,
 // 시세판 갱신 줄(p.note)의 상자(처음 · 끝), 글꼴 상태(어느 글꼴로 그려졌는지). 줄마다 'NOTEDIAG '로 시작하는 JSON 한 줄.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { watchShifts } from "../support/shifts.mjs";
 
 const board = (page) => page.locator('section[aria-labelledby="board-heading"]');
 const detail = (page) => page.locator("section").filter({ has: page.getByRole("heading", { name: "시세 추이" }) }).first();
@@ -71,6 +72,7 @@ for (const width of [320, 390])
     const delay = 0;
     test(`진단 ${width} #${run} 분 바뀜 ${turn}: 정렬 · 쪽 바꿈 동안 갱신 줄 기록 @regression`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
+      await watchShifts(page);
       await page.addInitScript(recordShifts);
       let shown = null;
       await page.route("**/api/markets/board?*", async (route) => {
@@ -108,7 +110,7 @@ for (const width of [320, 390])
         await page.waitForTimeout(500);
         steps.push(await page.evaluate(readNote, NOTE));
       }
-      const out = await page.evaluate((from) => ({ before: window.__rawShifts.slice(0, from), during: window.__rawShifts.slice(from), faces: window.__faces }), from);
+      const out = await page.evaluate((from) => ({ before: window.__rawShifts.slice(0, from), during: window.__rawShifts.slice(from), faces: window.__faces, helper: window.__shiftLog }), from);
       console.log(`NOTEDIAG ${JSON.stringify({ width, run, delay, turn, noteShift: out.during.some((e) => e.sources.some((s) => s.node.includes("note"))), start, steps, ...out })}`);
     });
   }
