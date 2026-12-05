@@ -20,8 +20,11 @@ const RELOAD = "reload";
  * load with a spot saved for this entry, the browser stops restoring the scroll, and the spot waits on
  * window for the page (claimScroll). Chrome has often restored it on the shell already by then (the
  * shell's end, 225 at 320): back to the top, where the footer is below the fold while the roster grows.
+ * The mode is this entry's own, and entries pushed from it copy it: when the user moves on (a push or a
+ * back / forward, not Next's own replace), it is "auto" again first, so neither this entry nor the next
+ * one is left without the browser's restore (codex #2383 P2).
  */
-export const SCROLL_SCRIPT = `try{var k=${JSON.stringify(SCROLL_KEY)},s=JSON.parse(sessionStorage.getItem(k)||"{}"),n=performance.getEntriesByType("navigation")[0],t=n&&n.type,e=window.navigation&&navigation.currentEntry,i=e?e.key:t==="reload"?"${RELOAD}":"",y=0;if(!s||typeof s!=="object")s={};if(i&&i in s){y=+s[i];delete s[i];sessionStorage.setItem(k,JSON.stringify(s))}if(y>0&&(t==="reload"||t==="back_forward")){history.scrollRestoration="manual";window.__hwScroll=y;if(scrollY)scrollTo(0,0)}}catch(x){}`;
+export const SCROLL_SCRIPT = `try{var k=${JSON.stringify(SCROLL_KEY)},s=JSON.parse(sessionStorage.getItem(k)||"{}"),n=performance.getEntriesByType("navigation")[0],t=n&&n.type,e=window.navigation&&navigation.currentEntry,i=e?e.key:t==="reload"?"${RELOAD}":"",y=0;if(!s||typeof s!=="object")s={};if(i&&i in s){y=+s[i];delete s[i];sessionStorage.setItem(k,JSON.stringify(s))}if(y>0&&(t==="reload"||t==="back_forward")){history.scrollRestoration="manual";window.__hwScroll=y;if(scrollY)scrollTo(0,0);if(e)navigation.addEventListener("navigate",function f(v){if(v.navigationType!=="replace"){history.scrollRestoration="auto";navigation.removeEventListener("navigate",f)}})}}catch(x){}`;
 
 type Spot = { __hwScroll?: number; navigation?: { currentEntry?: { key?: string } | null } };
 

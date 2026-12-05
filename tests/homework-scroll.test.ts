@@ -12,7 +12,17 @@ type Page = { restoration: string; spot: number | undefined; saved: unknown; y: 
 function run(type: string | undefined, entry: string | null, saved: unknown, at = 0): Page {
   const store = new Map<string, string>();
   if (saved !== undefined) store.set(SCROLL_KEY, typeof saved === "string" ? saved : JSON.stringify(saved));
-  const window = { __hwScroll: undefined as number | undefined, navigation: entry === null ? undefined : { currentEntry: { key: entry } } };
+  const listeners: ((event: { navigationType: string }) => void)[] = [];
+  const navigation =
+    entry === null
+      ? undefined
+      : {
+          currentEntry: { key: entry },
+          addEventListener: (_type: string, listener: (event: { navigationType: string }) => void) => void listeners.push(listener),
+          removeEventListener: (_type: string, listener: (event: { navigationType: string }) => void) =>
+            void listeners.splice(listeners.indexOf(listener), 1),
+        };
+  const window = { __hwScroll: undefined as number | undefined, navigation };
   const page = {
     window,
     navigation: window.navigation,
@@ -29,6 +39,40 @@ function run(type: string | undefined, entry: string | null, saved: unknown, at 
   const left = store.get(SCROLL_KEY);
   return { restoration: page.history.scrollRestoration, spot: window.__hwScroll, saved: parsed(left), y: page.scrollY };
 }
+
+/** Like run, then the page navigates with these types; returns the restore mode after each. */
+function runThen(types: string[]) {
+  const store = new Map<string, string>([[SCROLL_KEY, JSON.stringify({ A: 1366 })]]);
+  const listeners: ((event: { navigationType: string }) => void)[] = [];
+  const navigation = {
+    currentEntry: { key: "A" },
+    addEventListener: (_type: string, listener: (event: { navigationType: string }) => void) => void listeners.push(listener),
+    removeEventListener: (_type: string, listener: (event: { navigationType: string }) => void) =>
+      void listeners.splice(listeners.indexOf(listener), 1),
+  };
+  const page = {
+    window: { navigation } as Record<string, unknown>,
+    navigation,
+    sessionStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) },
+    performance: { getEntriesByType: () => [{ type: "reload" }] },
+    history: { scrollRestoration: "auto" },
+    scrollY: 0,
+    scrollTo: () => {},
+  };
+  vm.runInNewContext(SCROLL_SCRIPT, page);
+  const modes = [page.history.scrollRestoration];
+  for (const navigationType of types) {
+    for (const listener of [...listeners]) listener({ navigationType });
+    modes.push(page.history.scrollRestoration);
+    page.history.scrollRestoration = "manual";
+  }
+  return { modes, left: listeners.length };
+}
+
+test("다른 곳으로 옮기기(push · 뒤로/앞으로) 전에 되살리기를 브라우저에 돌려준다, Next의 replace는 빼고 한 번만(codex #2383 P2)", () => {
+  assert.deepEqual(runThen(["replace", "push", "push"]), { modes: ["manual", "manual", "auto", "manual"], left: 0 });
+  assert.deepEqual(runThen(["traverse"]), { modes: ["manual", "auto"], left: 0 });
+});
 
 function parsed(text: string | undefined) {
   try {
