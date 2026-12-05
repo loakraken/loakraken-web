@@ -134,9 +134,10 @@ test("/market?tab=AVATAR 360: 줄을 넘긴 뒤 높이만 바뀌면 넘긴 자�
   expect(await scroller.evaluate((el) => el.scrollLeft), "넘긴 자리").toBe(0);
 });
 
-// #2381 review: the user's own scroll wins. Scrolled back to the start by the wheel or the ‹ button, the row stays
-// there when its widths then change (360 → 359 drops the marks): only a width change with no user scroll since the
-// choice brings the chosen item back (the legs above).
+// #2381 review: the user's own scroll wins. Scrolled back toward the start by the wheel or the ‹ button, the row
+// stays where the user left it when its widths then change (360 → 359 drops the marks; a shrink that clamps the
+// scroll must not count as the user's either): only a width change with no user scroll since the choice brings the
+// chosen item back (the legs above).
 const left = (scroller) => scroller.evaluate((el) => el.scrollLeft);
 for (const [how, scrollBack] of [
   [
@@ -150,12 +151,19 @@ for (const [how, scrollBack] of [
   [
     "‹ 단추",
     async (page, scroller) => {
+      // Pressed until the row stops moving back (the ‹ hides at the start; a press may stop a little short of 0).
       const prev = row(page).getByRole("button", { name: "이전 항목" });
-      for (let i = 0; i < 10; i += 1) {
+      for (let i = 0; i < 10 && (await prev.isVisible()); i += 1) {
         const before = await left(scroller);
-        if (before === 0) return;
         await prev.click();
         await expect.poll(() => left(scroller)).toBeLessThan(before);
+        // The smooth turn has ended: two reads a frame apart agree.
+        await expect
+          .poll(() => scroller.evaluate((el) => new Promise((done) => {
+            const a = el.scrollLeft;
+            requestAnimationFrame(() => done(el.scrollLeft === a));
+          })))
+          .toBe(true);
       }
     },
   ],
@@ -165,14 +173,16 @@ for (const [how, scrollBack] of [
     await gotoReady(page, "/market?tab=AVATAR");
     const scroller = row(page).locator(":scope > :first-child");
     await expect.poll(() => left(scroller)).toBeGreaterThan(0);
+    const revealed = await left(scroller);
     await scrollBack(page, scroller);
-    await expect.poll(() => left(scroller)).toBe(0);
+    await expect.poll(() => left(scroller)).toBeLessThan(revealed);
+    const kept = await left(scroller);
     const wide = await scroller.evaluate((el) => el.scrollWidth);
     await page.setViewportSize({ width: 359, height: 900 });
     // The items' widths have changed (the marks are gone), then two frames for the size watch to read them.
     await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).not.toBe(wide);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    expect(await left(scroller), "넘긴 자리").toBe(0);
+    expect(await left(scroller), "넘긴 자리").toBe(kept);
   });
 
 // codex #2381 P3-1: in the favourites row the 즐겨찾기만 toggle is pressed too while on. The row revealed the first
@@ -200,7 +210,7 @@ test("360 즐겨찾기 줄: '즐겨찾기만'을 켠 채 끝 품목을 고르면
   // Fully inside the scrolling list's box (not under its start, not cut at its end).
   const inside = () =>
     scroller.evaluate((ul) => {
-      const button = [...ul.querySelectorAll("button[data-fav-item]")].at(-1);
+      const button = ul.querySelector("li:last-child button");
       const a = ul.getBoundingClientRect();
       const b = button.getBoundingClientRect();
       return b.left >= a.left - 1 && b.right <= a.right + 1;
