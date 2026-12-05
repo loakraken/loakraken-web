@@ -442,11 +442,19 @@ li:has(> img) > .placeLine {
   align-self: center;
   margin-left: auto;
 }
-/* While 내 일정 is shown, the board takes at least a screen, so the entries drawn after the page wakes only move
-   what is below the fold (the side column under 900px, the footer). Rows stay at the top (no stretch). */
-.withMine {
-  min-height: 100svh;
+/* The official groups and 내 일정. With something saved (data-mine, set before the first paint), the board takes
+   at least a screen, so the entries drawn after the page wakes only move what is below the fold (the side column
+   under 900px, the footer), and the no-entries line waits for them. Rows stay at the top (no stretch). */
+.board {
+  display: grid;
+  gap: 14px;
   align-content: start;
+}
+.board[data-mine] {
+  min-height: 100svh;
+}
+.board[data-mine] .myEmpty[data-pending] {
+  display: none;
 }
 .myForm {
   display: grid;

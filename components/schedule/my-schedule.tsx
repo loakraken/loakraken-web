@@ -1,24 +1,26 @@
 "use client";
 
 // 내 일정 (N29) on /schedule: the user's own entries for the picked day, after the official groups. The frame
-// (heading and add button, note, status line) is in the server HTML; the entries come from this browser's storage
-// after the page wakes, at the end of this last section: the add button sits in the heading's line so they do
-// not move it, and the board keeps a screen of room (withMine) so what follows it is below the fold.
+// (heading and add button, note, the no-entries line, status line) is in the server HTML; the entries come from
+// this browser's storage after the page wakes, at the end of this last section: the add button sits in the
+// heading's line so they do not move it. With anything saved, the board's script holds a screen of room before the
+// first paint (MY_ROOM_SCRIPT) and the no-entries line waits, so what follows is below the fold; with nothing saved,
+// nothing comes after the page wakes.
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   MY_TITLE_MAX,
   draftProblem,
   entriesOn,
-  parseMySchedule,
   pruneOld,
+  readMySchedule,
   removeEntry,
   saveDraft,
   type MyDraft,
   type MyDraftProblem,
   type MyEntry,
 } from "@/lib/home/my-schedule";
-import { saveMySchedule, useSavedMySchedule } from "@/lib/home/my-schedule-store";
+import { readSaved, saveMySchedule, useSavedMySchedule } from "@/lib/home/my-schedule-store";
 import styles from "@/components/home/home.module.css";
 import own from "./schedule.module.css";
 
@@ -28,6 +30,12 @@ const PROBLEM: Record<MyDraftProblem, string> = {
   full: "내 일정은 50개까지 넣을 수 있어요. 안 쓰는 일정을 지운 뒤 넣어 주세요.",
 };
 const BLOCKED = "이 브라우저에서는 저장할 수 없어요.";
+const UNSUPPORTED = "저장된 내 일정을 읽을 수 없어 그대로 두었어요. 지금은 넣거나 고칠 수 없어요.";
+// The same error again is read out again: the text differs by a no-break space at its end (as #2382).
+const AGAIN = "\u00a0";
+
+/** What is saved now: each change starts from it, not from the render's copy (another tab may have saved since). */
+const fresh = () => readMySchedule(readSaved());
 
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -51,6 +59,7 @@ function EntryForm({
   const id = useId();
   const [draft, setDraft] = useState(initial);
   const [problem, setProblem] = useState<MyDraftProblem | "blocked" | null>(null);
+  const [again, setAgain] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const title = useRef<HTMLInputElement>(null);
   const date = useRef<HTMLInputElement>(null);
@@ -62,10 +71,14 @@ function EntryForm({
     if (confirming) confirmYes.current?.focus();
   }, [confirming]);
 
+  const say = (found: MyDraftProblem | "blocked" | null) => {
+    if (found && found === problem) setAgain(!again);
+    setProblem(found);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const found = onSave(draft);
-    setProblem(found);
+    say(found);
     if (found === "title") title.current?.focus();
     else if (found === "when") date.current?.focus();
   };
@@ -120,7 +133,7 @@ function EntryForm({
       </label>
       {problem && (
         <p id={error} className={own.myError} role="alert">
-          {problem === "blocked" ? BLOCKED : PROBLEM[problem]}
+          {(problem === "blocked" ? BLOCKED : PROBLEM[problem]) + (again ? AGAIN : "")}
         </p>
       )}
       {confirming ? (
@@ -131,7 +144,7 @@ function EntryForm({
             type="button"
             className={own.myDanger}
             onClick={() => {
-              if (!onDelete()) setProblem("blocked");
+              if (!onDelete()) say("blocked");
             }}
           >
             삭제
@@ -165,11 +178,14 @@ function EntryForm({
   );
 }
 
-/** 내 일정 for `date` (KST), with today's date for clearing old one-off entries. `alone`: the 내 일정 view. */
-export function MySchedule({ date, today, alone }: { date: string; today: string | null; alone: boolean }) {
+/**
+ * 내 일정 for `date` (KST; null before the page knows its day), with today's date for clearing old one-off entries.
+ * `alone`: the 내 일정 view.
+ */
+export function MySchedule({ date, today, alone }: { date: string | null; today: string | null; alone: boolean }) {
   const text = useSavedMySchedule();
-  const schedule = parseMySchedule(text);
-  const entries = text === undefined ? [] : entriesOn(schedule, date);
+  const { schedule, unsupported } = readMySchedule(text);
+  const entries = date === null ? [] : entriesOn(schedule, date);
   // null: closed; "new": adding; an id: changing that entry.
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState("");
@@ -180,9 +196,10 @@ export function MySchedule({ date, today, alone }: { date: string; today: string
   // One-off entries a week past are cleared on load, so unseen ones do not fill the 50 (PM 총괄 N29).
   useEffect(() => {
     if (text === undefined || today === null) return;
-    const current = parseMySchedule(text);
-    const kept = pruneOld(current, today);
-    if (kept !== current) saveMySchedule(kept);
+    const now = fresh();
+    if (now.unsupported) return;
+    const kept = pruneOld(now.schedule, today);
+    if (kept !== now.schedule) saveMySchedule(kept);
   }, [text, today]);
 
   /** Focus back where the form was opened from (PM 총괄 N29): the edited row's 수정, else 내 일정 추가. */
@@ -197,18 +214,24 @@ export function MySchedule({ date, today, alone }: { date: string; today: string
   };
 
   const save = (draft: MyDraft) => {
-    const problem = draftProblem(schedule, draft, editing?.id ?? null);
-    if (problem) return problem;
+    const now = fresh();
+    if (now.unsupported) return "blocked" as const;
     const id = editing?.id ?? newId();
-    if (!saveMySchedule(saveDraft(schedule, draft, editing?.id ?? null, id))) return "blocked" as const;
+    // Changing an entry another tab has deleted since: saved again as it now reads.
+    const changing = editing && now.schedule.entries.some((entry) => entry.id === editing.id) ? editing.id : null;
+    const problem = draftProblem(now.schedule, draft, changing);
+    if (problem) return problem;
+    const next = saveDraft(now.schedule, draft, changing, id);
+    if (!saveMySchedule(next)) return "blocked" as const;
     setStatus("내 일정을 저장했어요.");
     // The row on the shown day (if the entry is still on it), else the add button.
-    close(entriesOn(saveDraft(schedule, draft, editing?.id ?? null, id), date).some((entry) => entry.id === id) ? id : null);
+    close(date !== null && entriesOn(next, date).some((entry) => entry.id === id) ? id : null);
     return null;
   };
   const remove = () => {
     if (!editing) return true;
-    if (!saveMySchedule(removeEntry(schedule, editing.id))) return false;
+    const now = fresh();
+    if (now.unsupported || !saveMySchedule(removeEntry(now.schedule, editing.id))) return false;
     setStatus("내 일정을 삭제했어요.");
     close(null);
     return true;
@@ -219,8 +242,8 @@ export function MySchedule({ date, today, alone }: { date: string; today: string
       <header>
         <h3 id="my-schedule-heading">내 일정</h3>
         {entries.length > 0 && <span>{`${entries.length}개`}</span>}
-        {!open && (
-          <button ref={add} type="button" className={own.myAdd} aria-expanded={false} onClick={() => setOpen("new")}>
+        {!open && !unsupported && (
+          <button ref={add} type="button" className={own.myAdd} onClick={() => setOpen("new")}>
             내 일정 추가
           </button>
         )}
@@ -251,17 +274,20 @@ export function MySchedule({ date, today, alone }: { date: string; today: string
           ))}
         </ul>
       )}
-      {text !== undefined && !entries.length && (
-        <p className={styles.muted}>
+      {unsupported && <p className={styles.muted}>{UNSUPPORTED}</p>}
+      {/* In the server HTML too (as nothing saved reads), so with nothing saved it is there from the first paint;
+          with something saved it waits (data-pending) in the board's held room. */}
+      {!unsupported && !entries.length && (
+        <p className={`${styles.muted} ${own.myEmpty}`} data-pending={text === undefined || undefined}>
           {alone && !schedule.entries.length
             ? "아직 내 일정이 없어요. ‘내 일정 추가’를 눌러 넣어 보세요."
             : "이 날은 내 일정이 없어요."}
         </p>
       )}
-      {open && (
+      {open && !unsupported && (
         <EntryForm
           key={open}
-          initial={editing ? { title: editing.title, date: editing.date, time: editing.time, weekly: editing.weekly } : { title: "", date, time: "", weekly: false }}
+          initial={editing ? { title: editing.title, date: editing.date, time: editing.time, weekly: editing.weekly } : { title: "", date: date ?? "", time: "", weekly: false }}
           editing={editing}
           onSave={save}
           onCancel={() => close(editing?.id ?? null)}

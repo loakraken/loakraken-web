@@ -49,7 +49,9 @@ import own from "./schedule.module.css";
 import { countdownText, retryLabel } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
-import type { ScheduleShow } from "@/lib/home/my-schedule";
+import { MY_ROOM_SCRIPT, type ScheduleShow } from "@/lib/home/my-schedule";
+import { useSavedMySchedule } from "@/lib/home/my-schedule-store";
+import { useNonce } from "@/components/site/nonce";
 import { MySchedule } from "./my-schedule";
 
 /** One schedule day; null is "today" (the key the server prefetch fills). */
@@ -514,6 +516,116 @@ export function ScheduleBoard({
   const shownGroups = shownCategory
     ? groups.filter((group) => group.slug === shownCategory)
     : groups.filter((group) => group.items.length > 0);
+  const nonce = useNonce();
+  // 내 일정 (N29): not tied to the official answer (codex P2-2 on #2385): shown while it loads, fails or waits on
+  // the visitor limit, on the picked day (or the answer's day, else today).
+  const mineShown = page && show !== "official";
+  const savedMine = useSavedMySchedule();
+  const myDate = picked ?? data?.date ?? today;
+  // The view rides along on the category links too, so a new tab or a copied link keeps it (codex P3-3).
+  const showQuery = show === "all" ? "" : `?show=${show}`;
+  const official = query.isPending ? (
+    <p className={styles.muted}>일정을 불러오고 있어요…</p>
+  ) : !data ? (
+    <div className={styles.muted}>
+      <p>{limit.limited ? countdownText(limit.seconds) : "일정을 불러오지 못했어요."}</p>
+      <button
+        type="button"
+        className={`${styles.textButton} hit-44`}
+        onClick={() => query.refetch()}
+        disabled={limit.seconds > 0}
+      >
+        {retryLabel(limit.seconds)}
+      </button>
+    </div>
+  ) : page ? (
+    <div
+      // Drawn anew for another day: rows rewritten in place count as
+      // moving when their text starts elsewhere, new rows do not (A7).
+      key={data.date}
+      className={styles.sections}
+      {...pendingProps(query)}
+    >
+      {show !== "mine" && shownGroups.map((group) => (
+        <Section
+          key={group.key}
+          title={group.label}
+          hidePast={hidePast}
+          onShowTomorrow={showTomorrow}
+          withPlaces={group.key === "chaos-gate" || group.key === "field-boss"}
+          gold={group.key === "chaos-gate"}
+          items={group.items}
+          live={live}
+          clock={now}
+        />
+      ))}
+      {show !== "mine" && !shownGroups.some((group) => group.items.length > 0) && (
+        <p className={styles.muted}>
+          {shownCategory
+            ? `이 날은 ${categoryLabel(shownCategory)} 일정이 없어요.`
+            : "이 날은 일정이 없어요."}
+        </p>
+      )}
+    </div>
+  ) : (
+    <div
+      // Drawn anew for another day: rows rewritten in place count as
+      // moving when their text starts elsewhere, new rows do not (A7).
+      key={data.date}
+      className={styles.sections}
+      {...pendingProps(query)}
+    >
+      <Section
+        title="모험 섬"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        items={data.adventureIslands}
+        live={live}
+        clock={now}
+      />
+      <Section
+        title="카오스게이트"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        withPlaces
+        gold
+        items={mergeSameRounds(running(data.chaosGates), "카오스게이트")}
+        live={live}
+        clock={now}
+      />
+      <Section
+        title="필드 보스"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        withPlaces
+        items={mergeSameRounds(running(data.fieldBosses), "필드 보스")}
+        live={live}
+        clock={now}
+      />
+      {data.others.length > 0 && (
+        <details className={`${styles.others} ${expand.expand}`}>
+          <summary>
+            기타 일정 <span>{data.others.length}개</span>
+            <ChevronRight size={14} aria-hidden="true" />
+          </summary>
+          <Section
+            title="기타 일정"
+            hidePast={hidePast}
+            items={data.others}
+            live={live}
+            clock={now}
+          />
+        </details>
+      )}
+      {!data.adventureIslands.length &&
+        !running(data.chaosGates).length &&
+        !running(data.fieldBosses).length && (
+          <p className={styles.muted}>
+            이 날은 모험 섬·카오스게이트·필드 보스 일정이 없어요.
+          </p>
+        )}
+    </div>
+  );
 
   return (
     <section
@@ -603,7 +715,7 @@ export function ScheduleBoard({
         // Drawn once whole (data-fp-whole, A7 rest sweep): the chips wrap, so a later one changed the lines (320).
         <nav className={own.chips} aria-label="일정 분류" data-fp-whole="">
           <a
-            href={schedulePath(null)}
+            href={`${schedulePath(null)}${showQuery}`}
             aria-current={shownCategory === null ? "page" : undefined}
             onClick={go(null)}
           >
@@ -612,7 +724,7 @@ export function ScheduleBoard({
           {SCHEDULE_CATEGORIES.map((item) => (
             <a
               key={item.slug}
-              href={schedulePath(item.slug)}
+              href={`${schedulePath(item.slug)}${showQuery}`}
               aria-current={shownCategory === item.slug ? "page" : undefined}
               onClick={go(item.slug)}
             >
@@ -622,109 +734,17 @@ export function ScheduleBoard({
           <FpEnd />
         </nav>
       )}
-      {query.isPending ? (
-        <p className={styles.muted}>일정을 불러오고 있어요…</p>
-      ) : !data ? (
-        <div className={styles.muted}>
-          <p>{limit.limited ? countdownText(limit.seconds) : "일정을 불러오지 못했어요."}</p>
-          <button
-            type="button"
-            className={`${styles.textButton} hit-44`}
-            onClick={() => query.refetch()}
-            disabled={limit.seconds > 0}
-          >
-            {retryLabel(limit.seconds)}
-          </button>
-        </div>
-      ) : page ? (
-        <div
-          // Drawn anew for another day: rows rewritten in place count as
-          // moving when their text starts elsewhere, new rows do not (A7).
-          key={data.date}
-          className={show === "official" ? styles.sections : `${styles.sections} ${own.withMine}`}
-          {...pendingProps(query)}
-        >
-          {show !== "mine" && shownGroups.map((group) => (
-            <Section
-              key={group.key}
-              title={group.label}
-              hidePast={hidePast}
-              onShowTomorrow={showTomorrow}
-              withPlaces={group.key === "chaos-gate" || group.key === "field-boss"}
-              gold={group.key === "chaos-gate"}
-              items={group.items}
-              live={live}
-              clock={now}
-            />
-          ))}
-          {show !== "mine" && !shownGroups.some((group) => group.items.length > 0) && (
-            <p className={styles.muted}>
-              {shownCategory
-                ? `이 날은 ${categoryLabel(shownCategory)} 일정이 없어요.`
-                : "이 날은 일정이 없어요."}
-            </p>
-          )}
-          {/* Last, after the official groups: what comes from this browser's storage only moves the footer (A7). */}
-          {show !== "official" && <MySchedule date={data.date} today={today} alone={show === "mine"} />}
+      {page ? (
+        // The board and 내 일정 (last, after the official groups). With anything saved, the script holds a screen of
+        // room before the first paint (data-mine), so the entries coming after the page wakes only move what is
+        // below the fold; with nothing saved no room is held (codex P3-5 on #2385).
+        <div className={own.board} data-mine={mineShown && savedMine ? "" : undefined} suppressHydrationWarning>
+          {mineShown && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: MY_ROOM_SCRIPT }} suppressHydrationWarning />}
+          {show !== "mine" && official}
+          {mineShown && <MySchedule date={myDate} today={today} alone={show === "mine"} />}
         </div>
       ) : (
-        <div
-          // Drawn anew for another day: rows rewritten in place count as
-          // moving when their text starts elsewhere, new rows do not (A7).
-          key={data.date}
-          className={styles.sections}
-          {...pendingProps(query)}
-        >
-          <Section
-            title="모험 섬"
-            hidePast={hidePast}
-            onShowTomorrow={showTomorrow}
-            items={data.adventureIslands}
-            live={live}
-            clock={now}
-          />
-          <Section
-            title="카오스게이트"
-            hidePast={hidePast}
-            onShowTomorrow={showTomorrow}
-            withPlaces
-            gold
-            items={mergeSameRounds(running(data.chaosGates), "카오스게이트")}
-            live={live}
-            clock={now}
-          />
-          <Section
-            title="필드 보스"
-            hidePast={hidePast}
-            onShowTomorrow={showTomorrow}
-            withPlaces
-            items={mergeSameRounds(running(data.fieldBosses), "필드 보스")}
-            live={live}
-            clock={now}
-          />
-          {data.others.length > 0 && (
-            <details className={`${styles.others} ${expand.expand}`}>
-              <summary>
-                기타 일정 <span>{data.others.length}개</span>
-                <ChevronRight size={14} aria-hidden="true" />
-              </summary>
-              <Section
-                title="기타 일정"
-                hidePast={hidePast}
-                items={data.others}
-                live={live}
-                clock={now}
-              />
-            </details>
-          )}
-          {!data.adventureIslands.length &&
-            !running(data.chaosGates).length &&
-            !running(data.fieldBosses).length && (
-              <p className={styles.muted}>
-                이 날은 모험 섬·카오스게이트·필드 보스 일정이 없어요.
-              </p>
-            )}
-        </div>
+        official
       )}
       {!page && (
         <Link href="/schedule" className={own.all}>

@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import vm from "node:vm";
 import {
   MY_ENTRIES_MAX,
+  MY_ROOM_SCRIPT,
+  MY_SCHEDULE_KEY,
   MY_TITLE_MAX,
   draftProblem,
   emptyMySchedule,
   entriesOn,
   fallsOn,
   isDate,
-  isLaterVersion,
   parseMySchedule,
   pruneOld,
+  readMySchedule,
   readShow,
   removeEntry,
   saveDraft,
@@ -71,10 +74,12 @@ test("최대 개수를 넘어도 모두 읽어 다음 저장에서 잘리지 않
   assert.equal(parseMySchedule(serializeMySchedule(changed)).entries.length, MY_ENTRIES_MAX + 3);
 });
 
-test("나중 버전이 저장한 글은 덮어쓰지 않는다(이 버전에서는 빈 내 일정으로 읽고, 저장은 실패로, PM-프론트 #2385)", () => {
-  assert.equal(isLaterVersion('{"version":2,"entries":[{"id":"x"}]}'), true);
-  for (const text of [null, "", "{", "null", "[]", '{"version":1,"entries":[]}', '{"version":"2"}', '{"entries":[]}'])
-    assert.equal(isLaterVersion(text), false, String(text));
+test("읽을 수 없는 글(나중 버전 · 깨진 글)은 빈 내 일정으로 보이고 덮어쓰지 않는다(codex P2-1 #2385)", () => {
+  for (const text of ['{"version":2,"entries":[{"id":"x"}]}', "{not json", "[]", "null", '{"version":"1","entries":[]}', '{"version":1}'])
+    assert.deepEqual(readMySchedule(text), { schedule: emptyMySchedule(), unsupported: true }, text);
+  for (const text of [null, undefined, ""]) assert.equal(readMySchedule(text).unsupported, false, String(text));
+  const ok = JSON.stringify({ version: 1, entries: [entry()] });
+  assert.deepEqual(readMySchedule(ok), { schedule: parseMySchedule(ok), unsupported: false });
   const store = new Map<string, string>();
   const g = globalThis as Record<string, unknown>;
   const before = g.window;
@@ -82,21 +87,49 @@ test("나중 버전이 저장한 글은 덮어쓰지 않는다(이 버전에서�
     localStorage: {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
     },
     dispatchEvent: () => true,
   };
+  const one = saveDraft(emptyMySchedule(), { title: "레이드", date: "2026-12-09", time: "21:00", weekly: false }, null, "n1");
   try {
-    const later = '{"version":2,"entries":[{"id":"x","title":"새 모양"}]}';
-    store.set("loakraken-my-schedule", later);
-    assert.equal(parseMySchedule(later).entries.length, 0);
-    assert.equal(saveMySchedule(saveDraft(emptyMySchedule(), { title: "레이드", date: "2026-12-09", time: "21:00", weekly: false }, null, "n1")), false);
-    assert.equal(store.get("loakraken-my-schedule"), later);
-    store.set("loakraken-my-schedule", "{not json");
+    for (const kept of ['{"version":2,"entries":[{"id":"x","title":"새 모양"}]}', "{not json"]) {
+      store.set(MY_SCHEDULE_KEY, kept);
+      assert.equal(saveMySchedule(one), false, kept);
+      assert.equal(saveMySchedule(emptyMySchedule()), false, kept);
+      assert.equal(store.get(MY_SCHEDULE_KEY), kept);
+    }
+    store.delete(MY_SCHEDULE_KEY);
+    assert.equal(saveMySchedule(one), true);
+    assert.equal(store.get(MY_SCHEDULE_KEY), serializeMySchedule(one));
+    // Nothing left: the key goes, so the next load holds no room for 내 일정.
     assert.equal(saveMySchedule(emptyMySchedule()), true);
-    assert.equal(store.get("loakraken-my-schedule"), '{"version":1,"entries":[]}');
+    assert.equal(store.has(MY_SCHEDULE_KEY), false);
   } finally {
     g.window = before;
   }
+});
+
+test("보드 스크립트: 저장된 글이 있으면 첫 그림 전에 자리를 잡고(data-mine), 없으면 그대로(codex P3-5 #2385)", () => {
+  const run = (saved: string | null, throws = false) => {
+    const attrs = new Map<string, string>();
+    const parentElement = { setAttribute: (name: string, value: string) => void attrs.set(name, value) };
+    vm.runInNewContext(MY_ROOM_SCRIPT, {
+      document: { currentScript: { parentElement } },
+      localStorage: {
+        getItem: (key: string) => {
+          if (throws) throw new Error("denied");
+          return key === MY_SCHEDULE_KEY ? saved : null;
+        },
+      },
+    });
+    return attrs.has("data-mine");
+  };
+  assert.equal(run(JSON.stringify({ version: 1, entries: [entry()] })), true);
+  assert.equal(run("{not json"), true);
+  assert.equal(run(null), false);
+  assert.equal(run(""), false);
+  assert.equal(run("x", true), false);
 });
 
 test("저장 글은 키 순서가 하나, 읽고 다시 저장해도 같다", () => {

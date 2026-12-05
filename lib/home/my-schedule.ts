@@ -6,6 +6,13 @@ export const MY_SCHEDULE_KEY = "loakraken-my-schedule";
 export const MY_TITLE_MAX = 40;
 export const MY_ENTRIES_MAX = 50;
 
+/**
+ * The board's inline script, run where the server HTML is read (before the first paint): with anything saved under
+ * the key, the board holds a screen of room (data-mine) for what this browser's storage brings after the page wakes.
+ * With nothing saved no room is held, and nothing comes (codex P3-5 on #2385).
+ */
+export const MY_ROOM_SCRIPT = `try{if(localStorage.getItem(${JSON.stringify(MY_SCHEDULE_KEY)}))document.currentScript.parentElement.setAttribute("data-mine","")}catch(e){}`;
+
 export type MyEntry = {
   id: string;
   title: string;
@@ -72,17 +79,20 @@ export function parseMySchedule(text: string | null | undefined): MySchedule {
 }
 
 /**
- * Saved by a later version of the site (a version above 1): read as no entries here, and never written over, so
- * going back to this version does not lose them.
+ * The saved text as this version reads it. `unsupported`: there is text, but not one this version can read (a
+ * later version's, or broken): it shows no entries and is never written over, so nothing in it is lost (codex
+ * P2-1 on #2385). Nothing saved is not unsupported.
  */
-export function isLaterVersion(text: string | null | undefined): boolean {
-  if (!text) return false;
+export function readMySchedule(text: string | null | undefined): { schedule: MySchedule; unsupported: boolean } {
+  if (!text) return { schedule: emptyMySchedule(), unsupported: false };
   try {
-    const value = JSON.parse(text) as { version?: unknown } | null;
-    return !!value && typeof value.version === "number" && value.version > 1;
+    const value = JSON.parse(text) as { version?: unknown; entries?: unknown } | null;
+    if (value && typeof value === "object" && value.version === 1 && Array.isArray(value.entries))
+      return { schedule: parseMySchedule(text), unsupported: false };
   } catch {
-    return false;
+    // Broken text: unsupported below.
   }
+  return { schedule: emptyMySchedule(), unsupported: true };
 }
 
 /** The text saved, keys in one order. */
