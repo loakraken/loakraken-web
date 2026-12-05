@@ -65,6 +65,9 @@
 }
 .freshness .note {
   margin-top: 0;
+  /* the time changes with each board; same-width digits keep the line's width when only a minute does ('…:40' → '…:41'
+     was 2px shorter) */
+  font-variant-numeric: tabular-nums;
 }
 /* stays at the end, also when it wraps under the note on a phone. The note is centred against this 44px control,
    so a first HTML cut between them drew the note 13px higher until the control arrived (bot-notes:22 CI, 12-02).
