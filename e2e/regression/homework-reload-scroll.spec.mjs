@@ -129,13 +129,13 @@ test("320: 새로고침 중(코드를 기다리는 동안) 홈으로 옮기면 �
   await page.evaluate((y) => scrollTo(0, y), spot);
   await frames(page);
 
-  // Back to 숙제 체크 inside the site: it opens where that entry was (the top), not at the old spot.
+  // The unused spot is gone, so coming back inside the site does not send the page there again (the browser
+  // restores that entry as it does any other).
+  expect(await page.evaluate(() => window.__hwScroll), "쓰지 않은 자리 지움").toBeUndefined();
   await page.goBack();
   await expect(page).toHaveURL(/\/tools\/homework$/);
   await expect(last).toBeAttached();
-  await frames(page);
-  await frames(page);
-  expect(await page.evaluate(() => Math.round(scrollY)), "예전 자리로 뛰지 않음").toBe(0);
+  await expect.poll(() => page.evaluate(() => history.scrollRestoration), { message: "숙제 체크 항목도 되살리기 켜짐" }).toBe("auto");
 
   // Forward to the home: the browser restores where it was.
   await page.goForward();
