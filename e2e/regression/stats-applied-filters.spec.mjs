@@ -81,8 +81,12 @@ test("휘장(api #1343): 모든 필터가 켜져 있고, 서포터를 고르면 
   const line = countLine(page, "300명");
   await expect(line).toContainText("아이템 레벨 1,680 이상");
   await expect(line).toContainText("서포터");
-  // Every filter used: the sentence keeps its room, unseen.
-  await expect(page.getByText(UNUSED)).toBeHidden();
+  // Every filter used: the sentence keeps its room, unseen (there, one line high, visibility hidden; a toBeHidden alone
+  // would also pass with the span gone and its room lost).
+  const sentence = page.getByText(UNUSED);
+  await expect(sentence).toHaveCount(1);
+  await expect(sentence).toHaveCSS("visibility", "hidden");
+  expect((await sentence.boundingBox())?.height ?? 0, "the unseen sentence keeps its room").toBeGreaterThan(0);
 });
 
 test("휘장(appliedFilters가 없는 예전 답): 서버와 기간만 켜지고, 고른 역할은 쓰지 않는다고 말하며 집계 줄에 없음 @regression", async ({ page }) => {

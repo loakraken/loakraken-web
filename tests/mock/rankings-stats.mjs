@@ -788,7 +788,12 @@ export async function guildsRankings({ url, send }) {
           emblems: [300, 90, 2].map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: Math.round((n / 800) * 10000) / 100 })),
         },
       });
-    const wearers = (server === "니나브" ? [] : server === "아만" ? [9, 6] : [520, 310, 144, 61, 12]).map((n) => Math.round(n * scale));
+    // As the api: a 휘장 worn by fewer than minCell (5) after the role cut is not listed; its wearers join the hidden line
+    // (role=SUPPORT leaves 3 on the 5th 휘장, and 2 and 2 on 아만).
+    const scaled = (server === "니나브" ? [] : server === "아만" ? [9, 6] : [520, 310, 144, 61, 12]).map((n) => Math.round(n * scale));
+    const wearers = scaled.filter((n) => n >= 5);
+    const folded = scaled.filter((n) => n < 5).reduce((sum, n) => sum + n, 0);
+    const hiddenCount = population ? Math.round(7 * scale) + folded : 0;
     const pct = (n) => (population ? Math.round((n / population) * 10000) / 100 : null);
     return send({
       code: "TITLE_EQUIP_SUCCESS",
@@ -807,7 +812,7 @@ export async function guildsRankings({ url, send }) {
         },
         withoutEmblem: population ? Math.round(population * 0.2) : 0,
         emblems: wearers.map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: pct(n) })),
-        hidden: { characters: population ? 7 : 0, percent: population ? pct(7) : null },
+        hidden: { characters: hiddenCount, percent: population ? pct(hiddenCount) : null },
         limit: 20,
         minCell: 5,
         ...applied,

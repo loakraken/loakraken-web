@@ -43,6 +43,10 @@ test("query: every filter of the bar (api #1343), each checked; anything invalid
     {},
   );
   assert.deepEqual(set(emblemEquipQuery({ itemLevelMin: 1700, itemLevelMax: 1680, combatPowerMin: 10 })), { combatPowerMin: 10 });
+  // A maximum alone is read against the api's default minimum 1640 (codex #2399): under it, dropped, not a 400.
+  assert.deepEqual(set(emblemEquipQuery({ itemLevelMax: 1600, role: "DEALER" })), { role: "DEALER" });
+  assert.deepEqual(set(emblemEquipQuery({ itemLevelMax: 1700 })), { itemLevelMax: 1700 });
+  assert.deepEqual(set(emblemEquipQuery({ itemLevelMin: 1600, itemLevelMax: 1620 })), { itemLevelMin: 1600, itemLevelMax: 1620 });
   assert.equal(emblemEquipSearch({ server: "루페온", activeDays: 90 }).toString(), `server=${encodeURIComponent("루페온")}&activeDays=90`);
   assert.equal(emblemEquipSearch({}).toString(), "");
   assert.equal(EMBLEM_LIMIT, 20);
