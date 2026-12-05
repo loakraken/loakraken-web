@@ -25,7 +25,7 @@ export type Pattern = {
   name: string;
   description: string;
   counterplay: string;
-  /** One short counter line for the 한 장 보기 (PM 총괄 12-05); left out, the sheet shows counterplay's first sentence. */
+  /** One short counter line for the 한 장 보기 (PM 총괄 12-05); left out, the sheet shows the whole counterplay. */
   counterShort?: string;
   hpBars: HpBarRange | null;
   /** Why `hpBars` is null (kept for review; the screen says "줄 구간 정보 없음").
@@ -144,13 +144,12 @@ export function checkCheatSheet(data: CheatSheetData, rewards: RaidData = RAID_D
   return problems;
 }
 
-/** The 한 장 보기's one-line counter: counterShort, else counterplay up to the end of its first sentence. */
+/**
+ * The 한 장 보기's counter line: counterShort, else the whole counterplay. Never a cut: the action can be in a later
+ * sentence (code review P2 on #2411, PM 총괄 12-05).
+ */
 export function shortCounter(pattern: Pick<Pattern, "counterplay" | "counterShort">): string {
-  const short = pattern.counterShort?.trim();
-  if (short) return short;
-  const text = pattern.counterplay.trim();
-  const end = text.search(/[.!?](\s|$)/);
-  return end === -1 ? text : text.slice(0, end + 1);
+  return pattern.counterShort?.trim() || pattern.counterplay.trim();
 }
 
 /** Patterns that share one line range (`to` null: from that line on; `from` null: until `to`, start not given). */
@@ -174,11 +173,14 @@ export function gateSheet(gate: CheatGate): { stops: SheetStop[]; unlined: Patte
     if (stop) stop.patterns.push(pattern);
     else stops.push({ from: bars.from, to: bars.to, patterns: [pattern] });
   }
-  // Highest start first; at the same start, the one-line trigger first, then the ranges by where they end (the
-  // 700줄 break comes before the 700~300줄 phase), an open end ('…줄부터') last. A range known only by its end
-  // ('300줄까지') goes on top: the only place that claims no start line.
-  const start = (stop: SheetStop) => stop.from ?? Number.POSITIVE_INFINITY;
-  stops.sort((a, b) => start(b) - start(a) || (b.to ?? -1) - (a.to ?? -1));
+  // By the one line each rung names, high to low: its start, or its end when only the end is known ('300줄까지';
+  // PM 총괄 12-05). On one line: the '-까지' first (it ends where the others start), then the one-line trigger, then
+  // the ranges by where they end (the 700줄 break before the 700~300줄 phase), an open end ('…줄부터') last.
+  const line = (stop: SheetStop) => stop.from ?? stop.to ?? 0;
+  const untilOnly = (stop: SheetStop) => (stop.from === null ? 0 : 1);
+  stops.sort(
+    (a, b) => line(b) - line(a) || untilOnly(a) - untilOnly(b) || (b.to ?? -1) - (a.to ?? -1),
+  );
   return { stops, unlined };
 }
 

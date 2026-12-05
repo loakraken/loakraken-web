@@ -145,7 +145,7 @@ export function RaidCheatSheet() {
                     한 장 보기
                   </button>
                 </div>
-                <button type="button" className={quote.outlinePill} onClick={() => window.print()}>
+                <button type="button" className={`${quote.outlinePill} hit-44`} onClick={() => window.print()}>
                   인쇄하기
                 </button>
                 <FpEnd />

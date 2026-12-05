@@ -39,9 +39,8 @@ test("사다리: 줄 순서대로 놓고, 줄 정보가 없는 패턴은 모두 
   await expect(unlined(page)).toContainText("전기 장판 + 회오리");
   await expect(gate.locator("ol").getByText("전기 장판 + 회오리")).toHaveCount(0);
   await expect(gate).toContainText("줄 간격은 실제 체력 비율과 달라요.");
-  // Short counter: the first sentence of the counterplay.
-  await expect(gate.locator("ol")).toContainText("딜러가 협동 카운터, 서포터가 일반 카운터.");
-  await expect(gate.locator("ol")).not.toContainText("실패하면 넓은 범위 피해.");
+  // No counterShort: the whole counterplay, never cut after its first sentence (code review P2).
+  await expect(gate.locator("ol")).toContainText("딜러가 협동 카운터, 서포터가 일반 카운터. 실패하면 넓은 범위 피해.");
 });
 
 test("총 줄 수가 없는 관문(세르카)은 가장 높은 줄부터, 줄이 다 있으면 '줄 정보 없음'은 없다 @regression", async ({ page }) => {
@@ -65,12 +64,12 @@ test("줄 정보가 하나도 없는 관문은 사다리 없이 목록만 @regre
   await expect(unlined(page).getByRole("listitem")).toHaveCount(13);
 });
 
-test("끝 줄만 알려진 패턴('300줄까지')은 시작 줄을 짐작하지 않고 사다리 맨 위에, 목록에도 같은 글 @regression", async ({ page }) => {
+test("끝 줄만 알려진 패턴('300줄까지')은 시작 줄을 짐작하지 않고 그 줄 자리에(같은 줄이면 '-부터' 앞), 목록에도 같은 글 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await gotoReady(page, `${PATH}?gate=2&view=sheet`);
   const gate = card(page, "2관문 · 카제로스");
   const lines = await gate.locator("ol > li > span:first-child").allTextContents();
-  expect(lines).toEqual(["300줄까지", "700줄부터", "300줄부터"]);
+  expect(lines).toEqual(["700줄부터", "300줄까지", "300줄부터"]);
   await expect(unlined(page).getByRole("listitem")).toHaveCount(6);
   await page.getByRole("group", { name: "보기" }).getByRole("button", { name: "목록" }).click();
   await expect(gate.getByText("300줄까지")).toHaveCount(4);
@@ -117,6 +116,10 @@ test("인쇄: 고른 보기의 관문 칸만(목록이면 목록), 단추 · 고
   await expect(page.getByRole("region", { name: "레이드와 관문" })).toBeHidden();
   await expect(page.getByRole("heading", { level: 1, name: "레이드 컨닝페이퍼" })).toBeHidden();
   await expect(page.getByRole("banner")).toBeHidden();
+  await expect(page.getByRole("region", { name: "사이트 정보" })).toBeHidden();
+  // A white sheet under the ink, the dark theme's page color gone (when background graphics print).
+  const paper = await page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor));
+  expect(paper).toEqual(["rgb(255, 255, 255)", "rgb(255, 255, 255)"]);
   const ink = await gate.getByRole("heading", { level: 3, name: "어글자 3연타" }).evaluate((el) => getComputedStyle(el).color);
   expect(ink).toBe("rgb(0, 0, 0)");
 

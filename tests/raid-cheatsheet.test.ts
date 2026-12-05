@@ -169,19 +169,23 @@ test("screen text names no other site (shared list; skipped when no list is set)
     for (const difficulty of raid.difficulties)
       for (const gate of difficulty.gates)
         for (const pattern of gate.patterns)
-          for (const text of [gate.boss, pattern.phase, pattern.name, pattern.description, pattern.counterplay]) {
+          for (const text of [
+            gate.boss,
+            pattern.phase,
+            pattern.name,
+            pattern.description,
+            pattern.counterplay,
+            pattern.counterShort ?? "",
+          ]) {
             names.lastIndex = 0;
             assert.ok(!names.test(text), `${raid.raidId} ${pattern.id}`);
           }
 });
 // 한 장 보기 (PM 총괄 12-05).
-test("the sheet's counter is counterShort, else counterplay up to its first sentence", () => {
-  assert.equal(shortCounter({ counterplay: "옆으로 피한다. 늦으면 넘어진다." }), "옆으로 피한다.");
-  assert.equal(shortCounter({ counterplay: "장판 밖으로 나간다" }), "장판 밖으로 나간다");
-  // A dot inside a number is not a sentence end.
-  assert.equal(shortCounter({ counterplay: "1.5초 뒤 가드한다. 그다음 뒤로." }), "1.5초 뒤 가드한다.");
+test("the sheet's counter is counterShort, else the whole counterplay (never cut: the action may come later)", () => {
+  assert.equal(shortCounter({ counterplay: " 옆으로 피한다. 늦으면 세 번 옮긴다. " }), "옆으로 피한다. 늦으면 세 번 옮긴다.");
   assert.equal(shortCounter({ counterplay: "길게 쓴 대응. 둘째 문장.", counterShort: " 짧게 " }), "짧게");
-  assert.equal(shortCounter({ counterplay: "길게 쓴 대응. 둘째 문장.", counterShort: "  " }), "길게 쓴 대응.");
+  assert.equal(shortCounter({ counterplay: "길게 쓴 대응. 둘째 문장.", counterShort: "  " }), "길게 쓴 대응. 둘째 문장.");
 });
 
 test("counterShort is optional, and when set it is short, not empty, and names no source", () => {
@@ -233,18 +237,35 @@ test("the ladder groups patterns by line range from the highest down, and keeps 
   assert.deepEqual(
     sheet.stops.map((stop) => [stop.from, stop.to, stop.patterns.map((p) => p.id)]),
     [
-      [null, 500, ["until"]],
       [1000, 1000, ["break"]],
       [1000, 700, ["first-a", "first-b"]],
       [1000, null, ["open"]],
       [900, 900, ["once"]],
+      [null, 500, ["until"]],
       [300, 0, ["late"]],
     ],
   );
-  // No line at all: kept apart, never placed at a guessed line. Only an end ('500줄까지'): on top, no start claimed.
+  // No line at all: kept apart, never placed at a guessed line. Only an end ('500줄까지'): at that line, no start claimed.
   assert.deepEqual(
     sheet.unlined.map((p) => p.id),
     ["time"],
+  );
+});
+
+test("on one line the '-까지' comes first, and rungs known only by their end keep the line order (PM 총괄 12-05)", () => {
+  const sheet = gateSheet(
+    gateOf([
+      pattern("open-500", { from: 500, to: null }),
+      pattern("until-300", { from: null, to: 300 }),
+      pattern("range-500", { from: 500, to: 300 }),
+      pattern("until-500", { from: null, to: 500 }),
+      pattern("once-500", { from: 500, to: 500 }),
+      pattern("until-700", { from: null, to: 700 }),
+    ]),
+  );
+  assert.deepEqual(
+    sheet.stops.map((stop) => stop.patterns.map((p) => p.id)),
+    [["until-700"], ["until-500"], ["once-500"], ["range-500"], ["open-500"], ["until-300"]],
   );
 });
 
@@ -257,7 +278,7 @@ test("every pattern of the real data is on the ladder or in the 줄 정보 없�
         assert.deepEqual([...placed].sort(), gate.patterns.map((p) => p.id).sort(), `${raid.raidId} G${gate.gate}`);
         for (const p of gate.patterns.filter((p) => !p.hpBars))
           assert.ok(unlined.includes(p), `${raid.raidId} G${gate.gate} ${p.id} kept off the ladder`);
-        const starts = stops.map((stop) => stop.from ?? Number.POSITIVE_INFINITY);
+        const starts = stops.map((stop) => stop.from ?? stop.to ?? 0);
         assert.deepEqual(starts, [...starts].sort((a, b) => b - a), `${raid.raidId} G${gate.gate} order`);
       }
 });
