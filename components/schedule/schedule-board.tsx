@@ -641,7 +641,7 @@ export function ScheduleBoard({
           // Drawn anew for another day: rows rewritten in place count as
           // moving when their text starts elsewhere, new rows do not (A7).
           key={data.date}
-          className={styles.sections}
+          className={show === "official" ? styles.sections : `${styles.sections} ${own.withMine}`}
           {...pendingProps(query)}
         >
           {show !== "mine" && shownGroups.map((group) => (

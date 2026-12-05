@@ -437,8 +437,16 @@ li:has(> img) > .placeLine {
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--secondary);
 }
-.myAdd {
-  margin-top: 8px;
+/* In the heading's line, at its end: the count coming in after the page wakes does not move it. */
+.mine header .myAdd {
+  align-self: center;
+  margin-left: auto;
+}
+/* While 내 일정 is shown, the board takes at least a screen, so the entries drawn after the page wakes only move
+   what is below the fold (the side column under 900px, the footer). Rows stay at the top (no stretch). */
+.withMine {
+  min-height: 100svh;
+  align-content: start;
 }
 .myForm {
   display: grid;

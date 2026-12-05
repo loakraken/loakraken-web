@@ -1,8 +1,9 @@
 "use client";
 
 // 내 일정 (N29) on /schedule: the user's own entries for the picked day, after the official groups. The frame
-// (heading, note, add button, status line) is in the server HTML; the entries come from this browser's storage
-// after the page wakes, inside this last section, so only the footer below it can move (it is below the fold).
+// (heading and add button, note, status line) is in the server HTML; the entries come from this browser's storage
+// after the page wakes, at the end of this last section: the add button sits in the heading's line so they do
+// not move it, and the board keeps a screen of room (withMine) so what follows it is below the fold.
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
@@ -218,6 +219,11 @@ export function MySchedule({ date, today, alone }: { date: string; today: string
       <header>
         <h3 id="my-schedule-heading">내 일정</h3>
         {entries.length > 0 && <span>{`${entries.length}개`}</span>}
+        {!open && (
+          <button ref={add} type="button" className={own.myAdd} aria-expanded={false} onClick={() => setOpen("new")}>
+            내 일정 추가
+          </button>
+        )}
       </header>
       <p className={own.myNote}>이 브라우저에만 저장돼요. 다른 기기에서는 보이지 않아요. 지난 일정은 7일 뒤 지워져요.</p>
       {entries.length > 0 && (
@@ -252,7 +258,7 @@ export function MySchedule({ date, today, alone }: { date: string; today: string
             : "이 날은 내 일정이 없어요."}
         </p>
       )}
-      {open ? (
+      {open && (
         <EntryForm
           key={open}
           initial={editing ? { title: editing.title, date: editing.date, time: editing.time, weekly: editing.weekly } : { title: "", date, time: "", weekly: false }}
@@ -261,10 +267,6 @@ export function MySchedule({ date, today, alone }: { date: string; today: string
           onCancel={() => close(editing?.id ?? null)}
           onDelete={remove}
         />
-      ) : (
-        <button ref={add} type="button" className={own.myAdd} aria-expanded={false} onClick={() => setOpen("new")}>
-          내 일정 추가
-        </button>
       )}
       <p className={own.myStatus} role="status">
         {status}
