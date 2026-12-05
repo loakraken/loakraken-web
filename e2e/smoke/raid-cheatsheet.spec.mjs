@@ -27,7 +27,7 @@ test.describe("레이드 컨닝페이퍼 @smoke", () => {
     await chooseOption(page, page.getByRole("combobox", { name: "레이드" }), "죽음의 계율자, 벨가르딘");
     await page.getByRole("radio", { name: "2관문" }).click();
     const gate = page.getByRole("region", { name: "2관문 · 페투스 안 크라그마" });
-    // 13 통상 · 잡기 patterns: no number. The 4 gimmicks: their line, once each.
+    // 13 통상 · 잡기 patterns: no number. Each of the 4 gimmicks: its own line in its own row.
     await expect(gate.getByText("줄 구간 정보 없음")).toHaveCount(13);
     for (const [name, line] of [
       ["촉수 네 개 처리", "360줄"],
