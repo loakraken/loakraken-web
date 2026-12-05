@@ -170,8 +170,8 @@ test("공식 일정을 기다리거나 받지 못해도 내 일정은 고른 날
   const other = days.and(page.locator(":not([data-today])")).first();
   const today = (await mine(page).getByRole("listitem").textContent()).trim();
   await other.click();
-  await expect(other).toHaveAttribute("aria-pressed", "true");
-  // The official answer for that day is held: 내 일정 already shows that day's entry.
+  // The official answer for that day is held (the day strip still marks the shown answer's day): 내 일정 already
+  // shows the picked day's entry.
   await expect(mine(page).getByRole("listitem")).toHaveCount(1);
   await expect(mine(page).getByRole("listitem")).not.toHaveText(today);
 
