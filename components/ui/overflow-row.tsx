@@ -17,7 +17,8 @@ import { useNonce } from "@/components/site/nonce"
 //   drag={false} and keeps text selection; it still has ‹ ›, the fades and native scrolling.
 // - A tab reached by keyboard rests clear of the end fades (clearOfFade).
 // - With `reveal`, the chosen item is in view from the first HTML (a tiny inline script right
-//   after the row, every browser) and again whenever `revealKey` changes.
+//   after the row, every browser) and again whenever `revealKey` changes, or the row's width or its
+//   items' width changes (a phone turned, zoom, marks dropped under 360px, a late font: #2366).
 //
 // Touch swipe, trackpad and shift+wheel stay the browser's own: nothing here reads the wheel or
 // a touch. The buttons are overlays, not drawn at all (display: none) until the row is measured as
@@ -78,8 +79,11 @@ function OverflowRow({
 }: OverflowRowProps) {
   const box = React.useRef<HTMLElement>(null)
   const nonce = useNonce()
+  // For the size watch below, which outlives a render.
+  const chosen = React.useRef(reveal)
 
   React.useLayoutEffect(() => {
+    chosen.current = reveal
     if (reveal) revealChosen(box.current?.firstElementChild ?? null, reveal)
   }, [reveal, revealKey])
 
@@ -90,8 +94,15 @@ function OverflowRow({
 
     // Which ends hide items.
     let frame = 0
+    // The row's width and its items' width as last read. When either changes, the chosen item may
+    // have moved out of view: bring it back (#2366). A scroll changes neither, so where the user
+    // scrolled to stays.
+    let size = `${row.clientWidth}|${row.scrollWidth}`
     const read = () => {
       frame = 0
+      const now = `${row.clientWidth}|${row.scrollWidth}`
+      if (now !== size && chosen.current) revealChosen(row, chosen.current)
+      size = now
       const overflow = row.scrollWidth > row.clientWidth + 1
       flag(root, "data-overflow-start", overflow && row.scrollLeft > 1)
       flag(root, "data-overflow-end", overflow && row.scrollLeft + row.clientWidth < row.scrollWidth - 1)

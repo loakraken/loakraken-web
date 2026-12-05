@@ -102,3 +102,34 @@ for (const width of [320, 359, 360])
     const taps = await links.evaluateAll((all) => all.map((link) => parseFloat(getComputedStyle(link, "::after").height)));
     for (const h of taps) expect(h, "누름 자리 높이").toBeGreaterThanOrEqual(44);
   });
+
+// #2366: the row moved the chosen item into view at first paint and when the choice changed, not when the row's
+// widths changed. Across 359 ↔ 360 (a phone turned, zoom) every item gains or loses its mark (#2355, about 22px
+// each), so a choice near the end (아바타) went under the end fade or out of the row. Now it comes back into view.
+for (const [from, to] of [
+  [359, 360],
+  [360, 359],
+])
+  test(`/market?tab=AVATAR ${from} → ${to}: 폭이 바뀌어도 고른 '아바타'가 보임 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width: from, height: 900 });
+    await gotoReady(page, "/market?tab=AVATAR");
+    await expect(row(page).locator('[aria-current="page"]')).toHaveText("아바타");
+    expect(await inView(page, "아바타"), `${from}에서 '아바타' 보임`).toBe(true);
+    await page.setViewportSize({ width: to, height: 900 });
+    await expect.poll(() => inView(page, "아바타"), { message: `${to}로 바꾼 뒤 '아바타' 보임` }).toBe(true);
+  });
+
+// #2366: where the user scrolled the row to stays while its widths stay the same (a height change only).
+test("/market?tab=AVATAR 360: 줄을 넘긴 뒤 높이만 바뀌면 넘긴 자리 그대로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await gotoReady(page, "/market?tab=AVATAR");
+  const scroller = row(page).locator(":scope > :first-child");
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await scroller.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  await page.setViewportSize({ width: 360, height: 700 });
+  // Two frames for the size watch to read (it reads on the next frame).
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await scroller.evaluate((el) => el.scrollLeft), "넘긴 자리").toBe(0);
+});
