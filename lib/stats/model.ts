@@ -122,9 +122,9 @@ export function parseStatsQuery(input: URLSearchParams): StatsQuery | null {
  * other one of its pair is dropped, so the bar, the address and the request say the same thing. Without it the proxy
  * dropped the whole pair while the bar kept showing the pick, or the api answered 400 (a minimum cleared under a
  * maximum below 1640). A pair whose both bounds changed, or that still inverts against the api's default minimum, is
- * dropped whole, as on parseStatsQuery.
+ * dropped whole, as on parseStatsQuery. The rankings boards keep their own keys around it (#2419).
  */
-export function settleRanges(next: StatsQuery, prev: StatsQuery): StatsQuery {
+export function settleRanges<Q extends StatsQuery>(next: Q, prev: StatsQuery): Q {
   let out = next;
   for (const [lo, hi, floor] of RANGE_PAIRS) {
     if (!rangeInverted(out[lo] ?? floor, out[hi])) continue;

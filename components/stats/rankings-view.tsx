@@ -14,7 +14,7 @@ import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { TIER_LABEL, TIER_LEGEND } from "@/lib/character/rank";
 import { fetchRankings } from "@/lib/stats/client";
-import { conditionsKey, fixed, percent, sampleText } from "@/lib/stats/model";
+import { conditionsKey, fixed, percent, sampleText, settleRanges } from "@/lib/stats/model";
 import {
   MAX_PAGE,
   PAGE_SIZE,
@@ -111,7 +111,9 @@ export function RankingsView({
   const previousDay = data?.meta.previousSnapshotDate ?? null;
   const pages = data ? Math.max(1, Math.min(MAX_PAGE, Math.ceil(data.meta.population / PAGE_SIZE))) : 1;
 
-  function apply(next: RankingQuery) {
+  function apply(picked: RankingQuery) {
+    // A level typed over a maximum from the address keeps the level and drops the maximum (#2419, as the stats bar).
+    const next = settleRanges(picked, latest.current);
     latest.current = next;
     setQuery(next);
     const params = rankingSearch(next);
