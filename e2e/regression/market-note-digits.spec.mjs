@@ -11,7 +11,12 @@ for (const face of ["사이트 글꼴", "대체 글꼴"])
   for (const width of [390, 1280])
     test(`${width} ${face}: 갱신 줄은 시각의 숫자만 바뀌면 너비 그대로 @regression`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      if (face === "대체 글꼴") await page.route(/\.woff2(\?|$)/, (route) => route.abort());
+      // Held back past the font's short wait (display: optional), the page keeps the fallback face for its whole life.
+      if (face === "대체 글꼴")
+        await page.route(/\.woff2(\?|$)/, async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          await route.continue().catch(() => {});
+        });
       let time = null;
       await page.route("**/api/markets/board?*", async (route) => {
         let response;
