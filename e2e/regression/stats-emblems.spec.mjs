@@ -170,23 +170,33 @@ test("가운데 줄은 두 줄을 잡아 두어, 글이 줄바꿈되어도 첫 �
   expect(all, `줄바꿈으로 흔들림 (${moved})`).toBe(0);
 });
 
-// #2274 review (a7 /stats @360 in CI): a filter the 휘장 answer does not use (딜러, on an api before #1343: the mock's
-// 카마인) adds the notice's last sentence. Its room is held at every width, so the notice keeps its height and the box
-// under it stays put (CI's text wrapped at 360 where this machine's did not: several phone widths, by position, so the
-// leg fails wherever a line would be added).
-test("휘장 탭에서 딜러를 눌러도 안내 줄 수가 같아 아래 상자가 그대로 @regression", async ({ page }) => {
+// #2274 review (a7 /stats @360 in CI): the notice's last sentence (filters the answer did not use) has its room held at
+// every width, so the notice keeps its height and the box under it stays put whether it shows or not (CI's text wrapped
+// at 360 where this machine's did not: several phone widths, by position, so the leg fails wherever a line would be
+// added). On api #1343 pressing 딜러 uses it (no sentence); on an api before it (the mock's 카마인) 역할 cannot be
+// pressed on this tab, so 딜러 picked on another tab shows the sentence.
+test("휘장 탭에서 딜러를 눌러도, 쓰지 않는다는 문장이 보여도 안내 줄 수가 같아 아래 상자가 그대로 @regression", async ({ page }) => {
+  const notice = page.getByText(/^LOAKraken이 확인한 캐릭터 중 그 휘장을/);
+  const box = page.locator("[class*=emblemBox]");
+  const unused = page.getByText("역할·아이템 레벨·전투력·대표 캐릭터 조건은 이 표에 쓰지 않아요.", { exact: false });
+  const measure = async () => ({ notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y });
+  const kamain = encodeURIComponent("카마인");
   for (const width of [320, 340, 360, 375, 390, 412, 430]) {
     await page.setViewportSize({ width, height: 900 });
-    await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("카마인")}`);
+    await gotoReady(page, "/stats?tab=emblems");
     await expect(list(page).getByRole("listitem")).toHaveCount(5);
-    const notice = page.getByText(/^LOAKraken이 확인한 캐릭터 중 그 휘장을/);
-    const box = page.locator("[class*=emblemBox]");
-    const before = { notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y };
+    const before = await measure();
     await page.getByRole("radiogroup", { name: "역할" }).getByRole("radio", { name: "딜러" }).click();
-    await expect(page.getByText("역할·아이템 레벨·전투력·대표 캐릭터 조건은 이 표에 쓰지 않아요.", { exact: false })).toBeVisible();
-    await page.waitForTimeout(300);
-    const after = { notice: (await notice.boundingBox()).height, box: (await box.boundingBox()).y };
-    expect(after, `${width}: 딜러를 누른 뒤 안내 높이 · 상자 위치`).toEqual(before);
+    await expect(page.getByText("확인한 캐릭터 900명 · 휘장 없음 180명", { exact: true })).toBeVisible();
+    await expect(unused).toBeHidden();
+    expect(await measure(), `${width}: 딜러를 누른 뒤 안내 높이 · 상자 위치`).toEqual(before);
+    await gotoReady(page, `/stats?tab=emblems&server=${kamain}`);
+    await expect(list(page).getByRole("listitem")).toHaveCount(5);
+    const older = await measure();
+    expect(older, `${width}: 예전 답의 안내 높이 · 상자 위치`).toEqual(before);
+    await gotoReady(page, `/stats?tab=emblems&server=${kamain}&role=DEALER`);
+    await expect(unused).toBeVisible();
+    expect(await measure(), `${width}: 쓰지 않는다는 문장이 보일 때 안내 높이 · 상자 위치`).toEqual(before);
   }
 });
 

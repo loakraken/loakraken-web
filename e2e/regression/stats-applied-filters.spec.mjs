@@ -16,6 +16,10 @@ const controls = (page) => ({
   representative: bar(page).getByRole("checkbox", { name: "원정대 대표 캐릭터만" }),
 });
 const note = (page) => page.getByRole("region", { name: "집계 기준 안내" });
+/** The note's count line as shown (its unseen twin, which holds the line's room, is another element). */
+const countLine = (page, count) => note(page).getByText(new RegExp(`^집계 대상 ${count}`));
+/** A level named as a condition (the unused sentence names the filter itself, "아이템 레벨 조건은 …"). */
+const LEVEL = /아이템 레벨 [\d,]+ 이상/;
 
 /** Server and window on; role, level, power and 대표 off (what 칭호 and an older 휘장 use). */
 async function expectServerAndDaysOnly(page) {
@@ -46,10 +50,11 @@ for (const [label, server] of [
     await expect(notice).toContainText(UNUSED);
     await expect(notice).toContainText("최근 30일 안에 LOAKraken이 확인한 원정대");
     // The api echoes its default level (1,640) and never applies it to rosters: no level anywhere in the counts.
-    await expect(notice).not.toContainText("아이템 레벨");
-    await expect(note(page)).toContainText("최근 30일 안에 확인");
-    await expect(note(page)).not.toContainText("아이템 레벨");
-    await expect(note(page)).not.toContainText("딜러");
+    await expect(notice).not.toContainText(LEVEL);
+    const line = countLine(page, "1,240개 원정대");
+    await expect(line).toContainText("최근 30일 안에 확인");
+    await expect(line).not.toContainText(LEVEL);
+    await expect(line).not.toContainText("딜러");
   });
 
 test("칭호: 조건을 따로 고르지 않았으면 안내 문장 없음, 그래도 쓰지 않는 필터는 꺼져 있음 @regression", async ({ page }) => {
@@ -64,9 +69,9 @@ test("휘장(api #1343): 모든 필터가 켜져 있고, 서포터를 고르면 
   await expect(page.getByRole("tab", { name: "휘장", selected: true })).toBeVisible();
   await expect(page.getByText("확인한 캐릭터 300명 · 휘장 없음 60명", { exact: true })).toBeVisible();
   await expectAllOn(page);
-  await expect(note(page)).toContainText("집계 대상 300명");
-  await expect(note(page)).toContainText("아이템 레벨 1,680 이상");
-  await expect(note(page)).toContainText("서포터");
+  const line = countLine(page, "300명");
+  await expect(line).toContainText("아이템 레벨 1,680 이상");
+  await expect(line).toContainText("서포터");
   // Every filter used: the sentence keeps its room, unseen.
   await expect(page.getByText(UNUSED)).toBeHidden();
 });
@@ -76,10 +81,11 @@ test("휘장(appliedFilters가 없는 예전 답): 서버와 기간만 켜지고
   await expect(page.getByText("확인한 캐릭터 1,200명 · 휘장 없음 240명", { exact: true })).toBeVisible();
   await expectServerAndDaysOnly(page);
   await expect(page.getByText(UNUSED)).toBeVisible();
-  await expect(note(page)).toContainText("집계 대상 1,200명");
-  await expect(note(page)).not.toContainText("서포터");
+  const line = countLine(page, "1,200명");
+  await expect(line).toContainText("카마인");
+  await expect(line).not.toContainText("서포터");
   // The older api echoes 1,640 without applying it.
-  await expect(note(page)).not.toContainText("아이템 레벨");
+  await expect(line).not.toContainText(LEVEL);
 });
 
 // Off and on again by tab (직업 순위 → 칭호 → 휘장 → 직업 순위): only the controls' face changes. The bar and every field
