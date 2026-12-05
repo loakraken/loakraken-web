@@ -1,4 +1,4 @@
-// 숙제 체크 표 보기 (v0.3.20 RC P2-2): the first row's first box is off to the right; brought into view for the tap,
+// 숙제 체크 표 보기: the first row's first box is off to the right; brought into view for the tap,
 // at 375 and 390 wide it sits partly under the pinned name column. The first tap on it must tick it. (It used to
 // scroll the table on focus, between press and release, so the release landed beside the box and the tap did nothing;
 // 414 moved only 1px and worked.) Keyboard focus still scrolls a covered box into view.

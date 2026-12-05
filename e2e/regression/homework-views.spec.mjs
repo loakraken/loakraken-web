@@ -274,7 +274,7 @@ for (const width of [320, 1440])
       await wrap.evaluate((el) => (el.scrollLeft = el.scrollWidth));
       const firstRow = wrap.locator("tbody tr").first();
       const firstBox = firstRow.getByRole("checkbox").first();
-      // A real Tab from the name cell (only keyboard focus scrolls; a tap must not, P2-2).
+      // A real Tab from the name cell (only keyboard focus scrolls; a tap must not).
       await firstRow.locator("th").getByRole("button").last().focus();
       await page.keyboard.press("Tab");
       await expect(firstBox).toBeFocused();

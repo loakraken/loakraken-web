@@ -797,7 +797,7 @@ function CellCheck({
           // Tabbing back left can leave the cell under the pinned name
           // column; scroll the box just enough to show it. Keyboard focus
           // only: a tap or click focuses on press, and a scroll then moves
-          // the box away before the release, so the tap did nothing (P2-2).
+          // the box away before the release, so the tap did nothing.
           if (!e.currentTarget.matches(":focus-visible")) return;
           const cell = e.currentTarget.closest("td");
           const box = cell?.closest("[role=region]");
