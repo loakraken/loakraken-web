@@ -280,9 +280,12 @@ for (const width of [320, 1440])
     }
     await expectNoHorizontalOverflow(page);
 
-    // Saved as 표 보기: read when the page is opened again, nothing moves. Opened, not reloaded: a reload puts back
-    // the scroll position, and the page then fills in under it (that path is not this feature's; reported apart).
-    await gotoReady(page, "/tools/homework");
+    // Saved as 표 보기: read on a real reload, wherever the page was scrolled, and nothing moves. (It used to reopen
+    // the page instead: a reload put the scroll back over the short loading shell, #2378, fixed in #2383.)
+    const midway = () => page.evaluate(() => scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
+    await midway();
+    await page.reload();
+    await page.waitForLoadState("networkidle");
     await expect(wrap.getByRole("table")).toBeVisible();
     await page.waitForTimeout(800);
     const loadTable = await shiftsSince(page);
@@ -292,7 +295,9 @@ for (const width of [320, 1440])
     await expect(page.getByRole("region", { name: "상세 숙제" })).toBeVisible();
     expect(toCards.all, `카드 보기로 바꿀 때 흔들림 (${toCards.moved})`).toBe(0);
 
-    await gotoReady(page, "/tools/homework");
+    await midway();
+    await page.reload();
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("region", { name: "상세 숙제" })).toBeVisible();
     await page.waitForTimeout(800);
     const loadCards = await shiftsSince(page);
