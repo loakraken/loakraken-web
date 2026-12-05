@@ -57,12 +57,24 @@ test("총 줄 수가 없는 관문(세르카)은 가장 높은 줄부터, 줄이
 
 test("줄 정보가 하나도 없는 관문은 사다리 없이 목록만 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  await gotoReady(page, `${PATH}?gate=2&view=sheet`);
-  const gate = card(page, "2관문 · 카제로스");
+  await gotoReady(page, `${PATH}?raid=belgardin&gate=2&view=sheet`);
+  const gate = card(page, "2관문 · 페투스 안 크라그마");
   await expect(gate).toContainText("이 관문은 패턴이 나오는 줄 정보가 아직 없어요.");
   await expect(gate.locator("ol")).toHaveCount(0);
   await expect(gate).not.toContainText("줄 간격은 실제 체력 비율과 달라요.");
-  await expect(unlined(page).getByRole("listitem")).toHaveCount(12);
+  await expect(unlined(page).getByRole("listitem")).toHaveCount(13);
+});
+
+test("끝 줄만 알려진 패턴('300줄까지')은 시작 줄을 짐작하지 않고 사다리 맨 위에, 목록에도 같은 글 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await gotoReady(page, `${PATH}?gate=2&view=sheet`);
+  const gate = card(page, "2관문 · 카제로스");
+  const lines = await gate.locator("ol > li > span:first-child").allTextContents();
+  expect(lines).toEqual(["300줄까지", "700줄부터", "300줄부터"]);
+  await expect(unlined(page).getByRole("listitem")).toHaveCount(6);
+  await page.getByRole("group", { name: "보기" }).getByRole("button", { name: "목록" }).click();
+  await expect(gate.getByText("300줄까지")).toHaveCount(4);
+  await expect(gate.getByText("줄 구간 정보 없음")).toHaveCount(6);
 });
 
 test("보기는 주소(?view)에, 목록은 주소에서 빠지고, 모르는 값은 목록, 대표 주소에는 없다 @regression", async ({ page }) => {

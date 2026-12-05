@@ -31,9 +31,10 @@ import styles from "./raid-cheatsheet.module.css";
 
 const raidName = (id: string) => RAID_DATA.raids.find((raid) => raid.id === id)?.name ?? id;
 
-/** "235줄", "1000~700줄", "240줄부터"; null when no source gives the bars. */
+/** "235줄", "1000~700줄", "240줄부터", "300줄까지" (start not given); null when no source gives the bars. */
 export function barsText(bars: HpBarRange | null): string | null {
-  if (!bars || bars.from === null) return null;
+  if (!bars) return null;
+  if (bars.from === null) return bars.to === null ? null : `${bars.to}줄까지`;
   if (bars.to === null) return `${bars.from}줄부터`;
   if (bars.from === bars.to) return `${bars.from}줄`;
   return `${bars.from}~${bars.to}줄`;

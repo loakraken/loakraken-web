@@ -153,8 +153,8 @@ export function shortCounter(pattern: Pick<Pattern, "counterplay" | "counterShor
   return end === -1 ? text : text.slice(0, end + 1);
 }
 
-/** Patterns that share one line range (`to` null: from that line on). */
-export type SheetStop = { from: number; to: number | null; patterns: Pattern[] };
+/** Patterns that share one line range (`to` null: from that line on; `from` null: until `to`, start not given). */
+export type SheetStop = { from: number | null; to: number | null; patterns: Pattern[] };
 
 /**
  * 한 장 보기 (PM 총괄 12-05): the patterns with a line, grouped by range from the highest line down (in order, not to
@@ -166,7 +166,7 @@ export function gateSheet(gate: CheatGate): { stops: SheetStop[]; unlined: Patte
   const unlined: Pattern[] = [];
   for (const pattern of gate.patterns) {
     const bars = pattern.hpBars;
-    if (!bars || bars.from === null) {
+    if (!bars || (bars.from === null && bars.to === null)) {
       unlined.push(pattern);
       continue;
     }
@@ -175,8 +175,10 @@ export function gateSheet(gate: CheatGate): { stops: SheetStop[]; unlined: Patte
     else stops.push({ from: bars.from, to: bars.to, patterns: [pattern] });
   }
   // Highest start first; at the same start, the one-line trigger first, then the ranges by where they end (the
-  // 700줄 break comes before the 700~300줄 phase), an open end ('…줄부터') last.
-  stops.sort((a, b) => b.from - a.from || (b.to ?? -1) - (a.to ?? -1));
+  // 700줄 break comes before the 700~300줄 phase), an open end ('…줄부터') last. A range known only by its end
+  // ('300줄까지') goes on top: the only place that claims no start line.
+  const start = (stop: SheetStop) => stop.from ?? Number.POSITIVE_INFINITY;
+  stops.sort((a, b) => start(b) - start(a) || (b.to ?? -1) - (a.to ?? -1));
   return { stops, unlined };
 }
 

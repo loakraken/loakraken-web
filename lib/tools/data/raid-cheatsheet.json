@@ -341,8 +341,11 @@
                   "name": "유리창",
                   "description": "양손을 맞잡은 뒤 세 갈래: 손을 풀면 머리, 벌리면 앞뒤, 뒤로 가면 뒤가 안전.",
                   "counterplay": "전조가 보이면 머리 쪽에서 기다리고, 뒤로 이동하면 바로 뒤로 간다.",
-                  "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBars": {
+                    "from": null,
+                    "to": 300
+                  },
+                  "hpBarsReason": null,
                   "sources": [
                     "final-g2"
                   ]
@@ -353,8 +356,11 @@
                   "name": "앞뒤앞·잡기 연계",
                   "description": "경직·넉백 뒤 잡기, 점프 찍기 뒤 10초 있다 터지는 불 디버프.",
                   "counterplay": "머리 쪽을 비우고, 불 디버프는 정화나 서포터 해제로 지운다.",
-                  "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBars": {
+                    "from": null,
+                    "to": 300
+                  },
+                  "hpBarsReason": null,
                   "sources": [
                     "final-g2"
                   ]
@@ -365,8 +371,11 @@
                   "name": "느린 저스트 가드 2회",
                   "description": "어글자 뒤로 이동해 느린 저스트 가드 2회와 앞차기.",
                   "counterplay": "뒤에서 공격하면 타이밍이 잘 보인다. 어글자는 머리를 고정한다.",
-                  "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBars": {
+                    "from": null,
+                    "to": 300
+                  },
+                  "hpBarsReason": null,
                   "sources": [
                     "final-g2"
                   ]
@@ -377,8 +386,11 @@
                   "name": "전진 5타",
                   "description": "5타로 밀고 나가며 마지막에 올려친다. 맵 밖으로 떨어질 수 있다.",
                   "counterplay": "보스 머리 쪽을 항상 비워 둔다.",
-                  "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBars": {
+                    "from": null,
+                    "to": 300
+                  },
+                  "hpBarsReason": null,
                   "sources": [
                     "final-g2"
                   ]
@@ -389,8 +401,11 @@
                   "name": "쌍검 연계 + 협동 카운터",
                   "description": "쌍검 찍기, 타일 파괴, 부메랑, 장판 두 번 뒤 협동 카운터.",
                   "counterplay": "첫 공격은 경직 면역, 두 번째는 저스트 가드, 협동 카운터는 꼭 성공한다.",
-                  "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBars": {
+                    "from": 300,
+                    "to": null
+                  },
+                  "hpBarsReason": null,
                   "sources": [
                     "final-g2"
                   ]
@@ -401,8 +416,11 @@
                   "name": "비 세 번 뒤 지진",
                   "description": "세 번째 비 직후 전 범위 기절 공격. 기절 뒤 협동 카운터에 실패하면 쓰러진다.",
                   "counterplay": "세 번째 비가 닿는 순간 이동기로 면역을 받는다.",
-                  "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBars": {
+                    "from": 700,
+                    "to": null
+                  },
+                  "hpBarsReason": null,
                   "sources": [
                     "final-g2"
                   ]
@@ -414,7 +432,7 @@
                   "description": "전조 없는 빠른 원형 가드 뒤 넓은 가드 두 번. 맞으면 실명.",
                   "counterplay": "타이밍을 외우고, 실명 상태에서도 가드를 누른다.",
                   "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBarsReason": "2-2 구간 패턴이고 줄 구간이 정리된 자료가 없음",
                   "sources": [
                     "final-g2"
                   ]
@@ -426,7 +444,7 @@
                   "description": "반투명 장판 세 번(맞으면 감금) 뒤 어글자 자리에 엑스자 공격.",
                   "counterplay": "장판을 피하고, 어글자는 멀리서 엑스자를 빼 준다.",
                   "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBarsReason": "2-2 구간 패턴이고 줄 구간이 정리된 자료가 없음",
                   "sources": [
                     "final-g2"
                   ]
@@ -438,7 +456,7 @@
                   "description": "어글자에게 3회 돌진(맞으면 실명) 뒤 가운데 검은 구슬이 떨어질 때 가드.",
                   "counterplay": "구슬이 닿는 순간 가드하고, 서포터는 보스 몸과 뒤를 지원한다.",
                   "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBarsReason": "2-2 구간 패턴이고 줄 구간이 정리된 자료가 없음",
                   "sources": [
                     "final-g2"
                   ]
@@ -450,7 +468,7 @@
                   "description": "분신 8개 중 사람이 적은 쪽이 안전하고, 시계 방향 흰 선이 지나간다.",
                   "counterplay": "안전한 분신 쪽으로 가고, 흰 선은 이동기로 넘긴다.",
                   "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBarsReason": "2-2 구간 패턴이고 줄 구간이 정리된 자료가 없음",
                   "sources": [
                     "final-g2"
                   ]
@@ -462,7 +480,7 @@
                   "description": "어글자에게 표식 뒤 거리를 두고 격돌. 입력 키는 무작위다.",
                   "counterplay": "어글자는 머리를 고정하고, 실패에 대비해 생존기를 준비한다.",
                   "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBarsReason": "2-2 구간 패턴이고 줄 구간이 정리된 자료가 없음",
                   "sources": [
                     "final-g2"
                   ]
@@ -474,7 +492,7 @@
                   "description": "약 1분 40초마다 캐릭터를 끌어당겨 쏜다. 쏠 방향을 정해야 한다.",
                   "counterplay": "보스 뒤·머리 기준 반시계 방향이 안전하다.",
                   "hpBars": null,
-                  "hpBarsReason": "2관문 줄 수가 정리된 자료가 없음",
+                  "hpBarsReason": "2-2 구간 패턴이고 줄 구간이 정리된 자료가 없음",
                   "sources": [
                     "final-g2"
                   ]
@@ -709,7 +727,7 @@
                   "description": "관이 떨어지고 3타부터 어글자 쪽으로 연타한다.",
                   "counterplay": "어글자는 머리를 고정한다. 뒤에 붙어도 맞는다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -721,7 +739,7 @@
                   "description": "등 뒤 차크람이 작아지면 보스를 보고, 커지면 보지 않는다. 공포 파장이 함께 온다.",
                   "counterplay": "차크람 크기 변화를 보고, 공포 파장은 이동기로 넘긴다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -733,7 +751,7 @@
                   "description": "양손 구체 전조 뒤 긴 홀딩 가드, 이어서 느린 가드.",
                   "counterplay": "홀딩을 끝까지 성공한 사람만 느린 가드를 할 수 있다. 모두 성공하면 공격 시간.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -745,7 +763,7 @@
                   "description": "빠른 가드에 성공하면 빈틈 버프. 넣은 피해만큼 안쪽 장판이 줄어든다.",
                   "counterplay": "성공한 사람이 집중 공격해 장판을 줄이고, 도넛 안전지대에서 기다린다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -757,7 +775,7 @@
                   "description": "관을 들고 뒤쪽을 빨아들여 가까운 사람을 잡아 멀리 던진다.",
                   "counterplay": "누가 잡히면 보스 머리를 맵 안쪽으로 돌린다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -769,7 +787,7 @@
                   "description": "바닥이 검게 변하면 보스를 등지거나 면역기로 넘긴다. 뒤이어 안전지대가 두 갈래.",
                   "counterplay": "보스가 나타나는 자리를 보고 도넛·부채꼴 중 안전한 쪽으로 간다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -781,7 +799,7 @@
                   "description": "글리치 전조 뒤 간파. 맨손은 3명 이상 성공하면 모두 안전, 칼은 실패자만 맞는다.",
                   "counterplay": "맨손은 늦게, 칼은 칼이 보이는 순간 누른다. 실패자는 가운데 모여 지원을 받는다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -793,7 +811,7 @@
                   "description": "칼을 두 번 휘두른 뒤 붉은 피자 장판. 맞으면 크게 다친다.",
                   "counterplay": "두 번째 회전 동작을 기억하고 범위를 보고 옮긴다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -805,7 +823,7 @@
                   "description": "관 2개가 시간차로 떨어지면 양방향, 동시에 떨어지면 한 방향 레이저.",
                   "counterplay": "관 방향을 보고 멀리 또는 뒤로 피한다. 스치기만 해도 쓰러진다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -817,7 +835,7 @@
                   "description": "사라졌다가 등 뒤에 나타나 부채꼴로 잡는다. 아무도 안 잡히면 가드가 이어진다.",
                   "counterplay": "가드 성공 뒤 보스 뒤로 간다. 잡히면 기상기를 꼭 쓴다.",
                   "hpBars": null,
-                  "hpBarsReason": "이 패턴의 줄 구간이 정리된 자료가 없음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴(240줄 이후 일부 강화)",
                   "sources": [
                     "belgardin-g1"
                   ]
@@ -852,7 +870,7 @@
                   "description": "어글자 쪽으로 전진하며 원·투·회전·찍기. 마지막 찍기에 떨어질 수 있다.",
                   "counterplay": "회전은 붙어서, 찍기는 머리 쪽에서 피한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -865,7 +883,7 @@
                   "description": "네 방향 구슬과 큰 내려찍기. 찍힌 바닥은 사라져 떨어질 수 있다.",
                   "counterplay": "면역기를 쓰거나 뒤로 멀리 피한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -878,7 +896,7 @@
                   "description": "전조 없이 홀딩 가드, 이어서 협동 카운터.",
                   "counterplay": "반응이 핵심이다. 구석의 딜러가 특히 조심한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -891,7 +909,7 @@
                   "description": "먼 초록 장판까지 걸어가 홀딩 가드. 성공 인원에 따라 결과가 갈린다.",
                   "counterplay": "4명 이상 성공하면 퍼펙트 가드로 긴 공격 시간. 파티가 미리 정한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -904,7 +922,7 @@
                   "description": "모두에게 3초 디버프 뒤 바닥이 사라지는 장판과 부채꼴 가드 2회.",
                   "counterplay": "빨리 흩어져 장판을 빼고, 가드는 전조 불빛 직후에 누른다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -917,7 +935,7 @@
                   "description": "지나는 길의 모두를 띄워 끌고 가 부채꼴로 잡은 뒤 협동 카운터.",
                   "counterplay": "어글자는 머리를 고정하고 이동기·면역기로 넘긴다. 협동 카운터는 잡기 시작한 쪽.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -930,7 +948,7 @@
                   "description": "순간 이동 뒤 거울들이 나오고, 색 없는 검은 거울 쪽이 안전하다.",
                   "counterplay": "머리 위 거울이 한 번 퍼진 뒤 무력화한다. 너무 빠르면 터진다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -943,7 +961,7 @@
                   "description": "도넛 장판 뒤 어글자 양옆으로 레이저. 레이저가 관에 맞으면 크게 터진다.",
                   "counterplay": "어글자가 머리를 돌려 레이저가 관을 맞지 않게 한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -956,7 +974,7 @@
                   "description": "벽이 생기고 장판이 벽에 닿으면 터진다.",
                   "counterplay": "첫째는 벽 반대로, 둘째는 두 벽의 옆구리 쪽으로 보스를 유도한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -969,7 +987,7 @@
                   "description": "두 번 전진하며 갈아 버린 뒤 양옆 또는 전방 부채꼴. 강화되면 세 번 전진한다.",
                   "counterplay": "두 변형 모두 뒤가 안전하다. 떨어지지 않게 주의한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -982,7 +1000,7 @@
                   "description": "장판 뒤 구슬을 터뜨리며 빠른 가드, 이동 뒤 느린 가드. 강화되면 순서가 반대다.",
                   "counterplay": "보스가 아니라 보스 앞 구슬을 보고 가드한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -995,7 +1013,7 @@
                   "description": "큰 촉수가 하얗게, 작은 촉수가 보라색으로 변해 잡을 방향을 알린다.",
                   "counterplay": "보라 촉수 사이가 안전하다. 반시계 방향으로 피한다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"
@@ -1008,7 +1026,7 @@
                   "description": "촉수 4개를 펼친다. 흰 촉수는 놓인 자리에서 시계 방향 90도를 잡는다.",
                   "counterplay": "흰 촉수 기준 반시계 방향이 안전하다.",
                   "hpBars": null,
-                  "hpBarsReason": "자료마다 줄 수가 달라 넣지 않음",
+                  "hpBarsReason": "줄과 상관없이 나오는 통상 패턴",
                   "sources": [
                     "belgardin-g2",
                     "belgardin-g2-run"

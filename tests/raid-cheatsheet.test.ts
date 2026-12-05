@@ -135,14 +135,25 @@ test("a pattern without hp bars must say why, and one with bars must not (PM 총
 });
 
 test("bars stay out where sources disagree or are missing (벨가르딘·종막 2관문)", () => {
-  for (const [raid, difficulty] of [
-    ["belgardin", "NIGHTMARE"],
-    ["kazeros-final", "HARD"],
-  ] as const) {
-    const gate2 = cheatSheetFor(raid, difficulty)!.gates[1];
-    assert.ok(gate2.patterns.length > 0);
-    assert.ok(gate2.patterns.every((p) => p.hpBars === null && p.hpBarsReason), `${raid} G2`);
-  }
+  const belgardin = cheatSheetFor("belgardin", "NIGHTMARE")!.gates[1];
+  assert.ok(belgardin.patterns.length > 0);
+  assert.ok(belgardin.patterns.every((p) => p.hpBars === null && p.hpBarsReason), "belgardin G2");
+  // 종막 2관문: only the lines the sources agree on (12-05 fold). A known end alone keeps `from` null, never a guess.
+  const final = cheatSheetFor("kazeros-final", "HARD")!.gates[1];
+  assert.deepEqual(
+    final.patterns.filter((p) => p.hpBars).map((p) => [p.hpBars!.from, p.hpBars!.to]),
+    [
+      [null, 300],
+      [null, 300],
+      [null, 300],
+      [null, 300],
+      [300, null],
+      [700, null],
+    ],
+  );
+  const unlinedFinal = final.patterns.filter((p) => !p.hpBars);
+  assert.equal(unlinedFinal.length, 6);
+  assert.ok(unlinedFinal.every((p) => p.hpBarsReason), "kazeros-final G2 reasons");
   // A single source with the difficulty named: 세르카 나이트메어 1관문.
   const serka = cheatSheetFor("serka", "NIGHTMARE")!.gates[0];
   assert.deepEqual(
@@ -216,12 +227,13 @@ test("the ladder groups patterns by line range from the highest down, and keeps 
       pattern("first-b", { from: 1000, to: 700 }),
       pattern("open", { from: 1000, to: null }),
       pattern("break", { from: 1000, to: 1000 }),
-      pattern("no-start", { from: null, to: 500 }),
+      pattern("until", { from: null, to: 500 }),
     ]),
   );
   assert.deepEqual(
     sheet.stops.map((stop) => [stop.from, stop.to, stop.patterns.map((p) => p.id)]),
     [
+      [null, 500, ["until"]],
       [1000, 1000, ["break"]],
       [1000, 700, ["first-a", "first-b"]],
       [1000, null, ["open"]],
@@ -229,10 +241,10 @@ test("the ladder groups patterns by line range from the highest down, and keeps 
       [300, 0, ["late"]],
     ],
   );
-  // No start line: never placed at a guessed line.
+  // No line at all: kept apart, never placed at a guessed line. Only an end ('500줄까지'): on top, no start claimed.
   assert.deepEqual(
     sheet.unlined.map((p) => p.id),
-    ["time", "no-start"],
+    ["time"],
   );
 });
 
@@ -243,9 +255,9 @@ test("every pattern of the real data is on the ladder or in the 줄 정보 없�
         const { stops, unlined } = gateSheet(gate);
         const placed = [...stops.flatMap((stop) => stop.patterns), ...unlined].map((p) => p.id);
         assert.deepEqual([...placed].sort(), gate.patterns.map((p) => p.id).sort(), `${raid.raidId} G${gate.gate}`);
-        for (const p of gate.patterns.filter((p) => !p.hpBars || p.hpBars.from === null))
+        for (const p of gate.patterns.filter((p) => !p.hpBars))
           assert.ok(unlined.includes(p), `${raid.raidId} G${gate.gate} ${p.id} kept off the ladder`);
-        const starts = stops.map((stop) => stop.from);
+        const starts = stops.map((stop) => stop.from ?? Number.POSITIVE_INFINITY);
         assert.deepEqual(starts, [...starts].sort((a, b) => b - a), `${raid.raidId} G${gate.gate} order`);
       }
 });
