@@ -1577,9 +1577,9 @@ export function CombatPowerSimulator({
     !!pin && pinned.error instanceof CombatPowerQueryError && pinned.error.info.code === "CHANGE_TARGET_NOT_FOUND";
   // When the reason first shows, an older 저장 / 불러오기 notice gives way to it; a 저장 or 불러오기 pressed after that shows
   // its own notice in its place, so the press is never silent (PM-프론트 nit on #2318).
-  const [noticeGone, setNoticeGone] = useState(pinGone);
-  if (pinGone !== noticeGone) {
-    setNoticeGone(pinGone);
+  const [lastPinGone, setLastPinGone] = useState(pinGone);
+  if (pinGone !== lastPinGone) {
+    setLastPinGone(pinGone);
     if (pinGone) setNotice("");
   }
   // Offline (PM 총괄 P3 on #2227): the fetch for these edits is paused and keepPreviousData still holds the last edits'
