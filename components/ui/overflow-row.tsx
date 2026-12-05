@@ -18,7 +18,8 @@ import { useNonce } from "@/components/site/nonce"
 // - A tab reached by keyboard rests clear of the end fades (clearOfFade).
 // - With `reveal`, the chosen item is in view from the first HTML (a tiny inline script right
 //   after the row, every browser) and again whenever `revealKey` changes, or the row's width or its
-//   items' width changes (a phone turned, zoom, marks dropped under 360px, a late font: #2366).
+//   items' width changes (a phone turned, zoom, marks dropped under 360px, a late font: #2366) —
+//   unless the user has scrolled the row since the choice: their own scroll wins (#2381 review).
 //
 // Touch swipe, trackpad and shift+wheel stay the browser's own: nothing here reads the wheel or
 // a touch. The buttons are overlays, not drawn at all (display: none) until the row is measured as
@@ -81,10 +82,17 @@ function OverflowRow({
   const nonce = useNonce()
   // For the size watch below, which outlives a render.
   const chosen = React.useRef(reveal)
+  // The user has scrolled the row since the choice was revealed.
+  const scrolled = React.useRef(false)
+  // Where our last reveal left the row (null: not yet): a scroll landing there is ours.
+  const ours = React.useRef<number | null>(null)
 
   React.useLayoutEffect(() => {
     chosen.current = reveal
-    if (reveal) revealChosen(box.current?.firstElementChild ?? null, reveal)
+    scrolled.current = false
+    const row = box.current?.firstElementChild ?? null
+    if (reveal) revealChosen(row, reveal)
+    if (row) ours.current = row.scrollLeft
   }, [reveal, revealKey])
 
   React.useEffect(() => {
@@ -95,13 +103,17 @@ function OverflowRow({
     // Which ends hide items.
     let frame = 0
     // The row's width and its items' width as last read. When either changes, the chosen item may
-    // have moved out of view: bring it back (#2366). A scroll changes neither, so where the user
-    // scrolled to stays.
+    // have moved out of view: bring it back (#2366), unless the user has scrolled the row since.
     let size = `${row.clientWidth}|${row.scrollWidth}`
+    // The first HTML's reveal is ours too.
+    ours.current ??= row.scrollLeft
     const read = () => {
       frame = 0
       const now = `${row.clientWidth}|${row.scrollWidth}`
-      if (now !== size && chosen.current) revealChosen(row, chosen.current)
+      if (now !== size && chosen.current && !scrolled.current) {
+        revealChosen(row, chosen.current)
+        ours.current = row.scrollLeft
+      }
       size = now
       const overflow = row.scrollWidth > row.clientWidth + 1
       flag(root, "data-overflow-start", overflow && row.scrollLeft > 1)
@@ -126,6 +138,33 @@ function OverflowRow({
     })
     items.observe(row, { childList: true })
     row.addEventListener("scroll", later, { passive: true })
+
+    // A scroll is the user's when it comes while they act on the row, or within a second after (a
+    // swipe's glide, a smooth ‹ › turn): a wheel, a press (touch, mouse drag, the scrollbar, ‹ ›) or a
+    // key (Tab moving along it). Not a reveal of ours (it lands where we put the row; scroll events
+    // come late and merged), nor the browser holding the row in range as its widths change (they
+    // differ from the last read): those come with no input anyway.
+    let acting = 0
+    const act = () => {
+      acting = Math.max(acting, performance.now() + 1000)
+    }
+    const hold = () => {
+      acting = Infinity
+    }
+    const release = () => {
+      if (acting === Infinity) acting = performance.now() + 1000
+    }
+    const own = () => {
+      if (performance.now() >= acting || row.scrollLeft === ours.current) return
+      if (`${row.clientWidth}|${row.scrollWidth}` !== size) return
+      scrolled.current = true
+    }
+    root.addEventListener("wheel", act, { passive: true })
+    root.addEventListener("keydown", act)
+    root.addEventListener("pointerdown", hold)
+    window.addEventListener("pointerup", release)
+    window.addEventListener("pointercancel", release)
+    row.addEventListener("scroll", own, { passive: true })
 
     // A keyboard focus rests clear of the end fades; a mouse or touch press never moves the row.
     const focus = (event: FocusEvent) => {
@@ -185,6 +224,12 @@ function OverflowRow({
       sizes.disconnect()
       items.disconnect()
       row.removeEventListener("scroll", later)
+      root.removeEventListener("wheel", act)
+      root.removeEventListener("keydown", act)
+      root.removeEventListener("pointerdown", hold)
+      window.removeEventListener("pointerup", release)
+      window.removeEventListener("pointercancel", release)
+      row.removeEventListener("scroll", own)
       row.removeEventListener("focusin", focus)
       row.removeEventListener("pointerdown", down)
       row.removeEventListener("pointermove", move)

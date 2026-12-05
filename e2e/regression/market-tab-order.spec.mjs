@@ -133,3 +133,44 @@ test("/market?tab=AVATAR 360: 줄을 넘긴 뒤 높이만 바뀌면 넘긴 자�
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect(await scroller.evaluate((el) => el.scrollLeft), "넘긴 자리").toBe(0);
 });
+
+// #2381 review: the user's own scroll wins. Scrolled back to the start by the wheel or the ‹ button, the row stays
+// there when its widths then change (360 → 359 drops the marks): only a width change with no user scroll since the
+// choice brings the chosen item back (the legs above).
+const left = (scroller) => scroller.evaluate((el) => el.scrollLeft);
+for (const [how, scrollBack] of [
+  [
+    "휠",
+    async (page, scroller) => {
+      const box = await scroller.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(-3000, 0);
+    },
+  ],
+  [
+    "‹ 단추",
+    async (page, scroller) => {
+      const prev = row(page).getByRole("button", { name: "이전 항목" });
+      for (let i = 0; i < 10; i += 1) {
+        const before = await left(scroller);
+        if (before === 0) return;
+        await prev.click();
+        await expect.poll(() => left(scroller)).toBeLessThan(before);
+      }
+    },
+  ],
+])
+  test(`/market?tab=AVATAR 360: ${how}로 처음까지 넘긴 뒤 폭이 바뀌어도 넘긴 자리 그대로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 900 });
+    await gotoReady(page, "/market?tab=AVATAR");
+    const scroller = row(page).locator(":scope > :first-child");
+    await expect.poll(() => left(scroller)).toBeGreaterThan(0);
+    await scrollBack(page, scroller);
+    await expect.poll(() => left(scroller)).toBe(0);
+    const wide = await scroller.evaluate((el) => el.scrollWidth);
+    await page.setViewportSize({ width: 359, height: 900 });
+    // The items' widths have changed (the marks are gone), then two frames for the size watch to read them.
+    await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).not.toBe(wide);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await left(scroller), "넘긴 자리").toBe(0);
+  });
