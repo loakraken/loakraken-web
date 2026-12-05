@@ -62,15 +62,15 @@ const readNote = (sel) => {
   };
 };
 
+// Round 2: the board's observedAt is pinned per request so the note's minute changes between the first load and the sort:
+// 06:40 → 06:41 (a '0' becomes a narrower '1') against 07:34 → 07:35 (nearly the same width). No font delay.
+const TURNS = { narrower: ["2026-12-05T21:40:30Z", "2026-12-05T21:41:30Z"], same: ["2026-12-05T22:34:30Z", "2026-12-05T22:35:30Z"] };
 for (const width of [320, 390])
   for (let run = 1; run <= RUNS; run++) {
-    const delay = 100 + ((run - 1) % 6) * 10;
-    test(`진단 ${width} #${run} 글꼴 ${delay}ms: 정렬 · 쪽 바꿈 동안 갱신 줄 기록 @regression`, async ({ page }) => {
+    const turn = run % 2 ? "narrower" : "same";
+    const delay = 0;
+    test(`진단 ${width} #${run} 분 바뀜 ${turn}: 정렬 · 쪽 바꿈 동안 갱신 줄 기록 @regression`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.route(/\.woff2(\?|$)/, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        await route.continue();
-      });
       await page.addInitScript(recordShifts);
       let shown = null;
       await page.route("**/api/markets/board?*", async (route) => {
@@ -83,6 +83,7 @@ for (const width of [320, 390])
           if (/disposed|aborted|cancell?ed/i.test(String(error?.message))) return;
           throw error;
         }
+        if (body.ok) body.envelope.data.observedAt = TURNS[turn][shown ? 1 : 0];
         if (body.ok && shown) {
           body.envelope.data.items = structuredClone(shown);
           const first = body.envelope.data.items[0];
@@ -108,6 +109,6 @@ for (const width of [320, 390])
         steps.push(await page.evaluate(readNote, NOTE));
       }
       const out = await page.evaluate((from) => ({ before: window.__rawShifts.slice(0, from), during: window.__rawShifts.slice(from), faces: window.__faces }), from);
-      console.log(`NOTEDIAG ${JSON.stringify({ width, run, delay, noteShift: out.during.some((e) => e.sources.some((s) => s.node.includes("note"))), start, steps, ...out })}`);
+      console.log(`NOTEDIAG ${JSON.stringify({ width, run, delay, turn, noteShift: out.during.some((e) => e.sources.some((s) => s.node.includes("note"))), start, steps, ...out })}`);
     });
   }
