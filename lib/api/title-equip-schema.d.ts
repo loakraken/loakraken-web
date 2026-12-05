@@ -66,6 +66,8 @@ export interface components {
             /** @description 장착이 확인된 칭호(원정대 수 내림차순, 같으면 칭호 문자열의 코드 포인트 순) */
             titles: components["schemas"]["EquippedTitleResponse"][];
             snapshotDate?: string | null;
+            /** @description 이 표에 적용한 필터(요청 파라미터 이름). 화면은 여기 없는 공통 필터를 이 표에서는 적용되지 않는다고 보이거나 숨긴다 */
+            appliedFilters?: string[];
         };
         /** @description 공통 메타. 모집단은 LOAKraken이 관측한 캐릭터 중 최근 activeDays일 안에 프로필(전투력)을 확인한 캐릭터이며 게임 전체 인구가 아닙니다. */
         StatsMetaResponse: {
