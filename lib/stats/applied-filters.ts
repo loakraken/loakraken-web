@@ -3,7 +3,7 @@
 // used here, and the count line names only the used ones (no '아이템 레벨 1,640 이상' over rosters it never cut by level).
 // An api before #1343 sends no such field: both tables then used the server and the window only.
 
-import type { StatsMeta, StatsQuery } from "./model";
+import type { StatsMeta } from "./model";
 
 /** What an answer without `appliedFilters` used: server and window (both tables before api #1343). */
 export const SERVER_AND_DAYS: readonly string[] = ["server", "activeDays"];
@@ -44,22 +44,10 @@ export const controlApplies = (applies: ReadonlySet<string> | undefined, ...name
 
 /**
  * The sentence for the filters this table does not use (' 역할·아이템 레벨·전투력·대표 캐릭터 조건은 이 표에 쓰지 않아요.'),
- * '' when it uses them all. It names every unused filter, set or not, so setting one more changes no word in place.
+ * '' when it uses them all. Shown whenever it is not '' (the bar shows those filters dimmed; this says why), naming
+ * every unused filter, set or not.
  */
 export function unusedSentence(applied: ReadonlySet<string>) {
   const unused = BAR_FILTERS.filter((filter) => !filter.names.some((name) => applied.has(name))).map((filter) => filter.label);
   return unused.length ? ` ${unused.join("·")} 조건은 이 표에 쓰지 않아요.` : "";
-}
-
-/** Whether the query sets a filter this table does not use (the sentence is shown then). */
-export function setButUnused(query: StatsQuery, applied: ReadonlySet<string>) {
-  const set: [string, unknown][] = [
-    ["role", query.role],
-    ["itemLevelMin", query.itemLevelMin],
-    ["itemLevelMax", query.itemLevelMax],
-    ["combatPowerMin", query.combatPowerMin],
-    ["combatPowerMax", query.combatPowerMax],
-    ["representativeOnly", query.representativeOnly],
-  ];
-  return set.some(([name, value]) => value != null && !applied.has(name));
 }

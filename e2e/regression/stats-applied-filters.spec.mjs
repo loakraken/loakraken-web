@@ -57,11 +57,20 @@ for (const [label, server] of [
     await expect(line).not.toContainText("딜러");
   });
 
-test("칭호: 조건을 따로 고르지 않았으면 안내 문장 없음, 그래도 쓰지 않는 필터는 꺼져 있음 @regression", async ({ page }) => {
+// A dimmed control says why even when nothing is picked (web-design-guidelines review): the sentence is there whenever
+// the table leaves a filter out.
+test("칭호: 조건을 따로 고르지 않아도 꺼진 필터는 이 표에 쓰지 않는다고 말함 @regression", async ({ page }) => {
   await gotoReady(page, "/stats?tab=titles");
   await expect(page.getByRole("table", { name: "칭호 장착 원정대 비율" })).toBeVisible();
   await expectServerAndDaysOnly(page);
-  await expect(page.getByText(UNUSED)).toHaveCount(0);
+  await expect(page.getByText(/중 그 칭호를 장착한 캐릭터가 있는 원정대의 비율이에요/)).toContainText(UNUSED);
+});
+
+test("휘장(appliedFilters가 없는 예전 답): 조건을 고르지 않아도 꺼진 필터는 쓰지 않는다고 말함 @regression", async ({ page }) => {
+  await gotoReady(page, `/stats?tab=emblems&server=${encodeURIComponent("카마인")}`);
+  await expect(page.getByText("확인한 캐릭터 1,200명 · 휘장 없음 240명", { exact: true })).toBeVisible();
+  await expectServerAndDaysOnly(page);
+  await expect(page.getByText(UNUSED)).toBeVisible();
 });
 
 test("휘장(api #1343): 모든 필터가 켜져 있고, 서포터를 고르면 서포터만 세며 집계 줄이 그 조건을 말함 @regression", async ({ page }) => {

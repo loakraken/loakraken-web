@@ -32,7 +32,7 @@ import { LevelCombatPowerChart } from "./level-combat-power-chart";
 import { equipShare, groupTitles, shareChange, titleEquipQuery, type EquippedTitle } from "@/lib/stats/title-equip";
 import { gradeKey, safeGameImage } from "@/lib/character/model";
 import { EMBLEM_LIMIT, emblemEquipQuery, emblemsNotYet } from "@/lib/stats/emblem-equip";
-import { SERVER_AND_DAYS, appliedConditions, appliedFilters, setButUnused, unusedSentence } from "@/lib/stats/applied-filters";
+import { SERVER_AND_DAYS, appliedConditions, appliedFilters, unusedSentence } from "@/lib/stats/applied-filters";
 import { Select } from "@/components/ui/select";
 import {
   DISTRIBUTION_WIDTH,
@@ -980,9 +980,9 @@ function TitlesTab({ query }: { query: StatsQuery }) {
       <p key={`notice-${titles.dataUpdatedAt}`} className={`${styles.notice} ${styles.rankingNotice}`}>
         {sampleText(meta, "roster", "")} 중 그 칭호를 장착한 캐릭터가 있는 원정대의 비율이에요. 장착하지 않은 칭호는 알 수
         없어 세지 않아요{!ready && ` · 표본 ${meta.minSample}개 원정대 미만이라 참고값`}.
-        {date
-          ? " 기준일 기록은 최근 30일 기준이라 기간 조건을 쓰지 않아요."
-          : setButUnused(query, applied) && unusedSentence(applied)}
+        {/* Always, while the table leaves a filter out: the bar shows those dimmed, and this says why. */}
+        {unusedSentence(applied)}
+        {date && " 기준일 기록은 최근 30일 기준이라 기간 조건을 쓰지 않아요."}
       </p>
       {groups.length === 0 ? (
         <p className={styles.muted}>{rows.length ? "이 등급의 칭호가 없어요." : "아직 확인한 칭호가 없어요."}</p>
@@ -1076,9 +1076,11 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
     combatPowerMax: emblemQuery.combatPowerMax ?? null,
     representativeOnly: !!emblemQuery.representativeOnly,
   };
-  // The unused filters' sentence: seen once the answer says a set filter was not used. Its room is always there, with
-  // the longest wording (an older api's), so pressing 딜러 or a new answer adds no line and moves nothing (#2274 review).
-  const unused = (applied && unusedSentence(applied)) || unusedSentence(new Set(SERVER_AND_DAYS));
+  // The unused filters' sentence: seen whenever the answer left a filter out (the bar shows those dimmed, this says
+  // why). Its room is always there, with the longest wording (an older api's), so neither a new answer nor the sentence
+  // showing adds a line or moves anything (#2274 review).
+  const said = applied ? unusedSentence(applied) : "";
+  const unused = said || unusedSentence(new Set(SERVER_AND_DAYS));
   // The foot line under the box (reserved in every state): the hidden 휘장, then a short sample's note.
   const foot = data
     ? [
@@ -1108,9 +1110,9 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       <p className={`${styles.notice} ${styles.rankingNotice}`}>
         LOAKraken이 확인한 캐릭터 중 그 휘장을 장착한 캐릭터의 비율이에요. 공식 정보에는 휘장 이름이 없어 아이콘으로만 보여
         드려요. 한 캐릭터가 휘장을 여러 개 달 수 있어 비율을 더하면 100%가 넘을 수 있어요.
-        {/* Always in the line, unseen without another filter (#2274 review, a7 @360): pressing 딜러 adds no line and
-            moves nothing under it, whatever the width. */}
-        <span className={applied && setButUnused(query, applied) ? undefined : styles.unseen}>{unused}</span>
+        {/* Always in the line, unseen while every filter is used (#2274 review, a7 @360): nothing under it moves,
+            whatever the width. */}
+        <span className={said ? undefined : styles.unseen}>{unused}</span>
       </p>
       <div className={styles.emblemBox}>
         {emblems.isError && !data ? (

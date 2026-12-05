@@ -8,7 +8,6 @@ import {
   appliedConditions,
   appliedFilters,
   controlApplies,
-  setButUnused,
   unusedSentence,
 } from "../lib/stats/applied-filters";
 import { conditionsText, sampleText, type StatsMeta } from "../lib/stats/model";
@@ -67,15 +66,6 @@ test("unusedSentence: every unused bar filter in the bar's order, whatever is se
   assert.equal(unusedSentence(new Set(SERVER_AND_DAYS)), " 역할·아이템 레벨·전투력·대표 캐릭터 조건은 이 표에 쓰지 않아요.");
   assert.equal(unusedSentence(new Set(ALL)), "");
   assert.equal(unusedSentence(new Set([...SERVER_AND_DAYS, "role", "combatPowerMax"])), " 아이템 레벨·대표 캐릭터 조건은 이 표에 쓰지 않아요.");
-});
-
-test("setButUnused: only a set filter the table does not use", () => {
-  const titles = new Set(SERVER_AND_DAYS);
-  assert.equal(setButUnused({}, titles), false);
-  assert.equal(setButUnused({ server: "루페온", activeDays: 7 }, titles), false);
-  for (const query of [{ role: "DEALER" as const }, { itemLevelMin: 1680 }, { itemLevelMax: 1700 }, { combatPowerMin: 0 }, { combatPowerMax: 3000 }, { representativeOnly: true as const }])
-    assert.equal(setButUnused(query, titles), true, JSON.stringify(query));
-  assert.equal(setButUnused({ role: "DEALER", itemLevelMin: 1680, representativeOnly: true }, new Set(ALL)), false);
 });
 
 test("controlApplies: a control works when its set is unknown or names one of its parameters", () => {
