@@ -4,8 +4,13 @@ import {
   CHEATSHEET_DATA,
   cheatSheetFor,
   checkCheatSheet,
+  gateSheet,
+  shortCounter,
+  type CheatGate,
   type CheatSheetData,
+  type Pattern,
 } from "../lib/tools/raid-cheatsheet";
+import { CHEATSHEET_VIEW_CODEC } from "../lib/tools/raid-url";
 import { blockedPattern, loadBlockedTerms } from "../scripts/blocked-terms.mjs";
 
 // Shape example only: names and numbers are placeholders, not game data.
@@ -157,4 +162,97 @@ test("screen text names no other site (shared list; skipped when no list is set)
             names.lastIndex = 0;
             assert.ok(!names.test(text), `${raid.raidId} ${pattern.id}`);
           }
+});
+// 한 장 보기 (PM 총괄 12-05).
+test("the sheet's counter is counterShort, else counterplay up to its first sentence", () => {
+  assert.equal(shortCounter({ counterplay: "옆으로 피한다. 늦으면 넘어진다." }), "옆으로 피한다.");
+  assert.equal(shortCounter({ counterplay: "장판 밖으로 나간다" }), "장판 밖으로 나간다");
+  // A dot inside a number is not a sentence end.
+  assert.equal(shortCounter({ counterplay: "1.5초 뒤 가드한다. 그다음 뒤로." }), "1.5초 뒤 가드한다.");
+  assert.equal(shortCounter({ counterplay: "길게 쓴 대응. 둘째 문장.", counterShort: " 짧게 " }), "짧게");
+  assert.equal(shortCounter({ counterplay: "길게 쓴 대응. 둘째 문장.", counterShort: "  " }), "길게 쓴 대응.");
+});
+
+test("counterShort is optional, and when set it is short, not empty, and names no source", () => {
+  const ok = sample();
+  ok.raids[0].difficulties[0].gates[0].patterns[0].counterShort = "장판 밖으로";
+  assert.deepEqual(checkCheatSheet(ok), []);
+  for (const [text, expected] of [
+    ["", "empty counterShort"],
+    ["가".repeat(31), "counterShort over 30"],
+    ["출처 글대로 피한다", "counterShort names a source"],
+  ] as const) {
+    const broken = sample();
+    broken.raids[0].difficulties[0].gates[0].patterns[0].counterShort = text;
+    assert.ok(checkCheatSheet(broken).some((p) => p.includes(expected)), expected);
+  }
+});
+
+const pattern = (id: string, hpBars: Pattern["hpBars"]): Pattern => ({
+  id,
+  phase: "통상",
+  name: id,
+  description: "보스가 움직인다.",
+  counterplay: "피한다.",
+  hpBars,
+  hpBarsReason: hpBars ? null : "줄 구간 자료 없음",
+  sources: ["guide-1"],
+});
+const gateOf = (patterns: Pattern[], hpBars: number | null = null): CheatGate => ({
+  gate: 1,
+  boss: "보스 A",
+  hpBars,
+  patterns,
+  missingReason: null,
+});
+
+test("the ladder groups patterns by line range from the highest down, and keeps the rest apart", () => {
+  const sheet = gateSheet(
+    gateOf([
+      pattern("late", { from: 300, to: 0 }),
+      pattern("time", null),
+      pattern("first-a", { from: 1000, to: 700 }),
+      pattern("once", { from: 900, to: 900 }),
+      pattern("first-b", { from: 1000, to: 700 }),
+      pattern("open", { from: 1000, to: null }),
+      pattern("break", { from: 1000, to: 1000 }),
+      pattern("no-start", { from: null, to: 500 }),
+    ]),
+  );
+  assert.deepEqual(
+    sheet.stops.map((stop) => [stop.from, stop.to, stop.patterns.map((p) => p.id)]),
+    [
+      [1000, 1000, ["break"]],
+      [1000, 700, ["first-a", "first-b"]],
+      [1000, null, ["open"]],
+      [900, 900, ["once"]],
+      [300, 0, ["late"]],
+    ],
+  );
+  // No start line: never placed at a guessed line.
+  assert.deepEqual(
+    sheet.unlined.map((p) => p.id),
+    ["time", "no-start"],
+  );
+});
+
+test("every pattern of the real data is on the ladder or in the 줄 정보 없음 list, once", () => {
+  for (const raid of CHEATSHEET_DATA.raids)
+    for (const difficulty of raid.difficulties)
+      for (const gate of difficulty.gates) {
+        const { stops, unlined } = gateSheet(gate);
+        const placed = [...stops.flatMap((stop) => stop.patterns), ...unlined].map((p) => p.id);
+        assert.deepEqual([...placed].sort(), gate.patterns.map((p) => p.id).sort(), `${raid.raidId} G${gate.gate}`);
+        for (const p of gate.patterns.filter((p) => !p.hpBars || p.hpBars.from === null))
+          assert.ok(unlined.includes(p), `${raid.raidId} G${gate.gate} ${p.id} kept off the ladder`);
+        const starts = stops.map((stop) => stop.from);
+        assert.deepEqual(starts, [...starts].sort((a, b) => b - a), `${raid.raidId} G${gate.gate} order`);
+      }
+});
+
+test("the view is 목록 unless the address says sheet", () => {
+  assert.equal(CHEATSHEET_VIEW_CODEC.parse("sheet"), "sheet");
+  assert.equal(CHEATSHEET_VIEW_CODEC.parse("list"), "list");
+  assert.equal(CHEATSHEET_VIEW_CODEC.parse("map"), null);
+  assert.equal(CHEATSHEET_VIEW_CODEC.parse(""), null);
 });

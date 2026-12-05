@@ -17,6 +17,8 @@ export const CHEATSHEET_DIFFICULTY_CODEC: UrlCodec<Difficulty | ""> = oneOfCodec
 ]);
 /** 레이드 컨닝페이퍼: gate 1–9 (one the difficulty lacks falls back to its first). */
 export const CHEATSHEET_GATE_CODEC = intCodec(1, 9);
+/** 목록 or 한 장 보기 (PM 총괄 12-05): ?view=sheet; anything else is 목록, which stays out of the address. */
+export const CHEATSHEET_VIEW_CODEC = oneOfCodec(["list", "sheet"] as const);
 
 /** 레이드 보상표: the category filter chips. */
 export const RAID_FILTERS: readonly (Category | "ALL")[] = ["ALL", "KAZEROS", "SHADOW", "EPIC", "ABYSS", "LEGION", "EXTREME"];

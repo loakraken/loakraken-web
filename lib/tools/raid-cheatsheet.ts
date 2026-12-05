@@ -25,6 +25,8 @@ export type Pattern = {
   name: string;
   description: string;
   counterplay: string;
+  /** One short counter line for the 한 장 보기 (PM 총괄 12-05); left out, the sheet shows counterplay's first sentence. */
+  counterShort?: string;
   hpBars: HpBarRange | null;
   /** Why `hpBars` is null (kept for review; the screen says "줄 구간 정보 없음").
    * Required exactly when `hpBars` is null: no guessed bars (PM 총괄 10-12). */
@@ -53,6 +55,7 @@ export const CHEATSHEET_DATA = raw as CheatSheetData;
 
 export const DESCRIPTION_MAX = 80;
 export const COUNTERPLAY_MAX = 100;
+export const COUNTER_SHORT_MAX = 30;
 
 // Screen text names no source and adds no vague hedges (PM 총괄 데이터 규칙).
 // Source and site names come from the shared list in the tests
@@ -111,6 +114,12 @@ export function checkCheatSheet(data: CheatSheetData, rewards: RaidData = RAID_D
             if (text.length > max) problems.push(`${p}: ${field} over ${max} chars`);
             if (FORBIDDEN_TEXT.test(text)) problems.push(`${p}: ${field} names a source or hedges`);
           }
+          if (pattern.counterShort !== undefined) {
+            const text = pattern.counterShort;
+            if (!text.trim()) problems.push(`${p}: empty counterShort (leave it out instead)`);
+            if (text.length > COUNTER_SHORT_MAX) problems.push(`${p}: counterShort over ${COUNTER_SHORT_MAX} chars`);
+            if (FORBIDDEN_TEXT.test(text)) problems.push(`${p}: counterShort names a source or hedges`);
+          }
           const range = pattern.hpBars;
           if (!range && !pattern.hpBarsReason?.trim()) problems.push(`${p}: no hp bars and no hpBarsReason`);
           if (range && pattern.hpBarsReason !== null) problems.push(`${p}: hpBarsReason set but hp bars present`);
@@ -133,6 +142,42 @@ export function checkCheatSheet(data: CheatSheetData, rewards: RaidData = RAID_D
     }
   }
   return problems;
+}
+
+/** The 한 장 보기's one-line counter: counterShort, else counterplay up to the end of its first sentence. */
+export function shortCounter(pattern: Pick<Pattern, "counterplay" | "counterShort">): string {
+  const short = pattern.counterShort?.trim();
+  if (short) return short;
+  const text = pattern.counterplay.trim();
+  const end = text.search(/[.!?](\s|$)/);
+  return end === -1 ? text : text.slice(0, end + 1);
+}
+
+/** Patterns that share one line range (`to` null: from that line on). */
+export type SheetStop = { from: number; to: number | null; patterns: Pattern[] };
+
+/**
+ * 한 장 보기 (PM 총괄 12-05): the patterns with a line, grouped by range from the highest line down (in order, not to
+ * scale), and the ones without a line kept apart, never placed at a guessed line. A gate with no total still gets its
+ * ladder from the highest line its patterns give.
+ */
+export function gateSheet(gate: CheatGate): { stops: SheetStop[]; unlined: Pattern[] } {
+  const stops: SheetStop[] = [];
+  const unlined: Pattern[] = [];
+  for (const pattern of gate.patterns) {
+    const bars = pattern.hpBars;
+    if (!bars || bars.from === null) {
+      unlined.push(pattern);
+      continue;
+    }
+    const stop = stops.find((s) => s.from === bars.from && s.to === bars.to);
+    if (stop) stop.patterns.push(pattern);
+    else stops.push({ from: bars.from, to: bars.to, patterns: [pattern] });
+  }
+  // Highest start first; at the same start, the one-line trigger first, then the ranges by where they end (the
+  // 700줄 break comes before the 700~300줄 phase), an open end ('…줄부터') last.
+  stops.sort((a, b) => b.from - a.from || (b.to ?? -1) - (a.to ?? -1));
+  return { stops, unlined };
 }
 
 /** Cheat sheet of one raid and difficulty, or null when there is none yet. */
