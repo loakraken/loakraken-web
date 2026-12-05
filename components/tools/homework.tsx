@@ -10,6 +10,7 @@ import { SiteHeader } from "@/components/site/site-header";
 import dynamic from "next/dynamic";
 import { CharacterQueryError, fetchSiblings } from "@/lib/character/client";
 import { onHomeworkSaved } from "@/lib/tools/homework-store";
+import { doneScroll, pendingScroll, saveScroll } from "@/lib/tools/homework-scroll";
 import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { Chip } from "@/components/ui/chip";
@@ -899,6 +900,28 @@ export default function HomeworkTool() {
       // Storage can be unavailable (private mode); the page still works.
     }
   }, [state]);
+
+  // Reloaded while scrolled (#2378): the shell held the browser's restore back. The roster is drawn at
+  // the top first (the footer stays below the fold as it grows), then the page goes back to the spot a
+  // frame later, so nothing on screen moves. Not if the user has scrolled since.
+  useEffect(() => {
+    addEventListener("pagehide", saveScroll);
+    const spot = pendingScroll();
+    let frame = 0;
+    if (spot !== undefined) {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (window.scrollY === 0) window.scrollTo({ top: spot, behavior: "instant" });
+          doneScroll();
+        });
+      });
+    }
+    return () => {
+      removeEventListener("pagehide", saveScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
 
   const view: HomeworkView = state.view ?? "cards";
   // Stable, so the roster view skips a render when only the memo changes.

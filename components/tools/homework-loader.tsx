@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { SiteHeader } from "@/components/site/site-header";
+import { useNonce } from "@/components/site/nonce";
+import { SCROLL_SCRIPT } from "@/lib/tools/homework-scroll";
 import quote from "./material-quote.module.css";
 import styles from "./homework.module.css";
 
@@ -11,8 +13,16 @@ import styles from "./homework.module.css";
 // #454).
 export const HomeworkLoader = dynamic(() => import("./homework"), {
   ssr: false,
-  loading: () => (
+  loading: () => <Shell />,
+});
+
+function Shell() {
+  const nonce = useNonce();
+  return (
     <div className={quote.page}>
+      {/* Before the browser restores the scroll on this short shell (#2378): the page does it once the
+          roster is drawn. Server HTML only; a move inside the site does not run it. */}
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: SCROLL_SCRIPT }} suppressHydrationWarning />
       <SiteHeader />
       <main className={styles.main}>
         <p role="status" style={{ padding: "48px 24px", textAlign: "center", color: "var(--muted-foreground)" }}>
@@ -20,5 +30,5 @@ export const HomeworkLoader = dynamic(() => import("./homework"), {
         </p>
       </main>
     </div>
-  ),
-});
+  );
+}
