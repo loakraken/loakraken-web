@@ -508,6 +508,16 @@ li:has(> img) > .placeLine {
 .myActions .myDanger {
   color: var(--destructive);
 }
+@media (hover: hover) and (pointer: fine) {
+  .myAdd:hover,
+  .myActions button:hover {
+    background: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  }
+  .myActions .myPrimary:hover {
+    background: var(--foreground);
+    opacity: 0.85;
+  }
+}
 .myAdd:focus-visible,
 .myActions button:focus-visible,
 .myForm input:focus-visible {
