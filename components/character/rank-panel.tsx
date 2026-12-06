@@ -173,7 +173,9 @@ export function RankPanel({ name }: { name: string }) {
     staleTime: 5 * 60_000,
     enabled: !missing,
   });
-  const fade = useCrossfade(query.isPending);
+  // A disabled query stays pending with no data: "not observed" is an answer, not a load.
+  const loading = query.isPending && !missing;
+  const fade = useCrossfade(loading);
   const limit = useRateLimit(query.error);
   const data = query.data?.data;
   const code = missing
@@ -185,7 +187,7 @@ export function RankPanel({ name }: { name: string }) {
 
   return (
     <Panel title="순위" meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}>
-      {query.isPending && !missing ? (
+      {loading ? (
         <RankPlaceholder />
       ) : !data ? (
         <div className={styles.muted}>
