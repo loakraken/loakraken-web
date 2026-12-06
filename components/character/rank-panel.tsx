@@ -1,5 +1,6 @@
 "use client";
 
+import { useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { countdownText, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -23,6 +24,7 @@ import styles from "./rank.module.css";
 import { useCrossfade } from "@/lib/motion";
 import { BasisInfo } from "@/components/stats/basis-note";
 import { FpEnd } from "@/components/ui/fp-end";
+import { RankMissing } from "./rank-missing";
 
 /**
  * Ranked scopes as boxes; scopes still short of the sample minimum do not get
@@ -163,20 +165,30 @@ function RankPlaceholder() {
  * shows its size on one line, never a 0.
  */
 export function RankPanel({ name }: { name: string }) {
+  // The server's own answer was "not observed" (rank-missing.ts): that line from the first paint. The browser still
+  // asks, as before: the same 404 leaves the line as it is, and a rank that came in since is still shown.
+  const missing = useContext(RankMissing);
   const query = useQuery({
     queryKey: ["character-rank", name],
     queryFn: ({ signal }) => fetchRank(name, signal),
     staleTime: 5 * 60_000,
   });
-  const fade = useCrossfade(query.isPending);
-  const limit = useRateLimit(query.error);
+  // While that ask runs (and if it fails) the known answer stands: no placeholder, no countdown, no retry.
+  const loading = query.isPending && !missing;
+  const fade = useCrossfade(loading);
+  const rateLimit = useRateLimit(query.error);
+  const limit = missing ? { limited: false, seconds: 0 } : rateLimit;
   const data = query.data?.data;
-  const code = query.error instanceof CharacterQueryError ? query.error.info.code : null;
+  const code = missing
+    ? "STATS_CHARACTER_NOT_OBSERVED"
+    : query.error instanceof CharacterQueryError
+      ? query.error.info.code
+      : null;
   const state = data ? rankState(data) : null;
 
   return (
     <Panel title="순위" meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}>
-      {query.isPending ? (
+      {loading ? (
         <RankPlaceholder />
       ) : !data ? (
         <div className={styles.muted}>
