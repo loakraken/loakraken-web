@@ -39,8 +39,8 @@ const wrapping = (make: (wide: boolean) => string): DeferHeight => {
 };
 /** A muted line and a retry button under it (rank, views, card record failures). */
 const RETRY = 6 + 32;
-/** The second line a rate-limit wait sentence keeps on phones (13px text, .waitLines: min-height 2lh). */
-const WAIT_LINE = 18.6;
+/** One line of muted 13px text (a failure line; a rate-limit wait sentence keeps two on phones, .waitLines). */
+const MUTED_LINE = 18.6;
 
 /* 보석 -------------------------------------------------------------------- */
 
@@ -100,6 +100,11 @@ export type CardRecord =
 
 /** Its head, the refill line, the six element slots and the note; a fold each for the album and the sets. */
 const RECORD_BASE = 530.5;
+/**
+ * The record's top when it has no records to show: its border line and the 14 under it, the head (two lines on
+ * phones) and its 10, the refill line and its 12 (card-collection.module.css .collection, .head, .refill).
+ */
+const RECORD_TOP = 1 + 14 + 55.2 + 10 + 67 + 12;
 const RECORD_FOLD = 12 + 45;
 
 /** `wide`: from 384 px, where the note on a roster with nothing recorded yet takes one line. */
@@ -108,10 +113,10 @@ function recordHeight(record: CardRecord, wide: boolean) {
     case "paused":
       return 20 + 10 + 34.3;
     case "failed":
-      return 55.2 + 67 + 20 + RETRY;
+      return RECORD_TOP + MUTED_LINE + RETRY;
     case "limited":
       // The rate-limit wait sentence keeps two lines on phones (card-collection.module.css .waitLines).
-      return 55.2 + 67 + 20 + WAIT_LINE + RETRY;
+      return RECORD_TOP + 2 * MUTED_LINE + RETRY;
     case "pending":
       // The placeholder keeps the slots' and both folds' boxes.
       return RECORD_BASE + 2 * RECORD_FOLD;
