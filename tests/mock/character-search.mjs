@@ -22,7 +22,8 @@ export async function search({ url, send }) {
   const error =
     name === "갱신실패" && counts[name] > 1
       ? [502, "LOST_ARK_API_ERROR"]
-      : errors[name];
+      : // '느린답미존재' (#2437): the not-found answer, 1.8 s late (past the page's 150 ms wait, so it goes by the loading screen).
+        errors[name === "느린답미존재" ? "미존재" : name];
   if (error)
     return send(
       { code: error[1], message: "private upstream detail" },
