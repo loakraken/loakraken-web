@@ -19,6 +19,7 @@ import {
 } from "@/lib/character/rank";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Panel } from "./panel";
+import { rankHeight } from "@/lib/character/defer-estimates";
 import styles from "./rank.module.css";
 import { useCrossfade } from "@/lib/motion";
 import { BasisInfo } from "@/components/stats/basis-note";
@@ -175,7 +176,21 @@ export function RankPanel({ name }: { name: string }) {
   const state = data ? rankState(data) : null;
 
   return (
-    <Panel title="순위" meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}>
+    <Panel
+      title="순위"
+      meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}
+      defer={rankHeight(
+        query.isPending
+          ? "pending"
+          : !data
+            ? code === "STATS_CHARACTER_NOT_OBSERVED" && !limit.limited
+              ? "not-observed"
+              : "failed"
+            : state === "excluded"
+              ? "excluded"
+              : "ranked",
+      )}
+    >
       {query.isPending ? (
         <RankPlaceholder />
       ) : !data ? (

@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  arkGridHeight,
+  arkPassiveHeight,
+  cardsHeight,
+  engravingsHeight,
+  gemsHeight,
+  rankHeight,
+  skillsHeight,
+  statsHeight,
+  viewsHeight,
+  type DeferHeight,
+} from "../lib/character/defer-estimates";
+
+/** A height's px at a screen width (its calc() and vw worked out), as the browser would. */
+function at(height: DeferHeight | string, width = 360): number {
+  const css = typeof height === "string" ? height : height.at;
+  const expr = css
+    .replace(/calc/g, "")
+    .replace(/(-?\d+(?:\.\d+)?)vw/g, (_, n: string) => `(${n} * ${width} / 100)`)
+    .replace(/px/g, "");
+  assert.match(expr, /^[\d\s.+\-*/()]+$/, `a length the test can read: ${css}`);
+  return Math.round(Function(`return ${expr}`)() * 10) / 10;
+}
+
+const near = (actual: number, drawn: number, what: string) =>
+  assert.ok(Math.abs(actual - drawn) <= 1, `${what}: estimate ${actual}, drawn ${drawn}`);
+
+// The drawn heights below: the panels on the mock characters at 360 (and 390 where it differs), e2e (#2439).
+test("상세 (every part filled): each panel within 1px of its drawn height at 360", () => {
+  near(at(gemsHeight([4, 7])), 518.1, "보석");
+  near(at(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true })), 727.1, "아크 그리드");
+  near(at(cardsHeight({ count: 1, effects: true, record: { state: "data", observed: 3, cards: 12, sets: 2 } })), 989.6, "카드");
+  near(at(rankHeight("ranked")), 817.7, "순위");
+  near(at(statsHeight({ cells: 0, detail: false })), 102.9, "특성");
+  near(at(engravingsHeight({ head: true, count: 1, bonus: false })), 152.3, "각인");
+  near(at(arkPassiveHeight({ present: true, nodes: [0, 0, 0] })), 153.8, "아크 패시브");
+  near(at(viewsHeight("data")), 347.5, "조회수");
+  near(at(skillsHeight([{ tripods: true }, { tripods: true }, { tripods: false }])), 345.5, "스킬");
+});
+
+test("희소 (no ark grid, one gem and one card, not ranked, no card record): within 1px at 360", () => {
+  near(at(gemsHeight([1, 0])), 174.6, "보석");
+  near(at(arkGridHeight({ present: false, head: "line", effects: 0, slots: 0, detail: false })), 175.5, "아크 그리드");
+  near(at(cardsHeight({ count: 1, effects: true, record: { state: "data", observed: 0, cards: 0, sets: 0 } })), 919.9, "카드");
+  near(at(rankHeight("not-observed")), 101.5, "순위");
+  near(at(skillsHeight([{ tripods: true }])), 181.2, "스킬");
+});
+
+test("wider phones: more gems a row, larger card art and heatmap", () => {
+  const gems = gemsHeight([4, 7]);
+  near(at(gems.columns![4]), 360.9, "보석 at 390 (4 a row)");
+  assert.ok(at(gems.columns![7]) <= at(gems.columns![4]), "never taller with more columns");
+  const cards = cardsHeight({ count: 1, effects: true, record: { state: "data", observed: 3, cards: 12, sets: 2 } });
+  // 320 and 390: the card art only (the record's text wraps differently there, which the estimate does not follow).
+  near(at(cards, 390) - at(cards, 360), 208.9 - 194.3, "카드 art 360 → 390");
+  near(at(cards, 320) - at(cards, 360), 174.8 - 194.3, "카드 art 360 → 320");
+  near(at(viewsHeight("data"), 320), 331, "조회수 at 320");
+  near(at(viewsHeight("data"), 390), 359.8, "조회수 at 390");
+});
+
+test("the height follows the data: more of a thing, a taller panel; a missing part, a shorter one", () => {
+  assert.ok(at(gemsHeight([11, 0])) > at(gemsHeight([3, 0])));
+  assert.ok(at(gemsHeight([])) < at(gemsHeight([1, 0])));
+  assert.ok(
+    at(arkGridHeight({ present: true, head: "ready", effects: 5, slots: 6, detail: true })) >
+      at(arkGridHeight({ present: false, head: "line", effects: 0, slots: 0, detail: false })),
+  );
+  const record = { state: "data", observed: 2, cards: 4, sets: 1 } as const;
+  assert.ok(at(cardsHeight({ count: 7, effects: true, record })) > at(cardsHeight({ count: 3, effects: true, record })));
+  assert.ok(rankHeight("ranked").at === rankHeight("pending").at, "the rank placeholder keeps the ranked boxes");
+  assert.ok(at(rankHeight("not-observed")) < at(rankHeight("excluded")));
+  assert.ok(at(engravingsHeight({ head: true, count: 5, bonus: true })) > at(engravingsHeight({ head: true, count: 1, bonus: false })));
+  assert.ok(at(arkPassiveHeight({ present: true, nodes: [0, 2, 0] })) > at(arkPassiveHeight({ present: true, nodes: [] })));
+  assert.ok(at(viewsHeight("pending")) < at(viewsHeight("data")));
+  assert.ok(at(skillsHeight(undefined)) < at(skillsHeight([{ tripods: true }])));
+});
+
+test("card record states: the placeholder keeps the filled shape, paused is one line", () => {
+  const with_ = (record: Parameters<typeof cardsHeight>[0]["record"]) => at(cardsHeight({ count: 3, effects: true, record }));
+  assert.equal(with_({ state: "pending" }), with_({ state: "data", observed: 1, cards: 1, sets: 1 }));
+  assert.ok(with_({ state: "paused" }) < with_({ state: "failed" }));
+  assert.ok(with_({ state: "failed" }) < with_({ state: "pending" }));
+});

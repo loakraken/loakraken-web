@@ -3,13 +3,22 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import styles from "./detail.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+import type { DeferHeight } from "@/lib/character/defer-estimates";
 
 /**
- * Panels a tab draws under the first screen on phones, by title, each with the height it usually takes (px). On
- * phones their layout and paint wait until they come near the viewport (detail.module.css .panel[data-defer]); the
- * height only sizes the page until the panel is first drawn, then its real height is kept (#2435).
+ * On in a tab whose panels under the first screen are drawn late on phones (#2435): their layout and paint wait
+ * until they come near the viewport (detail.module.css .panel[data-defer]). Each such panel gives its height from
+ * its own data (`defer`, lib/character/defer-estimates); it sizes the page until the panel is first drawn, then
+ * its real height is kept.
  */
-export const DeferredPanels = createContext<Readonly<Record<string, number>> | null>(null);
+export const DeferredPanels = createContext(false);
+
+/** The custom properties detail.module.css reads for a deferred panel's height. */
+function deferStyle(height: DeferHeight): CSSProperties {
+  const style: Record<string, string> = { "--defer-h": height.at };
+  for (const [columns, at] of Object.entries(height.columns ?? {})) style[`--defer-h${columns}`] = at;
+  return style as CSSProperties;
+}
 
 /** Flat titled panel used by every character tab. */
 export function Panel({
@@ -20,6 +29,7 @@ export function Panel({
   wide,
   action,
   dense,
+  defer,
 }: {
   title: string;
   meta?: ReactNode;
@@ -33,16 +43,18 @@ export function Panel({
    * from its list with :has(): the list arrives after the head, and the head moved up 8 px then.
    */
   dense?: boolean;
+  /** Its height on phones, from its data, when the tab draws it late (DeferredPanels). */
+  defer?: DeferHeight;
 }) {
-  const deferHeight = useContext(DeferredPanels)?.[title];
+  const deferred = useContext(DeferredPanels) && defer ? defer : null;
   return (
     <section
       id={id}
       className={styles.panel}
       data-wide={wide || undefined}
       data-dense={dense || undefined}
-      data-defer={deferHeight ? "" : undefined}
-      style={deferHeight ? ({ "--defer-h": `${deferHeight}px` } as CSSProperties) : undefined}
+      data-defer={deferred ? "" : undefined}
+      style={deferred ? deferStyle(deferred) : undefined}
       aria-label={title}
     >
       {/* Drawn once whole (A7 character sweep 2): the meta beside the title made the head taller when it came. */}

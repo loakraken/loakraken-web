@@ -41,3 +41,40 @@ export async function jumpThenClimb(page) {
   });
   return { left, moved };
 }
+
+/** Scrolls down 300 px at a time (as a finger does, drawing what passes) until the panel `title` is near the top. */
+export async function scrollDownTo(page, title) {
+  const target = await page.evaluate((name) => {
+    const panel = document.querySelector(`#character-main section[aria-label="${name}"]`);
+    return Math.round(panel.getBoundingClientRect().top + scrollY) + 40;
+  }, title);
+  for (let y = 0; y < target; y += 300) {
+    await page.evaluate((to) => scrollTo(0, to), Math.min(y + 300, target));
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+}
+
+/**
+ * The page's own panel crossing a line 300 px down the screen and where its top is: what the reader was looking at.
+ * Also the scroll offset, and whether this document is the one marked by `mark` (a page kept whole by the browser's
+ * back cache would restore trivially).
+ */
+export const readingSpot = (page) =>
+  page.evaluate(() => {
+    const line = 300;
+    const panel = [...document.querySelectorAll("#character-main section[aria-label]")]
+      .filter((section) => !section.parentElement.closest("section[aria-label]"))
+      .find((section) => {
+        const box = section.getBoundingClientRect();
+        return box.top <= line && box.bottom > line;
+      });
+    return {
+      panel: panel?.getAttribute("aria-label") ?? null,
+      top: panel ? Math.round(panel.getBoundingClientRect().top) : null,
+      y: Math.round(scrollY),
+      marked: !!window.__deferMark,
+    };
+  });
+
+/** Marks this document (readingSpot tells a page rebuilt on return from the same one kept). */
+export const mark = (page) => page.evaluate(() => (window.__deferMark = true));

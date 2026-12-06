@@ -5,7 +5,7 @@
 // 위로 올라와도, 읽던 자리는 스크롤한 만큼만 움직인다(스크롤 앵커링이 있는 브라우저에서만 미룬다. Safari는 webkit/ 쪽 spec).
 import { test, expect, gotoReady, characterPath } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
-import { jumpThenClimb } from "../support/deferred-panels.mjs";
+import { jumpThenClimb, mark, readingSpot, scrollDownTo, undrawn } from "../support/deferred-panels.mjs";
 
 const DEFERRED = ["보석", "아크 그리드", "카드", "순위", "특성", "각인", "아크 패시브", "조회수", "스킬"];
 
@@ -89,6 +89,40 @@ test.describe("캐릭터 패널 그리기 미루기 @regression", () => {
       // The path really leaves panels above undrawn (else it would check nothing).
       expect(left.length, "건너뛴 뒤 그리지 않은 패널").toBeGreaterThan(0);
       expect(moved, `그리지 않고 지나친 패널: ${left.join(", ")}`).toEqual([]);
+    });
+  }
+
+  // 리뷰(#2439): 뒤로 가기와 새로고침은 스크롤 위치(숫자)를 되살린다. 그 위의 패널이 아직 그려지지 않았으면 그 높이는 정해 둔
+  // 값이라, 이 캐릭터의 내용에서 구한 높이가 맞아야 읽던 패널로 돌아온다(틀리면 다른 패널이 그 자리에 온다).
+  for (const how of ["뒤로 가기", "새로고침"]) {
+    test(`360: 내용이 적은 캐릭터를 읽다가 ${how}로 돌아오면 같은 패널이 같은 자리에 있다`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
+      await page.setViewportSize({ width: 360, height: 800 });
+      await gotoReady(page, characterPath("희소"));
+      await page.waitForLoadState("networkidle");
+      // Down to 특성 (short of the page's end, where a restored offset would only be clamped).
+      await scrollDownTo(page, "특성");
+      await mark(page);
+      const before = await readingSpot(page);
+      expect(before.panel, "읽던 패널").not.toBeNull();
+      if (how === "뒤로 가기") {
+        await page.goto("/");
+        await page.goBack();
+      } else await page.reload();
+      await page.waitForLoadState("networkidle");
+      // The page was built anew (not kept whole by the back cache), and the panels above were not drawn on the way:
+      // the offset was read against their given heights.
+      expect(await undrawn(page), "그리지 않은 위쪽 패널").toEqual(expect.arrayContaining(["보석", "아크 그리드"]));
+      const where = async () => {
+        const now = await readingSpot(page);
+        return { panel: now.panel, near: Math.abs(now.top - before.top) <= 2, y: now.y, marked: now.marked };
+      };
+      await expect.poll(where, { message: `돌아온 자리 (떠날 때 ${before.panel} ${before.top}px, y ${before.y})` }).toEqual({
+        panel: before.panel,
+        near: true,
+        y: before.y,
+        marked: false,
+      });
     });
   }
 

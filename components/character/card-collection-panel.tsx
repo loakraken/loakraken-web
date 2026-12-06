@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { CardRecord } from "@/lib/character/defer-estimates";
 import { appliedStage, elementLabel, orderedSlots, sortCards } from "@/lib/character/card-collection";
 import { CharacterQueryError, fetchCardCollection } from "@/lib/character/client";
 import { ChevronDown } from "@/components/ui/icons";
@@ -86,12 +87,29 @@ export function CardCollection({ name }: { name: string }) {
   return <LiveCardCollection name={name} />;
 }
 
-function LiveCardCollection({ name }: { name: string }) {
-  const query = useQuery({
+const cardRecordQuery = (name: string) =>
+  queryOptions({
     queryKey: ["card-collection", name],
     queryFn: ({ signal }) => fetchCardCollection(name, signal),
     staleTime: 5 * 60_000,
   });
+
+/**
+ * What the records show now, for the cards panel's height on phones (#2439): the same query as the records (one
+ * request, from the page's first HTML when it came in time), none while paused.
+ */
+export function useCardRecord(name: string): CardRecord {
+  const paused = useContext(CardsPaused);
+  const query = useQuery({ ...cardRecordQuery(name), enabled: !paused });
+  if (paused) return { state: "paused" };
+  if (query.isPending) return { state: "pending" };
+  const data = query.data?.data;
+  if (!data) return { state: "failed" };
+  return { state: "data", observed: data.observedCharacters, cards: data.cards.length, sets: data.sets.length };
+}
+
+function LiveCardCollection({ name }: { name: string }) {
+  const query = useQuery(cardRecordQuery(name));
   const fade = useCrossfade(query.isPending);
   const data = query.data?.data;
   // Default to the character's role; either set list can be viewed.
