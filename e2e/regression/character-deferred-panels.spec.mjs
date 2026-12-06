@@ -128,6 +128,42 @@ test.describe("캐릭터 패널 그리기 미루기 @regression", () => {
     });
   }
 
+  // 리뷰(#2439 · #2445): 순위 집계에 없는 캐릭터는 서버가 받은 404로 순위 패널이 처음부터 안내 한 줄이다. 그리기 전에
+  // 잡아 둔 높이도 그 한 줄이어야 한다(순위 칸 자리를 잡으면 그리는 순간 ~700px 줄어든다).
+  test("360: 순위 집계에 없는 캐릭터의 순위 패널은 그리기 전 높이와 그린 높이가 같다", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
+    await page.setViewportSize({ width: 360, height: 800 });
+    // The browser's own rank ask is held until the end: the height comes from the server's answer alone (the
+    // case that once kept the ranked boxes' room while the ask ran).
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(/\/api\/characters\/rank\?/, async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    });
+    // Not gotoReady: network idle never comes while the ask is held.
+    await page.goto(characterPath("미관측"));
+    await page.getByRole("region", { name: "순위", exact: true }).getByText("아직 순위 집계에 들어가지 않은 캐릭터예요.").waitFor({ state: "attached" });
+    await page.waitForLoadState("load");
+    const rank = () =>
+      page.evaluate(() => {
+        const panel = document.querySelector('#character-main section[aria-label="순위"]');
+        return {
+          drawn: panel.querySelector("h2").checkVisibility({ contentVisibilityAuto: true }),
+          height: Math.round(panel.getBoundingClientRect().height * 10) / 10,
+        };
+      });
+    const before = await rank();
+    // Below the first screen and not drawn yet: its height is the given one (else this would check nothing).
+    expect(before.drawn, "그리기 전").toBe(false);
+    await page.addStyleTag({ content: "section[data-defer] { content-visibility: visible !important; }" });
+    const after = await rank();
+    expect(after.drawn).toBe(true);
+    expect(Math.abs(after.height - before.height), `잡아 둔 ${before.height}px, 그린 ${after.height}px`).toBeLessThanOrEqual(2);
+    await expect(page.getByRole("region", { name: "순위", exact: true }).getByText("아직 순위 집계에 들어가지 않은 캐릭터예요.")).toBeVisible();
+    release();
+  });
+
   test("360: 아직 그리지 않은 패널의 글도 페이지 안 찾기로 닿는다", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
     await page.setViewportSize({ width: 360, height: 800 });
