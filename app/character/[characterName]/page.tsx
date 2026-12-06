@@ -83,16 +83,17 @@ export default async function CharacterPage({
   const cardsPaused = isToolPaused("card-collection");
   // One set of backend requests per load, whichever way the page goes (#2437): a quick character goes out in the first
   // HTML; a slow one (a first read through the official server) gets the loading screen while the same requests run.
-  // Only the character decides which (PM 총괄 12-07): the rank, roster and card record go in with it when they came
-  // within the same wait, and otherwise their panels ask for them as they do when the server's own wait runs out.
+  // The character and the rank decide which (PM 총괄 12-07, web #2455 review): the rank sizes the first screen on wide
+  // layouts (see arrived), so the page goes out at once only when both came within the wait. The roster and card
+  // record never hold it back: they go in when they came by then, otherwise their panels ask for them.
   const wait = deadline(CHARACTER_SHELL_BUDGET_MS);
   const character = getCharacter(name);
   const parts = load(name, tab, cardsPaused);
-  const quick = await before(character, wait.done);
+  const quick = await before(Promise.all([character, parts[0]]), wait.done);
   if (quick) {
     const ready = await arrived(parts, wait.done);
     wait.cancel();
-    return <Character name={name} result={quick.value} parts={ready} />;
+    return <Character name={name} result={quick.value[0]} parts={ready} />;
   }
   return (
     <Suspense fallback={<CharacterLoading />}>
@@ -105,11 +106,18 @@ type Result<F extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnTy
 type Parts = readonly [Promise<Result<typeof getRank>>, Promise<Result<typeof getSiblings>> | null, Promise<Result<typeof getCardCollection>> | null];
 type Arrived = readonly [Result<typeof getRank> | null, Result<typeof getSiblings> | null, Result<typeof getCardCollection> | null];
 
-/** Each part that came before `done` (none past it): one the page did not wait for is left to its panel. */
+/**
+ * The rank always (its own 1s cap; PM 총괄 12-07, web #2455 review): on wide screens its panel tops the summary
+ * column, and only its answer says how tall the panel is (the ranked boxes or the one-line not-observed note), so a
+ * page without it could shift by ~700px. On the quick path it is already in; past the loading screen the content
+ * waits for it as develop did. The roster and card record go in if they came by the time the page goes out (the
+ * later of `done` and the rank); one that did not is left to its panel.
+ */
 async function arrived(parts: Parts, done: Promise<unknown>): Promise<Arrived> {
-  const one = async <T,>(part: Promise<T> | null) => (part ? ((await before(part, done))?.value ?? null) : null);
   const [rank, siblings, cards] = parts;
-  return Promise.all([one(rank), one(siblings), one(cards)]);
+  const out = Promise.all([done, rank]);
+  const one = async <T,>(part: Promise<T> | null) => (part ? ((await before(part, out))?.value ?? null) : null);
+  return Promise.all([rank, one(siblings), one(cards)]);
 }
 
 /** Marks a part handled from the start: on the slow path nothing awaits it until the character is in, and a part
@@ -124,7 +132,8 @@ function load(name: string, tab: string | string[] | undefined, cardsPaused: boo
   const parts = [
     // The rank panel sits in the first screen on wide layouts; painting it
     // after a client fetch made it the late LCP element (web #246). A rank
-    // not in by the time the page goes out is left to the panel, which asks itself.
+    // past the 150ms wait sends the page through the loading screen, whose
+    // content waits for it up to this cap (arrived); past it the panel asks.
     getRank(name, AbortSignal.timeout(1_000)),
     // Opened on the 원정대 tab: the roster list comes in the first HTML, so it
     // does not push the titles and receipt panels down when it arrives (CLS).
@@ -141,7 +150,7 @@ function load(name: string, tab: string | string[] | undefined, cardsPaused: boo
 
 type CharacterResult = Awaited<ReturnType<typeof getCharacter>>;
 
-/** The page once the character is in: past the loading screen (a slow answer), with the parts in by then. */
+/** The page once the character is in: past the loading screen (a slow answer), with the rank and the parts in by then. */
 async function LateCharacter({ name, character, parts }: { name: string; character: Promise<CharacterResult>; parts: Parts }) {
   const result = await character;
   // The parts already in (a timer turn, so each settled one has answered); the rest are left to their panels.

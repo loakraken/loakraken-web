@@ -39,20 +39,37 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
     expect(await searches(request, name), "브라우저로 한 번 열기 = 서버 렌더의 조회 한 번만").toBe(2);
   });
 
-  // PM 총괄 12-07: 기다리는 것은 캐릭터 답뿐이다. 순위가 늦어도(목 '순위늦음': 1.5초) 캐릭터가 빠르면 조회 중 화면 없이 첫
-  // HTML에 내용이 오고, 순위 패널은 나중에 스스로 채운다.
-  test("빠른 캐릭터 · 늦은 순위: 조회 중 화면 없이 첫 HTML에 내용, 순위는 나중에", async ({ page, request }) => {
+  // PM 총괄 12-07: 조회 중 화면으로 갈지는 캐릭터와 순위 답이 정한다(순위가 넓은 화면의 첫 화면 높이를 정함). 원정대 카드
+  // 기록이 늦어도(목 '카드늦음': 1.5초) 둘이 빠르면 조회 중 화면 없이 첫 HTML에 내용이 오고, 카드 기록은 패널이 나중에 채운다.
+  test("빠른 캐릭터 · 늦은 카드 기록: 조회 중 화면 없이 첫 HTML에 내용, 카드 기록은 나중에", async ({ page, request }) => {
     const started = Date.now();
-    const html = await (await request.get(characterPath("순위늦음"))).text();
+    const html = await (await request.get(characterPath("카드늦음"))).text();
     const took = Date.now() - started;
     expect(html, "조회 중 화면").not.toContain("aria-busy=\"true\"");
     expect(html).toContain("<h1");
-    // The page did not wait for the rank (1.5 s late; the server's own rank wait is 1 s).
+    // The page did not wait for the card record (1.5 s late; the server's own wait for it is 1 s).
     expect(took, "첫 HTML까지").toBeLessThan(900);
-    await page.goto(characterPath("순위늦음"));
+    await page.goto(characterPath("카드늦음"));
     await expect(page.locator("main h1")).toBeVisible();
+    const loadingRecord = page.getByRole("status").filter({ hasText: "카드 기록을 불러오고 있어요" });
+    await expect(loadingRecord).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("region", { name: "원정대 카드 기록" })).toBeVisible();
+  });
+
+  // 순위가 대기(150ms)를 넘기면(목 '순위조금늦음': 0.4초) develop처럼 조회 중 화면을 먼저 보내고, 내용은 순위까지 넣어 보낸다.
+  test("빠른 캐릭터 · 늦은 순위: 조회 중 화면을 거쳐, 내용에는 순위가 들어 있다", async ({ page, request }) => {
+    const html = await (await request.get(characterPath("순위조금늦음"))).text();
+    expect(html, "조회 중 화면이 먼저").toContain("aria-busy=\"true\"");
+    expect(html.indexOf("aria-busy=\"true\""), "내용은 조회 중 화면 뒤에").toBeLessThan(html.lastIndexOf("<h1"));
+    let asked = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/characters/rank?")) asked++;
+    });
+    await page.goto(characterPath("순위조금늦음"));
     const rank = page.getByRole("region", { name: "순위", exact: true });
     await expect(rank.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
+    await page.waitForLoadState("networkidle");
+    expect(asked, "순위는 서버가 넘겨 브라우저가 묻지 않는다").toBe(0);
   });
 
   // PM 총괄 12-07: 다른 화면에서 넘어올 때 답이 늦으면, 누른 뒤 100ms 안에 위쪽 진행 막대가 뜨고 그동안 이전 화면이 남으며,
