@@ -12,11 +12,14 @@ const NOTE = "아직 순위 집계에 들어가지 않은 캐릭터예요.";
 async function sampleRankPanel(page) {
   await page.addInitScript(() => {
     window.__rankFrames = [];
+    window.__rankFirstText = null;
     const sample = () => {
       const panel = document.querySelector('section[aria-label="순위"]');
       if (panel) {
         const r = panel.getBoundingClientRect();
         if (r.height > 0) window.__rankFrames.push(r.height);
+        // What the first drawn frame said, before any browser answer could land.
+        if (r.height > 0 && window.__rankFirstText === null) window.__rankFirstText = panel.textContent;
       }
       requestAnimationFrame(sample);
     };
@@ -54,8 +57,10 @@ for (const width of [320, 360, 1440]) {
     await page.waitForTimeout(2_000);
 
     await expectSteadyHeight(page);
-    // One ask, as before (the panel and the banner share it); the same 404 changes nothing.
-    expect(asks.count, "브라우저는 전처럼 한 번 묻는다").toBe(1);
+    // The browser asks as before (the panel and the banner share it; the app retries a failed ask once);
+    // the same 404 changes nothing.
+    expect(asks.count, "브라우저는 전처럼 묻는다").toBeGreaterThanOrEqual(1);
+    expect(asks.count).toBeLessThanOrEqual(2);
     await expect(panel.getByText(NOTE)).toBeVisible();
     await expect(panel.getByRole("button", { name: /다시/ })).toHaveCount(0);
   });
@@ -81,15 +86,17 @@ for (const width of [320, 360]) {
 
 test("서버는 집계에 없다고 했지만 브라우저가 물었을 때 순위가 있으면 순위를 보여 준다 @regression", async ({ page }) => {
   // The fallback: the rank came in between the page's ask and the browser's (or the page's answer was wrong).
+  await sampleRankPanel(page);
   const asks = await holdRankAsks(page, async (route) => {
     const ranked = route.request().url().replace(encodeURIComponent("미관측"), encodeURIComponent("상세"));
     await route.fulfill({ response: await route.fetch({ url: ranked }) });
   });
   await gotoReady(page, characterPath("미관측"));
   const panel = page.getByRole("region", { name: "순위", exact: true });
-  await expect(panel.getByText(NOTE)).toBeVisible({ timeout: 10_000 });
   await expect(panel.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
   await expect(panel.getByText(NOTE)).toHaveCount(0);
+  // First the server's answer (the line, no placeholder), then the rank the browser got.
+  expect(await page.evaluate(() => window.__rankFirstText)).toContain(NOTE);
   expect(asks.count).toBe(1);
 });
 
