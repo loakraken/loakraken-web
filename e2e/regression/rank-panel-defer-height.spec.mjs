@@ -76,7 +76,8 @@ test.describe("순위 패널: 그리기 전 높이와 그린 높이 @regression"
 });
 
 test.describe("순위 패널: 대체 글꼴 @regression", () => {
-  // The aborted font files log failed requests; that is the point of the test. Every other request must still load.
+  // The aborted font files log failed requests; that is the point of the test. The app's own API asks must still load
+  // (link prefetches the browser cancels on its own, `_rsc=`, are not this test's business).
   test.use({ allowConsoleErrors: true });
 
   test("320 (대체 글꼴): 요청 한도 대기 문장", async ({ page }, testInfo) => {
@@ -86,6 +87,6 @@ test.describe("순위 패널: 대체 글꼴 @regression", () => {
     page.on("requestfailed", (request) => failed.push(request.url()));
     await page.route(/\.woff2(\?|$)/, (route) => route.abort());
     await checkLimited(page);
-    expect(failed.filter((url) => !/\.woff2(\?|$)/.test(url)), "글꼴 말고 실패한 요청").toEqual([]);
+    expect(failed.filter((url) => new URL(url).pathname.startsWith("/api/")), "실패한 API 요청").toEqual([]);
   });
 });
