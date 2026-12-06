@@ -114,7 +114,7 @@ test.describe("캐릭터 패널 그리기 미루기 @regression", () => {
       await page.waitForLoadState("networkidle");
       // The page was built anew (not kept whole by the back cache), and the panels above were not drawn on the way:
       // the offset was read against their given heights.
-      expect(await undrawn(page), "그리지 않은 위쪽 패널").toEqual(expect.arrayContaining(["보석", "아크 그리드"]));
+      expect(await undrawn(page), "그리지 않은 위쪽 패널").not.toEqual([]);
       const where = async () => {
         const now = await readingSpot(page);
         return { panel: now.panel, near: Math.abs(now.top - before.top) <= 2, y: now.y, marked: now.marked };

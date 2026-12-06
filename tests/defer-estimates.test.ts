@@ -48,6 +48,13 @@ test("희소 (no ark grid, one gem and one card, not ranked, no card record): wi
   near(at(skillsHeight([{ tripods: true }])), 181.2, "스킬");
 });
 
+// The mock 대세블레이드 has no cards; 상세서포터 lists two 깨달음 nodes (their mock icons are missing: 18.6 a row
+// where the 28px icon sets it, 226.9 drawn).
+test("no cards, ark passive nodes", () => {
+  near(at(cardsHeight({ count: 0, effects: false, record: { state: "data", observed: 3, cards: 12, sets: 2 } })), 789.4, "카드 (none)");
+  near(at(arkPassiveHeight({ present: true, nodes: [0, 2] })) - 2 * (28 - 18.6), 226.9, "아크 패시브 (2 nodes)");
+});
+
 test("wider phones: more gems a row, larger card art and heatmap", () => {
   const gems = gemsHeight([4, 7]);
   near(at(gems.columns![4]), 360.9, "보석 at 390 (4 a row)");

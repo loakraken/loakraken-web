@@ -125,7 +125,8 @@ const CARD_ROW = (count: number) => `${count} * (18.8px + 48.75vw) + ${(count - 
 export function cardsHeight(cards: { count: number; effects: boolean; record: CardRecord }): DeferHeight {
   const cardRows = Math.ceil(cards.count / 3);
   return wrapping((wide) => {
-    const rest = HEAD + (cardRows ? (cards.effects ? 8 + 44 : 0) : EMPTY(wide)) + 16 + recordHeight(cards.record, wide);
+    // No cards: the empty line's 12 under it and the record's 16 above it are one margin.
+    const rest = HEAD + (cardRows ? (cards.effects ? 8 + 44 : 0) : EMPTY(wide) - 12) + 16 + recordHeight(cards.record, wide);
     return cardRows ? `calc(${px(rest)} + ${CARD_ROW(cardRows)})` : px(rest);
   });
 }
@@ -178,7 +179,7 @@ export function arkPassiveHeight(passive: { present: boolean; nodes: readonly nu
   if (!passive.present) return wrapping((wide) => px(HEAD + EMPTY(wide)));
   const lists = passive.nodes.filter((count) => count > 0);
   // The points' 8 under them and a tree title's 14 above it are one margin.
-  return fixed(HEAD + 62.9 + (lists.length ? sum(lists.map((count) => 14 + 19.6 + 6 + rows(count, 28, 4))) : 8));
+  return fixed(HEAD + 62.9 + (lists.length ? sum(lists.map((count) => 14 + 20 + 6 + rows(count, 28, 4))) : 8));
 }
 
 /* 조회수 · 스킬 --------------------------------------------------------------- */
