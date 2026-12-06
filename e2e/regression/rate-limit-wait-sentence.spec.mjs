@@ -31,12 +31,21 @@ async function givenAndDrawn(page) {
           const given = intrinsic
             ? px(intrinsic[1]) + px(style.paddingTop) + px(style.paddingBottom) + px(style.borderTopWidth) + px(style.borderBottomWidth)
             : null;
+          // The refill note (11px, two lines on phones in the estimate) is the record's longest line: at 320 it only
+          // just fits two lines, and with Linux's text drawing it takes a third (CI, #2457). The estimates follow the
+          // 360 layout and leave text that wraps at another width to scroll anchoring (lib/character/defer-estimates.ts),
+          // so that line is counted here, not budgeted.
+          const note = panel.querySelector('[id^="card-refill-note-"]');
+          const lineHeight = note ? parseFloat(getComputedStyle(note).lineHeight) : 0;
+          const noteLines = note ? Math.round(note.getBoundingClientRect().height / lineHeight) : 2;
           return [
             name,
             {
               deferred: panel.hasAttribute("data-defer"),
               given: given == null ? null : Math.round(given * 10) / 10,
               drawn: Math.round(panel.getBoundingClientRect().height * 10) / 10,
+              noteLines,
+              noteExtra: Math.max(0, noteLines - 2) * lineHeight,
             },
           ];
         }),
@@ -49,12 +58,18 @@ async function givenAndDrawn(page) {
 async function checkHeights(page) {
   await page.waitForLoadState("load");
   const heights = await givenAndDrawn(page);
+  const width = page.viewportSize().width;
   for (const name of PANELS) {
-    const { deferred, given, drawn } = heights[name];
+    const { deferred, given, drawn, noteLines, noteExtra } = heights[name];
     // Else this would check nothing.
     expect(deferred, `${name}: 미루는 패널`).toBe(true);
     expect(given, `${name}: 정해 둔 높이`).not.toBeNull();
-    expect(Math.abs(drawn - given), `${name}: 잡아 둔 ${given}px, 그린 ${drawn}px`).toBeLessThanOrEqual(2);
+    // From 360 the note keeps its two lines on every system; below, a third is allowed and counted.
+    expect(noteLines, `${name}: 기록 채우기 안내 ${noteLines}줄`).toBeLessThanOrEqual(width < 360 ? 3 : 2);
+    expect(
+      Math.abs(drawn - noteExtra - given),
+      `${name}: 잡아 둔 ${given}px, 그린 ${drawn}px (안내 ${noteLines}줄)`,
+    ).toBeLessThanOrEqual(2);
   }
 }
 
