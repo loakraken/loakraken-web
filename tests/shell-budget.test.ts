@@ -1,6 +1,64 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHARACTER_SHELL_BUDGET_MS, within } from "../lib/character/shell-budget";
+import { before, CHARACTER_SHELL_BUDGET_MS, deadline, within } from "../lib/character/shell-budget";
+
+/** Counts the timers set and cleared while `run` goes (the real ones still run). */
+async function timers<T>(run: () => Promise<T>) {
+  const set = globalThis.setTimeout;
+  const clear = globalThis.clearTimeout;
+  const live = new Set<unknown>();
+  globalThis.setTimeout = ((fn: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+    const id = set(fn, ms, ...args);
+    live.add(id);
+    return id;
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((id: Parameters<typeof clearTimeout>[0]) => {
+    live.delete(id);
+    clear(id);
+  }) as typeof clearTimeout;
+  try {
+    return { value: await run(), live: live.size };
+  } finally {
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+  }
+}
+
+// Review (#2447): the cleanup must be the timer actually cleared, not a test that would pass without it.
+test("시간 안에 끝나면 대기 타이머를 지운다(지우지 않으면 하나가 남는다)", async () => {
+  const quick = await timers(() => within(Promise.resolve("상세"), 60_000));
+  assert.deepEqual(quick, { value: { value: "상세" }, live: 0 });
+  const late = await timers(() => within(new Promise<string>((resolve) => setTimeout(resolve, 30, "늦음")), 5));
+  assert.deepEqual(late, { value: undefined, live: 1 }, "the late answer's own timer is still running; the wait's is gone");
+});
+
+test("deadline: cancel하면 끝나지 않고, 두면 그 시간에 끝난다", async () => {
+  const kept = deadline(5);
+  const cancelled = deadline(5);
+  cancelled.cancel();
+  const which = await Promise.race([
+    cancelled.done.then(() => "cancelled"),
+    kept.done.then(() => new Promise((resolve) => setTimeout(resolve, 20, "kept"))),
+  ]);
+  assert.equal(which, "kept");
+});
+
+// PM 총괄 12-07: one wait shared by the character and the other parts.
+test("before: 같은 대기를 나눠 쓰고, 이미 끝난 답은 0ms 대기에서도 잡는다", async () => {
+  const wait = deadline(40);
+  const quick = new Promise<string>((resolve) => setTimeout(resolve, 5, "캐릭터"));
+  const mid = new Promise<string>((resolve) => setTimeout(resolve, 20, "카드"));
+  const slow = new Promise<string>((resolve) => setTimeout(resolve, 200, "순위"));
+  assert.deepEqual(await before(quick, wait.done), { value: "캐릭터" });
+  // After the character, the others still get the rest of the same wait, not a new one.
+  const [card, rank] = await Promise.all([before(mid, wait.done), before(slow, wait.done)]);
+  wait.cancel();
+  assert.deepEqual(card, { value: "카드" });
+  assert.equal(rank, undefined);
+  const now = deadline(0);
+  assert.deepEqual(await before(Promise.resolve("이미"), now.done), { value: "이미" });
+  now.cancel();
+});
 
 // #2437: the character page's server waits this long before it sends the loading screen instead.
 test("셸 대기 시간은 이름 붙은 150ms다", () => {

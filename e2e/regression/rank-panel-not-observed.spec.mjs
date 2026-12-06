@@ -81,6 +81,26 @@ for (const width of [320, 360, 1440]) {
   });
 }
 
+// web #2455 review: the character answers at once but the 404 comes 0.5s later (after the page's 150ms wait, inside
+// its 1s rank wait). On wide screens the panel tops the summary column, so a placeholder that shrinks to the line
+// would move everything under it in the first screen.
+for (const width of [1280, 1440])
+test(`${width}px: 캐릭터는 빠르고 집계 없음 답이 늦어도 순위 패널은 첫 그림부터 높이가 같다 @regression`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await sampleRankPanel(page);
+  await holdRankAsks(page);
+  await gotoReady(page, characterPath("미관측늦음"));
+  const panel = page.getByRole("region", { name: "순위", exact: true });
+  await expect(panel.getByText(NOTE)).toBeVisible({ timeout: 10_000 });
+  // Long enough for a held browser ask (1.5s) to come back and be drawn.
+  await page.waitForTimeout(2_000);
+  await expectSteadyHeight(page);
+  // Never the ranked boxes' placeholder (~818px) swapped for the line: the first frame is already the line.
+  expect(await page.evaluate(() => window.__rankFirstText)).not.toContain("순위를 불러오고 있어요");
+  expect(await page.evaluate(() => window.__rankFirstText)).toContain(NOTE);
+  expect(Math.max(...(await page.evaluate(() => window.__rankFrames))), "한 줄 높이").toBeLessThan(200);
+});
+
 for (const width of [320, 360]) {
   test(`${width}px: 순위가 있는 캐릭터는 첫 그림부터 순위 칸이고 높이가 같다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
