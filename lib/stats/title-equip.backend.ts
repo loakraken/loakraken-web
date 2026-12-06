@@ -26,6 +26,7 @@ export const isTitleEquipEnvelope = (value: unknown): value is TitleEquipEnvelop
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "STATS_INVALID_RANGE"],
   404: ["TITLE_SNAPSHOT_NOT_FOUND"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 
