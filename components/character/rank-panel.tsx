@@ -174,6 +174,14 @@ export function RankPanel({ name }: { name: string }) {
   const data = query.data?.data;
   const code = query.error instanceof CharacterQueryError ? query.error.info.code : null;
   const state = data ? rankState(data) : null;
+  // Each metric's boxes and waiting line as Cells draws them, for the panel's height before it is drawn (#2439).
+  const metrics = data
+    ? METRICS.map((metric) => {
+        const cells = scopesOf(data).map((scope) => rankCell(data, metric.id, scope.id));
+        const collecting = cells.filter((cell) => cell.state === "collecting").length;
+        return { shown: cells.length - collecting, waiting: collecting > 0 };
+      })
+    : [];
 
   return (
     <Panel
@@ -188,7 +196,7 @@ export function RankPanel({ name }: { name: string }) {
               : "failed"
             : state === "excluded"
               ? "excluded"
-              : "ranked",
+              : { metrics, legend: state === "ranked" },
       )}
     >
       {query.isPending ? (

@@ -24,6 +24,9 @@ function at(height: DeferHeight | string, width = 360): number {
   return Math.round(Function(`return ${expr}`)() * 10) / 10;
 }
 
+/** Both metrics with every scope boxed (the mock 상세). */
+const FULL_RANK = { metrics: [{ shown: 4, waiting: false }, { shown: 4, waiting: false }], legend: true } as const;
+
 const near = (actual: number, drawn: number, what: string) =>
   assert.ok(Math.abs(actual - drawn) <= 1, `${what}: estimate ${actual}, drawn ${drawn}`);
 
@@ -32,7 +35,7 @@ test("상세 (every part filled): each panel within 1px of its drawn height at 3
   near(at(gemsHeight([4, 7])), 518.1, "보석");
   near(at(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true })), 727.1, "아크 그리드");
   near(at(cardsHeight({ count: 1, effects: true, record: { state: "data", observed: 3, cards: 12, sets: 2 } })), 989.6, "카드");
-  near(at(rankHeight("ranked")), 817.7, "순위");
+  near(at(rankHeight(FULL_RANK)), 817.7, "순위");
   near(at(statsHeight({ cells: 0, detail: false })), 102.9, "특성");
   near(at(engravingsHeight({ head: true, count: 1, bonus: false })), 152.3, "각인");
   near(at(arkPassiveHeight({ present: true, nodes: [0, 0, 0] })), 153.8, "아크 패시브");
@@ -53,6 +56,22 @@ test("희소 (no ark grid, one gem and one card, not ranked, no card record): wi
 test("no cards, ark passive nodes", () => {
   near(at(cardsHeight({ count: 0, effects: false, record: { state: "data", observed: 3, cards: 12, sets: 2 } })), 789.4, "카드 (none)");
   near(at(arkPassiveHeight({ present: true, nodes: [0, 2] })) - 2 * (28 - 18.6), 226.9, "아크 패시브 (2 nodes)");
+});
+
+// Review (#2439): scopes short of the sample minimum share one waiting line instead of a box each. The mock 집계중
+// has two boxed scopes and a waiting line in each metric: 610.8 drawn at 360 and 390, 207px under the full shape.
+test("rank with scopes still collecting: their boxes give way to one line", () => {
+  const collecting = { metrics: [{ shown: 2, waiting: true }, { shown: 2, waiting: true }], legend: true } as const;
+  near(at(rankHeight(collecting)), 610.8, "순위 (집계 중 칸)");
+  assert.ok(at(rankHeight(collecting)) < at(rankHeight("pending")) - 200);
+  // All four collecting: the titles and their waiting lines only.
+  const none = { metrics: [{ shown: 0, waiting: true }, { shown: 0, waiting: true }], legend: true } as const;
+  assert.ok(at(rankHeight(none)) < at(rankHeight(collecting)));
+  // One scope a metric: one box, one row.
+  assert.equal(
+    at(rankHeight({ metrics: [{ shown: 1, waiting: true }, { shown: 1, waiting: true }], legend: true })),
+    at(rankHeight(collecting)),
+  );
 });
 
 test("wider phones: more gems a row, larger card art and heatmap", () => {
@@ -78,7 +97,7 @@ test("the height follows the data: more of a thing, a taller panel; a missing pa
   );
   const record = { state: "data", observed: 2, cards: 4, sets: 1 } as const;
   assert.ok(at(cardsHeight({ count: 7, effects: true, record })) > at(cardsHeight({ count: 3, effects: true, record })));
-  assert.ok(rankHeight("ranked").at === rankHeight("pending").at, "the rank placeholder keeps the ranked boxes");
+  assert.ok(rankHeight(FULL_RANK).at === rankHeight("pending").at, "the rank placeholder keeps the ranked boxes");
   assert.ok(at(rankHeight("not-observed")) < at(rankHeight("excluded")));
   assert.ok(at(engravingsHeight({ head: true, count: 5, bonus: true })) > at(engravingsHeight({ head: true, count: 1, bonus: false })));
   assert.ok(at(arkPassiveHeight({ present: true, nodes: [0, 2, 0] })) > at(arkPassiveHeight({ present: true, nodes: [] })));

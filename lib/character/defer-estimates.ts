@@ -133,14 +133,41 @@ export function cardsHeight(cards: { count: number; effects: boolean; record: Ca
 
 /* 순위 -------------------------------------------------------------------- */
 
-/** RankPanel's states; the placeholder keeps the ranked boxes. */
-export type RankShown = "pending" | "ranked" | "excluded" | "not-observed" | "failed";
+/**
+ * One metric's boxes as RankPanel draws them: `shown` scopes get a box (1 a row alone, 2 and 4 two a row, 3 three);
+ * scopes still short of the sample minimum share one waiting line under them (two lines of 12px text on phones).
+ */
+export type RankMetricShape = { readonly shown: number; readonly waiting: boolean };
+
+/** RankPanel's states: the ranked one with each metric's boxes and whether the tier legend is under them. */
+export type RankShown =
+  | "pending"
+  | "excluded"
+  | "not-observed"
+  | "failed"
+  | { readonly metrics: readonly RankMetricShape[]; readonly legend: boolean };
+
+/** A row of boxes (scope 2 lines, rank, total, share, the next-tier 2 lines; 10px padding), 6 between rows. */
+const RANK_ROW = 143.8;
+/** The metric title, then its boxes and its waiting line (6 apart, the line's own 6 above it). */
+const rankMetric = ({ shown, waiting }: RankMetricShape) => {
+  const columns = shown === 1 ? 1 : shown === 3 ? 3 : 2;
+  const boxes = shown ? 6 + rows(Math.ceil(shown / columns), RANK_ROW, 6) : 0;
+  return 17.2 + boxes + (waiting ? 6 + 6 + 34.3 : 0);
+};
+/** The conditions note (its basis button on a line of its own), 10 above it. */
+const RANK_NOTE = 10 + 44.5;
+/** The tier legend, 2 above it. */
+const RANK_LEGEND = 2 + 33;
+/** Two metrics, every scope boxed: the placeholder's shape. */
+const RANK_FULL: RankShown = { metrics: [{ shown: 4, waiting: false }, { shown: 4, waiting: false }], legend: true };
 
 export function rankHeight(shown: RankShown): DeferHeight {
+  if (typeof shown === "object" || shown === "pending") {
+    const { metrics, legend } = typeof shown === "object" ? shown : (RANK_FULL as Exclude<RankShown, string>);
+    return fixed(HEAD + sum(metrics.map(rankMetric)) + 12 * (metrics.length - 1) + RANK_NOTE + (legend ? RANK_LEGEND : 0));
+  }
   switch (shown) {
-    case "pending":
-    case "ranked":
-      return fixed(HEAD + 2 * 316.7 + 12 + 10 + 44.5 + 2 + 33);
     case "excluded":
       // Two metric titles with a '-' each, the conditions note.
       return fixed(HEAD + 2 * (17.2 + 6 + 18.6) + 12 + 10 + 44.5);

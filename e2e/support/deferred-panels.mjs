@@ -84,5 +84,20 @@ export const readingSpot = (page) =>
     };
   });
 
+/** Panels above `title` (ending at or before its top) still waiting to be drawn, by title. */
+export const undrawnAbove = (page, title) =>
+  page.evaluate((name) => {
+    const reading = document.querySelector(`#character-main section[aria-label="${name}"]`);
+    if (!reading) return [];
+    const top = reading.getBoundingClientRect().top;
+    return [...document.querySelectorAll("#character-main section[data-defer]")]
+      .filter((panel) => panel !== reading && panel.getBoundingClientRect().bottom <= top + 1)
+      .filter((panel) => {
+        const head = panel.querySelector("h2");
+        return head && !head.checkVisibility({ contentVisibilityAuto: true });
+      })
+      .map((panel) => panel.getAttribute("aria-label"));
+  }, title);
+
 /** Marks this document (readingSpot tells a page rebuilt on return from the same one kept). */
 export const mark = (page) => page.evaluate(() => (window.__deferMark = true));

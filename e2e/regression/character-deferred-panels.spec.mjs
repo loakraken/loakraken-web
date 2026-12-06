@@ -5,7 +5,7 @@
 // 위로 올라와도, 읽던 자리는 스크롤한 만큼만 움직인다(스크롤 앵커링이 있는 브라우저에서만 미룬다. Safari는 webkit/ 쪽 spec).
 import { test, expect, gotoReady, characterPath } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
-import { jumpThenClimb, mark, rankSettled, readingSpot, scrollDownTo, undrawn } from "../support/deferred-panels.mjs";
+import { jumpThenClimb, mark, rankSettled, readingSpot, scrollDownTo, undrawnAbove } from "../support/deferred-panels.mjs";
 
 const DEFERRED = ["보석", "아크 그리드", "카드", "순위", "특성", "각인", "아크 패시브", "조회수", "스킬"];
 
@@ -112,9 +112,9 @@ test.describe("캐릭터 패널 그리기 미루기 @regression", () => {
         await page.goBack();
       } else await page.reload();
       await page.waitForLoadState("networkidle");
-      // The page was built anew (not kept whole by the back cache), and the panels above were not drawn on the way:
-      // the offset was read against their given heights.
-      expect(await undrawn(page), "그리지 않은 위쪽 패널").not.toEqual([]);
+      // The page was built anew (not kept whole by the back cache), and panels above the one being read were not drawn
+      // on the way: the offset was read against their given heights (else the test would check nothing).
+      expect(await undrawnAbove(page, before.panel), `${before.panel} 위의 그리지 않은 패널`).not.toEqual([]);
       const where = async () => {
         const now = await readingSpot(page);
         return { panel: now.panel, near: Math.abs(now.top - before.top) <= 2, y: now.y, marked: now.marked };
