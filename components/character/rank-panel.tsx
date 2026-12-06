@@ -1,7 +1,8 @@
 "use client";
 
+import { useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { countdownText, retryLabel } from "@/lib/api/rate-limit";
+import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { CharacterQueryError, fetchRank } from "@/lib/character/client";
 import {
@@ -19,10 +20,12 @@ import {
 } from "@/lib/character/rank";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Panel } from "./panel";
+import { rankHeight } from "@/lib/character/defer-estimates";
 import styles from "./rank.module.css";
 import { useCrossfade } from "@/lib/motion";
 import { BasisInfo } from "@/components/stats/basis-note";
 import { FpEnd } from "@/components/ui/fp-end";
+import { RankMissing } from "./rank-missing";
 
 /**
  * Ranked scopes as boxes; scopes still short of the sample minimum do not get
@@ -163,26 +166,59 @@ function RankPlaceholder() {
  * shows its size on one line, never a 0.
  */
 export function RankPanel({ name }: { name: string }) {
+  // The server's own answer was "not observed" (rank-missing.ts): that line from the first paint. The browser still
+  // asks, as before: the same 404 leaves the line as it is, and a rank that came in since is still shown.
+  const missing = useContext(RankMissing);
   const query = useQuery({
     queryKey: ["character-rank", name],
     queryFn: ({ signal }) => fetchRank(name, signal),
     staleTime: 5 * 60_000,
   });
-  const fade = useCrossfade(query.isPending);
-  const limit = useRateLimit(query.error);
+  // While that ask runs (and if it fails) the known answer stands: no placeholder, no countdown, no retry.
+  const loading = query.isPending && !missing;
+  const fade = useCrossfade(loading);
+  const rateLimit = useRateLimit(query.error);
+  const limit = missing ? { limited: false, seconds: 0, failure: null } : rateLimit;
   const data = query.data?.data;
-  const code = query.error instanceof CharacterQueryError ? query.error.info.code : null;
+  const code = missing
+    ? "STATS_CHARACTER_NOT_OBSERVED"
+    : query.error instanceof CharacterQueryError
+      ? query.error.info.code
+      : null;
   const state = data ? rankState(data) : null;
+  // Each metric's boxes and waiting line as Cells draws them, for the panel's height before it is drawn (#2439).
+  const metrics = data
+    ? METRICS.map((metric) => {
+        const cells = scopesOf(data).map((scope) => rankCell(data, metric.id, scope.id));
+        const collecting = cells.filter((cell) => cell.state === "collecting").length;
+        return { shown: cells.length - collecting, waiting: collecting > 0 };
+      })
+    : [];
 
   return (
-    <Panel title="순위" meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}>
-      {query.isPending ? (
+    <Panel
+      title="순위"
+      meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}
+      // The same branches as the body below (the server's known "not observed" included: no placeholder room).
+      defer={rankHeight(
+        loading
+          ? "pending"
+          : !data
+            ? code === "STATS_CHARACTER_NOT_OBSERVED" && !limit.limited
+              ? "not-observed"
+              : "failed"
+            : state === "excluded"
+              ? "excluded"
+              : { metrics, legend: state === "ranked" },
+      )}
+    >
+      {loading ? (
         <RankPlaceholder />
       ) : !data ? (
         <div className={styles.muted}>
           <p>
             {limit.limited
-              ? countdownText(limit.seconds)
+              ? waitSentence(limit.failure, limit.seconds)
               : code === "STATS_CHARACTER_NOT_OBSERVED"
                 ? "아직 순위 집계에 들어가지 않은 캐릭터예요."
                 : "순위를 불러오지 못했어요."}

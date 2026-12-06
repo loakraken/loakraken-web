@@ -22,7 +22,8 @@ export async function search({ url, send }) {
   const error =
     name === "갱신실패" && counts[name] > 1
       ? [502, "LOST_ARK_API_ERROR"]
-      : errors[name];
+      : // '느린답미존재' (#2437): the not-found answer, 1.8 s late (past the page's 150 ms wait, so it goes by the loading screen).
+        errors[name === "느린답미존재" ? "미존재" : name];
   if (error)
     return send(
       { code: error[1], message: "private upstream detail" },
@@ -619,9 +620,10 @@ export async function search({ url, send }) {
   // Real efficiency states (backend #570·#571): no ark grid at all, and a
   // grid not worked out yet (an older search, worked out on the next).
   const unsupportedReal = (reasonCode) => ({ status: "UNSUPPORTED", reasonCode, reason: "로그용 문장", percent: null, optionsPercent: null, pointsPercent: null, options: [], series: [], ruleVersion: "ark-grid-real-v1" });
-  if (name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD) {
+  // 희소 (#2435): a sparse character for the deferred panels (no ark grid, one gem and one card, unranked, no card record).
+  if (name === "아크없음" || name === "희소" || name === "효율준비중" || name === ARK_UNREAD) {
     const efficiency = (real) => ({ percent: null, coresPercent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "ark-grid-efficiency-v1", real });
-    if (name === "아크없음") {
+    if (name === "아크없음" || name === "희소") {
       envelope.data.loadout.arkGrid = null;
       envelope.data.arkGridEfficiency = efficiency(unsupportedReal("UNAVAILABLE"));
     } else if (name === ARK_UNREAD)
