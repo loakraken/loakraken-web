@@ -6,7 +6,7 @@ import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs"
 
 const NOTE = "아직 순위 집계에 들어가지 않은 캐릭터예요.";
 
-for (const width of [320, 360]) {
+for (const width of [320, 360, 1440]) {
   test(`${width}px: 순위 집계에 없는 캐릭터의 순위 패널은 첫 그림부터 높이가 같다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     // Every frame from the first paint: the panel's height, so a shrink below the fold (which layout-shift
