@@ -120,6 +120,7 @@ export default async function CharacterPage({
         renderedAt={renderedAt}
         receipt={isReceiptEnabled()}
         cardsPaused={cardsPaused}
+        rankMissing={result.ok && !rank.ok && rank.error.code === "STATS_CHARACTER_NOT_OBSERVED"}
         settingCheck={isSettingCheckEnabled()}
         armoryPage={isArmoryPageEnabled()}
         simulator={isCombatPowerEnabled()}
