@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   GOLD_CHARACTERS,
+  MEMO_MAX,
   addCharacters,
   characterCheckState,
+  moveCharacter,
   moveRaid,
+  orderByNames,
+  raidProgress,
+  removeCharacter,
+  tableRaids,
+  toggleMain,
   nextCleared,
   raidCheckState,
   setCharacterCleared,
@@ -20,8 +27,10 @@ import {
   parseState,
   rollWeek,
   rosterSummary,
+  serializeState,
   weekStart,
 } from "../lib/tools/homework";
+import { RAID_DATA } from "../lib/tools/raid-rewards";
 
 const kst = (iso: string) => Date.parse(`${iso}+09:00`);
 
@@ -248,4 +257,190 @@ test("전체 체크: raid and character tri-state, and bulk ticks keep bonus cho
   assert.equal(characterCheckState(setCharacterCleared(mixed, true)), "all");
   assert.equal(characterCheckState(setCharacterCleared(mixed, false)), "none");
   assert.equal(characterCheckState({ ...c, raids: [] }), "none");
+});
+
+/* N31: character order, 표 보기 / 카드 보기, account memo ------------------- */
+
+const n31Now = Date.parse("2026-12-05T03:00:00Z");
+const n31Roster = () =>
+  addCharacters(emptyState(n31Now), [
+    { name: "첫째", server: "루페온", className: "블래스터", itemLevel: 1730 },
+    { name: "둘째", server: "루페온", className: "바드", itemLevel: 1700 },
+    { name: "셋째", server: "루페온", className: "소서리스", itemLevel: 1640 },
+  ]);
+
+test("N31: homework saved before the new fields loads unchanged (no new keys, same text back)", () => {
+  // Saved as the tool wrote it before N31: version, week, characters only, with
+  // a tick and a bonus choice in it.
+  const roster = n31Roster();
+  const ticked = {
+    ...roster,
+    characters: roster.characters.map((c, i) =>
+      i === 0 ? { ...c, raids: [setRaidCleared(c.raids[0], true), ...c.raids.slice(1)] } : c,
+    ),
+  };
+  const old = JSON.stringify({ version: 1, week: ticked.week, characters: ticked.characters });
+  const loaded = parseState(old, n31Now);
+  assert.deepEqual(Object.keys(loaded), ["version", "week", "characters"]);
+  assert.equal(JSON.stringify(loaded), old, "saved back byte for byte");
+  assert.equal(loaded.view, undefined, "no view: the screen reads it as cards");
+  assert.equal(loaded.memo, undefined);
+  // An older week still resets the ticks and nothing else, as before.
+  const lastWeek = parseState(JSON.stringify({ version: 1, week: ticked.week - 7 * 86400_000, characters: ticked.characters }), n31Now);
+  assert.deepEqual(Object.keys(lastWeek), ["version", "week", "characters"]);
+  assert.equal(raidCheckState(lastWeek.characters[0].raids[0]), "none");
+});
+
+test("N31: view and memo are kept when well-formed, dropped or cut when not", () => {
+  const roster = n31Roster();
+  const save = (extra: Record<string, unknown>) => JSON.stringify({ ...roster, ...extra });
+  const table = parseState(save({ view: "table", memo: "하드 먼저" }), n31Now);
+  assert.equal(table.view, "table");
+  assert.equal(table.memo, "하드 먼저");
+  assert.equal(parseState(save({ view: "cards" }), n31Now).view, "cards");
+  // Unknown values read as if never saved.
+  const odd = parseState(save({ view: "grid", memo: 42 }), n31Now);
+  assert.equal("view" in odd, false);
+  assert.equal("memo" in odd, false);
+  assert.equal(parseState(save({ memo: "가".repeat(MEMO_MAX + 50) }), n31Now).memo?.length, MEMO_MAX);
+  // A new week clears the ticks but keeps the view and the memo.
+  const next = rollWeek(table, n31Now + 7 * 86400_000);
+  assert.equal(next.view, "table");
+  assert.equal(next.memo, "하드 먼저");
+});
+
+test("N31: a save read back and saved again is the same text, whatever order the screen set the fields in", () => {
+  // Memo typed first, 표 보기 after: the screen's state has memo before view.
+  const roster = n31Roster();
+  const typed = { ...{ ...roster, memo: "하드 먼저" }, view: "table" as const };
+  assert.deepEqual(Object.keys(typed).slice(-2), ["memo", "view"], "the order this test is about");
+  const text = serializeState(typed);
+  // Another tab reads it and saves it back: no different text, so no storage event back.
+  assert.equal(serializeState(parseState(text, n31Now)), text);
+  assert.deepEqual(parseState(text, n31Now), { ...roster, view: "table", memo: "하드 먼저" });
+  // Saved before N31: the same text as before.
+  const old = JSON.stringify({ version: 1, week: roster.week, characters: roster.characters });
+  assert.equal(serializeState(parseState(old, n31Now)), old);
+  assert.equal(serializeState(roster), old);
+});
+
+test("N31: moving a character reorders the stored roster and survives a save", () => {
+  const state = n31Roster();
+  const names = (s: { characters: { name: string }[] }) => s.characters.map((c) => c.name);
+  const moved = moveCharacter(state, 0, 2);
+  assert.deepEqual(names(moved), ["둘째", "셋째", "첫째"]);
+  // Gold stays with the character, not the position.
+  assert.deepEqual(moved.characters.map((c) => c.gold), [true, true, true]);
+  assert.equal(moveCharacter(state, 1, 1), state);
+  assert.equal(moveCharacter(state, -1, 0), state);
+  assert.equal(moveCharacter(state, 0, 3), state);
+  assert.deepEqual(names(parseState(JSON.stringify(moved), n31Now)), ["둘째", "셋째", "첫째"]);
+});
+
+test("N31: a reorder list's names are taken only when they still match the roster (codex #2377)", () => {
+  const { characters } = n31Roster();
+  const names = (list: { name: string }[] | null) => list?.map((c) => c.name) ?? null;
+  assert.deepEqual(names(orderByNames(characters, ["셋째", "첫째", "둘째"])), ["셋째", "첫째", "둘째"]);
+  // A character removed (or added) while the list was held, an unknown name, a name twice: refused.
+  assert.equal(orderByNames(characters.slice(0, 2), ["셋째", "첫째", "둘째"]), null);
+  assert.equal(orderByNames(characters, ["첫째", "둘째"]), null);
+  assert.equal(orderByNames(characters, ["첫째", "둘째", "넷째"]), null);
+  assert.equal(orderByNames(characters, ["첫째", "첫째", "둘째"]), null);
+});
+
+test("N31: 표 보기 columns are the planned raids, once each, in the raid data's order", () => {
+  const state = n31Roster();
+  const columns = tableRaids(state.characters).map((r) => r.id);
+  const planned = new Set(state.characters.flatMap((c) => c.raids.map((p) => p.raidId)));
+  assert.deepEqual(columns, RAID_DATA.raids.map((r) => r.id).filter((id) => planned.has(id)));
+  assert.equal(new Set(columns).size, columns.length);
+  // A raid nobody plans has no column; none planned, no columns.
+  const dropped = state.characters.map((c) => ({ ...c, raids: c.raids.filter((p) => p.raidId !== columns[0]) }));
+  assert.equal(tableRaids(dropped).some((r) => r.id === columns[0]), false);
+  assert.deepEqual(tableRaids([]), []);
+});
+
+/* N28: 대표 캐릭터, 레이드별 완료 / 대상 ---------------------------------- */
+
+test("N28: a save without 대표 loads and saves back unchanged; 대표 is kept only while that character is in the roster", () => {
+  const roster = n31Roster();
+  const old = serializeState(roster);
+  const loaded = parseState(old, n31Now);
+  assert.equal("main" in loaded, false);
+  assert.equal(serializeState(loaded), old, "no new key, same text");
+
+  const save = (main: unknown) => JSON.stringify({ ...roster, memo: "메모", main });
+  const kept = parseState(save("둘째"), n31Now);
+  assert.equal(kept.main, "둘째");
+  // Keys in the reading order, so another tab saving it back writes the same text.
+  assert.equal(serializeState(parseState(serializeState(kept), n31Now)), serializeState(kept));
+  assert.deepEqual(Object.keys(JSON.parse(serializeState(kept))), ["version", "week", "characters", "memo", "main"]);
+  for (const odd of ["없는캐릭", 7, null, ""]) assert.equal("main" in parseState(save(odd), n31Now), false, String(odd));
+  // A new week clears ticks, not the 대표.
+  assert.equal(rollWeek(kept, n31Now + 7 * 86400_000).main, "둘째");
+});
+
+test("N28: 대표 is one character at a time: pressing another moves it, pressing it again clears it", () => {
+  const roster = n31Roster();
+  const first = toggleMain(roster, "첫째");
+  assert.equal(first.main, "첫째");
+  assert.equal(toggleMain(first, "셋째").main, "셋째");
+  const cleared = toggleMain(first, "첫째");
+  assert.equal("main" in cleared, false, "the key is gone, not left undefined");
+  assert.equal(serializeState(cleared), serializeState(roster));
+  assert.equal(toggleMain(first, "없는캐릭"), first, "a name not in the roster changes nothing");
+});
+
+test("N28: removing the 대표 character clears it; removing another keeps it", () => {
+  const roster = toggleMain(n31Roster(), "둘째");
+  const withoutSecond = removeCharacter(roster, 1);
+  assert.deepEqual(withoutSecond.characters.map((c) => c.name), ["첫째", "셋째"]);
+  assert.equal("main" in withoutSecond, false);
+  const withoutFirst = removeCharacter(roster, 0);
+  assert.equal(withoutFirst.main, "둘째");
+  assert.deepEqual(withoutFirst.characters.map((c) => c.name), ["둘째", "셋째"]);
+  assert.equal(removeCharacter(roster, 9), roster, "out of range: unchanged");
+});
+
+test("N28: 레이드별 완료 / 대상 counts characters per raid and difficulty, in the raid data's order", () => {
+  const raid = RAID_DATA.raids.find((r) => r.modes.length >= 2)!;
+  const other = RAID_DATA.raids.find((r) => r.id !== raid.id)!;
+  const [a, b] = raid.modes;
+  const plan = (r: typeof raid, mode: (typeof raid.modes)[number], cleared: (i: number) => boolean) => ({
+    raidId: r.id,
+    difficulty: mode.difficulty,
+    cleared: mode.gates.map((_, i) => cleared(i)),
+    more: mode.gates.map(() => false),
+  });
+  const all = () => true;
+  const none = () => false;
+  const firstGate = (i: number) => i === 0;
+  const characters = [
+    { raids: [plan(raid, a, all), plan(other, other.modes[0], none)] },
+    { raids: [plan(raid, a, none)] },
+    { raids: [plan(raid, b, all)] },
+    { raids: [plan(raid, a, a.gates.length > 1 ? firstGate : none)] }, // some gates: not done
+    { raids: [] },
+  ];
+  const rows = raidProgress(characters).map((r) => `${r.raid.id}/${r.difficulty} ${r.done}/${r.planned}`);
+  const expected = [
+    { at: [RAID_DATA.raids.indexOf(raid), 0], row: `${raid.id}/${a.difficulty} 1/3` },
+    { at: [RAID_DATA.raids.indexOf(raid), 1], row: `${raid.id}/${b.difficulty} 1/1` },
+    { at: [RAID_DATA.raids.indexOf(other), 0], row: `${other.id}/${other.modes[0].difficulty} 0/1` },
+  ]
+    .sort((x, y) => x.at[0] - y.at[0] || x.at[1] - y.at[1])
+    .map((x) => x.row);
+  assert.deepEqual(rows, expected);
+  assert.deepEqual(raidProgress([]), []);
+
+  // The same check state as the Summary's 레이드 count.
+  const roster = n31Roster();
+  const ticked = {
+    ...roster,
+    characters: roster.characters.map((c, i) => (i === 0 ? setCharacterCleared(c, true) : c)),
+  };
+  const progress = raidProgress(ticked.characters);
+  const summary = rosterSummary(ticked);
+  assert.equal(progress.reduce((n, r) => n + r.done, 0), summary.raidsDone);
+  assert.equal(progress.reduce((n, r) => n + r.planned, 0), summary.raids);
 });

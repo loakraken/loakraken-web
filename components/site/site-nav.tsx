@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, CloseCircle, Menu } from "@/components/ui/icons";
-import { NAV_SECTIONS, describedLink, sectionOf, type NavFlags, type NavLink } from "./nav-data";
+import { NAV_SECTIONS, describedLink, menuHref, sectionOf, type NavFlags, type NavLink } from "./nav-data";
 import { useNavFlags, visible } from "./nav-flags";
 import styles from "./site-nav.module.css";
 
@@ -21,10 +21,14 @@ function Entry({ link, onNavigate }: { link: NavLink & { href: string }; onNavig
 }
 
 // The flyout is closed while the flags load (nav-flags.ts), so nothing shifts.
+// WEB_PAUSED_TOOLS (2부 day): a paused tool is left out, a hub's entry opens its first running tab (menuHref).
 const live = (links: NavLink[], flags: NavFlags) =>
   links
     .filter((link): link is NavLink & { href: string } => !!link.href && visible(link, flags))
-    .map((link) => describedLink(link, flags));
+    .flatMap((link) => {
+      const href = menuHref(link.href, flags);
+      return href ? [describedLink({ ...link, href }, flags)] : [];
+    });
 const planned = (links: NavLink[]) => links.filter((link) => !link.href).map((link) => link.label);
 
 const columns = (count: number) =>

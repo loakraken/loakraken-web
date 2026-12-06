@@ -2,6 +2,7 @@
 // no Lost Ark API and no OpenAI calls. Ports are in the QA range (3200s).
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { DEV_NOTES_NOW } from "./support/dev-notes-now.mjs";
 
 // E2E_SERVER=standalone runs the production build (next build + standalone
 // server.js, like the container image) instead of `next dev`. It uses its own
@@ -31,7 +32,21 @@ const api = {
   CRIT_SPEED_SKILLS: process.env.CRIT_SPEED_SKILLS ?? "on",
   // 통계 '휘장' (Wave C #19), off unless exactly "on" everywhere; the armor-off server leaves it unset (emblems-off.spec).
   EMBLEM_STATS: process.env.EMBLEM_STATS ?? "on",
+  // 스펙업 아바타 등급 줄 (api #1313), off unless exactly "on" everywhere; the armor-off server leaves it unset
+  // (spec-up-avatar-off.spec).
+  SPEC_UP_AVATAR_GRADE: process.env.SPEC_UP_AVATAR_GRADE ?? "on",
+  // The later 스펙업 pairs, each off unless exactly "on" everywhere: 아바타 비용 (api #1315), the avatar score line (api #1319),
+  // the supporter core gem swap (api #1321). Their off state (production's default) runs on the BYOK server with the grade
+  // switch on (switches-off/); the armor-off server leaves all four unset.
+  SPEC_UP_AVATAR_COST: process.env.SPEC_UP_AVATAR_COST ?? "on",
+  SPEC_UP_AVATAR_SCORE: process.env.SPEC_UP_AVATAR_SCORE ?? "on",
+  SPEC_UP_SUPPORT_CORE_COST: process.env.SPEC_UP_SUPPORT_CORE_COST ?? "on",
+  // 순위 기록 on the character 통계 tab (api #1307), off unless exactly "on" everywhere; the armor-off server leaves it
+  // unset (rank-history-off.spec).
+  RANK_HISTORY: process.env.RANK_HISTORY ?? "on",
   DEV_NOTES_DIR: fileURLToPath(new URL("./support/dev-notes", import.meta.url)),
+  // The clock the home card counts NEW from (e2e only), so the test notes have a NEW row on any day.
+  DEV_NOTES_NOW,
 };
 // E2E_BASE_URL points the suite at an already running preview (e.g. a PR
 // worktree on another port). The servers below are then not started.
@@ -43,7 +58,7 @@ const channel = process.env.E2E_CHANNEL ?? "chrome";
 const browser = channel === "chromium" ? {} : { channel };
 
 // Specs that arm the shared mock failure queue (POST /__fail).
-const ISOLATED = ["regression/mock-failures.spec.mjs"];
+const ISOLATED = ["regression/mock-failures.spec.mjs", "regression/market-client-rate-limit.spec.mjs"];
 // Measurements of main-thread time under a CPU slowdown: run alone, after
 // every other project, so another worker's page never takes the CPU (#941).
 const SOLO = ["regression/pending-shimmer-load.spec.mjs"];
@@ -94,6 +109,8 @@ export default defineConfig({
       testMatch: ISOLATED,
       dependencies: ["desktop-1440", "tablet-768", "mobile-390"],
       fullyParallel: false,
+      // 파일이 둘 이상이면 워커마다 한 파일씩 동시에 돌아 같은 예약을 나눠 쓰게 되므로, 한 번에 한 파일만.
+      workers: 1,
       use: { ...devices["Desktop Chrome"], ...browser, viewport: { width: 1440, height: 900 } },
     },
     // One file, its tests one after another, after "isolated" (itself after the rest).

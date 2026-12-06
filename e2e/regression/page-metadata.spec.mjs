@@ -68,12 +68,40 @@ const COPY = [
   ["/tools/abidos-craft", `로아 아비도스 융화 재료 제작 손익${SUFFIX}`, null],
   ["/tools/life-energy", `로아 생활 효율 계산 (생명의 기운)${SUFFIX}`, "생명의 기운으로 생활 스킬마다 버는 골드를 지금 거래소 시세로 계산해요. 재료 판매와 융화 재료 제작 중 더 나은 쪽을 보여 줘요."],
   ["/tools/raid-rewards", `로아 레이드 보상표 (클리어 골드·더보기)${SUFFIX}`, null],
+  // #1528: the tab and search title says it is a calculator (the heading stays '지옥 · 나락 보상').
+  ["/tools/hell-reward", `로아 지옥 · 나락 보상 계산${SUFFIX}`, null],
   ["/tools/more-reward", `로아 더보기 효율 (관문별 손익)${SUFFIX}`, null],
   ["/tools/contribution", `로아 레이드 기여도 계산기${SUFFIX}`, null],
   ["/tools/raid-cheatsheet", `로아 레이드 컨닝페이퍼 (관문별 패턴)${SUFFIX}`, null],
   ["/tools/homework", `로아 숙제 체크 (주간 레이드 골드)${SUFFIX}`, "원정대를 불러와 캐릭터별 주간 레이드·더보기를 체크하고 이번 주 받은 골드와 받을 수 있는 골드를 계산해요. 로그인 없이 브라우저에 저장돼요."],
   ["/contact", `문의${SUFFIX}`, "LOAKraken 문의 메일과 개인정보 요청 방법을 안내해요."],
 ];
+
+/**
+ * The title as the server sent it (what search and share cards read). The live tab title can differ by design: the
+ * market board puts the open item's price in it (K36), so reading document.title there raced the item (QA, v0.3.19 RC).
+ */
+const servedTitle = async (response) => {
+  const raw = (await response.text()).match(/<title[^>]*>([^<]*)<\/title>/)?.[1];
+  if (raw == null) return null;
+  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  return raw.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, code) =>
+    code[0] === "#"
+      ? String.fromCodePoint(code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1)))
+      : (named[code.toLowerCase()] ?? whole),
+  );
+};
+
+/** The market board's live tab title is the open item's price by design (pinned by market-tab-title.spec). */
+const pricedTab = (route) => new URL(route, "http://x").pathname === "/market";
+
+/** The head as the page shows it, its title as the server sent it; every other route's tab title must match it. */
+async function served(page, response, route, wrong) {
+  const live = await head(page);
+  const title = await servedTitle(response);
+  if (!pricedTab(route) && live.title !== title) wrong.push(`${route} tab title: ${live.title} ≠ ${title}`);
+  return { ...live, title };
+}
 
 const head = (page) =>
   page.evaluate(() => {
@@ -115,7 +143,7 @@ test("정한 문구: 화면 제목 · 바꾼 설명이 정한 글자 그대로(�
       wrong.push(`${route}: ${response?.status()}`);
       continue;
     }
-    const h = await head(page);
+    const h = await served(page, response, route, wrong);
     if (h.title !== title) wrong.push(`${route} title: ${h.title}`);
     if (h.ogTitle !== title || h.twitterTitle !== title) wrong.push(`${route} card title: ${h.ogTitle} / ${h.twitterTitle}`);
     if (description !== null && (h.description !== description || h.ogDescription !== description || h.twitterDescription !== description))
@@ -130,7 +158,7 @@ test("모든 화면: 공유 카드는 그 화면의 제목 · 설명, 정식 주
   for (const route of ROUTES) {
     const response = await page.goto(route);
     expect(response?.status(), route).toBe(200);
-    const h = await head(page);
+    const h = await served(page, response, route, wrong);
     const path = new URL(route, "http://x").pathname;
     // A dev note is an article: its card carries the note's own title (the tab adds ' · 개발자 노트').
     const article = path.startsWith("/news/dev-notes/");

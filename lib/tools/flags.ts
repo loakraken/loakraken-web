@@ -4,6 +4,7 @@
 import { isIndexable, PRODUCTION_URL, siteUrl } from "@/lib/site";
 import { SIM_REMOVABLE } from "../combat-power/removed-kinds";
 import { parseWebRemovedKinds, unknownWebRemovedKinds, WEB_REMOVABLE } from "../removed-kinds";
+import { PAUSABLE_KEYS, parsePausedTools, unknownPausedTools, type PausableTool } from "../paused-tools";
 
 type Env = Record<string, string | undefined>;
 
@@ -19,6 +20,15 @@ export function isRefiningToolEnabled(env: Env = process.env) {
 
 export function isAccessoryBoardEnabled(env: Env = process.env) {
   return env.ACCESSORY_BOARD?.trim().toLowerCase() !== "off";
+}
+
+/**
+ * 보석 시세 (/market/gems), the same 2부 pattern: on 2부 day the api stops auction calls (#1311, MARKET_AUCTION_ENABLED
+ * false), so the board would be all pending; `GEM_BOARD=off` shows the title and the one line instead, not indexed,
+ * and its web routes answer 404 without asking the api (PM 총괄 12-04).
+ */
+export function isGemBoardEnabled(env: Env = process.env) {
+  return env.GEM_BOARD?.trim().toLowerCase() !== "off";
 }
 
 /**
@@ -53,6 +63,16 @@ export function isHellRewardEnabled(env: Env = process.env) {
  */
 export function isBraceletSimEnabled(env: Env = process.env) {
   return env.BRACELET_SIM?.trim().toLowerCase() === "on";
+}
+
+/**
+ * 2부 day (api loakraken/loakraken#1325, PM 총괄 12-04): the api starts a new data era, so the rankings and stats fill
+ * up again as characters are seen. While `ERA_FILLING_NOTICE` is exactly `on` (case and spaces as the other switches,
+ * every host) /rankings and /stats say so in one line. Fail-closed: unset or any other value shows nothing.
+ * 배포·운영 turns it on in the 2부-day step and off about a week later.
+ */
+export function isEraFillingNoticeEnabled(env: Env = process.env) {
+  return env.ERA_FILLING_NOTICE?.trim().toLowerCase() === "on";
 }
 
 /**
@@ -338,6 +358,16 @@ export function isEmblemStatsEnabled(env: Env = process.env) {
 }
 
 /**
+ * 순위 기록 (api #1307, PM 총괄 12-03, v0.3.20): the character 통계 tab's daily rank charts and their route.
+ * Fail-closed: only where `RANK_HISTORY` is exactly `on` (case and spaces as the other switches), on every host; unset
+ * or any other value hides the section and the route answers 404 without asking the api. Turned on after the api
+ * with #1307 is live. The e2e server sets it on.
+ */
+export function isRankHistoryEnabled(env: Env = process.env) {
+  return env.RANK_HISTORY?.trim().toLowerCase() === "on";
+}
+
+/**
  * Price alerts by web push (api #482·#486·#491, checklist M33). Off unless
  * `PRICE_ALERTS=on` — every deployment — until the privacy policy covers it
  * and the backend side is on (PM 총괄 10-14). Off: no page, no routes, no
@@ -374,6 +404,34 @@ export function isGemRankingEnabled(env: Env = process.env) {
   return isCombatPowerEnabled(env) && env.GEM_RANKING?.trim().toLowerCase() === "on";
 }
 
+/**
+ * 아바타 등급 rows in the 스펙업 list (api #1313; the api sends them only with spec-up.avatar-grade.enabled and the
+ * simulator's avatar switch, both off by default). Fail-closed: shown only where `SPEC_UP_AVATAR_GRADE` is exactly `on`
+ * (case and spaces as the other switches), on every host; unset or any other value leaves those rows out of the list as
+ * if the api had sent none. Switch-on order: api → 계산 검증 → web. The e2e server sets it on.
+ */
+export function isSpecUpAvatarGradeEnabled(env: Env = process.env) {
+  return env.SPEC_UP_AVATAR_GRADE?.trim().toLowerCase() === "on";
+}
+
+/**
+ * The three api pairs after 아바타 등급 in the 스펙업 list (PM 총괄 12-04), each its own fail-closed switch: on only where
+ * the variable is exactly `on` (case and spaces as the other switches), on every host; unset or any other value reads
+ * those rows as before the pair. Switch-on order: api → 계산 검증 → web. The e2e server sets all three on.
+ * - `SPEC_UP_AVATAR_COST` (api #1315): avatar costs in words (최저가 구매 기준 · 확인 중 · 매물 없음), and '—' for a cost
+ *   status this build does not know.
+ * - `SPEC_UP_AVATAR_SCORE` (api #1319): the short line on an avatar row whose 크라켄 점수 was left empty for a mismatch.
+ * - `SPEC_UP_SUPPORT_CORE_COST` (api #1321): a supporter core gem swap's lower score is not a '빌드가 바뀌어' drop.
+ */
+export function specUpParts(env: Env = process.env) {
+  const on = (value: string | undefined) => value?.trim().toLowerCase() === "on";
+  return {
+    avatarCost: on(env.SPEC_UP_AVATAR_COST),
+    avatarScore: on(env.SPEC_UP_AVATAR_SCORE),
+    supportCoreCost: on(env.SPEC_UP_SUPPORT_CORE_COST),
+  };
+}
+
 const PRODUCTION_HOST = new URL(PRODUCTION_URL).hostname;
 
 function isProductionHost(value: string | undefined) {
@@ -392,7 +450,7 @@ let warnedUnknownKinds = false;
  * 2부 day on the web (WEB_REMOVED_KINDS, comma separated, exact upper-case names as the api's #1252): what the update
  * removes, each page hiding its part.
  * Accepted (lib/removed-kinds): EQUIPMENT_QUALITY, POLISH, ABILITY_STONE, KARMA_LEVEL, EQUIPMENT_ADVANCED_REFINE (the
- * api's names, #1252) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE. Empty or unset: nothing
+ * api's names, #1252; EQUIPMENT_REFINE, ARM_GUARD, ENGRAVING_LEVEL, the 2부 extension's) and the web-only BRACELET_EFFECT, EVOLUTION, LEAP, CUBE, BLOODSTONE_SHOP, SKILL_RUNE. Empty or unset: nothing
  * changes. Unknown names are ignored, with one console warning per server process (as the api ignores and warns);
  * 깨달음 cannot be listed.
  */
@@ -404,6 +462,26 @@ export function webRemovedKinds(env: Env = process.env) {
   }
   return parseWebRemovedKinds(env.WEB_REMOVED_KINDS);
 }
+
+let warnedUnknownTools = false;
+
+/**
+ * 2부 day, per tool (WEB_PAUSED_TOOLS, comma separated keys, PM 총괄 12-04): the tools listed show PausedPage, are not
+ * indexed, leave the sitemap and the site menu, and their own web routes answer 404 (lib/paused-tools). Accepted keys:
+ * material-quote, more-reward, raid-rewards, homework, auction, abidos-craft, life-energy, contribution, shop-exchange,
+ * loa-shop, card-collection. Empty or unset: nothing is paused. Unknown keys are ignored, with one console warning per
+ * server process.
+ */
+export function pausedTools(env: Env = process.env) {
+  const unknown = unknownPausedTools(env.WEB_PAUSED_TOOLS);
+  if (unknown.length && !warnedUnknownTools) {
+    warnedUnknownTools = true;
+    console.warn(`WEB_PAUSED_TOOLS: ignored unknown keys ${unknown.join(", ")}; accepted: ${PAUSABLE_KEYS.join(", ")}`);
+  }
+  return parsePausedTools(env.WEB_PAUSED_TOOLS);
+}
+
+export const isToolPaused = (tool: PausableTool, env: Env = process.env) => pausedTools(env).includes(tool);
 
 /** The simulator's part of WEB_REMOVED_KINDS (lib/combat-power/removed-kinds). */
 export function simRemovedKinds(env: Env = process.env) {

@@ -17,8 +17,11 @@ for (const width of [320, 1280])
     // From before the edit: the band's note lands with the answer, after the 0.5 s input window, and must fit its held room.
     const mark = await shiftMark(page);
     await chooseOption(page, refine, String(now >= 25 ? now - 1 : now + 1));
-    const band = page.getByRole("region", { name: "예상 전투력" });
+    // Every change held: the value is today's official one, so the band is '전투력', not '예상 전투력' (2부-day guard
+    // walk, PM 총괄 12-04).
+    const band = page.getByRole("region", { name: "전투력", exact: true });
     await expect(band).toContainText("바꾼 1개 항목은 게임 업데이트로 바뀐 캐릭터 정보라 아직 계산하지 않아요.");
+    await expect(page.getByRole("region", { name: "예상 전투력" })).toHaveCount(0);
     await expect(band).not.toContainText("계산식을 확인하고 있어");
     // after / delta are null (api B2): the official value stays, no change figure, never a 0.
     await expect(band).not.toContainText(/[▲▼]|[+−-]0\.00|\(\+0/);

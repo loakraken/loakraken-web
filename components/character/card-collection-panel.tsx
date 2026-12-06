@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { appliedStage, elementLabel, orderedSlots, sortCards } from "@/lib/character/card-collection";
 import { CharacterQueryError, fetchCardCollection } from "@/lib/character/client";
@@ -14,6 +14,7 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
 import { HelpInfo } from "@/components/stats/basis-note";
 import { useTallest } from "@/components/ui/use-tallest";
+import { PAUSED_TEXT } from "@/lib/paused-tools";
 
 const NOTE =
   "LOAKraken에서 검색된 원정대 캐릭터의 장착 카드를 기록해요. 이후 각성을 올렸다면 그 캐릭터를 다시 검색하면 갱신돼요.";
@@ -65,7 +66,27 @@ function CardRecordPlaceholder() {
  * set: six element slots for the character's role, then the 도감 and
  * buildable set effects, folded.
  */
+/** WEB_PAUSED_TOOLS lists card-collection on this deployment (server flag, 2부 day; character page → CharacterView). */
+export const CardsPaused = createContext(false);
+
+/**
+ * 원정대 카드 기록. Paused (2부 day, PM 총괄 12-04): the panel's title and why, no records and no call (its web routes
+ * answer 404 too); the character page leaves the cards out of its first HTML then, so the line is there from the start.
+ */
 export function CardCollection({ name }: { name: string }) {
+  if (useContext(CardsPaused))
+    return (
+      <section className={styles.collection} aria-labelledby={`card-record-${name}`}>
+        <header className={styles.head}>
+          <h3 id={`card-record-${name}`}>원정대 카드 기록</h3>
+        </header>
+        <p className={styles.note}>{PAUSED_TEXT}</p>
+      </section>
+    );
+  return <LiveCardCollection name={name} />;
+}
+
+function LiveCardCollection({ name }: { name: string }) {
   const query = useQuery({
     queryKey: ["card-collection", name],
     queryFn: ({ signal }) => fetchCardCollection(name, signal),

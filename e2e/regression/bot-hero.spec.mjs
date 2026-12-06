@@ -223,9 +223,11 @@ test.describe("히어로 봇 @regression", () => {
     await canvas(page).evaluate((el) => {
       window.__parkedAt = 0;
       window.__draws = [];
-      const ctx = el.getContext("2d");
-      const clear = ctx.clearRect;
-      ctx.clearRect = function (...args) { window.__draws.push(performance.now()); return clear.apply(this, args); };
+      // A frame drawn = data-bot-draws counting up (the canvas may be drawn in a worker: no context to watch here).
+      new MutationObserver((records) => records.forEach(() => window.__draws.push(performance.now()))).observe(el, {
+        attributes: true,
+        attributeFilter: ["data-bot-draws"],
+      });
       new MutationObserver(() => {
         if (el.dataset.botLoop === "parked" && el.dataset.botRest === "asleep" && !window.__parkedAt) window.__parkedAt = performance.now();
       }).observe(el, { attributes: true, attributeFilter: ["data-bot-loop", "data-bot-rest"] });
@@ -255,16 +257,10 @@ test.describe("히어로 봇 @regression", () => {
     await expect(canvas(page)).toHaveAttribute("data-bot-rest", "asleep");
     expect((await turn(page))[1]).toBeLessThan(-0.2);
     // 쉬는 동안 한 번도 그리지 않는다(유휴 프레임 0).
-    const draws = await canvas(page).evaluate(async (el) => {
-      const ctx = el.getContext("2d");
-      let n = 0;
-      const clear = ctx.clearRect;
-      ctx.clearRect = function (...args) { n++; return clear.apply(this, args); };
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      ctx.clearRect = clear;
-      return n;
-    });
-    expect(draws).toBe(0);
+    const drawn = Number(await canvas(page).getAttribute("data-bot-draws"));
+    expect(drawn, "그린 수가 세어진다").toBeGreaterThan(0);
+    await page.waitForTimeout(1500);
+    expect(Number(await canvas(page).getAttribute("data-bot-draws"))).toBe(drawn);
     const area = await hero(page).boundingBox();
     const box = await bot(page).boundingBox();
     const before = await hops(page);
@@ -451,7 +447,11 @@ test.describe("히어로 봇 @regression", () => {
     await expect(bot(page)).not.toHaveAttribute("data-bot", "flower");
   });
 
-  test("봇 바꾸기: 키보드로 고르고, 흔들림·빈 그림 없이 바뀌고, 새로고침 뒤에도 기억", async ({ page }) => {
+  for (const path of ["페이지", "worker"])
+  test(`봇 바꾸기(${path} 길): 키보드로 고르고, 흔들림·빈 그림 없이 바뀌고, 새로고침 뒤에도 기억`, async ({ page }) => {
+    // 페이지 길: 그림을 프레임마다 읽는다(OffscreenCanvas 없음 = 예전 그대로 그리는 길). worker 길: worker가 그린 프레임마다
+    // 봇 가운데가 비었는지 알려 준다(data-bot-probe, 그린 수 data-bot-frames · 빈 수 data-bot-blanks).
+    if (path === "페이지") await page.addInitScript(() => { delete window.OffscreenCanvas; });
     await watchShifts(page);
     await desktop(page);
     await page.getByRole("button", { name: "봇 바꾸기" }).click();
@@ -460,26 +460,45 @@ test.describe("히어로 봇 @regression", () => {
     await expect(group.getByRole("radio", { name: "클로버" })).toBeFocused();
     await expect(group.getByRole("radio", { name: "클로버" })).toHaveAttribute("aria-checked", "true");
 
-    // 바뀌는 동안 매 프레임 봇 가운데가 비지 않는지 기록한다.
-    await canvas(page).evaluate((el) => {
-      const ctx = el.getContext("2d");
-      window.__blank = 0;
-      window.__frames = 0;
-      const sample = () => {
-        const { data } = ctx.getImageData(el.width / 2, el.height * 0.55, 1, 1);
-        window.__frames++;
-        if (data[3] === 0) window.__blank++;
-        if (window.__frames < 40) requestAnimationFrame(sample);
-      };
-      requestAnimationFrame(sample);
-    });
+    // 바뀌는 동안 매 프레임 봇 가운데가 비지 않는지 기록한다. worker 길은 새 몸 설정을 다음 자세와 한 작업에서
+    // 그려 빈 그림이 낄 틈이 없다(bot-draw.worker.ts).
+    const worker = path === "worker";
+    const counts = () =>
+      canvas(page).evaluate((el) => ({ frames: Number(el.dataset.botFrames ?? 0), blanks: Number(el.dataset.botBlanks ?? 0) }));
+    let before = null;
+    if (worker) {
+      // The worker's first frame first: before it, the canvas may not have gone over yet (and reading it would stop that).
+      await expect.poll(() => canvas(page).evaluate((el) => Number(el.dataset.botFrames ?? 0)), { timeout: 15_000 }).toBeGreaterThan(0);
+      // Handed over: no context here (the worker draws).
+      expect(await canvas(page).evaluate((el) => { try { el.getContext("2d"); return false; } catch { return true; } })).toBe(true);
+      await canvas(page).evaluate((el) => { el.dataset.botProbe = "1"; });
+      before = await counts();
+    } else
+      await canvas(page).evaluate((el) => {
+        const ctx = el.getContext("2d");
+        window.__blank = 0;
+        window.__frames = 0;
+        const sample = () => {
+          const { data } = ctx.getImageData(el.width / 2, el.height * 0.55, 1, 1);
+          window.__frames++;
+          if (data[3] === 0) window.__blank++;
+          if (window.__frames < 40) requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
     const shifts = await shiftsDuring(page, () => page.keyboard.press("ArrowRight"), 800);
     expect(shifts.all, shifts.moved).toBe(0);
     await expect(group.getByRole("radio", { name: "꽃" })).toHaveAttribute("aria-checked", "true");
     await expect(group.getByRole("radio", { name: "꽃" })).toBeFocused();
     await expect(bot(page)).toHaveAttribute("data-bot", "flower");
-    await expect.poll(() => page.evaluate(() => window.__frames)).toBeGreaterThanOrEqual(40);
-    expect(await page.evaluate(() => window.__blank)).toBe(0);
+    if (worker) {
+      // The new body comes in with a hop: drawn frame by frame in the worker, none of them empty in the middle.
+      await expect.poll(async () => (await counts()).frames - before.frames).toBeGreaterThanOrEqual(20);
+      expect((await counts()).blanks - before.blanks).toBe(0);
+    } else {
+      await expect.poll(() => page.evaluate(() => window.__frames)).toBeGreaterThanOrEqual(40);
+      expect(await page.evaluate(() => window.__blank)).toBe(0);
+    }
     // 새 몸은 한 바퀴 돌며 한 번 뛰어 나온다(사용자 11-02).
     expect(await hops(page), "바꿀 때 한 번").toBe(1);
     expect(await page.evaluate(() => localStorage.getItem("loakraken-bot"))).toBe("flower");

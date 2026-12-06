@@ -30,6 +30,14 @@ export const GAME_UPDATE_COPY = {
   /** 팔찌 효율 · 아크 그리드 효율 (reasonCode on their real): the receipt row's word in place of '준비 중'. */
   efficiency: "업데이트로 계산 안 함",
   /**
+   * 팔찌 · 젬 효율 랭킹 emptied by CP_KILL_CARD (unavailableReasonCode, api #1333): the notice line's word in place of
+   * the sample text, and the sentence in place of '조건에 맞는 캐릭터가 없어요' — never '0명' or '표본'.
+   */
+  efficiencyRanking: {
+    short: "업데이트로 계산 안 함",
+    text: (value: string) => `게임 업데이트로 바뀐 캐릭터 정보라 아직 ${value} 랭킹을 계산하지 않아요.`,
+  },
+  /**
    * 크라켄 점수 banner (KrakenScoreResponse.reasonCode): the same word where the score goes, and behind ⓘ the
    * sentence PM 총괄 set (11-29). Never 'refresh': a refresh brings the same answer while the guard holds.
    */

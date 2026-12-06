@@ -25,6 +25,8 @@ import { PopularGuilds } from "@/components/stats/popular-guilds";
 import { ServerCard } from "./server-card";
 import { PillTab, PillTabs, PillTabsPanel } from "@/components/ui/pill-tabs";
 import { QuickMenu } from "./quick-menu";
+import { UpdatesCard } from "./updates-card";
+import type { HomeUpdate } from "@/lib/home/updates";
 import styles from "./home.module.css";
 import { countdownText } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -230,8 +232,11 @@ function MarketSummary() {
 export function HomeDashboard({
   renderedAt,
   popularGuilds = false,
+  updates = [],
 }: {
   renderedAt?: number;
+  /** The newest LOAKraken 개발자 노트 entries (N47), read on the server with the page. */
+  updates?: readonly HomeUpdate[];
   /** POPULAR_GUILDS on this deployment: the 인기 길드 card under the popular characters. */
   popularGuilds?: boolean;
 }) {
@@ -262,6 +267,7 @@ export function HomeDashboard({
             {/* Outside the guild ranking too, on its own switch (api #582). */}
             {popularGuilds && <PopularGuilds />}
             <NewsPanels renderedAt={renderedAt} />
+            <UpdatesCard updates={updates} />
             <ServerCard />
           </aside>
         </div>

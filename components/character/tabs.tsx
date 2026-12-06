@@ -19,7 +19,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowRight, Bookmark, BookmarkBold, ChevronDown, InfoCircle, RefreshArrow, Share } from "@/components/ui/icons";
 import { InlineOrb } from "@/components/landing/orb";
@@ -68,6 +68,7 @@ import {
 import {
   CharacterQueryError,
   fetchHistory,
+  fetchRankHistory,
   fetchRosterPower,
   fetchSiblings,
   fetchTitles,
@@ -168,7 +169,7 @@ import styles from "./detail.module.css";
 import { useTallest } from "@/components/ui/use-tallest";
 import { OverflowRow } from "@/components/ui/overflow-row";
 import expand from "@/components/site/expand.module.css";
-import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
+import { isRateLimitCode, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
@@ -177,7 +178,17 @@ import { belowRange, rangeDetail, rangePercent, RANGE_BASIS, type AccessoryStats
 import { FpEnd } from "@/components/ui/fp-end";
 import { Button } from "@/components/ui/button";
 import { isChunkError } from "@/lib/character/tab-errors";
+import { NO_SPEC_UP_PARTS, type SpecUpParts as SpecUpPartsFlags } from "@/lib/spec-up/parts";
 import { HistoryChart } from "./history-chart";
+import {
+  RANK_HISTORY_METRICS,
+  RANK_SCOPES,
+  isRankHistoryMetric,
+  rankSeries,
+  rankSummary,
+  rankText,
+  type RankHistoryMetric,
+} from "@/lib/character/rank-history";
 
 /* Tabs off the first screen ------------------------------------------------- */
 // The 시뮬레이터 · 스펙업 · 길드 · 내실 · 아바타 tabs' code comes when first used, not with the 전투 tab (the 통계 tab's chart
@@ -377,10 +388,19 @@ export const SimulatorEnabled = createContext(true);
 export const KarmaSimEnabled = createContext(false);
 /** ARMOR_CP_SIM (server flag): armour 재련 · 상급 재련 in the simulator, and spec-up armour steps opening in it. */
 export const ArmorSimEnabled = createContext(false);
+/** SPEC_UP_AVATAR_GRADE (server flag, fail-closed): 아바타 등급 rows in the 스펙업 list (api #1313). */
+export const SpecUpAvatarEnabled = createContext(false);
+/**
+ * SPEC_UP_AVATAR_COST · SPEC_UP_AVATAR_SCORE · SPEC_UP_SUPPORT_CORE_COST (server flags, fail-closed): the 스펙업 list's
+ * reading of api #1315 · #1319 · #1321, each its own switch; all off reads those rows as before the pairs.
+ */
+export const SpecUpParts = createContext<SpecUpPartsFlags>(NO_SPEC_UP_PARTS);
 /** ARK_GEM_SIM (server flag): 아크 그리드 젬 바꾸기 and 바꿔 본 젬 순위 in the simulator (api #1079). */
 export const GemSimEnabled = createContext(false);
 /** TITLE_STATS (server flag): the equip share beside each roster title. */
 export const TitleStatsEnabled = createContext(true);
+/** RANK_HISTORY on this deployment (server flag, fail-closed): the 통계 tab's 순위 기록 (api #1307). */
+export const RankHistoryEnabled = createContext(false);
 /** SPEC_UP_GUIDE (server flag): off hides the 스펙업 tab the same way. */
 export const SpecUpEnabled = createContext(true);
 /** The 추천 순서 section under the spec-up list (SPEC_UP_PATH). */
@@ -2718,6 +2738,19 @@ function PowerLine({
   now: number | null;
 }) {
   const seen = record?.observedAt ? Date.parse(record.observedAt) : NaN;
+  // A record from before the 2부 rework (api #1325, PM 총괄 12-04): no value, and the 불러오기 above brings the new one.
+  // PM 총괄's line, split over the row's two fixed lines so it never wraps a row taller than the others.
+  if (ready && record?.previousEra)
+    return (
+      <>
+        <span className={styles.siblingPower}>
+          {/* A bare dash reads as nothing: '없음' for screen readers (as the rankings' '순위 없음'). */}
+          전투력 <span aria-hidden="true">—</span>
+          <span className={styles.srOnly}>없음</span> · 개편 전 정보예요.
+        </span>
+        <span className={styles.siblingBest}>불러오기를 누르면 새로 받아요.</span>
+      </>
+    );
   return (
     <>
       <span className={styles.siblingPower}>
@@ -2753,7 +2786,7 @@ function queryProblemCopy(error: unknown, subject: string): { title: string; tex
           title: "기록을 잠시 불러올 수 없어요",
           text: "저장소에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
         }
-      : info.code === "LOST_ARK_RATE_LIMITED"
+      : isRateLimitCode(info.code)
         ? rateLimitCopy(info)
         : info.code === "LOST_ARK_NOT_CONFIGURED" ||
             info.code === "FRONTEND_API_NOT_CONFIGURED"
@@ -3065,19 +3098,26 @@ function RosterCharacters({ data }: { data: Character }) {
 /**
  * 현재 · 최고 · 변화 over a history chart (character screen checklist, 통계 탭
  * 3칸). Always three cells, also while loading (blank) and with one record
- * ("—" for the change), so the chart under them never moves.
+ * ("—" for the change), so the chart under them never moves. `text` writes a value (a rank: '123위'); `delta` is
+ * the change in the reader's sense, positive = up (for a rank, the number got smaller).
  */
-function HistoryCells({ summary }: { summary?: ReturnType<typeof historySummary> }) {
+function HistoryCells({
+  summary,
+  text = number,
+}: {
+  summary?: { current: number; best: number; delta: number | null } | null;
+  text?: (value: number) => string;
+}) {
   const delta = summary?.delta;
   return (
     <dl className={styles.historyCells}>
       <div>
         <dt>현재</dt>
-        <dd>{summary ? number(summary.current) : "\u00a0"}</dd>
+        <dd>{summary ? text(summary.current) : "\u00a0"}</dd>
       </div>
       <div>
         <dt>최고</dt>
-        <dd>{summary ? number(summary.best) : "\u00a0"}</dd>
+        <dd>{summary ? text(summary.best) : "\u00a0"}</dd>
       </div>
       <div>
         <dt>변화</dt>
@@ -3119,11 +3159,24 @@ function HeldHistoryPanels({ line }: { line: (index: number) => ReactNode }) {
           </button>
         }
       >
-        <p className={styles.muted} aria-hidden="true">
-          &nbsp;
-        </p>
+        <RecordLine />
       </Panel>
     </>
+  );
+}
+
+/**
+ * 기록 표's line: 첫 기록 and 최근 확인 each on its own line at every width, and the held room the same two lines, so
+ * the answer moves nothing whatever the width. As one line it fit at 1280 but wrapped to two at 320 over a one-line
+ * hold, and everything below moved 20px when the records came in (out of view, so CLS never saw it; #2310 probe).
+ */
+function RecordLine({ first, last }: { first?: string; last?: string }) {
+  const held = first == null;
+  return (
+    <p className={`${styles.muted} ${styles.recordLine}`} aria-hidden={held || undefined}>
+      <span>{held ? " " : `첫 기록 ${first}`}</span>
+      <span>{held ? " " : `최근 확인 ${last}`}</span>
+    </p>
   );
 }
 
@@ -3140,6 +3193,7 @@ export function StatsTab({ data }: { data: Character }) {
   const fade = useCrossfade(query.isPending);
   const points = query.data?.data.points ?? [];
   const [table, setTable] = useState(false);
+  const rankHistoryOn = useContext(RankHistoryEnabled);
   // Minute clock (null until hydrated) for "~ 오늘 · N일".
   const now = useClock(MINUTE);
   const first = points[0];
@@ -3234,12 +3288,7 @@ export function StatsTab({ data }: { data: Character }) {
               </button>
             }
           >
-            {first && (
-              <p className={styles.muted}>
-                첫 기록 {kstTime(first.observedAt)} · 최근 확인{" "}
-                {kstTime(points.at(-1)!.lastConfirmedAt)}
-              </p>
-            )}
+            {first && <RecordLine first={kstTime(first.observedAt)} last={kstTime(points.at(-1)!.lastConfirmedAt)} />}
             {table && (
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
@@ -3269,8 +3318,109 @@ export function StatsTab({ data }: { data: Character }) {
           </Panel>
         </>
       )}
+      {rankHistoryOn && <RankHistorySection data={data} />}
       {/* Last on the tab: its loading never moves the charts above (A7). */}
       <TitleRecordPanel name={data.characterName} />
+    </div>
+  );
+}
+
+/**
+ * 순위 기록 (api #1307, PM 총괄 12-03): the daily rank in all, server and class (the /rankings default, server-only
+ * and single-class views), up to 35 days, by 전투력 or 아이템 레벨 as on /rankings. Three panels as the history
+ * charts, each holding the chart's room in every state (loading, a problem, no record, one day), so 칭호 기록 below
+ * never moves. The api answers new, excluded and unknown characters alike (200, no points): one neutral line, never
+ * 'not found'. A metric switch keeps the shown ranks until the new ones land (no empty boxes in between).
+ */
+function RankHistorySection({ data }: { data: Character }) {
+  const [metric, setMetric] = useState<RankHistoryMetric>("COMBAT_POWER");
+  const query = useQuery({
+    queryKey: ["rank-history", data.characterName, data.serverName, metric],
+    queryFn: ({ signal }) => fetchRankHistory(data.characterName, data.serverName, metric, signal),
+    retry: false,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    placeholderData: keepPreviousData,
+  });
+  const points = query.data?.data.points ?? [];
+  const single = points.length === 1;
+  const held = (line: (index: number) => ReactNode) =>
+    RANK_SCOPES.map(({ key, label }, i) => (
+      <Panel key={key} title={label}>
+        <HistoryCells />
+        <div className={styles.chartHold}>{line(i)}</div>
+      </Panel>
+    ));
+  return (
+    <div className={styles.rankHistory}>
+      <div className={styles.rankHistoryBar}>
+        <p className={styles.caption}>
+          매일 집계하는 랭킹에서 이 캐릭터의 순위를 최근 35일까지 보여 드려요. 숫자가 작을수록 높은 순위예요.
+        </p>
+        <SegmentedControl
+          aria-label="순위 기준"
+          value={metric}
+          onValueChange={(value) => isRankHistoryMetric(value) && setMetric(value)}
+          orientation="horizontal"
+          frame={false}
+        >
+          {RANK_HISTORY_METRICS.map((item) => (
+            <SegmentedItem key={item.id} value={item.id}>
+              {item.label}
+            </SegmentedItem>
+          ))}
+        </SegmentedControl>
+      </div>
+      <div className={styles.chartGrid} aria-busy={query.isFetching || undefined}>
+        {query.isPending
+          ? held((i) =>
+              i === 0 && (
+                <p className={styles.muted} role="status">
+                  <InlineOrb /> 순위 기록을 불러오고 있어요.
+                </p>
+              ),
+            )
+          : query.isError
+            ? held((i) =>
+                i === 0 ? (
+                  <QueryProblem error={query.error} onRetry={() => query.refetch()} subject="순위 기록을" />
+                ) : (
+                  <p className={styles.muted} aria-hidden="true">
+                    {queryProblemCopy(query.error, "순위 기록을").title}
+                  </p>
+                ),
+              )
+            : !points.length
+              ? held((i) =>
+                  i === 0 ? (
+                    <p className={styles.muted} role="status">
+                      아직 순위 기록이 없어요. 랭킹에 집계되면 다음 날부터 쌓여요.
+                    </p>
+                  ) : (
+                    <p className={styles.muted} aria-hidden="true">
+                      아직 순위 기록이 없어요.
+                    </p>
+                  ),
+                )
+              : RANK_SCOPES.map(({ key, label }, i) => {
+                  const steps = rankSeries(points, key);
+                  const summary = rankSummary(steps);
+                  return (
+                    <Panel key={key} title={label}>
+                      <HistoryCells summary={summary} text={rankText} />
+                      {steps.length && !single ? (
+                        <HistoryChart label={label} steps={steps} rank />
+                      ) : (
+                        // One day: a lone dot says nothing a chart could. Read once (the copies hidden).
+                        <div className={styles.chartHold} aria-hidden={i > 0 || undefined}>
+                          <p className={styles.muted}>기록이 하루뿐이라 변화는 다음 집계부터 보여요.</p>
+                        </div>
+                      )}
+                    </Panel>
+                  );
+                })}
+      </div>
     </div>
   );
 }

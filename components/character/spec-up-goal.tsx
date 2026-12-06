@@ -25,6 +25,7 @@ import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
 import styles from "./spec-up-goal.module.css";
 import { ArmorSimEnabled, KarmaSimEnabled, SimulatorEnabled } from "./tabs";
+import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { freeParam } from "@/lib/spec-up/free-currencies";
 
 const two = (value: number) =>
@@ -312,7 +313,8 @@ function GoalAnswer({
   const cost = goal.totalCost != null ? `${koreanGold(goal.totalCost)}G` : null;
   const costLine =
     cost ?? (goal.unpricedSteps > 0 ? `미정(비용을 모르는 단계 ${goal.unpricedSteps}개)` : null);
-  const path = simulatorPath(steps, gearType, useContext(KarmaSimEnabled), useContext(ArmorSimEnabled));
+  // A removed kind's step (WEB_REMOVED_KINDS) is left out of the simulator link (PM-프론트 #2321).
+  const path = simulatorPath(steps, gearType, useContext(KarmaSimEnabled), useContext(ArmorSimEnabled), useContext(SimRemovedKinds));
   // The simulator tab exists only with COMBAT_POWER_SIM on (#1260).
   const simulator = useContext(SimulatorEnabled);
 

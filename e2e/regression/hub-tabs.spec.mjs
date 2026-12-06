@@ -55,11 +55,16 @@ test.describe("묶음 화면 탭 @regression", () => {
   });
 
   test("예전 재료 구매 견적 주소는 쿼리를 지닌 채 /market/quote로 308, sitemap은 새 주소만", async ({ page }) => {
-    const old = await page.request.get("/tools/material-quote?category=10100", { maxRedirects: 0 });
+    // A listed, non-default category (60000 소모품 in the mock): the page keeps it. 10100 (장비 상자) is left out of
+    // the list on purpose, so the page moved the address to the default 50000 once the list came, and the
+    // address check raced the list.
+    const old = await page.request.get("/tools/material-quote?category=60000", { maxRedirects: 0 });
     expect(old.status()).toBe(308);
-    expect(old.headers()["location"]).toMatch(/\/market\/quote\?category=10100$/);
-    await page.goto("/tools/material-quote?category=10100");
-    await expect(page).toHaveURL(/\/market\/quote\?category=10100$/);
+    expect(old.headers()["location"]).toMatch(/\/market\/quote\?category=60000$/);
+    await page.goto("/tools/material-quote?category=60000");
+    // After the list has come (the chip is chosen), so a rewrite would already have happened.
+    await expect(page.getByRole("tab", { name: "소모품", selected: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/market\/quote\?category=60000$/);
     await expect(tabRow(page, "시세").getByRole("link", { name: "재료 견적", exact: true })).toHaveAttribute("aria-current", "page");
     const sitemap = await (await page.request.get("/sitemap.xml")).text();
     expect(sitemap).toContain("/market/quote</loc>");

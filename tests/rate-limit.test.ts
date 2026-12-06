@@ -6,9 +6,11 @@ import {
   RATE_LIMITED,
   countdownText,
   failureOf,
+  isRateLimitCode,
   rateLimitCopy,
   retryLabel,
   secondsUntil,
+  waitSentence,
 } from "../lib/api/rate-limit";
 import { requestBackend } from "../lib/api/backend";
 import { failureCopy } from "../lib/character/model";
@@ -81,4 +83,18 @@ test("failureOf reads the info a client query error carries", () => {
   assert.equal(failureOf(new Error("x")), null);
   assert.equal(failureOf(null), null);
   assert.equal(failureOf({ info: { code: 3 } }), null);
+});
+
+// User 12-05 (장신구 매물): a route that allow-lists CLIENT_RATE_LIMITED keeps that code, so a screen that only knew
+// LOST_ARK_RATE_LIMITED showed its plain failure line. Both 429 codes are a wait; other codes are not.
+test("either 429 code is a wait, in the visitor's or the site's words", () => {
+  assert.equal(isRateLimitCode("CLIENT_RATE_LIMITED"), true);
+  assert.equal(isRateLimitCode(RATE_LIMITED), true);
+  for (const code of ["MARKET_SEARCH_BUSY", "LOST_ARK_API_ERROR", "USER_KEY_RATE_LIMITED", undefined])
+    assert.equal(isRateLimitCode(code), false);
+  assert.equal(waitSentence({ code: "CLIENT_RATE_LIMITED" }, 30), "짧은 시간에 검색이 많아 잠깐 쉬어 가요. 잠시 뒤 다시 시도해 주세요.");
+  assert.equal(waitSentence({ code: RATE_LIMITED, limit: "client" }, 30), "짧은 시간에 검색이 많아 잠깐 쉬어 가요. 잠시 뒤 다시 시도해 주세요.");
+  assert.equal(waitSentence({ code: RATE_LIMITED }, 30), "요청이 많아 잠시 쉬어 가요. 잠시 뒤 다시 시도해 주세요.");
+  // A busy code the caller named keeps the time left (gem filter, MARKET_SEARCH_BUSY).
+  assert.equal(waitSentence({ code: "MARKET_SEARCH_BUSY" }, 30), countdownText(30));
 });

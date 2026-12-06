@@ -42,10 +42,11 @@
 // face: working = answering, sleeping = idle.
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { BotAvatarPose, BotAvatarSim as Sim, BotAvatarDrawConfig } from "bot-avatars";
+import type { BotAvatarPose, BotAvatarSim as Sim } from "bot-avatars";
 import { BOT_NAMES, NO_WEAR, type BotState, type BotType, type BotWear } from "./bot-types";
+import { drawConfig, wearOf, type Lib } from "./bot-draw-config";
 
-export type Lib = typeof import("bot-avatars");
+export type { Lib } from "./bot-draw-config";
 let libPromise: Promise<Lib> | null = null;
 export const loadLib = () => (libPromise ??= import("bot-avatars"));
 
@@ -82,56 +83,106 @@ function loadLibLater(done: (lib: Lib) => void) {
 
 const STATE_WORDS: Record<BotState, string> = { default: "기다리는 중", working: "찾는 중", sleeping: "쉬는 중" };
 
-/** Plastic for every bot (user, 11-01): the plush pile is baked on idle time
- *  and swapped in after a smooth stand-in, which read as a glitch. */
-const DEPTH = 0.65;
-
+// One worker draws every mascot canvas (bot-draw.worker.ts), made on the first draw. null where a browser lacks
+// Worker, OffscreenCanvas or transferControlToOffscreen, or the worker did not start: the canvas is drawn here then.
+// A canvas goes over only once the worker has said it is ready (its code loaded and ran): a canvas handed to a
+// worker that never runs could not be drawn by anyone, so until then nothing is handed over.
+let drawer: Worker | null | undefined;
+let starting: Promise<Worker | null> | undefined;
+const READY_MS = 10_000;
+type View = { id: number; el: HTMLCanvasElement; fresh?: OffscreenCanvas; onFrame?: () => void };
+const views = new WeakMap<HTMLCanvasElement, View>();
+const byId = new Map<number, View>();
+let nextView = 1;
+// Mascots whose canvas went to a worker that later died: nothing can draw such a canvas again, so each starts over
+// on a new canvas (drawn here).
+const lost = new Set<() => void>();
+/** The worker drew a frame: counted on the canvas (tests read it), `blank` only when the page asked to probe. */
+function framed(id: number, blank: boolean) {
+  const view = byId.get(id);
+  if (!view) return;
+  const el = view.el;
+  el.dataset.botFrames = String(Number(el.dataset.botFrames ?? 0) + 1);
+  if (blank) el.dataset.botBlanks = String(Number(el.dataset.botBlanks ?? 0) + 1);
+  view.onFrame?.();
+}
+/** The ready worker, null (draw here), or a promise of one of those while the worker starts. */
+function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null> {
+  if (drawer !== undefined) return drawer;
+  if (!(typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in el)) {
+    return (drawer = null);
+  }
+  starting ??= new Promise((done) => {
+    let worker: Worker | undefined;
+    let timer = 0;
+    const settle = (ok: boolean) => {
+      if (drawer !== undefined) return;
+      clearTimeout(timer);
+      if (!ok) worker?.terminate();
+      drawer = ok && worker ? worker : null;
+      done(drawer);
+    };
+    try {
+      worker = new Worker(new URL("./bot-draw.worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      settle(false);
+      return;
+    }
+    // Blocked (CSP), failed to load or to run, or no word in time: the page draws, as before. Failing later, with
+    // canvases already handed over: those mascots start over on new canvases, drawn here.
+    const failed = () => {
+      if (drawer === undefined) return settle(false);
+      if (drawer !== worker) return;
+      worker.terminate();
+      drawer = null;
+      byId.clear();
+      lost.forEach((again) => again());
+    };
+    worker.addEventListener("error", failed);
+    worker.addEventListener("messageerror", failed);
+    worker.addEventListener("message", (event: MessageEvent<{ t?: string; id?: number; blank?: boolean }>) => {
+      const m = event.data;
+      if (m?.t === "ready") settle(true);
+      else if (m?.t === "drawn" && typeof m.id === "number") framed(m.id, m.blank === true);
+    });
+    timer = window.setTimeout(() => settle(false), READY_MS);
+  });
+  return starting;
+}
+/** The canvas's view in the worker, made by handing it over; null when it can't be (already handed over: in dev,
+ *  a Fast Refresh of this module starts its maps afresh while the old canvas stays). */
+function viewOf(el: HTMLCanvasElement): View | null {
+  let view = views.get(el);
+  if (!view) {
+    let fresh: OffscreenCanvas;
+    try {
+      fresh = el.transferControlToOffscreen();
+    } catch {
+      return null;
+    }
+    view = { id: nextView++, el, fresh };
+    views.set(el, view);
+    byId.set(view.id, view);
+  }
+  return view;
+}
 /**
- * The draw config the stock component builds for a type in plastic, from
- * public exports. Its form is baked here, synchronously, under the key the
- * renderer reads, so the first frame of a type is already the finished one:
- * no stand-in, no swap, nothing blank between two bots.
+ * The mascot is gone: the worker lets its canvas go. Looked at a task later, and only for a canvas no longer in
+ * the page: dev StrictMode and Fast Refresh run the cleanup and then the effects again on the same, still connected
+ * canvas, which can be handed over only once, so it keeps its view.
  */
-export function drawConfig(lib: Lib, type: BotType, theme: "light" | "dark", dpr: number, size: number, wear?: BotWear): BotAvatarDrawConfig {
-  const preset = lib.botAvatarPresets[type];
-  const brightness = preset.brightness ?? 1;
-  const saturation = preset.saturation ?? 1.5;
-  const color = brightness === 1 && saturation === 1
-    ? preset.color
-    : lib.shade(preset.color, (Math.min(2, Math.max(0, brightness)) - 1) * 0.35, (Math.min(1.5, Math.max(0, saturation)) - 1) * 0.5);
-  const parts = lib.botAvatarParts[type];
-  const path = new Path2D(lib.botAvatarShapes[type]);
-  lib.warmBotAvatarPlastic(type, path, size * dpr, DEPTH);
-  return {
-    path,
-    face: preset.face,
-    faceX: preset.faceX,
-    faceY: preset.faceY,
-    faceScale: preset.faceScale,
-    color,
-    ink: lib.autoInk(color),
-    shading: "plastic",
-    // The library's own plastic light (its defaults outside fabric).
-    shadow: 0.35,
-    highlight: 1.3,
-    light: 300,
-    rim: 0.5,
-    spread: 1.55,
-    depth: DEPTH,
-    roundness: 1,
-    typeKey: type,
-    ...(wear ? { wear: wearOf(wear) } : {}),
-    parts: parts ? parts.split(/(?=M)/).filter((d) => d.trim()).map((d) => new Path2D(d)) : undefined,
-    theme,
-    dpr,
-  };
+function release(el: HTMLCanvasElement) {
+  setTimeout(() => {
+    const view = views.get(el);
+    if (el.isConnected || !view) return;
+    views.delete(el);
+    byId.delete(view.id);
+    drawer?.postMessage({ t: "drop", id: view.id });
+  }, 0);
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-
-/** The library's wear for our choice; the accessory colour is its default. */
-const wearOf = (wear: BotWear) => ({ ...wear, headphones: false, bowTie: false, color: "#27272b" });
 
 /** Pointer-like reach (-1 … 1) of a point from the head's centre, each axis
  *  on its own: the face reaches the rim as the point reaches the window's
@@ -264,6 +315,13 @@ export function BotMascot({
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLSpanElement>(null);
   const [lib, setLib] = useState<Lib | null>(null);
+  // The canvas fades in at its first drawn frame (in a worker that is after its own start and bake, not when the
+  // library reaches the page), so the fade never runs on an empty canvas.
+  const [drawn, setDrawn] = useState(false);
+  const drawnOnce = useRef(false);
+  // A new canvas element when the old one can't be drawn any more (handed to a worker that died, or in dev a
+  // reloaded module): the key remounts it, and it is drawn here.
+  const [canvasKey, setCanvasKey] = useState(0);
   // The box as laid out (CSS may size it); the canvas is drawn for it.
   const [boxPx, setBoxPx] = useState(size);
 
@@ -289,6 +347,15 @@ export function BotMascot({
   const shown = useRef<BotType | null>(null);
 
   useEffect(() => loadLibLater(setLib), []);
+  useEffect(() => {
+    const el = canvas.current;
+    return () => { if (el) release(el); };
+  }, [canvasKey]);
+  useEffect(() => {
+    const again = () => setCanvasKey((key) => key + 1);
+    lost.add(again);
+    return () => { lost.delete(again); };
+  }, []);
 
   // The loop reads these each frame; a change is something to answer, so it
   // runs for a while. (Still, it is drawn again in its new pose instead.)
@@ -335,17 +402,73 @@ export function BotMascot({
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const over = lib.BOT_AVATAR_OVERSCAN;
     const px = Math.round(boxPx * over * dpr);
-    el.width = px;
-    el.height = px;
-    const ctx = el.getContext("2d");
-    if (!ctx) return;
-    const cfg = drawConfig(lib, type, theme, dpr, boxPx);
+    // Drawn in a worker where the browser can: baking the plastic form (~130 ms at 4× CPU on the home bot) and every
+    // frame leave the main thread. Here: the rig, the poses and the events, as before. Else drawn here, as before.
+    // The first frame drawn (here, or the worker's word that it drew one) starts the fade-in.
+    const first = () => {
+      if (drawnOnce.current) return;
+      drawnOnce.current = true;
+      setDrawn(true);
+    };
+    const there = (worker: Worker) => {
+      const view = viewOf(el);
+      if (!view) {
+        setCanvasKey((key) => key + 1);
+        return null;
+      }
+      view.onFrame = first;
+      // The canvas goes over once, with the first setup; a new body or size is a setup for the same canvas. The
+      // worker applies a setup with the next pose, in one task, so nothing blank is shown between two bodies.
+      const transfer = view.fresh;
+      view.fresh = undefined;
+      worker.postMessage({ t: "setup", id: view.id, canvas: transfer, type, theme, dpr, box: boxPx, px }, transfer ? [transfer] : []);
+      // `probe` (tests only, data-bot-probe="1"): the worker also says whether the bot's middle was left empty.
+      return (pose: BotAvatarPose) =>
+        worker.postMessage({ t: "draw", id: view.id, pose: { ...pose }, wear: worn.current, probe: el.dataset.botProbe === "1" });
+    };
+    const here = () => {
+      el.width = px;
+      el.height = px;
+      const ctx = el.getContext("2d");
+      if (!ctx) return null;
+      const cfg = drawConfig(lib, type, theme, dpr, boxPx);
+      return (pose: BotAvatarPose) => {
+        cfg.wear = wearOf(worn.current);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, px, px);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lib.drawBotAvatarFrame(ctx, boxPx, pose, cfg);
+        // Drawn now: counted as the worker's frames are.
+        el.dataset.botFrames = String(Number(el.dataset.botFrames ?? 0) + 1);
+        first();
+      };
+    };
+    let paint: ((pose: BotAvatarPose) => void) | null = null;
+    // While the worker starts (the first mascot of a visit only): the last pose waits and is drawn when it is
+    // ready, or here if it never is.
+    let waiting: BotAvatarPose | null = null;
+    let gone = false;
+    const put = (pose: BotAvatarPose) => {
+      paint?.(pose);
+      // One per frame asked for (here or in the worker), for tests: a transferred canvas has no context to watch.
+      // data-bot-frames counts the frames actually drawn (in the worker: its word back for each).
+      el.dataset.botDraws = String(Number(el.dataset.botDraws ?? 0) + 1);
+    };
+    const got = drawerFor(el);
+    if (got instanceof Promise) {
+      void got.then((worker) => {
+        if (gone) return;
+        paint = worker ? there(worker) : here();
+        if (paint && waiting) put(waiting);
+        waiting = null;
+      });
+    } else {
+      paint = got ? there(got) : here();
+      if (!paint) return;
+    }
     const draw = (pose: BotAvatarPose) => {
-      cfg.wear = wearOf(worn.current);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, px, px);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      lib.drawBotAvatarFrame(ctx, boxPx, pose, cfg);
+      if (paint) put(pose);
+      else waiting = { ...pose };
       // Where it is looking, in tenths of a radian: written only when that
       // changes (a handful of times a turn), for tests and debugging.
       const turn = `${pose.yaw.toFixed(1)},${pose.pitch.toFixed(1)}`;
@@ -393,7 +516,7 @@ export function BotMascot({
     if (stillState) {
       const at = target();
       draw(at ? lookPose(lib.restPose(stillState), at.x, at.y, looked) : lib.restPose(stillState));
-      return;
+      return () => { gone = true; };
     }
 
     const sim: Sim = new lib.BotAvatarSim(Math.random(), live.current.state);
@@ -571,6 +694,7 @@ export function BotMascot({
       window.addEventListener("pointerout", away, { passive: true });
     }
     return () => {
+      gone = true;
       cancelAnimationFrame(raf);
       wake.current = () => {};
       hop.current = () => {};
@@ -587,7 +711,7 @@ export function BotMascot({
       window.removeEventListener("pointerdown", aim);
       window.removeEventListener("pointerout", away);
     };
-  }, [lib, type, boxPx, theme, still, follow, restAfter, stillState, stillLook, greet, dozes, lookAt]);
+  }, [lib, type, boxPx, theme, still, follow, restAfter, stillState, stillLook, greet, dozes, lookAt, canvasKey]);
 
   // The box: `--bot-size` from the page's CSS when it sets one (so a
   // breakpoint never resizes it after hydration), else `size`. The canvas
@@ -602,6 +726,7 @@ export function BotMascot({
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": label ?? `${BOT_NAMES[type]} 봇, ${STATE_WORDS[state]}` })}
     >
       <canvas
+        key={canvasKey}
         ref={canvas}
         data-bot-loop="parked"
         data-bot-rest="awake"
@@ -611,7 +736,7 @@ export function BotMascot({
           top: `calc(${box} * -0.35)`,
           width: `calc(${box} * 1.5)`,
           height: `calc(${box} * 1.5)`,
-          opacity: lib ? 1 : 0,
+          opacity: drawn ? 1 : 0,
           transition: "opacity 300ms ease-out",
           pointerEvents: "none",
         }}

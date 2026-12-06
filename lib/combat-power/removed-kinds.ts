@@ -14,6 +14,10 @@ export const SIM_REMOVABLE = [
   // The 진화 / 도약 trees' point editors (web-only names, as on the statistics pages); 깨달음 is not one of them.
   "EVOLUTION",
   "LEAP",
+  // 2부 extension (PM 총괄 12-04, the api's names): 재련 per item, the 팔 보호구 card, the 각인 levels (stones stay).
+  "EQUIPMENT_REFINE",
+  "ARM_GUARD",
+  "ENGRAVING_LEVEL",
 ] as const;
 export type SimRemovable = (typeof SIM_REMOVABLE)[number];
 
@@ -24,6 +28,32 @@ export const REMOVED_TREE: Readonly<Record<string, SimRemovable>> = { 진화: "E
 export function parseSimRemovedKinds(raw: string | null | undefined): SimRemovable[] {
   const listed = new Set<string>(parseWebRemovedKinds(raw));
   return SIM_REMOVABLE.filter((kind) => listed.has(kind));
+}
+
+type PartsRows = {
+  gear: readonly { refine: number | null; quality: number | null; advanced?: number | null }[];
+  engravings?: readonly unknown[];
+  armGuard?: unknown;
+};
+
+/**
+ * The editable parts without what EQUIPMENT_REFINE / ARM_GUARD / ENGRAVING_LEVEL remove (2부 extension): no 재련 on a
+ * gear row (a row with nothing else to edit goes: no '재련 —' left behind), no 팔 보호구, no 각인 levels (the stones
+ * stay). None of the three listed: the very same object, so nothing changes.
+ */
+export function withoutRemovedParts<T extends PartsRows>(current: T, removed: readonly SimRemovable[]): T {
+  const refine = removed.includes("EQUIPMENT_REFINE");
+  const guard = removed.includes("ARM_GUARD");
+  const engraving = removed.includes("ENGRAVING_LEVEL");
+  if (!refine && !guard && !engraving) return current;
+  return {
+    ...current,
+    gear: refine
+      ? current.gear.flatMap((item) => (item.quality != null || item.advanced != null ? [{ ...item, refine: null }] : []))
+      : current.gear,
+    engravings: engraving ? [] : current.engravings,
+    armGuard: guard ? null : current.armGuard,
+  } as T;
 }
 
 /** A change the list removes (the proxy refuses it; the screen never makes one). */
@@ -44,6 +74,12 @@ export function isRemovedChange(
       return has("BRACELET_EFFECT");
     case "EQUIPMENT_ADVANCED_REFINE":
       return has("EQUIPMENT_ADVANCED_REFINE");
+    case "EQUIPMENT_REFINE":
+      return has("EQUIPMENT_REFINE");
+    case "ARM_GUARD":
+      return has("ARM_GUARD");
+    case "ENGRAVING_LEVEL":
+      return has("ENGRAVING_LEVEL");
     case "ARK_PASSIVE_POINT": {
       // The 깨달음 karma level (KARMA_LEVEL), or a removed tree's points (진화 / 도약); 깨달음's points never.
       if (change.karmaLevel != null) return has("KARMA_LEVEL");

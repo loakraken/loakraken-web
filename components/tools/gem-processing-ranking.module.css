@@ -101,6 +101,26 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
 }
+/* 404 CHARACTER_NOT_CACHED only (#2306): reads the character again on a click. Inside the fixed results box. */
+.reread {
+  justify-self: start;
+  margin-top: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.reread[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.reread:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-halo);
+}
 .failure p {
   color: var(--slate);
   font-size: var(--text-caption);

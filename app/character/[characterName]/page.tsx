@@ -12,8 +12,12 @@ import {
   isSettingCheckEnabled,
   isSpecUpEnabled,
   isSpecUpPathEnabled,
+  isSpecUpAvatarGradeEnabled,
+  specUpParts,
   isGuildTabEnabled,
+  isRankHistoryEnabled,
   isTitleStatsEnabled,
+  isToolPaused,
   simRemovedKinds,
 } from "@/lib/tools/flags";
 import type { Metadata } from "next";
@@ -73,6 +77,7 @@ export default async function CharacterPage({
   if (isCharacterIndexingEnabled() && isSearchBot((await headers()).get("user-agent")))
     return <BotSummary name={name} summary={indexableSummary(true, await getPublicSummary(name))} />;
   const { tab } = await searchParams;
+  const cardsPaused = isToolPaused("card-collection");
   const [result, rank, siblings, cards] = await Promise.all([
     getCharacter(name),
     // The rank panel sits in the first screen on wide layouts; painting it
@@ -86,7 +91,8 @@ export default async function CharacterPage({
     // client fetch it grew by ~360px and, on one-column screens, moved every
     // panel under it (#1043). In the first HTML it is there from the start;
     // a slow answer gives up after 1s and the panel fetches as before.
-    !tab || tab === "combat" ? getCardCollection(name, AbortSignal.timeout(1_000)) : null,
+    // Not while WEB_PAUSED_TOOLS lists card-collection (2부 day): the panel says why, with no call.
+    (!tab || tab === "combat") && !cardsPaused ? getCardCollection(name, AbortSignal.timeout(1_000)) : null,
   ]);
   // Request-time snapshot in a dynamic Server Component, shared with hydration.
   // eslint-disable-next-line react-hooks/purity
@@ -113,6 +119,7 @@ export default async function CharacterPage({
         initialError={result.ok ? undefined : result.error}
         renderedAt={renderedAt}
         receipt={isReceiptEnabled()}
+        cardsPaused={cardsPaused}
         settingCheck={isSettingCheckEnabled()}
         armoryPage={isArmoryPageEnabled()}
         simulator={isCombatPowerEnabled()}
@@ -122,9 +129,12 @@ export default async function CharacterPage({
         gemRanking={isGemRankingEnabled()}
         specUp={isSpecUpEnabled()}
         specUpPath={isSpecUpPathEnabled()}
+        specUpAvatar={isSpecUpAvatarGradeEnabled()}
+        specUpParts={specUpParts()}
         titleStats={isTitleStatsEnabled()}
         critSpeed={isCritSpeedEnabled()}
         guildTab={isGuildTabEnabled()}
+        rankHistory={isRankHistoryEnabled()}
         characterEfficiency={isCharacterEfficiencyEnabled()}
         byok={byokEnabled()}
         simRemovedKinds={simRemovedKinds()}
