@@ -3663,3 +3663,13 @@
     height: 100%;
   }
 }
+
+/* Panels a tab draws under the first screen on phones (DeferredPanels, panel.tsx): their layout and paint wait until
+   they come near the viewport. 'auto' keeps a panel's real height once drawn; the given height only sizes the page
+   before that (#2435). Find in page, links into the panel and the accessibility tree still reach the content. */
+@media (max-width: 699px) {
+  .panel[data-defer] {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--defer-h);
+  }
+}

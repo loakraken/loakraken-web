@@ -1,6 +1,15 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import styles from "./detail.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
+
+/**
+ * Panels a tab draws under the first screen on phones, by title, each with the height it usually takes (px). On
+ * phones their layout and paint wait until they come near the viewport (detail.module.css .panel[data-defer]); the
+ * height only sizes the page until the panel is first drawn, then its real height is kept (#2435).
+ */
+export const DeferredPanels = createContext<Readonly<Record<string, number>> | null>(null);
 
 /** Flat titled panel used by every character tab. */
 export function Panel({
@@ -25,12 +34,15 @@ export function Panel({
    */
   dense?: boolean;
 }) {
+  const deferHeight = useContext(DeferredPanels)?.[title];
   return (
     <section
       id={id}
       className={styles.panel}
       data-wide={wide || undefined}
       data-dense={dense || undefined}
+      data-defer={deferHeight ? "" : undefined}
+      style={deferHeight ? ({ "--defer-h": `${deferHeight}px` } as CSSProperties) : undefined}
       aria-label={title}
     >
       {/* Drawn once whole (A7 character sweep 2): the meta beside the title made the head taller when it came. */}

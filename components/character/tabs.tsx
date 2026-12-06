@@ -91,7 +91,7 @@ import {
   type ArkGridRealView,
 } from "@/lib/character/efficiency-real";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
-import { Panel } from "./panel";
+import { DeferredPanels, Panel } from "./panel";
 import { ViewsPanel } from "./views-panel";
 import { WeeklyGoldPanel } from "./weekly-gold-panel";
 import { useTabPill } from "./tab-pill";
@@ -2172,30 +2172,49 @@ function SkillOverview({
 
 /* Tabs ---------------------------------------------------------------------- */
 
+/**
+ * The 전투 tab's panels under the first screen on phones (one column): 장비 reaches into the first screen and stays as
+ * it is. Laying them all out at once was most of the long task that painted the page (#2435). Heights: each panel at
+ * 360 px for a character with every part filled.
+ */
+const COMBAT_DEFERRED: Readonly<Record<string, number>> = {
+  보석: 518,
+  "아크 그리드": 727,
+  카드: 990,
+  순위: 818,
+  특성: 103,
+  각인: 152,
+  "아크 패시브": 154,
+  조회수: 331,
+  스킬: 346,
+};
+
 export function CombatTab({ data }: { data: Character }) {
   return (
-    <div className={styles.layout}>
-      <div className={styles.columns}>
-        <div className={styles.stack}>
-          <EquipmentPanel data={data} />
-          <GemsPanel data={data} />
-          <ArkGridPanel data={data} />
-          <CardsPanel data={data} />
+    <DeferredPanels.Provider value={COMBAT_DEFERRED}>
+      <div className={styles.layout}>
+        <div className={styles.columns}>
+          <div className={styles.stack}>
+            <EquipmentPanel data={data} />
+            <GemsPanel data={data} />
+            <ArkGridPanel data={data} />
+            <CardsPanel data={data} />
+          </div>
+          {/* 순위 → 특성 → 각인 → 아크 패시브 → 조회수 (v0.3.2): the rank stays
+              on top where it has always been (user 10-25), then the official
+              order. The rank block holds its height while it loads, so nothing
+              under it moves. */}
+          <aside className={styles.stack} aria-label="요약">
+            <RankPanel name={data.characterName} />
+            <StatsPanel data={data} />
+            <EngravingsPanel data={data} />
+            <ArkPassiveSummary data={data} />
+            <ViewsPanel name={data.characterName} />
+          </aside>
         </div>
-        {/* 순위 → 특성 → 각인 → 아크 패시브 → 조회수 (v0.3.2): the rank stays
-            on top where it has always been (user 10-25), then the official
-            order. The rank block holds its height while it loads, so nothing
-            under it moves. */}
-        <aside className={styles.stack} aria-label="요약">
-          <RankPanel name={data.characterName} />
-          <StatsPanel data={data} />
-          <EngravingsPanel data={data} />
-          <ArkPassiveSummary data={data} />
-          <ViewsPanel name={data.characterName} />
-        </aside>
+        <SkillOverview data={data} />
       </div>
-      <SkillOverview data={data} />
-    </div>
+    </DeferredPanels.Provider>
   );
 }
 
