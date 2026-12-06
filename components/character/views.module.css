@@ -146,13 +146,6 @@
   font-size: 12px;
   font-weight: 600;
 }
-/* The rate-limit wait sentence wraps to two lines on narrow phones and fits one wider. On phones, where the panel's
-   height is given before it is drawn (#2439), it always keeps two lines, so the given height holds wherever it wraps. */
-@media (max-width: 699px) {
-  .waitLines {
-    min-height: 2lh;
-  }
-}
 @media (forced-colors: active) {
   .grid i:not([data-pad]),
   .legend i {

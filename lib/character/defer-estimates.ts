@@ -217,16 +217,11 @@ export function arkPassiveHeight(passive: { present: boolean; nodes: readonly nu
 
 /* 조회수 · 스킬 --------------------------------------------------------------- */
 
-/**
- * "limited": the rate-limit wait. Its sentence keeps two lines on phones wherever it wraps (views.module.css
- * .waitLines), so the height does not hang on the width.
- */
-export type ViewsShown = "pending" | "data" | "failed" | "limited";
+export type ViewsShown = "pending" | "data" | "failed";
 
 export function viewsHeight(shown: ViewsShown): DeferHeight {
   if (shown === "pending") return fixed(HEAD + 18.6);
   if (shown === "failed") return fixed(HEAD + 18.6 + RETRY);
-  if (shown === "limited") return fixed(HEAD + 18.6 + WAIT_LINE + RETRY);
   // The heatmap's cells are square: the plot grows with the screen.
   return { at: "calc(199.5px + 41.1vw)" };
 }
