@@ -1,0 +1,105 @@
+// 회귀(PM 총괄 12-07): 주소로 연 탭(?tab=스펙업 등, 처음 쓸 때 코드를 받는 탭)은 페이지와 함께 그린다 — 서버 HTML에서 탭이
+// 따로 떼어 보내는 조각이 아니다. 서버는 앞에 HTML이 12.8KB 넘게 나간 뒤의 다 그린 Suspense 부분(500바이트 넘는)을 따로 보내고,
+// 브라우저는 그런 조각을 짧게 붙잡았다가(첫 조각 300ms 뒤) 보이고, 탭은 페이지의 나머지보다 늦게 하이드레이션됐다.
+// 페이지와 함께 그리면 탭 하이드레이션이 약 54ms 빠르고 TBT가 약 34ms 줄었다(360 A/B). LCP는 한가할 때 그대로였다.
+// - 서버 HTML: 탭 제목 바로 뒤가 기다리는 자리(<template id="B:…">)가 아니라 탭 내용이다. 스펙업은 첫 문장이 그 안에 있다.
+// - 요청은 그대로: 브라우저가 묻는 우리 API(종류 · 횟수)가 바뀌지 않고, 다른 곳은 묻지 않는다.
+// - 320 · 360 · 390: 탐색 시작부터 흔들림 0.
+// - 그 탭 코드가 오지 않으면 페이지 오류가 아니라 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다.
+import { test, expect, characterPath, fixtureIgnoresConsole } from "../support/fixtures.mjs";
+import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+
+const NAME = "상세";
+const DEALER_LEAD = /바꿨을 때 오르는 전투력과 드는 골드를 함께 보고, 처음에는/;
+const failed = (page) => page.getByRole("alert").filter({ hasText: "이 탭을 불러오지 못했어요." });
+const tabs = (page) => page.getByRole("navigation", { name: "캐릭터 정보 탭" });
+// The 추천 순서 view: a dealer's first view of the tab.
+const pathTable = (page) => page.getByRole("region", { name: "추천 순서" }).getByRole("table");
+// What the 스펙업 tab asks for when opened by its address (the same before and after drawing it with the page).
+const EXPECTED_API = ["/api/flags", "/api/characters/spec-up?sort=DELTA", "/api/characters/spec-up/path?sort=EFFICIENCY"].sort();
+
+/** The server HTML right after the tab's heading: the tab itself, or a placeholder for a piece sent later. */
+async function afterHeading(page, baseURL, tab) {
+  const response = await page.request.get(new URL(characterPath(NAME, tab), baseURL).toString());
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  const at = html.indexOf('id="character-tab-heading"');
+  expect(at, "탭 제목이 서버 HTML에 있다").toBeGreaterThan(-1);
+  const end = html.indexOf("</h2>", at);
+  return { html, next: html.slice(end + "</h2>".length, end + "</h2>".length + 120) };
+}
+
+for (const tab of ["specup", "simulator", "collectibles", "avatars"])
+  test(`서버 HTML: ?tab=${tab}는 탭 내용이 페이지와 함께 온다(따로 보내는 조각 아님) @regression`, async ({ page, baseURL }) => {
+    const { next } = await afterHeading(page, baseURL, tab);
+    expect(next, `탭 제목 뒤: ${next}`).not.toMatch(/<template id="B:/);
+  });
+
+test("서버 HTML: 스펙업 첫 문장은 탭 제목 뒤 탭 내용 안, 기다리는 자리 앞이 아니다 @regression", async ({ page, baseURL }) => {
+  const { html } = await afterHeading(page, baseURL, "specup");
+  const heading = html.indexOf('id="character-tab-heading"');
+  const lead = html.search(DEALER_LEAD);
+  expect(lead).toBeGreaterThan(heading);
+  expect(html.slice(heading, lead), "제목과 첫 문장 사이에 따로 보낸 조각이 없다").not.toMatch(/<template id="B:|<div hidden id="S:/);
+});
+
+test("스펙업으로 열 때 묻는 것은 그대로: 우리 API 종류 · 횟수, 다른 곳 없음 @regression", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL).origin;
+  const api = [];
+  const elsewhere = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== origin) return void (url.protocol.startsWith("http") && elsewhere.push(url.href));
+    if (!url.pathname.startsWith("/api/")) return;
+    const query = [...url.searchParams].filter(([k]) => k !== "characterName").sort();
+    api.push(`${url.pathname}${query.length ? `?${new URLSearchParams(query)}` : ""}`);
+  });
+  await page.goto(characterPath(NAME, "specup"));
+  await expect(pathTable(page)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(api.sort()).toEqual(EXPECTED_API);
+  expect(elsewhere).toEqual([]);
+});
+
+for (const width of [320, 360, 390])
+  test(`${width}: 스펙업으로 열 때 탐색 시작부터 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await page.goto(characterPath(NAME, "specup"));
+    await expect(page.getByText(DEALER_LEAD)).toHaveCount(1);
+    await expect(pathTable(page)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    const { all, moved } = await shiftsSince(page, 0);
+    expect(all, `흔들림 (${moved})`).toBe(0);
+  });
+
+test.describe("주소로 연 탭의 코드가 오지 않을 때", () => {
+  // The blocked chunk logs on purpose; every other console error still fails (below).
+  test.use({ allowConsoleErrors: true });
+
+  test("페이지 오류가 아니라 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다 @regression", async ({ page }) => {
+    const errors = [];
+    const expected = /ChunkLoadError|Failed to load chunk|Failed to load resource|net::ERR_FAILED/;
+    page.on("console", (m) => m.type() === "error" && !fixtureIgnoresConsole(m) && !expected.test(m.text()) && errors.push(m.text()));
+    page.on("pageerror", (e) => !expected.test(String(e)) && errors.push(String(e)));
+    // Only the 스펙업 tab's own chunk fails (found by its text); every other script comes.
+    const state = { block: true };
+    await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (state.block && body.includes("스펙업 가이드를 준비하고 있어요")) return route.abort("failed");
+      return route.fulfill({ response, body });
+    });
+    await page.goto(characterPath(NAME, "specup"));
+    await expect(failed(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Application error")).toHaveCount(0);
+    await expect(tabs(page)).toBeVisible();
+    await expect(failed(page).getByRole("button")).toHaveText(["다시 불러오기", "새로고침"]);
+    state.block = false;
+    await page.getByRole("button", { name: "다시 불러오기" }).click();
+    await expect(page.getByText(DEALER_LEAD)).toHaveCount(1, { timeout: 15_000 });
+    await expect(failed(page)).toHaveCount(0);
+    expect(errors, "예상한 것 말고 다른 콘솔 오류가 없어야 한다").toEqual([]);
+  });
+});

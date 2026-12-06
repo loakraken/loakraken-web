@@ -37,7 +37,7 @@ const wrapping = (make: (wide: boolean) => string): DeferHeight => {
   const wide = make(true);
   return { at: make(false), columns: { 4: wide, 5: wide, 6: wide, 7: wide } };
 };
-/** A muted line and a retry button under it (rank, views, card record failures). */
+/** A muted line and a retry button under it (views, card record failures; the rank panel has its own, RANK_RETRY). */
 const RETRY = 6 + 32;
 /** One line of muted 13px text (a failure line; a rate-limit wait sentence keeps two on phones, .waitLines). */
 const MUTED_LINE = 18.6;
@@ -150,12 +150,17 @@ export function cardsHeight(cards: { count: number; effects: boolean; record: Ca
  */
 export type RankMetricShape = { readonly shown: number; readonly waiting: boolean };
 
-/** RankPanel's states: the ranked one with each metric's boxes and whether the tier legend is under them. */
+/**
+ * RankPanel's states: the ranked one with each metric's boxes and whether the tier legend is under them. "limited" is
+ * the rate-limit wait (#2451): its sentence takes two lines on phones up to ~400px and one wider, so the panel keeps
+ * two lines for it on every phone (rank.module.css .waitLines) and the height does not hang on where it wraps.
+ */
 export type RankShown =
   | "pending"
   | "excluded"
   | "not-observed"
   | "failed"
+  | "limited"
   | { readonly metrics: readonly RankMetricShape[]; readonly legend: boolean };
 
 /** A row of boxes (scope 2 lines, rank, total, share, the next-tier 2 lines; 10px padding), 6 between rows. */
@@ -170,6 +175,8 @@ const rankMetric = ({ shown, waiting }: RankMetricShape) => {
 const RANK_NOTE = 10 + 44.5;
 /** The tier legend, 2 above it. */
 const RANK_LEGEND = 2 + 33;
+/** RankPanel's retry button (a 13px text button, no padding) and the 6 above it: not the 32px RETRY of other panels. */
+const RANK_RETRY = 6 + 18.5;
 /** Two metrics, every scope boxed: the placeholder's shape. */
 const RANK_FULL: RankShown = { metrics: [{ shown: 4, waiting: false }, { shown: 4, waiting: false }], legend: true };
 
@@ -185,7 +192,9 @@ export function rankHeight(shown: RankShown): DeferHeight {
     case "not-observed":
       return fixed(HEAD + 18.6);
     case "failed":
-      return fixed(HEAD + 18.6 + RETRY);
+      return fixed(HEAD + 18.6 + RANK_RETRY);
+    case "limited":
+      return fixed(HEAD + 2 * 18.6 + RANK_RETRY);
   }
 }
 

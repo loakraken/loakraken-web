@@ -43,6 +43,14 @@ test("상세 (every part filled): each panel within 1px of its drawn height at 3
   near(at(skillsHeight([{ tripods: true }, { tripods: true }, { tripods: false }])), 345.5, "스킬");
 });
 
+test("rank failure and rate-limit wait (#2451): as drawn at 360, the wait keeps two lines", () => {
+  // Drawn (e2e probe on develop, 320..699): the failure line and the rank retry button 126.0; the wait sentence on two
+  // lines 144.6 (it is one line from ~400px, where .waitLines keeps the second).
+  near(at(rankHeight("failed")), 126, "순위 실패");
+  near(at(rankHeight("limited")), 144.6, "순위 한도 대기");
+  near(at(rankHeight("limited")) - at(rankHeight("failed")), 18.6, "한 줄");
+});
+
 test("희소 (no ark grid, one gem and one card, not ranked, no card record): within 1px at 360", () => {
   near(at(gemsHeight([1, 0])), 174.6, "보석");
   near(at(arkGridHeight({ present: false, head: "line", effects: 0, slots: 0, detail: false })), 175.5, "아크 그리드");
