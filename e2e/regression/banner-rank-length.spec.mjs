@@ -13,7 +13,11 @@ const WIDE = `
 
 const rowOf = (page, who) => page.getByRole("region", { name: `${who} 캐릭터 요약` }).locator("p[class*=bannerRank]");
 
-/** The site font in the cache, so the next page draws with it inside its short wait. */
+/**
+ * The site font asked for once before the page under test. Not through the HTTP cache: every page routes (the fixture's
+ * off-site route), and Playwright skips that cache for a routed page. It only helps by a warm server and browser, so
+ * each leg still checks the face it draws (drawnFace).
+ */
 const warmSiteFont = async (page) => {
   await gotoReady(page, "/");
   await page.evaluate(() => Promise.all([document.fonts.load("12px kraken"), document.fonts.load("700 12px kraken")]));
