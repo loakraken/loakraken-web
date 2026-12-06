@@ -20,6 +20,7 @@ import {
 } from "@/lib/character/rank";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Panel } from "./panel";
+import { rankHeight } from "@/lib/character/defer-estimates";
 import styles from "./rank.module.css";
 import { useCrossfade } from "@/lib/motion";
 import { BasisInfo } from "@/components/stats/basis-note";
@@ -185,9 +186,32 @@ export function RankPanel({ name }: { name: string }) {
       ? query.error.info.code
       : null;
   const state = data ? rankState(data) : null;
+  // Each metric's boxes and waiting line as Cells draws them, for the panel's height before it is drawn (#2439).
+  const metrics = data
+    ? METRICS.map((metric) => {
+        const cells = scopesOf(data).map((scope) => rankCell(data, metric.id, scope.id));
+        const collecting = cells.filter((cell) => cell.state === "collecting").length;
+        return { shown: cells.length - collecting, waiting: collecting > 0 };
+      })
+    : [];
 
   return (
-    <Panel title="순위" meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}>
+    <Panel
+      title="순위"
+      meta={state === "ranked" ? "LOAKraken 수집 기준" : undefined}
+      // The same branches as the body below (the server's known "not observed" included: no placeholder room).
+      defer={rankHeight(
+        loading
+          ? "pending"
+          : !data
+            ? code === "STATS_CHARACTER_NOT_OBSERVED" && !limit.limited
+              ? "not-observed"
+              : "failed"
+            : state === "excluded"
+              ? "excluded"
+              : { metrics, legend: state === "ranked" },
+      )}
+    >
       {loading ? (
         <RankPlaceholder />
       ) : !data ? (
