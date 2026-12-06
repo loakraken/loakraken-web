@@ -14,13 +14,15 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
   test("빠른 답: 첫 HTML에 내용이 있고 조회 중 화면이 없다, 조회는 한 번", async ({ page, request }) => {
     const name = fresh("빠른");
     const html = await (await request.get(characterPath(name))).text();
-    expect(html, "조회 중 화면").not.toContain("aria-busy=\"true\"");
+    // Soft: on develop's code (the red run) this fails, and the counts below still run and say what develop does.
+    expect.soft(html, "조회 중 화면").not.toContain("aria-busy=\"true\"");
     expect(html).toContain("<h1");
-    expect(await searches(request, name), "서버 조회").toBe(1);
+    expect(await searches(request, name), "서버 렌더 한 번 = 조회 한 번").toBe(1);
     await page.goto(characterPath(name));
     await expect(page.locator("main h1")).toBeVisible();
     await page.waitForLoadState("networkidle");
-    expect(await searches(request, name), "페이지 한 번 열기 = 조회 한 번 더").toBe(2);
+    // The browser load is one more server render (the 2nd count); hydration reuses its answer, no client refetch.
+    expect(await searches(request, name), "브라우저로 한 번 열기 = 서버 렌더의 조회 한 번만").toBe(2);
   });
 
   test("느린 답: 조회 중 화면을 먼저 보내고, 같은 요청의 답으로 내용을 채운다, 조회는 한 번", async ({ page, request }) => {
@@ -28,13 +30,13 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
     const html = await (await request.get(characterPath(name))).text();
     expect(html, "조회 중 화면이 먼저").toContain("aria-busy=\"true\"");
     expect(html.indexOf("aria-busy=\"true\""), "내용은 조회 중 화면 뒤에").toBeLessThan(html.lastIndexOf("<h1"));
-    expect(await searches(request, name), "서버 조회(대기 뒤 다시 부르지 않는다)").toBe(1);
+    expect(await searches(request, name), "서버 렌더 한 번 = 조회 한 번(대기 뒤 다시 부르지 않는다)").toBe(1);
     await page.goto(characterPath(name), { waitUntil: "commit" });
     await expect(page.getByRole("status").filter({ hasText: LOADING })).toBeVisible();
     await expect(page.locator("main h1")).toBeVisible({ timeout: 10_000 });
     await expect(page.locator("main[aria-busy]")).toHaveCount(0);
     await page.waitForLoadState("networkidle");
-    expect(await searches(request, name), "페이지 한 번 열기 = 조회 한 번 더").toBe(2);
+    expect(await searches(request, name), "브라우저로 한 번 열기 = 서버 렌더의 조회 한 번만").toBe(2);
   });
 
   // 없는 캐릭터: 빠르든 늦든 오늘과 같은 안내(늦으면 조회 중 화면을 거쳐서).
