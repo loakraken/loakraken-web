@@ -130,3 +130,20 @@ test("순위가 늦는 캐릭터는 그대로 순위 칸 자리를 잡고 브라
   expect(await page.evaluate(() => window.__rankFirstText)).toContain("순위를 불러오고 있어요");
   await expectSteadyHeight(page);
 });
+
+test("순위 요청 한도에 걸리면 순위 패널이 대기 문장을 보이고 다시 시도 버튼을 잠근다 (#2446) @regression", async ({ page }) => {
+  // The server's own ask got the 429 too (no answer to pass on), so the browser asks; the web route must pass the
+  // 429 and its wait on (it used to turn it into a 502: "불러오지 못했어요" and a retry that hits the limit again).
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/characters/rank?")) asked++;
+  });
+  await gotoReady(page, characterPath("순위한도"));
+  const panel = page.getByRole("region", { name: "순위", exact: true });
+  await expect(panel.getByText("짧은 시간에 검색이 많아 잠깐 쉬어 가요. 잠시 뒤 다시 시도해 주세요.")).toBeVisible({ timeout: 10_000 });
+  const retry = panel.getByRole("button", { name: /뒤 다시 시도$/ });
+  await expect(retry).toBeDisabled();
+  await expect(panel.getByText("순위를 불러오지 못했어요.")).toHaveCount(0);
+  // A rate limit is not retried by the app (one ask, shared by the panel and the banner).
+  expect(asked).toBe(1);
+});

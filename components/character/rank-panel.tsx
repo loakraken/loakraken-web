@@ -2,7 +2,7 @@
 
 import { useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { countdownText, retryLabel } from "@/lib/api/rate-limit";
+import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { CharacterQueryError, fetchRank } from "@/lib/character/client";
 import {
@@ -177,7 +177,7 @@ export function RankPanel({ name }: { name: string }) {
   const loading = query.isPending && !missing;
   const fade = useCrossfade(loading);
   const rateLimit = useRateLimit(query.error);
-  const limit = missing ? { limited: false, seconds: 0 } : rateLimit;
+  const limit = missing ? { limited: false, seconds: 0, failure: null } : rateLimit;
   const data = query.data?.data;
   const code = missing
     ? "STATS_CHARACTER_NOT_OBSERVED"
@@ -194,7 +194,7 @@ export function RankPanel({ name }: { name: string }) {
         <div className={styles.muted}>
           <p>
             {limit.limited
-              ? countdownText(limit.seconds)
+              ? waitSentence(limit.failure, limit.seconds)
               : code === "STATS_CHARACTER_NOT_OBSERVED"
                 ? "아직 순위 집계에 들어가지 않은 캐릭터예요."
                 : "순위를 불러오지 못했어요."}

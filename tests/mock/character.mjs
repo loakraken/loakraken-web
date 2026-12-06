@@ -243,6 +243,8 @@ export async function characterRank({ url, send }) {
     // 순위늦음: slower than the page's 1s wait, so the rank arrives after the first paint.
     if (["순위늦음", "순위긴범위", "순위큰수늦음", "순위일곱자리늦음"].includes(who)) await new Promise((resolve) => setTimeout(resolve, 1500));
     if (who === "미관측" || who === "비공개") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
+    // 순위한도: this visitor's rank share is used up (contract 429 CLIENT_RATE_LIMITED, #2446).
+    if (who === "순위한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     const excluded = who === "조건밖";
     const entry = (metric, scope, scopeValue, rank, total, sampleStatus = "READY", gapAs = null) => {
       const top = sampleStatus === "READY" ? Math.round((rank / total) * 10000) / 100 : null;
