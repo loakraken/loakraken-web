@@ -112,8 +112,16 @@ async function arrived(parts: Parts, done: Promise<unknown>): Promise<Arrived> {
   return Promise.all([one(rank), one(siblings), one(cards)]);
 }
 
+/** Marks a part handled from the start: on the slow path nothing awaits it until the character is in, and a part
+ *  that rejects before then (a request-context read that rethrows) must not be an unhandled rejection. Whoever
+ *  awaits it later still sees the rejection. */
+const started = <P extends Promise<unknown> | null>(part: P): P => {
+  part?.catch(() => {});
+  return part;
+};
+
 function load(name: string, tab: string | string[] | undefined, cardsPaused: boolean): Parts {
-  return [
+  const parts = [
     // The rank panel sits in the first screen on wide layouts; painting it
     // after a client fetch made it the late LCP element (web #246). A rank
     // not in by the time the page goes out is left to the panel, which asks itself.
@@ -128,6 +136,7 @@ function load(name: string, tab: string | string[] | undefined, cardsPaused: boo
     // Not while WEB_PAUSED_TOOLS lists card-collection (2부 day): the panel says why, with no call.
     (!tab || tab === "combat") && !cardsPaused ? getCardCollection(name, AbortSignal.timeout(1_000)) : null,
   ] as const;
+  return [started(parts[0]), started(parts[1]), started(parts[2])] as const;
 }
 
 type CharacterResult = Awaited<ReturnType<typeof getCharacter>>;
