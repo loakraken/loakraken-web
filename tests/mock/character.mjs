@@ -223,6 +223,8 @@ export async function characterRoster({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/card-collection") {
     // Backend F-6 samples; card art swapped for official legend card icons.
     const who = url.searchParams.get("characterName");
+    // 기록한도: this visitor's share is used up for the card record and the views (contract 429 CLIENT_RATE_LIMITED).
+    if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     // 카드늦음: slower than the page's 1s wait, so the records arrive after the first paint.
     if (who === "카드늦음") await new Promise((resolve) => setTimeout(resolve, 1500));
     const kind = who === "기록없음" || who === "희소" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
@@ -479,6 +481,7 @@ export async function characterCards({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/views") {
     const who = url.searchParams.get("characterName");
     if (who === "기록끔") return send({ code: "CHARACTER_VIEWS_DISABLED" }, 503);
+    if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     const length = Number(url.searchParams.get("days") || 112);
     const today = new Date(Date.now() + 9 * 3_600_000);
     const days = Array.from({ length }, (_, i) => {

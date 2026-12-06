@@ -1,0 +1,108 @@
+// 회귀: 요청 한도(429)에 걸린 조회수 · 카드 기록 · 길드 패널은 고정 대기 문장을 보이고, 남은 시간은 다시 시도 버튼에만
+// 나온다(#2448의 순위 패널과 같은 모양). 지금까지는 문장과 버튼 두 곳에서 시간이 함께 줄어들었다.
+// 폰에서 조회수 · 카드 패널은 화면 가까이 올 때까지 그리기를 미루고 정해 둔 높이로 자리를 잡는다(#2439). 대기 문장은
+// 좁은 폭에서 두 줄이라, 폰에서는 늘 두 줄 자리를 갖고 정해 둔 높이도 그만큼이다(#2451과 같은 규칙).
+import { test, expect, characterPath } from "../support/fixtures.mjs";
+
+const WAIT = "짧은 시간에 검색이 많아 잠깐 쉬어 가요. 잠시 뒤 다시 시도해 주세요.";
+const PANELS = ["조회수", "카드"];
+
+/** The site font asked for once before the page under test (as banner-rank-length): the face the reader gets. */
+const warmSiteFont = async (page) => {
+  await page.goto("/");
+  await page.evaluate(() => Promise.all([document.fonts.load("12px kraken"), document.fonts.load("700 12px kraken")]));
+};
+
+/** Each panel's height before it is drawn (the given one) and once drawn. */
+async function givenAndDrawn(page) {
+  const read = () =>
+    page.evaluate(
+      (names) =>
+        Object.fromEntries(
+          names.map((name) => {
+            const panel = document.querySelector(`#character-main section[aria-label="${name}"]`);
+            return [
+              name,
+              {
+                drawn: panel.querySelector("h2").checkVisibility({ contentVisibilityAuto: true }),
+                height: Math.round(panel.getBoundingClientRect().height * 10) / 10,
+              },
+            ];
+          }),
+        ),
+      PANELS,
+    );
+  const before = await read();
+  // Below the first screen and not drawn yet: the height is the given one (else this would check nothing).
+  for (const name of PANELS) expect(before[name].drawn, `${name}: 그리기 전`).toBe(false);
+  await page.addStyleTag({ content: "section[data-defer] { content-visibility: visible !important; }" });
+  const after = await read();
+  for (const name of PANELS) expect(after[name].drawn, `${name}: 그린 뒤`).toBe(true);
+  return Object.fromEntries(PANELS.map((name) => [name, { given: before[name].height, drawn: after[name].height }]));
+}
+
+/** 기록한도 at this width: one count on screen per panel, the given and drawn heights agree, two lines at most. */
+async function checkLimited(page) {
+  // 기록한도: the views and the card record both get a 429 (the app does not retry a rate limit).
+  await page.goto(characterPath("기록한도"));
+  const main = page.locator("#character-main");
+  await expect(main.getByText(WAIT, { exact: true })).toHaveCount(2);
+  await page.waitForLoadState("load");
+  const heights = await givenAndDrawn(page);
+  for (const name of PANELS) {
+    const { given, drawn } = heights[name];
+    expect(Math.abs(drawn - given), `${name}: 잡아 둔 ${given}px, 그린 ${drawn}px`).toBeLessThanOrEqual(2);
+  }
+  for (const name of PANELS) {
+    const panel = page.getByRole("region", { name, exact: true });
+    const sentence = await panel.getByText(WAIT, { exact: true }).evaluate((p) => Math.round(p.getBoundingClientRect().height * 10) / 10);
+    expect(sentence, `${name}: 대기 문장은 두 줄 자리 안`).toBeLessThanOrEqual(2 * 20 + 1);
+    // The seconds left are on the retry button only.
+    await expect(panel.getByRole("button", { name: /^\d+초 뒤 다시 시도$/ })).toBeDisabled();
+    await expect(panel.getByText(/초 뒤 다시 시도해 주세요/)).toHaveCount(0);
+  }
+}
+
+test.describe("요청 한도 대기 문장: 조회수 · 카드 기록 @regression", () => {
+  for (const width of [320, 360, 414, 600]) {
+    test(`${width} (사이트 글꼴): 시간은 버튼에만, 그리기 전 높이와 그린 높이`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
+      await page.setViewportSize({ width, height: 800 });
+      await warmSiteFont(page);
+      await checkLimited(page);
+    });
+  }
+});
+
+test.describe("요청 한도 대기 문장: 대체 글꼴 @regression", () => {
+  // The aborted font files log failed requests; that is the point of the test. Every other request must still load.
+  test.use({ allowConsoleErrors: true });
+
+  test("320 (대체 글꼴): 시간은 버튼에만, 그리기 전 높이와 그린 높이", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
+    await page.setViewportSize({ width: 320, height: 800 });
+    const failed = [];
+    page.on("requestfailed", (request) => failed.push(request.url()));
+    await page.route(/\.woff2(\?|$)/, (route) => route.abort());
+    await checkLimited(page);
+    expect(failed.filter((url) => !/\.woff2(\?|$)/.test(url)), "글꼴 말고 실패한 요청").toEqual([]);
+  });
+});
+
+test("길드 탭: 요청 한도면 대기 문장, 시간은 버튼에만 @regression", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-1440", "한 폭이면 된다");
+  // The browser's guild ask answered as the web route answers a 429 (Retry-After and retryAt, this visitor's share).
+  await page.route(/\/api\/guilds\//, (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { "Retry-After": "30" },
+      contentType: "application/json",
+      body: JSON.stringify({ ok: false, error: { code: "CLIENT_RATE_LIMITED", status: 429, retryAt: Date.now() + 30_000, limit: "client" } }),
+    }),
+  );
+  await page.goto(`${characterPath("상세")}?tab=guild`);
+  const main = page.locator("#character-main");
+  await expect(main.getByText(WAIT, { exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: /^\d+초 뒤 다시 시도$/ })).toBeDisabled();
+  await expect(main.getByText(/초 뒤 다시 시도해 주세요/)).toHaveCount(0);
+});

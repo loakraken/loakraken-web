@@ -11,7 +11,7 @@ import { CardArt } from "./imagery";
 import { CardRefresh } from "./card-refresh";
 import styles from "./card-collection.module.css";
 import expand from "@/components/site/expand.module.css";
-import { countdownText, retryLabel } from "@/lib/api/rate-limit";
+import { failureOf, isRateLimitCode, retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
 import { HelpInfo } from "@/components/stats/basis-note";
@@ -104,7 +104,7 @@ export function useCardRecord(name: string): CardRecord {
   if (paused) return { state: "paused" };
   if (query.isPending) return { state: "pending" };
   const data = query.data?.data;
-  if (!data) return { state: "failed" };
+  if (!data) return { state: isRateLimitCode(failureOf(query.error)?.code) ? "limited" : "failed" };
   return { state: "data", observed: data.observedCharacters, cards: data.cards.length, sets: data.sets.length };
 }
 
@@ -158,9 +158,9 @@ function LiveCardCollection({ name }: { name: string }) {
         <CardRecordPlaceholder />
       ) : !data ? (
         <div className={styles.muted}>
-          <p>
+          <p className={limit.limited ? styles.waitLines : undefined}>
             {limit.limited
-              ? countdownText(limit.seconds)
+              ? waitSentence(limit.failure, limit.seconds)
               : query.error instanceof CharacterQueryError &&
                   query.error.info.code === "CARD_COLLECTION_DISABLED"
                 ? "카드 기록 기능이 꺼져 있어요."

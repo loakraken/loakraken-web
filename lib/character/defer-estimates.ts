@@ -39,6 +39,8 @@ const wrapping = (make: (wide: boolean) => string): DeferHeight => {
 };
 /** A muted line and a retry button under it (rank, views, card record failures). */
 const RETRY = 6 + 32;
+/** The second line a rate-limit wait sentence keeps on phones (13px text, .waitLines: min-height 2lh). */
+const WAIT_LINE = 18.6;
 
 /* 보석 -------------------------------------------------------------------- */
 
@@ -93,6 +95,7 @@ export type CardRecord =
   | { state: "paused" }
   | { state: "pending" }
   | { state: "failed" }
+  | { state: "limited" }
   | { state: "data"; observed: number; cards: number; sets: number };
 
 /** Its head, the refill line, the six element slots and the note; a fold each for the album and the sets. */
@@ -106,6 +109,9 @@ function recordHeight(record: CardRecord, wide: boolean) {
       return 20 + 10 + 34.3;
     case "failed":
       return 55.2 + 67 + 20 + RETRY;
+    case "limited":
+      // The rate-limit wait sentence keeps two lines on phones (card-collection.module.css .waitLines).
+      return 55.2 + 67 + 20 + WAIT_LINE + RETRY;
     case "pending":
       // The placeholder keeps the slots' and both folds' boxes.
       return RECORD_BASE + 2 * RECORD_FOLD;
@@ -211,11 +217,16 @@ export function arkPassiveHeight(passive: { present: boolean; nodes: readonly nu
 
 /* 조회수 · 스킬 --------------------------------------------------------------- */
 
-export type ViewsShown = "pending" | "data" | "failed";
+/**
+ * "limited": the rate-limit wait. Its sentence keeps two lines on phones wherever it wraps (views.module.css
+ * .waitLines), so the height does not hang on the width.
+ */
+export type ViewsShown = "pending" | "data" | "failed" | "limited";
 
 export function viewsHeight(shown: ViewsShown): DeferHeight {
   if (shown === "pending") return fixed(HEAD + 18.6);
   if (shown === "failed") return fixed(HEAD + 18.6 + RETRY);
+  if (shown === "limited") return fixed(HEAD + 18.6 + WAIT_LINE + RETRY);
   // The heatmap's cells are square: the plot grows with the screen.
   return { at: "calc(199.5px + 41.1vw)" };
 }
