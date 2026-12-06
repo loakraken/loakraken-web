@@ -225,7 +225,7 @@ export async function characterRoster({ req, url, send }) {
     const who = url.searchParams.get("characterName");
     // 카드늦음: slower than the page's 1s wait, so the records arrive after the first paint.
     if (who === "카드늦음") await new Promise((resolve) => setTimeout(resolve, 1500));
-    const kind = who === "기록없음" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
+    const kind = who === "기록없음" || who === "희소" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
     const body = JSON.parse(readFileSync(new URL(`../card-fixtures/card-collection-${kind}.json`, import.meta.url), "utf8"));
     body.data.characterName = who;
     body.data.cards.forEach((card, i) => {
@@ -242,7 +242,7 @@ export async function characterRank({ url, send }) {
     const who = url.searchParams.get("characterName") ?? "";
     // 순위늦음: slower than the page's 1s wait, so the rank arrives after the first paint.
     if (["순위늦음", "순위긴범위", "순위큰수늦음", "순위일곱자리늦음"].includes(who)) await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (who === "미관측" || who === "비공개") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
+    if (who === "미관측" || who === "비공개" || who === "희소") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
     const excluded = who === "조건밖";
     const entry = (metric, scope, scopeValue, rank, total, sampleStatus = "READY", gapAs = null) => {
       const top = sampleStatus === "READY" ? Math.round((rank / total) * 10000) / 100 : null;

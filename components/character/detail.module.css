@@ -3666,10 +3666,15 @@
 
 /* Panels a tab draws under the first screen on phones (DeferredPanels, panel.tsx): their layout and paint wait until
    they come near the viewport. 'auto' keeps a panel's real height once drawn; the given height only sizes the page
-   before that (#2435). Find in page, links into the panel and the accessibility tree still reach the content. */
-@media (max-width: 699px) {
-  .panel[data-defer] {
-    content-visibility: auto;
-    contain-intrinsic-size: auto var(--defer-h);
+   before that (#2435). Find in page, links into the panel and the accessibility tree still reach the content.
+   Only where the browser has scroll anchoring: a panel above the screen that is drawn late (after a jump down, a
+   restored scroll, a fast flick) changes height by however far the given height was off for this character, and
+   anchoring keeps what the reader sees in place. Without it (Safari) the panels draw at once, as before. */
+@supports (overflow-anchor: auto) {
+  @media (max-width: 699px) {
+    .panel[data-defer] {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--defer-h);
+    }
   }
 }
