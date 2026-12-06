@@ -32,24 +32,28 @@ async function givenAndDrawn(page) {
   return { given: before.height, drawn: after.height };
 }
 
+/** 순위한도 at this width: the given and drawn heights agree, the sentence keeps to two lines, the retry waits. */
+async function checkLimited(page) {
+  // 순위한도: the server's own ask and the browser's both get the 429 (the app does not retry a rate limit).
+  await page.goto(characterPath("순위한도"));
+  const panel = page.getByRole("region", { name: "순위", exact: true });
+  await panel.getByText(WAIT).waitFor({ state: "attached" });
+  await page.waitForLoadState("load");
+  const { given, drawn } = await givenAndDrawn(page);
+  expect(Math.abs(drawn - given), `잡아 둔 ${given}px, 그린 ${drawn}px`).toBeLessThanOrEqual(2);
+  // Never more than the two lines kept for it (a third line would outgrow the given height).
+  const sentence = await panel.getByText(WAIT).evaluate((p) => Math.round(p.getBoundingClientRect().height * 10) / 10);
+  expect(sentence, "대기 문장은 두 줄 자리 안").toBeLessThanOrEqual(2 * 18.6 + 1);
+  await expect(panel.getByRole("button", { name: /뒤 다시 시도$/ })).toBeDisabled();
+}
+
 test.describe("순위 패널: 그리기 전 높이와 그린 높이 @regression", () => {
-  for (const [width, face] of [[320, "site"], [320, "fallback"], [360, "site"], [414, "site"], [600, "site"]]) {
-    test(`${width} (${face === "site" ? "사이트 글꼴" : "대체 글꼴"}): 요청 한도 대기 문장`, async ({ page }, testInfo) => {
+  for (const width of [320, 360, 414, 600]) {
+    test(`${width} (사이트 글꼴): 요청 한도 대기 문장`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
       await page.setViewportSize({ width, height: 800 });
-      if (face === "site") await warmSiteFont(page);
-      else await page.route(/\.woff2(\?|$)/, (route) => route.abort());
-      // 순위한도: the server's own ask and the browser's both get the 429 (the app does not retry a rate limit).
-      await page.goto(characterPath("순위한도"));
-      const panel = page.getByRole("region", { name: "순위", exact: true });
-      await panel.getByText(WAIT).waitFor({ state: "attached" });
-      await page.waitForLoadState("load");
-      const { given, drawn } = await givenAndDrawn(page);
-      expect(Math.abs(drawn - given), `잡아 둔 ${given}px, 그린 ${drawn}px`).toBeLessThanOrEqual(2);
-      // Never more than the two lines kept for it (a third line would outgrow the given height).
-      const sentence = await panel.getByText(WAIT).evaluate((p) => Math.round(p.getBoundingClientRect().height * 10) / 10);
-      expect(sentence, "대기 문장은 두 줄 자리 안").toBeLessThanOrEqual(2 * 18.6 + 1);
-      await expect(panel.getByRole("button", { name: /뒤 다시 시도$/ })).toBeDisabled();
+      await warmSiteFont(page);
+      await checkLimited(page);
     });
   }
 
@@ -68,5 +72,20 @@ test.describe("순위 패널: 그리기 전 높이와 그린 높이 @regression"
     await page.waitForLoadState("load");
     const { given, drawn } = await givenAndDrawn(page);
     expect(Math.abs(drawn - given), `잡아 둔 ${given}px, 그린 ${drawn}px`).toBeLessThanOrEqual(2);
+  });
+});
+
+test.describe("순위 패널: 대체 글꼴 @regression", () => {
+  // The aborted font files log failed requests; that is the point of the test. Every other request must still load.
+  test.use({ allowConsoleErrors: true });
+
+  test("320 (대체 글꼴): 요청 한도 대기 문장", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
+    await page.setViewportSize({ width: 320, height: 800 });
+    const failed = [];
+    page.on("requestfailed", (request) => failed.push(request.url()));
+    await page.route(/\.woff2(\?|$)/, (route) => route.abort());
+    await checkLimited(page);
+    expect(failed.filter((url) => !/\.woff2(\?|$)/.test(url)), "글꼴 말고 실패한 요청").toEqual([]);
   });
 });
