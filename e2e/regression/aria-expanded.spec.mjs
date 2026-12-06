@@ -73,15 +73,18 @@ test.describe("aria-expanded @regression", () => {
     test(`${tab} 탭의 모든 펼침 버튼에 aria-expanded가 있다`, async ({ page }) => {
       await page.goto(characterPath("상세", tab));
       await expect(page.getByRole("heading", { level: 1, name: "상세" })).toBeVisible();
-      const missing = await page.locator("main button:visible").evaluateAll(
+      // 문구는 textContent로 읽는다. 폰에서 아직 그리지 않은 패널(#2435)은 innerText에 없어서, 그 안의 버튼을 건너뛰었다.
+      const { toggles, missing } = await page.locator("main button:visible").evaluateAll(
         (buttons, source) => {
           const label = new RegExp(source);
-          return buttons
-            .filter((b) => label.test(b.innerText.trim()) && !b.hasAttribute("aria-expanded"))
-            .map((b) => b.innerText.trim());
+          const text = (b) => b.textContent.replace(/\s+/g, " ").trim();
+          const found = buttons.filter((b) => label.test(text(b)));
+          return { toggles: found.map(text), missing: found.filter((b) => !b.hasAttribute("aria-expanded")).map(text) };
         },
         TOGGLE_LABEL.source,
       );
+      // 전투 탭 펼침 버튼은 첫 화면 아래 패널(아크 그리드 · 카드)에 있다: 폰에서도 검사에 들어갔는지.
+      if (tab === "combat") expect(toggles.length, `검사한 펼침 버튼 ${JSON.stringify(toggles)}`).toBeGreaterThanOrEqual(2);
       expect(missing, "aria-expanded가 없는 펼침 버튼").toEqual([]);
     });
   }

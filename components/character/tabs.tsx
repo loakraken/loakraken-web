@@ -91,7 +91,17 @@ import {
   type ArkGridRealView,
 } from "@/lib/character/efficiency-real";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
-import { Panel } from "./panel";
+import { DeferredPanels, Panel } from "./panel";
+import {
+  arkGridHeight,
+  arkPassiveHeight,
+  cardsHeight,
+  engravingsHeight,
+  gemsHeight,
+  skillsHeight,
+  statsHeight,
+  type ArkHead,
+} from "@/lib/character/defer-estimates";
 import { ViewsPanel } from "./views-panel";
 import { WeeklyGoldPanel } from "./weekly-gold-panel";
 import { useTabPill } from "./tab-pill";
@@ -153,7 +163,7 @@ import { StatSheet } from "./stat-sheet";
 import { AnalysisMenu } from "./analysis-menu";
 import { RankPanel } from "./rank-panel";
 import { byObservedOrder, groupByDay } from "@/lib/character/titles";
-import { CardCollection } from "./card-collection-panel";
+import { CardCollection, useCardRecord } from "./card-collection-panel";
 import { CardArt, GameIcon, useImageState } from "./imagery";
 import {
   Empty,
@@ -1240,6 +1250,7 @@ function GemsPanel({ data }: { data: Character }) {
   return (
     <Panel
       title="보석"
+      defer={gemsHeight(GEM_GROUPS.map((group) => placed.filter((item) => item.group === group.id).length))}
       meta={
         summary && gems.length
           ? [
@@ -1304,6 +1315,10 @@ function GemsPanel({ data }: { data: Character }) {
   );
 }
 
+/** How the efficiency line on top of the ark grid is drawn (ArkRealHead), for the panel's height on phones. */
+const arkHead = (view: ArkGridRealView): ArkHead =>
+  view.state === "hidden" ? "hidden" : view.state !== "ready" ? "line" : view.series.length ? "ready-series" : "ready";
+
 function ArkGridPanel({ data }: { data: Character }) {
   const grid = data.loadout.arkGrid;
   const summary = data.analysis.arkGrid;
@@ -1320,7 +1335,10 @@ function ArkGridPanel({ data }: { data: Character }) {
   );
   if (!grid)
     return (
-      <Panel title="아크 그리드">
+      <Panel
+        title="아크 그리드"
+        defer={arkGridHeight({ present: false, head: arkHead(real), effects: 0, slots: 0, detail: false })}
+      >
         <ArkRealHead view={real} supporter={role === "SUPPORT"} />
         <Empty state={data.coverage.arkGrid.state} />
       </Panel>
@@ -1331,6 +1349,13 @@ function ArkGridPanel({ data }: { data: Character }) {
   return (
     <Panel
       title="아크 그리드"
+      defer={arkGridHeight({
+        present: true,
+        head: arkHead(real),
+        effects: grid.effects.length,
+        slots: grid.slots.length,
+        detail: hasDetail,
+      })}
       meta={
         <span className={styles.gridMeta}>
           {summary?.orderPoints != null && <span>질서 <b>{summary.orderPoints}</b>P</span>}
@@ -1518,9 +1543,11 @@ function CardsPanel({ data }: { data: Character }) {
   const setsId = useId();
   const cards = data.loadout.cards;
   const summary = data.analysis.cards;
+  const record = useCardRecord(data.characterName);
   return (
     <Panel
       title="카드"
+      defer={cardsHeight({ count: cards?.items.length ?? 0, effects: (cards?.effects.length ?? 0) > 0, record })}
       meta={summary ? `각성 합 ${summary.knownAwakeningTotal}` : undefined}
     >
       {cards?.items.length ? (
@@ -1616,7 +1643,7 @@ function ArkPassiveSummary({
 }) {
   if (!data.loadout.arkPassive)
     return (
-      <Panel title="아크 패시브">
+      <Panel title="아크 패시브" defer={arkPassiveHeight({ present: false, nodes: [] })}>
         <Empty state={data.coverage.arkPassive.state} />
       </Panel>
     );
@@ -1624,6 +1651,7 @@ function ArkPassiveSummary({
   return (
     <Panel
       title="아크 패시브"
+      defer={arkPassiveHeight({ present: true, nodes: pointsOnly ? [] : trees.map(({ nodes }) => nodes.length) })}
       meta={
         detailed ? undefined : (
           <Link href="?tab=arkpassive" replace className="hit-44">
@@ -1692,12 +1720,19 @@ function StatsPanel({ data }: { data: Character }) {
   const health = data.stats.find((stat) => stat.type === "최대 생명력");
   if (!data.stats.length)
     return (
-      <Panel title="특성">
+      <Panel title="특성" defer={statsHeight({ cells: 0, detail: false })}>
         <p className={styles.muted}>능력치가 제공되지 않았어요.</p>
       </Panel>
     );
   return (
-    <Panel title="특성">
+    <Panel
+      title="특성"
+      defer={statsHeight({
+        // The two highest combat stats, 특성합, 공격력 and 최대 생명력 when known.
+        cells: Math.min(combat.length, 2) + 1 + (attack ? 1 : 0) + (health ? 1 : 0),
+        detail: data.stats.some((stat) => stat.tooltip.length),
+      })}
+    >
       <dl className={styles.statGrid}>
         {combat
           .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
@@ -1747,7 +1782,10 @@ function EngravingsPanel({ data }: { data: Character }) {
   const book = engravingBookString(effects);
   const bonus = stoneBonus(groupEquipment(data.loadout.equipment).stone);
   return (
-    <Panel title="각인">
+    <Panel
+      title="각인"
+      defer={engravingsHeight({ head: !!(book || data.loadout.arkPassive?.enabled), count: effects.length, bonus: !!bonus })}
+    >
       {/* The book code on the left, the ark passive state on the right (user 11-01). */}
       {(book || data.loadout.arkPassive?.enabled) && (
         <p className={styles.engravingHead}>
@@ -2044,7 +2082,7 @@ function SkillOverview({
   const extra = useItemTooltips(data.characterName);
   if (skills === undefined)
     return (
-      <Panel title="스킬" wide>
+      <Panel title="스킬" wide defer={skillsHeight(undefined)}>
         <p className={styles.muted}>
           스킬 정보는 최신 조회 서버에서 제공돼요. 다시 갱신하면 표시될 수
           있어요.
@@ -2074,6 +2112,7 @@ function SkillOverview({
     <Panel
       title="스킬"
       wide
+      defer={skillsHeight(list.map((skill) => ({ tripods: skill.tripods.length > 0 })))}
       meta={
         <>
           {data.skillPoints &&
@@ -2172,30 +2211,37 @@ function SkillOverview({
 
 /* Tabs ---------------------------------------------------------------------- */
 
+/**
+ * The 전투 tab draws its panels under the first screen late on phones (one column): every panel but 장비, which
+ * reaches into the first screen. Laying them all out at once was most of the long task that painted the page
+ * (#2435). Each gives its height from this character's data (lib/character/defer-estimates, #2439).
+ */
 export function CombatTab({ data }: { data: Character }) {
   return (
-    <div className={styles.layout}>
-      <div className={styles.columns}>
-        <div className={styles.stack}>
-          <EquipmentPanel data={data} />
-          <GemsPanel data={data} />
-          <ArkGridPanel data={data} />
-          <CardsPanel data={data} />
+    <DeferredPanels.Provider value>
+      <div className={styles.layout}>
+        <div className={styles.columns}>
+          <div className={styles.stack}>
+            <EquipmentPanel data={data} />
+            <GemsPanel data={data} />
+            <ArkGridPanel data={data} />
+            <CardsPanel data={data} />
+          </div>
+          {/* 순위 → 특성 → 각인 → 아크 패시브 → 조회수 (v0.3.2): the rank stays
+              on top where it has always been (user 10-25), then the official
+              order. The rank block holds its height while it loads, so nothing
+              under it moves. */}
+          <aside className={styles.stack} aria-label="요약">
+            <RankPanel name={data.characterName} />
+            <StatsPanel data={data} />
+            <EngravingsPanel data={data} />
+            <ArkPassiveSummary data={data} />
+            <ViewsPanel name={data.characterName} />
+          </aside>
         </div>
-        {/* 순위 → 특성 → 각인 → 아크 패시브 → 조회수 (v0.3.2): the rank stays
-            on top where it has always been (user 10-25), then the official
-            order. The rank block holds its height while it loads, so nothing
-            under it moves. */}
-        <aside className={styles.stack} aria-label="요약">
-          <RankPanel name={data.characterName} />
-          <StatsPanel data={data} />
-          <EngravingsPanel data={data} />
-          <ArkPassiveSummary data={data} />
-          <ViewsPanel name={data.characterName} />
-        </aside>
+        <SkillOverview data={data} />
       </div>
-      <SkillOverview data={data} />
-    </div>
+    </DeferredPanels.Provider>
   );
 }
 

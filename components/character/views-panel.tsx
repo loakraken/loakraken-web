@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CharacterQueryError, fetchViews } from "@/lib/character/client";
 import { monthLabels, viewDateLabel, viewWeeks } from "@/lib/character/views";
 import { Panel } from "./panel";
+import { viewsHeight } from "@/lib/character/defer-estimates";
 import styles from "./views.module.css";
 import { countdownText, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -50,7 +51,11 @@ export function ViewsPanel({ name }: { name: string }) {
 
   const meta = data ? `최근 16주 · ${count(data.rangeTotal)}` : undefined;
   return (
-    <Panel title="조회수" meta={meta}>
+    <Panel
+      title="조회수"
+      meta={meta}
+      defer={viewsHeight(query.isPending ? "pending" : query.isError || !data ? "failed" : "data")}
+    >
       {query.isPending ? (
         <p className={styles.muted}>조회수를 불러오고 있어요…</p>
       ) : query.isError || !data ? (
