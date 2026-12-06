@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchRank } from "@/lib/character/client";
+import { RankMissing } from "./rank-missing";
 import { bannerRank } from "@/lib/character/rank";
 import {
   Tooltip,
@@ -45,10 +46,13 @@ const badgeClass = (short: Short) =>
  * text, then a sentence that is never drawn and always says the full rank (WCAG 2.5.3).
  */
 export function BannerRank({ name }: { name: string }) {
+  const missing = useContext(RankMissing);
   const query = useQuery({
     queryKey: ["character-rank", name],
     queryFn: ({ signal }) => fetchRank(name, signal),
     staleTime: 5 * 60_000,
+    // The server's answer was "not observed": the row stays empty, as after that 404 (rank-missing.ts).
+    enabled: !missing,
   });
   const rank = query.data ? bannerRank(query.data.data) : null;
   // Read once: a row drawn with its rank may wrap; one drawn empty stays one line.

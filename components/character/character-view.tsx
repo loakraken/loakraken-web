@@ -51,6 +51,7 @@ import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEna
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { ReceiptEnabled } from "./receipt-panel";
 import { CardsPaused } from "./card-collection-panel";
+import { RankMissing } from "./rank-missing";
 import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
@@ -492,6 +493,7 @@ function CharacterContent({
 export function CharacterView({
   receipt = true,
   cardsPaused = false,
+  rankMissing = false,
   settingCheck = true,
   simulator = true,
   karmaSim = false,
@@ -518,6 +520,8 @@ export function CharacterView({
   receipt?: boolean;
   /** WEB_PAUSED_TOOLS lists card-collection (server flag, 2부 day): 원정대 카드 기록 says why instead. */
   cardsPaused?: boolean;
+  /** The server's own rank answer was 404 STATS_CHARACTER_NOT_OBSERVED (rank-missing.ts). */
+  rankMissing?: boolean;
   /** SETTING_CHECK_TAB on this deployment (server flag). */
   settingCheck?: boolean;
   /** COMBAT_POWER_SIM on this deployment (server flag). */
@@ -575,9 +579,11 @@ export function CharacterView({
                     <RankHistoryEnabled.Provider value={rankHistory}>
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
                       <CardsPaused.Provider value={cardsPaused}>
+                      <RankMissing.Provider value={rankMissing}>
                         <LandingMotion>
                           <CharacterContent {...props} />
                         </LandingMotion>
+                      </RankMissing.Provider>
                       </CardsPaused.Provider>
                     </CharacterEfficiencyEnabled.Provider>
                     </RankHistoryEnabled.Provider>
