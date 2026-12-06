@@ -221,8 +221,12 @@ const pointsDefinition = (text: string | undefined, gone: ReturnType<typeof gone
 function UpcomingSections({ removed }: { removed: readonly WebRemovable[] }) {
   const gone = goneTrees(removed);
   const runes = !removed.includes("SKILL_RUNE");
+  const cards = !removed.includes("CARD");
   const names = SECTION_NAMES.filter(
-    (name) => !(gone.evolution && name === "아크 패시브 진화") && !(gone.leap && name === "아크 패시브 도약"),
+    (name) =>
+      !(gone.evolution && name === "아크 패시브 진화") &&
+      !(gone.leap && name === "아크 패시브 도약") &&
+      !(!cards && name === "카드 세트"),
   ).map((name) => (name === SKILLS_UPCOMING ? skillsUpcoming(runes) : name));
   return (
     <ul className={own.upcoming} aria-label="표본이 모이면 보여 드릴 항목">
@@ -317,21 +321,24 @@ function Sections({
           fixing={fixing}
         />
       )}
-      <Section
-        title="카드 세트"
-        definition={d.cardSets}
-        rows={(data.cardSets?.cells ?? []).map((cell) => ({
-          label: `${cell.set} ${cell.pieces}세트${cell.awakening != null ? ` · 각성 ${cell.awakening}` : ""}`,
-          count: cell.count,
-          share: cell.share ?? null,
-          // Fixed by the set's name (any size and awakening), as the backend fixes it.
-          fix: { kind: "cardSet", value: cell.set },
-        }))}
-        hidden={data.cardSets?.hidden}
-        people
-        wrap
-        fixing={fixing}
-      />
+      {/* CARD (2부 extension, only if the update note removes cards): no 카드 세트 section. */}
+      {!removed.includes("CARD") && (
+        <Section
+          title="카드 세트"
+          definition={d.cardSets}
+          rows={(data.cardSets?.cells ?? []).map((cell) => ({
+            label: `${cell.set} ${cell.pieces}세트${cell.awakening != null ? ` · 각성 ${cell.awakening}` : ""}`,
+            count: cell.count,
+            share: cell.share ?? null,
+            // Fixed by the set's name (any size and awakening), as the backend fixes it.
+            fix: { kind: "cardSet", value: cell.set },
+          }))}
+          hidden={data.cardSets?.hidden}
+          people
+          wrap
+          fixing={fixing}
+        />
+      )}
       <Section
         title="피해 증가 보석"
         definition={d.gems}

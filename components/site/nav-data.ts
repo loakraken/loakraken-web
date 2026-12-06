@@ -11,7 +11,10 @@ export type NavLink = {
   flagged?: { flag: NavFlag; description: string };
 };
 export type NavFlag = "critSpeed" | "combatPower" | "accessorySearch" | "priceAlerts" | "hellReward" | "braceletSim";
-export type NavFlags = Partial<Record<NavFlag, boolean>>;
+export type NavFlags = Partial<Record<NavFlag, boolean>> & {
+  /** WEB_PAUSED_TOOLS (2부 day): tool pages the site menu leaves out (lib/paused-tools); the hub tab rows keep them. */
+  paused?: string[];
+};
 /** The entry's description under these flags: its fuller one while that flag is on. */
 export const describedLink = <L extends NavLink>(link: L, flags: NavFlags): L =>
   link.flagged && flags[link.flagged.flag] === true ? { ...link, description: link.flagged.description } : link;
@@ -183,6 +186,19 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
 ];
+
+/**
+ * A site menu entry's address under WEB_PAUSED_TOOLS (2부 day, PM 총괄 12-04): a paused tool's page is left out (null),
+ * and a hub's entry (its first tab's address) opens the hub's first tab still running instead, or is left out when none
+ * is. The menu is closed while the flags load (nav-flags.ts), so nothing moves; the hub tab rows keep paused tabs.
+ */
+export function menuHref(href: string, flags: NavFlags): string | null {
+  const paused = flags.paused ?? [];
+  if (!paused.includes(href)) return href;
+  const hub = Object.values(HUBS).find((h) => h.tabs[0]?.href === href);
+  const next = hub?.tabs.find((tab) => !paused.includes(tab.href) && (!tab.flag || flags[tab.flag] === true));
+  return next?.href ?? null;
+}
 
 export function sectionOf(pathname: string) {
   return (

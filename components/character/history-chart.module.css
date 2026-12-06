@@ -66,6 +66,10 @@
   margin-top: 6px;
   color: var(--muted-foreground);
   font-size: 12px;
+  /* A fixed line box: 180 + 6 + 22 = the 208px hold (.chartHold). The font's own line (21.44px here) left the chart
+     0.56px short of its hold, and three stacked rank panels moved what follows by 1.7px when the records came in. */
+  height: 22px;
+  line-height: 22px;
 }
 /* The resting line has no value now (the 현재 cell above shows it): a
    zero-width strut at the value size keeps the line as tall as the hover

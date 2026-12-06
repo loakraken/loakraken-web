@@ -10,6 +10,13 @@ import { byNewest, NOTE_FILE, readNote, type DevNote, type DevNoteMeta } from ".
 export const devNotesDir = (env: Record<string, string | undefined> = process.env) =>
   env.DEV_NOTES_DIR?.trim() || path.join(process.cwd(), "content", "dev-notes");
 
+// e2e only, beside DEV_NOTES_DIR: DEV_NOTES_NOW (a date-time) is the clock the home card counts NEW from, so the
+// fixed test notes have a NEW row and older ones whatever day the suite runs. Unset in every deployment: `now`.
+export function devNotesNow(now: number, env: Record<string, string | undefined> = process.env): number {
+  const fixed = Date.parse(env.DEV_NOTES_NOW?.trim() ?? "");
+  return Number.isFinite(fixed) ? fixed : now;
+}
+
 function readAll(dir: string): DevNote[] {
   let files: string[];
   try {

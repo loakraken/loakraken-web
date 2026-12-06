@@ -19,6 +19,9 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
     `img-src 'self' data: blob: ${IMAGES}`,
     "font-src 'self' data:",
     `connect-src 'self'${dev ? " ws:" : ""}`,
+    // The bot's drawing worker (components/bot). Named here because with 'strict-dynamic' the 'self' in
+    // script-src is ignored, and browsers differ on whether a worker counts as a page-loaded script.
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

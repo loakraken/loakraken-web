@@ -65,6 +65,11 @@
 }
 .freshness .note {
   margin-top: 0;
+  /* the time changes with each board; same-width digits keep the line's width when only a minute does ('…:40' → '…:41'
+     was 2px shorter). Without hinting: on Linux the hinted digits round to whole pixels one by one, so even same-width
+     digits came out 7 or 8px (CI 12-06). */
+  font-variant-numeric: tabular-nums;
+  text-rendering: geometricPrecision;
 }
 /* stays at the end, also when it wraps under the note on a phone. The note is centred against this 44px control,
    so a first HTML cut between them drew the note 13px higher until the control arrived (bot-notes:22 CI, 12-02).
@@ -1158,6 +1163,17 @@
   color: var(--slate);
   font-size: 13px;
   text-align: center;
+}
+/* The trend's retry after a 429 (CellTrend): a text button, 44px to tap (A36), inside the chart's fixed height. */
+.chartRetry {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+}
+.chartRetry:disabled {
+  color: var(--muted-foreground);
 }
 .srOnly {
   position: absolute;

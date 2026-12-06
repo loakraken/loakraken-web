@@ -19,7 +19,9 @@ export async function characterRoster({ req, url, send }) {
       bestCombatPower: best,
     });
     const filled = req.method === "POST";
-    const roster = who === "원정대전투력" || who === "전투력쿨다운";
+    // 원정대개편전 (api #1325, 2부 day): the same roster, 전투력셋 holding only a record from before the rework
+    // (previousEra, no value) until the refill reads it; the other rows carry no field (an api before #1325).
+    const roster = who === "원정대전투력" || who === "전투력쿨다운" || who === "원정대개편전";
     const items = roster
       ? [
           row(who, "블래스터", 1780.83, 3180.29, 3.5, 3401.52),
@@ -29,6 +31,7 @@ export async function characterRoster({ req, url, send }) {
           row("전투력다섯", "도화가", 1680, filled ? 1500 : null, 0),
         ]
       : [{ ...row("원정대캐릭터", "바드", 1650, 2345.67, 5), serverName: "카단" }];
+    if (who === "원정대개편전") items[2] = { ...items[2], previousEra: !filled };
     const missingCount = items.filter((item) => item.combatPower == null).length;
     if (url.pathname.endsWith("/refresh") && filled) {
       if (who === "전투력쿨다운")
@@ -73,7 +76,7 @@ export async function characterRoster({ req, url, send }) {
     const base = JSON.parse(readFileSync(new URL("../siblings-fixtures/character-siblings.json", import.meta.url), "utf8"));
     base.data.characterName = who;
     // L19: the same five as the roster-combat-power records.
-    if (who === "원정대전투력" || who === "전투력쿨다운")
+    if (who === "원정대전투력" || who === "전투력쿨다운" || who === "원정대개편전")
       base.data.siblings = [
         [who, "블래스터", 1780.83],
         ["전투력둘", "바드", 1750],
@@ -153,6 +156,26 @@ export async function characterRoster({ req, url, send }) {
       className: "블래스터", characterLevel: 70, itemLevel, combatPower, expeditionLevel,
     }));
     return send({ code: "CHARACTER_HISTORY_SUCCESS", message: "성공", data: { characterName: who, serverName: url.searchParams.get("serverName"), points } });
+  }
+  // 순위 기록 (api #1307): built days only, date-ascending, KST days ending today. '기록없음' (new / excluded /
+  // unknown: the same 200 with no points), '기록하나' (one day), '순위기록오류' (503). Everyone else: 35 days with
+  // two days missing (12 and 25 days ago: no snapshot), ranks going up over the window; 아이템 레벨 its own numbers.
+  if (url.pathname === "/api/v1/characters/rank-history") {
+    const who = url.searchParams.get("characterName");
+    const metric = url.searchParams.get("metric") || "COMBAT_POWER";
+    if (!["COMBAT_POWER", "ITEM_LEVEL"].includes(metric) || !who || !url.searchParams.get("serverName"))
+      return send({ code: "INVALID_REQUEST", message: "bad" }, 400);
+    if (who === "순위기록오류") return send({ code: "STATS_UNAVAILABLE", message: "unavailable" }, 503);
+    const kstDay = (back) => new Date(Date.now() + 9 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
+    const il = metric === "ITEM_LEVEL";
+    const days = who === "기록없음" ? [] : who === "기록하나" ? [0] : Array.from({ length: 35 }, (_, i) => 34 - i).filter((back) => back !== 12 && back !== 25);
+    const points = days.map((back) => ({
+      date: kstDay(back),
+      rankAll: (il ? 1800 : 1500) + back * 37,
+      rankServer: (il ? 160 : 120) + back * 4,
+      rankClass: (il ? 70 : 42) + back * 2,
+    }));
+    return send({ code: "CHARACTER_RANK_HISTORY_SUCCESS", message: "성공", data: { metric, days: 35, points } });
   }
   // Name autocomplete (backend #372): names starting with q, item level order, max 8.
   if (url.pathname === "/api/v1/characters/suggest") {

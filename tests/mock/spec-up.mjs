@@ -1,7 +1,7 @@
 // Synthetic backend for e2e: spec-up (split from tests/mock-backend.mjs, web mock split 12-01).
 import { existsSync, readFileSync } from "node:fs";
 import { ADVANCED_REFINE_BASIS, counts, goalBusyOnce, read } from "./state.mjs";
-import { ARMOR_GATE_NAMES, ARMOR_OPEN, ARMOR_RESIDUAL_CODE, ARMOR_RESIDUAL_TEXT, GUARDED, GUARD_CODE, GUARD_TEXT, UPGRADE_WEAPON, withSimulatorGear } from "./gear.mjs";
+import { ARMOR_GATE_NAMES, ARMOR_OPEN, AVATAR_NAME, ARMOR_RESIDUAL_CODE, ARMOR_RESIDUAL_TEXT, GUARDED, GUARD_CODE, GUARD_TEXT, UPGRADE_WEAPON, withSimulatorGear } from "./gear.mjs";
 import { NEXT } from "./next.mjs";
 
 /** Segment 'specUp' of the mock's handler (moved as is from tests/mock-backend.mjs). */
@@ -598,7 +598,10 @@ export async function specUp({ req, url, send }) {
         envelope.data.candidates = [...envelope.data.candidates.filter((c) => c.kind !== "ARK_GRID_CORE"), ...rows];
         return envelope;
       }
-      if (who !== "스펙업코어") return envelope;
+      // '스펙업코어서폿' (api #1321): the same rows with the supporter's swap code (CORE_GEM_SWAP_EXPECTED_SUPPORT) on 17P · 18P —
+      // the web's drop-line rule reads the code alone — for the switch-off server (SPEC_UP_SUPPORT_CORE_COST unset: as develop,
+      // 17P's lower score gets the build-switch line).
+      if (who !== "스펙업코어" && who !== "스펙업코어서폿") return envelope;
       const sample = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-core-row.json", import.meta.url), "utf8"));
       // api #1267's basis for a gem swap (#1273 adds 크라켄 점수 to its wording; the web shows the api's sentence as is). The
       // pending sentence below is #1273's (only when the swap's score cannot be measured).
@@ -624,7 +627,7 @@ export async function specUp({ req, url, send }) {
         change: null,
         combatPowerPer10kGold: per10k,
         coreGemSwap,
-        cost: { unit: "GOLD", amount: gold, status: "OK", code: "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
+        cost: { unit: "GOLD", amount: gold, status: "OK", code: who === "스펙업코어서폿" ? "CORE_GEM_SWAP_EXPECTED_SUPPORT" : "CORE_GEM_SWAP_EXPECTED", basis: SWAP_BASIS, priceObservedAt: observedAt, stale: false, pheonCount },
         ...(dk == null
           ? { krakenScoreReasonCode: "KRAKEN_SCORE_CORE_GEM_SWAP_PENDING", krakenScoreReason: "젬 교체의 크라켄 점수 변화는 셀 수 없어 매기지 않았어요." }
           : {}),
@@ -703,6 +706,85 @@ export async function specUp({ req, url, send }) {
       } else Object.assign(envelope.data, { limit: 50, total: 63, candidates: [...ranked, ...tail, ...rest] });
       return envelope;
     };
+    // '아바타등급' (api #1313, synthetic values): the api's avatar-grade rows for the mock's avatars (무기 덧입기만 없음 ·
+    // 하의 희귀), one a part per higher grade (영웅 · 전설), after the other OK rows: cost not confirmed
+    // (AVATAR_COST_UNCONFIRMED, no amount), no per-gold figure, no Δ크라켄 and no score reason code, change with part ·
+    // grade (part is sent on these rows only). The web shows them only with SPEC_UP_AVATAR_GRADE on.
+    // '아바타비용' (api #1315, synthetic values): the same four rows with the api's avatar costs — 무기 영웅 bought at the
+    // cheapest 거래소 listing (AVATAR_BUY, OK, gold, per-gold figure, price time) and ranked first under 효율; 무기 전설 price
+    // pending (PRICE_PENDING, no amount); 하의 영웅 no listing (AVATAR_NO_LISTING, UNKNOWN); 하의 전설 bought (ranked second).
+    const AVATAR_BUY_BASIS = "거래소에서 같은 직업 · 부위 · 등급의 가장 싼 아바타를 살 때의 값이에요. 지금 입은 아바타 값은 빼지 않았어요.";
+    const avatarCost = (row) => {
+      const buy = (amount, per10k) => ({
+        ...row,
+        combatPowerPer10kGold: per10k,
+        cost: { unit: "GOLD", amount, status: "OK", code: "AVATAR_BUY", basis: AVATAR_BUY_BASIS, priceObservedAt: "2026-10-11T07:00:00Z", stale: false },
+      });
+      // Per-gold figures agree with the row (Δ ÷ gold × 10,000): 3.1 ÷ 31 → 1,000; 2.1 ÷ 42 → 500.
+      if (row.id === "AVATAR_GRADE:WEAPON:HERO") return buy(31, 1000);
+      if (row.id === "AVATAR_GRADE:BOTTOM:LEGENDARY") return buy(42, 500);
+      if (row.id === "AVATAR_GRADE:WEAPON:LEGENDARY")
+        return { ...row, cost: { ...row.cost, status: "PENDING", code: "PRICE_PENDING", basis: "아바타 거래소 시세를 확인하고 있어요." } };
+      return { ...row, cost: { ...row.cost, status: "UNKNOWN", code: "AVATAR_NO_LISTING", basis: "거래소에 같은 등급 아바타 매물이 없어 비용을 셈하지 않았어요." } };
+    };
+    const withAvatarGradeRows = (envelope) => {
+      if (who !== AVATAR_NAME && who !== "아바타비용") return envelope;
+      const gem = envelope.data.candidates.find((c) => c.status === "OK" && c.kind === "GEM_LEVEL");
+      const row = (part, label, from, to, grade, dcp) => ({
+        ...structuredClone(gem),
+        id: `AVATAR_GRADE:${part}:${grade}`,
+        kind: "AVATAR_GRADE",
+        target: `${label} 아바타`,
+        from,
+        to,
+        deltaCombatPower: dcp,
+        deltaPercent: null,
+        combatPowerPer10kGold: null,
+        deltaKrakenScore: null,
+        krakenScorePer100kGold: null,
+        krakenScoreReasonCode: null,
+        krakenScoreReason: null,
+        gemType: null,
+        change: { kind: "AVATAR_GRADE", slot: null, index: null, level: null, refine: null, quality: null, name: null, grade, part },
+        cost: {
+          unit: "GOLD",
+          amount: null,
+          status: "UNKNOWN",
+          code: "AVATAR_COST_UNCONFIRMED",
+          basis: "아바타는 부위와 모양마다 값이 달라 비용을 셈하지 않았어요.",
+          priceObservedAt: null,
+          stale: null,
+        },
+      });
+      const rows = [
+        row("WEAPON", "무기", "없음", "영웅", "HERO", 3.1),
+        row("WEAPON", "무기", "없음", "전설", "LEGENDARY", 6.2),
+        row("BOTTOM", "하의", "희귀", "영웅", "HERO", 1.05),
+        row("BOTTOM", "하의", "희귀", "전설", "LEGENDARY", 2.1),
+      ];
+      const ok = envelope.data.candidates.filter((c) => c.status === "OK");
+      const rest = envelope.data.candidates.filter((c) => c.status !== "OK");
+      if (who === "아바타비용") {
+        // Priced rows rank first (the largest per-gold figures in the list, so the api puts them ahead of every
+        // other row under 효율); the two without a figure go after the other OK rows, as before.
+        // Under 크라켄 점수 (api #1319): the priced rows carry a score too (Δk ÷ gold × 100,000: 4.2 ÷ 31, 2.0 ÷ 42) and rank
+        // first; 하의 영웅 (no listing) has no score with KRAKEN_SCORE_AVATAR_MISMATCH; 무기 전설 none and no reason.
+        const kraken = envelope.data.sort === "KRAKEN";
+        const scoreOf = { "AVATAR_GRADE:WEAPON:HERO": [4.2, 13548.39], "AVATAR_GRADE:BOTTOM:LEGENDARY": [2, 4761.9] };
+        const costed = rows.map(avatarCost).map((c) => {
+          if (!kraken) return c;
+          if (scoreOf[c.id]) return { ...c, deltaKrakenScore: scoreOf[c.id][0], krakenScorePer100kGold: scoreOf[c.id][1] };
+          if (c.id === "AVATAR_GRADE:BOTTOM:HERO")
+            return { ...c, krakenScoreReasonCode: "KRAKEN_SCORE_AVATAR_MISMATCH", krakenScoreReason: "아바타 효과 두 읽기가 맞지 않아 크라켄 점수를 매기지 않았어요." };
+          return c;
+        });
+        const priced = costed.filter((c) => c.combatPowerPer10kGold != null);
+        envelope.data.candidates = [...priced, ...ok, ...costed.filter((c) => c.combatPowerPer10kGold == null), ...rest];
+        return envelope;
+      }
+      envelope.data.candidates = [...ok, ...rows, ...rest];
+      return envelope;
+    };
     if (url.searchParams.get("sort") === "KRAKEN") {
       const off = who === "스펙업점수꺼짐" || who === "서포터옛응답";
       const kraken = specUp(off ? "character-spec-up-kraken-unavailable.json" : "character-spec-up-kraken.json");
@@ -715,7 +797,7 @@ export async function specUp({ req, url, send }) {
       if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
         Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
       if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
-      return send(withTailRows(withCoreRows(kraken)));
+      return send(withAvatarGradeRows(withTailRows(withCoreRows(kraken))));
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
     if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who?.startsWith("실표본")) envelope.data.supportOrderAvailable = true;
@@ -849,7 +931,7 @@ export async function specUp({ req, url, send }) {
       envelope.data.candidates = [...ok, ...envelope.data.candidates.filter((c) => c.status !== "OK")];
     }
     if (freeEchoOf()) envelope.data.freeCurrencies = freeEchoOf();
-    return send(withTailRows(withCoreRows(envelope)));
+    return send(withAvatarGradeRows(withTailRows(withCoreRows(envelope))));
   }
   return NEXT;
 }

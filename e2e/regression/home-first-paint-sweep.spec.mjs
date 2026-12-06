@@ -7,6 +7,9 @@ import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/
 import { cutEverywhere } from "../support/first-paint.mjs";
 import { drawnFace, useUntunedSystemFace } from "../support/fonts.mjs";
 
+/** What only the client draws on the home screen, so the cut sweep cannot cut there (labels as cutEverywhere gives them). */
+const CLIENT_ONLY = [/^(kbd|span|#text) 'Ctrl K'$/, /^(section|div) '최근 검색/];
+
 
 for (const theme of ["light", "dark"])
   for (const width of [320, 360, 390, 1280])
@@ -22,6 +25,11 @@ for (const theme of ["light", "dark"])
       const cut = await cutEverywhere(page, null);
       expect(cut.probed).toBeGreaterThan(40);
       expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.join("\n")}`).toBe(0);
+      // Every first-screen node is a cut point but the parts only the client draws (#1566): the search hint (Ctrl K,
+      // put in after the page wakes) and the 최근 검색 · 즐겨찾기 counts (from this browser's own storage). Any other
+      // node left out (not matched to the server HTML) fails here instead of going unchecked.
+      const left = cut.skipped.filter((node) => !CLIENT_ONLY.some((part) => part.test(node)));
+      expect(left, "잘라 보지 않은 첫 화면 노드").toEqual([]);
     });
 
 // #1618: at 360 and narrower the schedule head's tools (toggle + legend) are on their own line under the heading from
@@ -66,9 +74,9 @@ for (const width of [320, 360])
     expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.join("\n")}`).toBe(0);
   });
 
-// 1280: the width bot-notes:22 failed at. On phones a long name wraps and makes its row taller than the
-// reserved two lines, so a centred icon still moves there; that needs a design call (follow-up).
-for (const width of [1280])
+// 1280: the width bot-notes:22 failed at. Phones too (#1566): since #2262 every phone row holds the name's two lines
+// and its other lines from the start tag.
+for (const width of [320, 360, 1280])
   test(`@A7 시세 줄 ${width}: 첫 HTML이 줄 안에서 끊겨도 이름·아이콘·가격이 움직이지 않는다 @regression`, async ({ page }) => {
     test.slow();
     await page.setViewportSize({ width, height: 1000 });
@@ -78,4 +86,45 @@ for (const width of [1280])
     const cut = await cutEverywhere(page, "ul|최근 거래");
     expect(cut.probed).toBeGreaterThan(20);
     expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.join("\n")}`).toBe(0);
+  });
+
+// #1566: an engine without white-space-collapse (older Safari) drops the hero copy's line break (data-fp-label), so
+// the start tag alone drew the title and the description at another height than their two lines. Here the engine is
+// made to drop it (the copy set back to collapse) and the hero's own fallback, the rules under
+// '@supports not (white-space-collapse: preserve-breaks)', is put in force as such an engine would: the box from
+// the start tag alone (an empty copy of the element) is still the finished box.
+for (const width of [320, 390, 1280])
+  test(`@A7 홈 ${width}: white-space-collapse 없는 엔진에서도 히어로 제목 · 설명이 시작 태그만으로 끝 크기 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await gotoReady(page, "/");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByRole("heading", { name: /당신의 캐릭터/ })).toBeVisible();
+    const { fallback, boxes } = await page.evaluate(() => {
+      const fallback = [];
+      const walk = (rules) => {
+        for (const rule of rules) {
+          if (rule instanceof CSSSupportsRule && /not\s*\(\s*white-space-collapse:\s*preserve-breaks\s*\)/.test(rule.conditionText))
+            fallback.push(...[...rule.cssRules].map((inner) => inner.cssText));
+          else if (rule.cssRules) walk(rule.cssRules);
+        }
+      };
+      for (const sheet of document.styleSheets) walk(sheet.cssRules);
+      const engine = new CSSStyleSheet();
+      engine.replaceSync(`[data-fp-label]::before { white-space-collapse: collapse; }\n${fallback.join("\n")}`);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, engine];
+      const title = document.getElementById("hero-heading");
+      const description = title.parentElement.querySelector(":scope > p[data-fp-label]");
+      // Layout sizes (offset*), not the drawn box: the hero's entry motion moves what is drawn.
+      const boxes = [title, description].map((el) => {
+        const bare = el.cloneNode(false);
+        bare.removeAttribute("id");
+        el.after(bare);
+        const sizes = { start: `${bare.offsetWidth}x${bare.offsetHeight}`, done: `${el.offsetWidth}x${el.offsetHeight}` };
+        bare.remove();
+        return { name: el.textContent.slice(0, 8), ...sizes };
+      });
+      return { fallback, boxes };
+    });
+    for (const { name, start, done } of boxes) expect(start, `${name}: 시작 태그만의 크기`).toBe(done);
+    expect(fallback.join(" "), "히어로의 대체 규칙(@supports not)").toMatch(/heroTitle.*heroDescription|heroDescription.*heroTitle/);
   });

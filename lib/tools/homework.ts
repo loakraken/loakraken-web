@@ -45,11 +45,22 @@ export type Character = {
   gold: boolean;
   raids: RaidPlan[];
 };
+/** 카드 보기 (one card per character) or 표 보기 (one row per character). */
+export type HomeworkView = "cards" | "table";
+/** The roster memo's length limit (one short note). */
+export const MEMO_MAX = 200;
 export type HomeworkState = {
   version: 1;
   /** weekStart() of the week the progress belongs to. */
   week: number;
+  /** In the order the screen shows them (the user can move them). */
   characters: Character[];
+  /** The chosen view; absent (saved before N31) reads as cards. */
+  view?: HomeworkView;
+  /** One short free-text note for the roster; absent = none. */
+  memo?: string;
+  /** 대표 캐릭터 (N28): one character's name; absent = none. */
+  main?: string;
 };
 
 export const emptyState = (now: number): HomeworkState => ({
@@ -254,6 +265,25 @@ export function rosterSummary(state: HomeworkState) {
   };
 }
 
+/**
+ * The text to store: keys in the order parseState gives back, whatever order
+ * the screen set them in. A tab that reads a save and saves it back then
+ * writes the same text, which raises no new storage event, so two open tabs
+ * do not echo each other (a memo typed before 표 보기 would otherwise come
+ * back reordered and could drop a keystroke). Old saves keep their text.
+ */
+export function serializeState(state: HomeworkState): string {
+  const { version, week, characters, view, memo, main } = state;
+  return JSON.stringify({
+    version,
+    week,
+    characters,
+    ...(view !== undefined && { view }),
+    ...(memo !== undefined && { memo }),
+    ...(main !== undefined && { main }),
+  });
+}
+
 /** Parses stored JSON defensively; anything unexpected starts fresh. */
 export function parseState(text: string | null, now: number): HomeworkState {
   if (!text) return emptyState(now);
@@ -271,7 +301,14 @@ export function parseState(text: string | null, now: number): HomeworkState {
           return mode && Array.isArray(r.cleared) && r.cleared.length === mode.gates.length;
         }),
       }));
-    return rollWeek({ version: 1, week: value.week, characters }, now);
+    // N31 fields, additive: kept only when present and well-formed, so text
+    // saved before them parses to exactly what it did (no new keys).
+    const extra: Pick<HomeworkState, "view" | "memo" | "main"> = {};
+    if (value.view === "cards" || value.view === "table") extra.view = value.view;
+    if (typeof value.memo === "string") extra.memo = value.memo.slice(0, MEMO_MAX);
+    // N28: kept only while that character is still in the roster.
+    if (typeof value.main === "string" && characters.some((c) => c.name === value.main)) extra.main = value.main;
+    return rollWeek({ version: 1, week: value.week, characters, ...extra }, now);
   } catch {
     return emptyState(now);
   }
@@ -294,6 +331,99 @@ export function moveRaid(character: Character, from: number, to: number): Charac
   const [moved] = raids.splice(from, 1);
   raids.splice(to, 0, moved);
   return { ...character, raids };
+}
+
+/**
+ * Moves a whole character in the roster (N31). The array order is what is
+ * stored, like raids[]: no new field. Gold is per character (the switch), so
+ * the order changes only what the screen shows first. Out of range: unchanged.
+ */
+export function moveCharacter(state: HomeworkState, from: number, to: number): HomeworkState {
+  const count = state.characters.length;
+  if (from === to || from < 0 || to < 0 || from >= count || to >= count) return state;
+  const characters = [...state.characters];
+  const [moved] = characters.splice(from, 1);
+  characters.splice(to, 0, moved);
+  return { ...state, characters };
+}
+
+/**
+ * The roster in the order a reorder list handed out (names), or null when that
+ * list no longer matches the roster (a character added or removed meanwhile,
+ * a name twice): then nothing is saved and nothing is announced.
+ */
+export function orderByNames(characters: Character[], names: string[]): Character[] | null {
+  if (names.length !== characters.length || new Set(names).size !== names.length) return null;
+  const ordered = names.map((name) => characters.find((c) => c.name === name));
+  return ordered.every((c): c is Character => !!c) ? ordered : null;
+}
+
+/**
+ * 표 보기 columns: every raid some character plans, once, in the raid data's
+ * own order (never a fixed list), so a raid added to the data shows up here.
+ */
+export function tableRaids(characters: Pick<Character, "raids">[]): Raid[] {
+  const planned = new Set(characters.flatMap((c) => c.raids.map((plan) => plan.raidId)));
+  return RAID_DATA.raids.filter((raid) => planned.has(raid.id));
+}
+
+/* N28: 대표 캐릭터, 레이드별 완료 / 대상 ---------------------------------- */
+
+/**
+ * Makes `name` the roster's 대표 캐릭터, or clears it when it already is (one
+ * at a time). A name not in the roster changes nothing.
+ */
+export function toggleMain(state: HomeworkState, name: string): HomeworkState {
+  if (!state.characters.some((c) => c.name === name)) return state;
+  return state.main === name ? withoutMain(state) : { ...state, main: name };
+}
+
+/** The state with no 대표 (the key gone, so the saved text has none either). */
+function withoutMain(state: HomeworkState): HomeworkState {
+  const next = { ...state };
+  delete next.main;
+  return next;
+}
+
+/** Removes a character; the 대표 goes with it. */
+export function removeCharacter(state: HomeworkState, index: number): HomeworkState {
+  const gone = state.characters[index];
+  if (!gone) return state;
+  const characters = state.characters.filter((_, j) => j !== index);
+  const next = { ...state, characters };
+  return state.main === gone.name ? withoutMain(next) : next;
+}
+
+export type RaidProgress = {
+  raid: Raid;
+  difficulty: Difficulty;
+  /** Characters whose plan for this raid and difficulty has every gate checked. */
+  done: number;
+  /** Characters planning this raid at this difficulty. */
+  planned: number;
+};
+
+/**
+ * 레이드별 완료 / 대상: one row per raid and difficulty some character plans,
+ * in the raid data's order (raids, then each raid's modes), from the same
+ * check state the cards and the table use.
+ */
+export function raidProgress(characters: Pick<Character, "raids">[]): RaidProgress[] {
+  const rows: RaidProgress[] = [];
+  for (const raid of RAID_DATA.raids) {
+    for (const mode of raid.modes) {
+      let done = 0;
+      let planned = 0;
+      for (const c of characters) {
+        const plan = c.raids.find((p) => p.raidId === raid.id && p.difficulty === mode.difficulty);
+        if (!plan) continue;
+        planned += 1;
+        if (raidCheckState(plan) === "all") done += 1;
+      }
+      if (planned > 0) rows.push({ raid, difficulty: mode.difficulty, done, planned });
+    }
+  }
+  return rows;
 }
 
 /** "all" · "none" · "some" over cleared gates, for a tri-state check box. */
