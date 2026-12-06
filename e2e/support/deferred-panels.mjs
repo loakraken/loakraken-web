@@ -2,6 +2,14 @@
 // when a reader lands low on the page without drawing the panels above (a jump, a restored scroll, a fast flick) and
 // then scrolls back up. Shared by the Chromium spec (regression/) and the WebKit one (webkit/).
 
+/**
+ * 희소 is not ranked: its rank panel holds the ranked boxes until the answer says so (one retry, about a second), then
+ * is 700px shorter. At the page's end that moves the page under the reader whatever the deferral does, so the checks
+ * start once it has come.
+ */
+export const rankSettled = (page) =>
+  page.getByRole("region", { name: "순위" }).getByText("아직 순위 집계에 들어가지 않은 캐릭터예요.").waitFor({ state: "attached" });
+
 /** Panels still waiting to be drawn (their heading skipped by content-visibility), by title. */
 export const undrawn = (page) =>
   page.evaluate(() =>

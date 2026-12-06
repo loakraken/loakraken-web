@@ -5,7 +5,7 @@
 // 위로 올라와도, 읽던 자리는 스크롤한 만큼만 움직인다(스크롤 앵커링이 있는 브라우저에서만 미룬다. Safari는 webkit/ 쪽 spec).
 import { test, expect, gotoReady, characterPath } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
-import { jumpThenClimb, mark, readingSpot, scrollDownTo, undrawn } from "../support/deferred-panels.mjs";
+import { jumpThenClimb, mark, rankSettled, readingSpot, scrollDownTo, undrawn } from "../support/deferred-panels.mjs";
 
 const DEFERRED = ["보석", "아크 그리드", "카드", "순위", "특성", "각인", "아크 패시브", "조회수", "스킬"];
 
@@ -84,6 +84,7 @@ test.describe("캐릭터 패널 그리기 미루기 @regression", () => {
       test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
       await page.setViewportSize({ width, height: 800 });
       await gotoReady(page, characterPath("희소"));
+      await rankSettled(page);
       expect(Object.values(await visibility(page)), "미루는 패널").toContain("auto");
       const { left, moved } = await jumpThenClimb(page);
       // The path really leaves panels above undrawn (else it would check nothing).
@@ -99,6 +100,7 @@ test.describe("캐릭터 패널 그리기 미루기 @regression", () => {
       test.skip(testInfo.project.name !== "desktop-1440", "폭은 각 시험이 정한다");
       await page.setViewportSize({ width: 360, height: 800 });
       await gotoReady(page, characterPath("희소"));
+      await rankSettled(page);
       await page.waitForLoadState("networkidle");
       // Down to 특성 (short of the page's end, where a restored offset would only be clamped).
       await scrollDownTo(page, "특성");

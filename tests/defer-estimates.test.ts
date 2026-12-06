@@ -58,6 +58,8 @@ test("wider phones: more gems a row, larger card art and heatmap", () => {
   near(at(cards, 320) - at(cards, 360), 174.8 - 194.3, "카드 art 360 → 320");
   near(at(viewsHeight("data"), 320), 331, "조회수 at 320");
   near(at(viewsHeight("data"), 390), 359.8, "조회수 at 390");
+  // The skills title fits on one line from 384 (상세 at 390: 322.4).
+  near(at(skillsHeight([{ tripods: true }, { tripods: true }, { tripods: false }]).columns![4]), 322.4, "스킬 at 390");
 });
 
 test("the height follows the data: more of a thing, a taller panel; a missing part, a shorter one", () => {

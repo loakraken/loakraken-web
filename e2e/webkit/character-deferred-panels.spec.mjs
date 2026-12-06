@@ -4,10 +4,11 @@
 // panel draws at once as before and the reading position holds on a sparse character (희소, the mock). Only the opt-in
 // 'webkit-phone' project runs this folder (E2E_WEBKIT=1, the CI job 'e2e webkit').
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
-import { jumpThenClimb } from "../support/deferred-panels.mjs";
+import { jumpThenClimb, rankSettled } from "../support/deferred-panels.mjs";
 
 test("WebKit 폰: 캐릭터 패널을 미루지 않고, 아래로 건너뛴 뒤 올라와도 읽던 자리는 스크롤한 만큼만 움직인다", async ({ page }) => {
   await gotoReady(page, characterPath("희소"));
+  await rankSettled(page);
   const deferred = await page.evaluate(() =>
     [...document.querySelectorAll("#character-main section[data-defer]")].map((panel) => getComputedStyle(panel).contentVisibility || "visible"),
   );
