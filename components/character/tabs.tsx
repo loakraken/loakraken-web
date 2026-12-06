@@ -14,6 +14,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -198,6 +199,10 @@ import {
 // (.tabPanel) and shows the orb. Code that fails to come (offline, or an old page after a deploy whose chunk names are
 // gone) is fetched once more on its own; if that fails too, only that tab says so, with a retry and a reload, and the
 // rest of the page keeps working.
+// The tab the address opened is drawn with the page, with no Suspense of its own (eager below): the server sends any
+// finished Suspense part over 500 bytes that comes after the first 12.8 KB of HTML as a separate piece, and the browser
+// shows such a piece only with a short hold (300 ms after the first one). The 스펙업 tab's first sentence, its LCP, waited
+// on that hold (PM 총괄 12-07).
 const loadSimulator = () => import("./simulator-tab");
 const loadSpecUp = () => import("./spec-up-tab");
 const loadGuild = () => import("./guild-tab");
@@ -299,11 +304,17 @@ class TabCodeBoundary extends Component<
   }
 }
 
+const noSubscribe = () => () => {};
+
 /**
- * A tab body loaded on first use. The first try is next/dynamic (drawn on the server for ?tab=); a rejected import
- * stays cached there, so every later try is a new lazy component with a new import (the chunk is asked for again).
+ * A tab body loaded on first use. The first try is next/dynamic; a rejected import stays cached there, so every later
+ * try is a new lazy component with a new import (the chunk is asked for again).
+ * `eager`: the same code through next/dynamic without a loading state, so no Suspense of its own, for the tab drawn with
+ * the page (the server HTML and its hydration). Its chunk is still named in the server HTML (preloaded), and hydration
+ * of the part around it waits for that chunk while the server's HTML stays on screen. Only the error boundary is around
+ * it: a chunk that does not come goes the usual way (one more try, then the tab's own line), never the page's error.
  */
-function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
+function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>, eager: ComponentType<P>) {
   const First = dynamic(load, { loading: TabCodeLoading });
   // Once a later try has the code, the tab opened again starts from it (not from next/dynamic's cached failure).
   let loaded: ComponentType<P> | null = null;
@@ -315,6 +326,9 @@ function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
       }),
     );
   function LazyTab(props: P) {
+    // Server and hydration render: false; a client-side mount (a tab opened later, or a page reached on the client): true.
+    const clientMount = useSyncExternalStore(noSubscribe, () => true, () => false);
+    const [withPage] = useState(!clientMount);
     const [tried, setTried] = useState<{ attempt: number; refocus: boolean; Body: ComponentType<P> }>(() => ({
       attempt: 0,
       refocus: false,
@@ -323,6 +337,13 @@ function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
     const retry = (focusInside: boolean) =>
       setTried((now) => ({ attempt: now.attempt + 1, refocus: focusInside, Body: fresh() }));
     const { attempt, refocus, Body } = tried;
+    const Eager = eager;
+    if (withPage && attempt === 0)
+      return (
+        <TabCodeBoundary key={attempt} attempt={attempt} refocus={refocus} onRetry={retry}>
+          <Eager {...props} />
+        </TabCodeBoundary>
+      );
     return (
       <TabCodeBoundary key={attempt} attempt={attempt} refocus={refocus} onRetry={retry}>
         <Suspense fallback={<TabCodeLoading />}>
@@ -333,11 +354,27 @@ function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
   }
   return LazyTab;
 }
-const SimulatorTab = lazyTab(() => loadSimulator().then((m) => m.SimulatorTab));
-const SpecUpTab = lazyTab(() => loadSpecUp().then((m) => m.SpecUpTab));
-const GuildTab = lazyTab(() => loadGuild().then((m) => m.GuildTab));
-const CollectiblesTab = lazyTab(() => loadInner().then((m) => m.CollectiblesTab));
-const AvatarsTab = lazyTab(() => loadInner().then((m) => m.AvatarsTab));
+// The eager forms import inline so next/dynamic knows each chunk and names it in the server HTML.
+const SimulatorTab = lazyTab(
+  () => loadSimulator().then((m) => m.SimulatorTab),
+  dynamic(() => import("./simulator-tab").then((m) => m.SimulatorTab)),
+);
+const SpecUpTab = lazyTab(
+  () => loadSpecUp().then((m) => m.SpecUpTab),
+  dynamic(() => import("./spec-up-tab").then((m) => m.SpecUpTab)),
+);
+const GuildTab = lazyTab(
+  () => loadGuild().then((m) => m.GuildTab),
+  dynamic(() => import("./guild-tab").then((m) => m.GuildTab)),
+);
+const CollectiblesTab = lazyTab(
+  () => loadInner().then((m) => m.CollectiblesTab),
+  dynamic(() => import("./inner").then((m) => m.CollectiblesTab)),
+);
+const AvatarsTab = lazyTab(
+  () => loadInner().then((m) => m.AvatarsTab),
+  dynamic(() => import("./inner").then((m) => m.AvatarsTab)),
+);
 
 /** After the first screen settles, an idle moment fetches every off-screen tab's code (not on Save-Data or 2G). */
 function useIdleTabCode() {
