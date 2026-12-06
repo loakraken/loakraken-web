@@ -165,18 +165,19 @@ function RankPlaceholder() {
  * shows its size on one line, never a 0.
  */
 export function RankPanel({ name }: { name: string }) {
-  // The server's own answer was "not observed" (rank-missing.ts): that line from the first paint, no second ask.
+  // The server's own answer was "not observed" (rank-missing.ts): that line from the first paint. The browser still
+  // asks, as before: the same 404 leaves the line as it is, and a rank that came in since is still shown.
   const missing = useContext(RankMissing);
   const query = useQuery({
     queryKey: ["character-rank", name],
     queryFn: ({ signal }) => fetchRank(name, signal),
     staleTime: 5 * 60_000,
-    enabled: !missing,
   });
-  // A disabled query stays pending with no data: "not observed" is an answer, not a load.
+  // While that ask runs (and if it fails) the known answer stands: no placeholder, no countdown, no retry.
   const loading = query.isPending && !missing;
   const fade = useCrossfade(loading);
-  const limit = useRateLimit(query.error);
+  const rateLimit = useRateLimit(query.error);
+  const limit = missing ? { limited: false, seconds: 0 } : rateLimit;
   const data = query.data?.data;
   const code = missing
     ? "STATS_CHARACTER_NOT_OBSERVED"
