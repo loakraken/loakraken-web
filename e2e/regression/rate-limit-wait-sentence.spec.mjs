@@ -13,32 +13,35 @@ const warmSiteFont = async (page) => {
   await page.evaluate(() => Promise.all([document.fonts.load("12px kraken"), document.fonts.load("700 12px kraken")]));
 };
 
-/** Each panel's height before it is drawn (the given one) and once drawn. */
+/**
+ * Each panel's given height (what it holds before it is drawn: its contain-intrinsic-block-size plus padding and
+ * border, read from its style, so it does not matter whether the browser has drawn it yet) and its drawn height.
+ */
 async function givenAndDrawn(page) {
-  const read = () =>
-    page.evaluate(
-      (names) =>
-        Object.fromEntries(
-          names.map((name) => {
-            const panel = document.querySelector(`#character-main section[aria-label="${name}"]`);
-            return [
-              name,
-              {
-                drawn: panel.querySelector("h2").checkVisibility({ contentVisibilityAuto: true }),
-                height: Math.round(panel.getBoundingClientRect().height * 10) / 10,
-              },
-            ];
-          }),
-        ),
-      PANELS,
-    );
-  const before = await read();
-  // Below the first screen and not drawn yet: the height is the given one (else this would check nothing).
-  for (const name of PANELS) expect(before[name].drawn, `${name}: 그리기 전`).toBe(false);
   await page.addStyleTag({ content: "section[data-defer] { content-visibility: visible !important; }" });
-  const after = await read();
-  for (const name of PANELS) expect(after[name].drawn, `${name}: 그린 뒤`).toBe(true);
-  return Object.fromEntries(PANELS.map((name) => [name, { given: before[name].height, drawn: after[name].height }]));
+  return page.evaluate(
+    (names) =>
+      Object.fromEntries(
+        names.map((name) => {
+          const panel = document.querySelector(`#character-main section[aria-label="${name}"]`);
+          const style = getComputedStyle(panel);
+          const intrinsic = style.containIntrinsicBlockSize.match(/(-?[\d.]+)px/);
+          const px = (value) => parseFloat(value) || 0;
+          const given = intrinsic
+            ? px(intrinsic[1]) + px(style.paddingTop) + px(style.paddingBottom) + px(style.borderTopWidth) + px(style.borderBottomWidth)
+            : null;
+          return [
+            name,
+            {
+              deferred: panel.hasAttribute("data-defer"),
+              given: given == null ? null : Math.round(given * 10) / 10,
+              drawn: Math.round(panel.getBoundingClientRect().height * 10) / 10,
+            },
+          ];
+        }),
+      ),
+    PANELS,
+  );
 }
 
 /** 기록한도 at this width: one count on screen per panel, the given and drawn heights agree, two lines at most. */
@@ -50,7 +53,10 @@ async function checkLimited(page) {
   await page.waitForLoadState("load");
   const heights = await givenAndDrawn(page);
   for (const name of PANELS) {
-    const { given, drawn } = heights[name];
+    const { deferred, given, drawn } = heights[name];
+    // On phones the panel is drawn late and holds this height until then (else this would check nothing).
+    expect(deferred, `${name}: 미루는 패널`).toBe(true);
+    expect(given, `${name}: 정해 둔 높이`).not.toBeNull();
     expect(Math.abs(drawn - given), `${name}: 잡아 둔 ${given}px, 그린 ${drawn}px`).toBeLessThanOrEqual(2);
   }
   for (const name of PANELS) {
