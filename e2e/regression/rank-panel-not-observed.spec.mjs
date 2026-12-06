@@ -27,22 +27,26 @@ async function sampleRankPanel(page) {
   });
 }
 
-/** Holds the browser's rank asks 1.5s; `answer` may swap what comes back. Counts asks and answers given. */
+const RANK_ASK = /\/api\/characters\/rank\?/;
+
+/** Holds the browser's rank asks 1.5s; `answer` may swap what comes back. Counts asks, and answers the page
+ *  has fully received (route.continue() resolves before the response arrives, so it is not counted there). */
 async function holdRankAsks(page, answer = (route) => route.continue()) {
   const asks = { count: 0, answered: 0 };
-  await page.route(/\/api\/characters\/rank\?/, async (route) => {
+  const done = (request) => {
+    if (RANK_ASK.test(request.url())) asks.answered++;
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  await page.route(RANK_ASK, async (route) => {
     asks.count++;
     await new Promise((resolve) => setTimeout(resolve, 1_500));
-    try {
-      await answer(route);
-    } finally {
-      asks.answered++;
-    }
+    await answer(route);
   });
   return asks;
 }
 
-/** Waits until `n` held answers went back, then two frames so the last one has been drawn. */
+/** Waits until the page has received `n` held answers, then two frames so the last one has been drawn. */
 async function settle(page, asks, n) {
   await expect.poll(() => asks.answered, { timeout: 15_000 }).toBe(n);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
