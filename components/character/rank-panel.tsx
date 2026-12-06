@@ -204,9 +204,11 @@ export function RankPanel({ name }: { name: string }) {
         loading
           ? "pending"
           : !data
-            ? code === "STATS_CHARACTER_NOT_OBSERVED" && !limit.limited
-              ? "not-observed"
-              : "failed"
+            ? limit.limited
+              ? "limited"
+              : code === "STATS_CHARACTER_NOT_OBSERVED"
+                ? "not-observed"
+                : "failed"
             : state === "excluded"
               ? "excluded"
               : { metrics, legend: state === "ranked" },
@@ -216,7 +218,7 @@ export function RankPanel({ name }: { name: string }) {
         <RankPlaceholder />
       ) : !data ? (
         <div className={styles.muted}>
-          <p>
+          <p className={limit.limited ? styles.waitLines : undefined}>
             {limit.limited
               ? waitSentence(limit.failure, limit.seconds)
               : code === "STATS_CHARACTER_NOT_OBSERVED"

@@ -163,6 +163,13 @@
 .retry:disabled {
   color: var(--muted-foreground);
 }
+/* The rate-limit wait sentence wraps to two lines up to ~400px and fits one wider. On phones, where the panel's height is
+   given before it is drawn (#2439), it always keeps two lines, so the given height holds wherever it wraps (#2451). */
+@media (max-width: 699px) {
+  .waitLines {
+    min-height: 2lh;
+  }
+}
 @media (max-width: 480px) {
   .cells strong {
     font-size: 15px;
