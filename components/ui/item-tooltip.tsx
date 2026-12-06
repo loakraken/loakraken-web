@@ -4,6 +4,7 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
+import { chromeBottom } from "@/components/ui/chrome-bottom"
 
 // Item detail (equipment, accessories, stone, bracelet, gems, cores) as a card
 // beside the item. Every number below is a measured value (sheet v2.1
@@ -42,22 +43,9 @@ const subscribeTouch = (onChange: () => void) => {
 }
 const ModeContext = React.createContext<"popover" | "sheet">("popover")
 
-// --- Staying below the sticky header and tab bar ----------------------------
+// --- Staying below the sticky header and tab bar (chrome-bottom.ts) ---------
 
-/** Elements pinned at the top of the page (site header, a page's sticky tab
- * bar) carry data-sticky-chrome; the card never goes over them. */
-const CHROME = "[data-sticky-chrome]"
 const EDGE = 12
-
-/** The bottom of the pinned chrome in the upper half of the viewport, or 0. */
-export function chromeBottom() {
-  let bottom = 0
-  for (const element of document.querySelectorAll<HTMLElement>(CHROME)) {
-    const rect = element.getBoundingClientRect()
-    if (rect.height > 0 && rect.bottom > bottom && rect.bottom <= window.innerHeight / 2) bottom = rect.bottom
-  }
-  return bottom
-}
 
 const AnchorContext = React.createContext<{
   setTrigger: (element: HTMLElement | null) => void

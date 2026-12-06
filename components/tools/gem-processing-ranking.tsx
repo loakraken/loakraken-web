@@ -4,7 +4,8 @@
 // each ark grid gem worn, the ways to process a new gem and swap it in, as the api ranks them (gem-ranking #1095).
 // Computed on a press (a heavy server solve with seats: 429 GEM_RANKING_BUSY). The 초기화권 price and the gold of one
 // 페온 are the viewer's own (no default: none on the market, PM 총괄 11-22); the gem price is the api's market cache.
-import { createContext, useId, useState } from "react";
+import { useId, useState } from "react";
+import { GemRankingEnabled } from "./gem-ranking-flag";
 import { useQuery } from "@tanstack/react-query";
 import { CombatPowerQueryError, postGemRanking } from "@/lib/combat-power/client";
 import {
@@ -39,8 +40,7 @@ const BUSY_CODES = ["GEM_RANKING_BUSY", "CLIENT_RATE_LIMITED"] as const;
  */
 const COUNTDOWN_ROOM = retryLabel(9 * 60 + 59, "순위 계산");
 
-/** GEM_RANKING on this deployment (server flag), provided by the tool page and the character page. */
-export const GemRankingEnabled = createContext(false);
+export { GemRankingEnabled };
 
 const effectsText = (effects: readonly { name: string; level: number }[]) =>
   effects.map((e) => `${e.name} ${e.level}`).join(" · ");

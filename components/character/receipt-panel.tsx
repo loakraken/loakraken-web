@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, createContext, useContext } from "react";
+import { useRef, useState, useContext } from "react";
+import { ReceiptEnabled } from "./flags";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshArrow } from "@/components/ui/icons";
 import { InlineOrb } from "@/components/landing/orb";
@@ -271,12 +272,7 @@ function Body({
  * panel says it is not open yet; never requested for crawlers (the proxy
  * refuses them).
  */
-/**
- * Whether this deployment shows the receipt (RECEIPT_TOOL, decided by the
- * server page): when off the panel is never drawn, so the roster tab does not
- * show a loading box that then disappears.
- */
-export const ReceiptEnabled = createContext(true);
+export { ReceiptEnabled };
 
 export function ReceiptPanel({ name }: { name: string }) {
   if (!useContext(ReceiptEnabled)) return null;

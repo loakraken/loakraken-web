@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { useContext, useState } from "react";
+import { CardsPaused } from "./flags";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { CardRecord } from "@/lib/character/defer-estimates";
 import { appliedStage, elementLabel, orderedSlots, sortCards } from "@/lib/character/card-collection";
@@ -67,8 +68,7 @@ function CardRecordPlaceholder() {
  * set: six element slots for the character's role, then the 도감 and
  * buildable set effects, folded.
  */
-/** WEB_PAUSED_TOOLS lists card-collection on this deployment (server flag, 2부 day; character page → CharacterView). */
-export const CardsPaused = createContext(false);
+export { CardsPaused };
 
 /**
  * 원정대 카드 기록. Paused (2부 day, PM 총괄 12-04): the panel's title and why, no records and no call (its web routes
