@@ -82,6 +82,24 @@ test("rank requests validate the name and allow-list errors", async () => {
   assert.deepEqual(result, { ok: false, error: { code: "STATS_CHARACTER_NOT_OBSERVED", status: 404 } });
 });
 
+test("a rank 429 (the contract's CLIENT_RATE_LIMITED) stays a 429 with its wait, not a 502", async () => {
+  // #2446: the panel counts the wait down and locks its retry only when the 429 and Retry-After reach it.
+  const limited = (async () =>
+    new Response(JSON.stringify({ code: "CLIENT_RATE_LIMITED", message: "", data: null }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+    })) as unknown as typeof fetch;
+  const before = Date.now();
+  const answer = await requestRank("상세", "http://127.0.0.1:8080", { fetcher: limited });
+  assert.equal(answer.ok, false);
+  if (!answer.ok) {
+    assert.equal(answer.error.status, 429);
+    assert.equal(answer.error.code, "CLIENT_RATE_LIMITED");
+    assert.equal(answer.error.limit, "client");
+    assert.ok(answer.error.retryAt !== undefined && answer.error.retryAt >= before + 29_000);
+  }
+});
+
 test("server-class box (backend #171) shows only when sent", () => {
   const data = fixture("character-rank.json").data;
   assert.deepEqual(scopesOf(data).map((s) => s.id), ["ALL", "SERVER", "CLASS", "SERVER_CLASS"]);

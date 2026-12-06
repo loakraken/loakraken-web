@@ -34,6 +34,9 @@ import { indexableSummary, isSearchBot, summaryLine } from "@/lib/character/publ
 import { BotSummary } from "@/components/character/bot-summary";
 import { byokEnabled } from "@/lib/byok/server";
 import { pageMetadata } from "@/lib/seo/page-metadata";
+import { Suspense } from "react";
+import { CharacterLoading } from "@/components/landing/route-state";
+import { CHARACTER_SHELL_BUDGET_MS, within } from "@/lib/character/shell-budget";
 
 export const dynamic = "force-dynamic";
 const decodeName = (raw: string) => {
@@ -78,7 +81,22 @@ export default async function CharacterPage({
     return <BotSummary name={name} summary={indexableSummary(true, await getPublicSummary(name))} />;
   const { tab } = await searchParams;
   const cardsPaused = isToolPaused("card-collection");
-  const [result, rank, siblings, cards] = await Promise.all([
+  // One set of backend requests per load, whichever way the page goes (#2437): a quick answer goes out in the first
+  // HTML; a slow one (a first read through the official server) gets the loading screen while the same requests run.
+  const loading = load(name, tab, cardsPaused);
+  const quick = await within(loading, CHARACTER_SHELL_BUDGET_MS);
+  if (quick) return <Character name={name} loaded={quick.value} />;
+  return (
+    <Suspense fallback={<CharacterLoading />}>
+      <LateCharacter name={name} loading={loading} />
+    </Suspense>
+  );
+}
+
+type Loaded = Awaited<ReturnType<typeof load>>;
+
+function load(name: string, tab: string | string[] | undefined, cardsPaused: boolean) {
+  return Promise.all([
     getCharacter(name),
     // The rank panel sits in the first screen on wide layouts; painting it
     // after a client fetch made it the late LCP element (web #246). A slow
@@ -94,6 +112,15 @@ export default async function CharacterPage({
     // Not while WEB_PAUSED_TOOLS lists card-collection (2부 day): the panel says why, with no call.
     (!tab || tab === "combat") && !cardsPaused ? getCardCollection(name, AbortSignal.timeout(1_000)) : null,
   ]);
+}
+
+/** The page once the character is in: past the loading screen (a slow answer). */
+async function LateCharacter({ name, loading }: { name: string; loading: Promise<Loaded> }) {
+  return <Character name={name} loaded={await loading} />;
+}
+
+function Character({ name, loaded: [result, rank, siblings, cards] }: { name: string; loaded: Loaded }) {
+  const cardsPaused = isToolPaused("card-collection");
   // Request-time snapshot in a dynamic Server Component, shared with hydration.
   // eslint-disable-next-line react-hooks/purity
   const renderedAt = Date.now();
