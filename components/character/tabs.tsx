@@ -211,8 +211,9 @@ import {
 // rest of the page keeps working.
 // The tab the address opened is drawn with the page, with no Suspense of its own (eager below): the server sends any
 // finished Suspense part over 500 bytes that comes after the first 12.8 KB of HTML as a separate piece, and the browser
-// shows such a piece only with a short hold (300 ms after the first one). The 스펙업 tab's first sentence, its LCP, waited
-// on that hold (PM 총괄 12-07).
+// shows such a piece only with a short hold (300 ms after the first one), and the tab hydrated after the rest of the page.
+// Drawn with the page, the tab hydrates about 54 ms sooner and TBT is about 34 ms less (A/B at 360, PM 총괄 12-07); LCP
+// stayed the same when the main thread was idle (the hold shows only when it is busy).
 const loadSimulator = () => import("./simulator-tab");
 const loadSpecUp = () => import("./spec-up-tab");
 const loadGuild = () => import("./guild-tab");
@@ -323,6 +324,9 @@ const noSubscribe = () => () => {};
  * the page (the server HTML and its hydration). Its chunk is still named in the server HTML (preloaded), and hydration
  * of the part around it waits for that chunk while the server's HTML stays on screen. Only the error boundary is around
  * it: a chunk that does not come goes the usual way (one more try, then the tab's own line), never the page's error.
+ * A chunk that fails during hydration makes React draw the nearest Suspense boundary above it again on the client (the
+ * whole character view, or the whole root when the page has none above it), not only the tab; it still ends in the
+ * tab's own line.
  */
 function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>, eager: ComponentType<P>) {
   const First = dynamic(load, { loading: TabCodeLoading });
