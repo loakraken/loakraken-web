@@ -7,7 +7,15 @@ const board = (page) => page.locator('section[aria-labelledby="board-heading"]')
 // Two board times whose digits differ in width (KST 06:11 and 08:48, same day).
 const TIMES = ["2026-12-05T21:11:30Z", "2026-12-05T23:48:30Z"];
 
+/** The site font in the cache first: the font waits only briefly, so a cold run could draw the fallback (flaky). */
+const warmSiteFont = async (page) => {
+  await gotoReady(page, "/");
+  await page.evaluate(() => Promise.all([document.fonts.load("12px kraken"), document.fonts.load("700 12px kraken")]));
+};
+
 test("390 갱신 줄(WebKit, 사이트 글꼴): 시각의 숫자만 바뀌면 너비 그대로", async ({ page }) => {
+  // Warmed before any route, as the other site-font specs do (a page with routes skips the HTTP cache).
+  await warmSiteFont(page);
   let time = null;
   await page.route("**/api/markets/board?*", async (route) => {
     let response;
