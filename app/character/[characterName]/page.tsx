@@ -36,7 +36,7 @@ import { byokEnabled } from "@/lib/byok/server";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { Suspense } from "react";
 import { CharacterLoading } from "@/components/landing/route-state";
-import { CHARACTER_SHELL_BUDGET_MS, within } from "@/lib/character/shell-budget";
+import { before, CHARACTER_SHELL_BUDGET_MS, deadline } from "@/lib/character/shell-budget";
 
 export const dynamic = "force-dynamic";
 const decodeName = (raw: string) => {
@@ -81,26 +81,42 @@ export default async function CharacterPage({
     return <BotSummary name={name} summary={indexableSummary(true, await getPublicSummary(name))} />;
   const { tab } = await searchParams;
   const cardsPaused = isToolPaused("card-collection");
-  // One set of backend requests per load, whichever way the page goes (#2437): a quick answer goes out in the first
+  // One set of backend requests per load, whichever way the page goes (#2437): a quick character goes out in the first
   // HTML; a slow one (a first read through the official server) gets the loading screen while the same requests run.
-  const loading = load(name, tab, cardsPaused);
-  const quick = await within(loading, CHARACTER_SHELL_BUDGET_MS);
-  if (quick) return <Character name={name} loaded={quick.value} />;
+  // Only the character decides which (PM 총괄 12-07): the rank, roster and card record go in with it when they came
+  // within the same wait, and otherwise their panels ask for them as they do when the server's own wait runs out.
+  const wait = deadline(CHARACTER_SHELL_BUDGET_MS);
+  const character = getCharacter(name);
+  const parts = load(name, tab, cardsPaused);
+  const quick = await before(character, wait.done);
+  if (quick) {
+    const ready = await arrived(parts, wait.done);
+    wait.cancel();
+    return <Character name={name} result={quick.value} parts={ready} />;
+  }
   return (
     <Suspense fallback={<CharacterLoading />}>
-      <LateCharacter name={name} loading={loading} />
+      <LateCharacter name={name} character={character} parts={parts} />
     </Suspense>
   );
 }
 
-type Loaded = Awaited<ReturnType<typeof load>>;
+type Result<F extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<F>>;
+type Parts = readonly [Promise<Result<typeof getRank>>, Promise<Result<typeof getSiblings>> | null, Promise<Result<typeof getCardCollection>> | null];
+type Arrived = readonly [Result<typeof getRank> | null, Result<typeof getSiblings> | null, Result<typeof getCardCollection> | null];
 
-function load(name: string, tab: string | string[] | undefined, cardsPaused: boolean) {
-  return Promise.all([
-    getCharacter(name),
+/** Each part that came before `done` (none past it): one the page did not wait for is left to its panel. */
+async function arrived(parts: Parts, done: Promise<unknown>): Promise<Arrived> {
+  const one = async <T,>(part: Promise<T> | null) => (part ? ((await before(part, done))?.value ?? null) : null);
+  const [rank, siblings, cards] = parts;
+  return Promise.all([one(rank), one(siblings), one(cards)]);
+}
+
+function load(name: string, tab: string | string[] | undefined, cardsPaused: boolean): Parts {
+  return [
     // The rank panel sits in the first screen on wide layouts; painting it
-    // after a client fetch made it the late LCP element (web #246). A slow
-    // rank gives up after 1s and the panel fetches it as before.
+    // after a client fetch made it the late LCP element (web #246). A rank
+    // not in by the time the page goes out is left to the panel, which asks itself.
     getRank(name, AbortSignal.timeout(1_000)),
     // Opened on the 원정대 tab: the roster list comes in the first HTML, so it
     // does not push the titles and receipt panels down when it arrives (CLS).
@@ -108,18 +124,25 @@ function load(name: string, tab: string | string[] | undefined, cardsPaused: boo
     // The combat tab's 원정대 카드 기록 (in the cards panel): drawn after a
     // client fetch it grew by ~360px and, on one-column screens, moved every
     // panel under it (#1043). In the first HTML it is there from the start;
-    // a slow answer gives up after 1s and the panel fetches as before.
+    // one not in by the time the page goes out is fetched by the panel.
     // Not while WEB_PAUSED_TOOLS lists card-collection (2부 day): the panel says why, with no call.
     (!tab || tab === "combat") && !cardsPaused ? getCardCollection(name, AbortSignal.timeout(1_000)) : null,
-  ]);
+  ] as const;
 }
 
-/** The page once the character is in: past the loading screen (a slow answer). */
-async function LateCharacter({ name, loading }: { name: string; loading: Promise<Loaded> }) {
-  return <Character name={name} loaded={await loading} />;
+type CharacterResult = Awaited<ReturnType<typeof getCharacter>>;
+
+/** The page once the character is in: past the loading screen (a slow answer), with the parts in by then. */
+async function LateCharacter({ name, character, parts }: { name: string; character: Promise<CharacterResult>; parts: Parts }) {
+  const result = await character;
+  // The parts already in (a timer turn, so each settled one has answered); the rest are left to their panels.
+  const now = deadline(0);
+  const ready = await arrived(parts, now.done);
+  now.cancel();
+  return <Character name={name} result={result} parts={ready} />;
 }
 
-function Character({ name, loaded: [result, rank, siblings, cards] }: { name: string; loaded: Loaded }) {
+function Character({ name, result, parts: [rank, siblings, cards] }: { name: string; result: CharacterResult; parts: Arrived }) {
   const cardsPaused = isToolPaused("card-collection");
   // Request-time snapshot in a dynamic Server Component, shared with hydration.
   // eslint-disable-next-line react-hooks/purity
@@ -129,7 +152,7 @@ function Character({ name, loaded: [result, rank, siblings, cards] }: { name: st
     client.setQueryData(["character", name], result.envelope, {
       updatedAt: renderedAt,
     });
-  if (result.ok && rank.ok)
+  if (result.ok && rank?.ok)
     client.setQueryData(["character-rank", name], rank.envelope, { updatedAt: renderedAt });
   if (result.ok && cards?.ok)
     client.setQueryData(["card-collection", name], cards.envelope, { updatedAt: renderedAt });
@@ -147,7 +170,7 @@ function Character({ name, loaded: [result, rank, siblings, cards] }: { name: st
         renderedAt={renderedAt}
         receipt={isReceiptEnabled()}
         cardsPaused={cardsPaused}
-        rankMissing={result.ok && !rank.ok && rank.error.code === "STATS_CHARACTER_NOT_OBSERVED"}
+        rankMissing={result.ok && rank?.ok === false && rank.error.code === "STATS_CHARACTER_NOT_OBSERVED"}
         settingCheck={isSettingCheckEnabled()}
         armoryPage={isArmoryPageEnabled()}
         simulator={isCombatPowerEnabled()}
