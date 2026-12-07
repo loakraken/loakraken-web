@@ -1,5 +1,5 @@
 {
-  "source": "develop E2E run 47197132356: per test file, [ms summed over the shard projects, number of tests]",
+  "source": "develop E2E run 47197132356: per test file, [ms summed over the shard projects, number of tests]; regression/market-rows-* from web #2505's run 47905008552 (the spec split in five)",
   "files": {
     "regression/a11y-class-emblem.spec.mjs": [7300, 5],
     "regression/a11y-focus-privacy.spec.mjs": [9800, 8],
@@ -188,6 +188,11 @@
     "regression/market-ranges-width.spec.mjs": [15701, 10],
     "regression/market-refresh-change.spec.mjs": [23800, 4],
     "regression/market-refresh.spec.mjs": [12100, 3],
+    "regression/market-rows-cut-fallback.spec.mjs": [321600, 9],
+    "regression/market-rows-cut-site.spec.mjs": [325700, 9],
+    "regression/market-rows-face.spec.mjs": [18200, 11],
+    "regression/market-rows-long-name.spec.mjs": [6500, 4],
+    "regression/market-rows-press.spec.mjs": [76500, 8],
     "regression/market-tab-title.spec.mjs": [1200, 1],
     "regression/market-up-color.spec.mjs": [2800, 2],
     "regression/market-volume-favorites.spec.mjs": [28500, 16],
