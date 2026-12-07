@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { HomeDashboard } from "@/components/home/home";
 import { homeNewsKey, homeScheduleKey } from "@/lib/home/client";
@@ -17,6 +18,11 @@ import { latestUpdates } from "@/lib/home/updates";
 // first HTML already carries them (the backend caches 30 / 10 minutes).
 export const dynamic = "force-dynamic";
 export const metadata = { alternates: { canonical: "/" } };
+
+// Before the cards are parsed: a reload, a back/forward load or an address with # puts the page back at a place
+// further down while it is still coming in, and a card still at its placeholder height would then move what is on
+// screen. Those loads draw every card at once, as before (home.module.css, data-home-defer).
+const homeDeferScript = `(function(){try{var n=performance.getEntriesByType("navigation")[0];if(location.hash||(n&&(n.type==="reload"||n.type==="back_forward")))document.documentElement.setAttribute("data-home-defer","off")}catch(e){}})();`;
 
 export default async function Home({
   searchParams,
@@ -55,8 +61,11 @@ export default async function Home({
   if (market.ok) client.setQueryData(["home-market"], market.envelope, { updatedAt: fetchedAt });
   if (servers.ok) client.setQueryData(["stats", "servers", {}], servers.envelope, { updatedAt: fetchedAt });
   if (guilds?.ok) client.setQueryData(["popular-guilds", guildPeriod, null], guilds.envelope, { updatedAt: fetchedAt });
+  // This request's CSP nonce (proxy.ts), as the layout's own scripts take it.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <HydrationBoundary state={dehydrate(client)}>
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: homeDeferScript }} />
       {/* The site and its Korean name for search engines, in the first HTML (home only). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(siteJsonLd(siteUrl())) }} />
       {/* LOAKraken 업데이트 (N47): our own notes, files on this server — no call, in the first HTML. */}

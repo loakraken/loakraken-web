@@ -6,6 +6,7 @@
 // it does not warm up has no points.
 
 import type { components } from "../api/market-minutes-schema";
+import { lazyDateFormat } from "../time/lazy-format";
 
 type Schemas = components["schemas"];
 export type MinuteChartEnvelope = Schemas["ApiResponseMarketMinuteChartResponse"];
@@ -32,6 +33,6 @@ export function sampleText(seconds: number | null | undefined) {
   return `약 ${Math.round(seconds / 60).toLocaleString("ko-KR")}분마다 확인`;
 }
 
-const hourMinute = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const hourMinute = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 /** "14:05" in Korea time. */
 export const minuteLabel = (iso: string) => hourMinute.format(new Date(iso));

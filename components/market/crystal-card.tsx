@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCrystalRate } from "@/components/tools/crystal-rate-store";
 import { goldPerRoyal, RATE_INVALID } from "@/lib/tools/crystal-rate";
 import styles from "./crystal-card.module.css";
+import { lazyNumberFormat } from "@/lib/time/lazy-format";
 
 export type CrystalShopRate = {
   /** Royal crystals for 100 blue crystals at the official shop. */
@@ -17,8 +18,8 @@ export type CrystalShopRate = {
   source: { url: string; date: string };
 };
 
-const whole = new Intl.NumberFormat("ko-KR");
-const fraction = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
+const whole = lazyNumberFormat("ko-KR");
+const fraction = lazyNumberFormat("ko-KR", { maximumFractionDigits: 2 });
 
 export function CrystalCard({ royalPer100, source }: CrystalShopRate) {
   const { text, change, rate, invalid } = useCrystalRate();

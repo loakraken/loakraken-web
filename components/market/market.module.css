@@ -158,6 +158,8 @@
 }
 .rows {
   display: grid;
+  /* The row's layout follows the board's width, not the screen's (#2494): see the phone row below. */
+  container: market-rows / inline-size;
   margin-top: 10px;
   padding: 0;
   list-style: none;
@@ -251,7 +253,12 @@
 /* Phones (PM 총괄 #22): the name block takes the row's width and the price + change go under it, so names and
    sub-lines are not squeezed into a 56px column (320: the name broke letter by letter). The icon stays left across
    both. Each part held from the start tag: the row's height is the name's three lines + the price line. */
-@media (max-width: 420px) {
+/* A board 420px wide or narrower: phones, and the narrow board beside the detail (two columns from 861 to about
+   1020) or alone (421 to about 480). There the name column was 140-200px, so a name or a sub-line took one line or
+   two by the face's glyph widths: the first layout ran on the fallback face, the site font (display: optional) laid
+   it out again and a row grew 74 -> 111px (#2494, 901 CI: the icon 644 -> 662). The phone row holds every line from
+   its start tag, so its height no longer depends on the face. */
+@container market-rows (max-width: 420px) {
   .rows button {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 4px;

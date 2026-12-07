@@ -4,6 +4,7 @@
 // backend; a listings page costs at most one official call (1-minute cache).
 
 import type { components } from "../api/auction-gems-schema";
+import { lazyDateFormat } from "../time/lazy-format";
 
 type Schemas = components["schemas"];
 export type GemBoardEnvelope = Schemas["ApiResponseAuctionGemBoardResponse"];
@@ -86,9 +87,9 @@ export function gemGrid(board: GemBoard) {
 export const isStale = (cell: GemCell) =>
   (cell as GemCell & { stale?: boolean | null }).stale === true && cell.observedAt != null;
 
-const kstDay = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric" });
-const kstTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const kstDate = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" });
+const kstDay = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric" });
+const kstTime = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const kstDate = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" });
 
 /**
  * When a stale value was seen: its time on the board's own day ("23:59"),
