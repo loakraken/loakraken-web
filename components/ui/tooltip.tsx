@@ -1,8 +1,8 @@
 "use client"
 
-import { createContext, useContext, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
-import { cn } from "cn"
+import type { TooltipPopupProps } from "./tooltip-popup"
 
 // Touch (web #1984): Base UI's tooltip opens on hover and keyboard focus only, and a tap cancels a pending open, so a
 // term's explanation could not be read on a phone. Here a tap on the trigger toggles it; a tap outside or Escape closes
@@ -15,6 +15,42 @@ const TouchToggleContext = createContext<TouchToggle | null>(null)
 // TooltipProvider, so moving between its tooltips stays one group; a tooltip outside any area gets its own provider,
 // so every tooltip still opens at once (Base UI waits 600 ms without one).
 const InArea = createContext(false)
+// This tooltip's open state, for TooltipContent (its panel loads on the first open).
+const OpenContext = createContext(false)
+
+// The panel and its positioning are their own chunk (./tooltip-popup): set up inside the first render they made a long
+// task longer (character page TBT +39 ms). Loaded once at idle after hydration, or at once on a hover, focus or touch
+// of any trigger; until then an open tooltip draws its panel as soon as the chunk is there. A failed load throws
+// nothing: the trigger stays as it is and the next hover, focus or touch tries again.
+type PopupModule = typeof import("./tooltip-popup")
+let popupModule: PopupModule | null = null
+let popupLoading: Promise<void> | null = null
+const popupListeners = new Set<() => void>()
+function loadPopup() {
+  if (popupModule || popupLoading) return
+  popupLoading = import("./tooltip-popup").then(
+    (module) => {
+      popupModule = module
+      for (const listener of popupListeners) listener()
+    },
+    () => {
+      popupLoading = null
+    }
+  )
+}
+const subscribePopup = (listener: () => void) => {
+  popupListeners.add(listener)
+  return () => {
+    popupListeners.delete(listener)
+  }
+}
+let idleQueued = false
+function loadPopupAtIdle() {
+  if (idleQueued || popupModule) return
+  idleQueued = true
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(loadPopup, { timeout: 3000 })
+  else window.setTimeout(loadPopup, 1500)
+}
 
 function TooltipProvider({
   delay = 0,
@@ -67,6 +103,8 @@ function TooltipRoot({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimi
     if (!controlled) setOwn(next)
     onOpenChange?.(next, details)
   }
+  // Once per page, after hydration: the panel's chunk at the first idle moment.
+  useEffect(loadPopupAtIdle, [])
   const toggle: TouchToggle = {
     mark: (event) => {
       tapEvents.current?.add(event)
@@ -82,7 +120,9 @@ function TooltipRoot({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimi
   }
   return (
     <TouchToggleContext.Provider value={toggle}>
-      <TooltipPrimitive.Root data-slot="tooltip" open={shown} onOpenChange={change} {...props} />
+      <OpenContext.Provider value={shown}>
+        <TooltipPrimitive.Root data-slot="tooltip" open={shown} onOpenChange={change} {...props} />
+      </OpenContext.Provider>
     </TouchToggleContext.Provider>
   )
 }
@@ -90,6 +130,7 @@ function TooltipRoot({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimi
 function TooltipTrigger({
   onPointerDownCapture,
   onPointerOverCapture,
+  onFocusCapture,
   onPointerCancel,
   onClickCapture,
   onClick,
@@ -105,14 +146,20 @@ function TooltipTrigger({
       data-slot="tooltip-trigger"
       // Capture phase: marked before Base UI's own handlers on this button react to the same event.
       onPointerDownCapture={(event) => {
+        loadPopup()
         touched.current = event.pointerType === "touch"
         touch?.pointer(event.pointerType)
         if (touched.current) touch?.mark(event.nativeEvent)
         onPointerDownCapture?.(event)
       }}
       onPointerOverCapture={(event) => {
+        loadPopup()
         touch?.pointer(event.pointerType)
         onPointerOverCapture?.(event)
+      }}
+      onFocusCapture={(event) => {
+        loadPopup()
+        onFocusCapture?.(event)
       }}
       onClickCapture={(event) => {
         if (touched.current) touch?.mark(event.nativeEvent)
@@ -135,51 +182,14 @@ function TooltipTrigger({
   )
 }
 
-function TooltipContent({
-  className,
-  side = "top",
-  sideOffset = 4,
-  align = "center",
-  alignOffset = 0,
-  children,
-  ...props
-}: TooltipPrimitive.Popup.Props &
-  Pick<
-    TooltipPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
-  return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Positioner
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        className="isolate z-50"
-      >
-        {/* A dark translucent glass panel in both themes,
-            12px radius, 12/14 padding, 12px text, no arrow. A second line
-            can use text-(--tooltip-muted). At most 20rem, and never wider
-            than the screen less its margins (#1941: at 320 a 20rem panel was
-            the whole width, and a long one stuck out 5px). */}
-        <TooltipPrimitive.Popup
-          data-slot="tooltip-content"
-          className={cn(
-            "z-50 grid w-fit max-w-[min(20rem,calc(100vw-1rem))] origin-(--transform-origin) gap-0.5 rounded-(--radius-md) px-3.5 py-3",
-            "bg-(--tooltip) text-(length:--text-caption) leading-[1.35] font-medium text-(--tooltip-foreground)",
-            "backdrop-blur-[24px] backdrop-saturate-[1.8] shadow-(--tooltip-shadow)",
-            "data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95",
-            "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
-            "data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-            className
-          )}
-          {...props}
-        >
-          {children}
-        </TooltipPrimitive.Popup>
-      </TooltipPrimitive.Positioner>
-    </TooltipPrimitive.Portal>
-  )
+function TooltipContent(props: TooltipPopupProps) {
+  const open = useContext(OpenContext)
+  // The server and the hydrating client draw no panel (a closed tooltip draws none either way).
+  const popup = useSyncExternalStore(subscribePopup, () => popupModule, () => null)
+  useEffect(() => {
+    if (open) loadPopup()
+  }, [open])
+  return popup ? <popup.TooltipPopup {...props} /> : null
 }
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
