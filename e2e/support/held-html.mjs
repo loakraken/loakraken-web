@@ -30,6 +30,12 @@ export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
       if (!held) return answer.pipe(res);
       let seen = Buffer.alloc(0);
       let done = false;
+      // The hold is still open (the rest not written yet), and whether the answer already ended meanwhile.
+      let open = false;
+      let ended = false;
+      // A broken upstream answer breaks the page's too, at once (not at the test's timeout).
+      answer.on("aborted", () => res.destroy());
+      answer.on("error", () => res.destroy());
       answer.on("data", (chunk) => {
         if (done) return void res.write(chunk);
         seen = Buffer.concat([seen, chunk]);
@@ -40,20 +46,25 @@ export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
         res.write(seen.subarray(0, end + 1));
         const rest = seen.subarray(end + 1);
         answer.pause();
+        open = true;
         new Promise((over) => {
           holding.push(over);
           setTimeout(over, ms);
         }).then(() => {
+          open = false;
           res.write(rest);
-          answer.resume();
+          // The marker was in the last chunk: the answer ended during the hold, so the page ends here.
+          if (ended) res.end();
+          else answer.resume();
         });
         const streamed = seen.subarray(0, at).includes(STREAMED);
         for (const tell of waiting.splice(0)) tell({ streamed });
       });
       answer.on("end", () => {
         if (!done) res.write(seen);
-        // Past the hold: the rest went out before 'end' could fire (the stream was paused until then).
-        res.end();
+        // During the hold (the marker came in the last chunk) the release ends the page, after the rest.
+        if (open) ended = true;
+        else res.end();
       });
     });
     out.on("error", () => res.destroy());
