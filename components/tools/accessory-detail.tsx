@@ -15,11 +15,12 @@ import type { SearchItem, SearchPolish } from "@/lib/accessory-search/model";
 import { timeLeftText } from "@/lib/accessory-search/time-left";
 import { koreanGold } from "@/lib/spec-up/model";
 import { safeGameImage } from "@/lib/character/model";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 /** icon and baseEffects come from the same official response (no extra call); an older response without them still draws. */
 type Listing = SearchItem;
 
-const kstEnd = new Intl.DateTimeFormat("ko-KR", {
+const kstEnd = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",

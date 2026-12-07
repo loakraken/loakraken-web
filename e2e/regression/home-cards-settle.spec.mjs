@@ -14,7 +14,9 @@ const cards = (page) =>
 
 for (const width of [320, 768, 1440])
   test(`${width}: 홈 카드(인기 검색 캐릭터와 그 아래)는 깨어난 뒤에도 첫 HTML의 자리 · 높이 그대로다 @regression`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    // Tall enough for every card to be on screen: the cards are laid out only near the screen (home.module.css
+    // .deferred), and one never drawn keeps its placeholder box, which says nothing about this.
+    await page.setViewportSize({ width, height: 6000 });
     // The page's scripts wait until the first HTML is measured, so that read is always before the page wakes (one
     // run read a width after it and saw nothing to compare).
     let wake;
