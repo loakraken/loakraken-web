@@ -31,6 +31,7 @@ export const isGuildRankingEnvelope = (value: unknown): value is GuildRankingEnv
 
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "STATS_INVALID_RANGE"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 

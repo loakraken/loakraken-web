@@ -190,11 +190,11 @@ export function rankHeight(shown: RankShown): DeferHeight {
       // Two metric titles with a '-' each, the conditions note.
       return fixed(HEAD + 2 * (17.2 + 6 + 18.6) + 12 + 10 + 44.5);
     case "not-observed":
-      return fixed(HEAD + 18.6);
+      return fixed(HEAD + MUTED_LINE);
     case "failed":
-      return fixed(HEAD + 18.6 + RANK_RETRY);
+      return fixed(HEAD + MUTED_LINE + RANK_RETRY);
     case "limited":
-      return fixed(HEAD + 2 * 18.6 + RANK_RETRY);
+      return fixed(HEAD + 2 * MUTED_LINE + RANK_RETRY);
   }
 }
 
@@ -231,11 +231,16 @@ export function arkPassiveHeight(passive: { present: boolean; nodes: readonly nu
 
 /* 조회수 · 스킬 --------------------------------------------------------------- */
 
-export type ViewsShown = "pending" | "data" | "failed";
+/**
+ * "limited": the rate-limit wait. Its sentence keeps two lines on phones wherever it wraps (views.module.css
+ * .waitLines), so the height does not hang on the width.
+ */
+export type ViewsShown = "pending" | "data" | "failed" | "limited";
 
 export function viewsHeight(shown: ViewsShown): DeferHeight {
-  if (shown === "pending") return fixed(HEAD + 18.6);
-  if (shown === "failed") return fixed(HEAD + 18.6 + RETRY);
+  if (shown === "pending") return fixed(HEAD + MUTED_LINE);
+  if (shown === "failed") return fixed(HEAD + MUTED_LINE + RETRY);
+  if (shown === "limited") return fixed(HEAD + 2 * MUTED_LINE + RETRY);
   // The heatmap's cells are square: the plot grows with the screen.
   return { at: "calc(199.5px + 41.1vw)" };
 }

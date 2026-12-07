@@ -80,6 +80,16 @@
               }
             }
           },
+          "429": {
+            "description": "CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "503": {
             "description": "CHARACTER_HISTORY_DISABLED: 기능 비활성화 / CHARACTER_HISTORY_UNAVAILABLE: 저장소 장애",
             "content": {
@@ -144,12 +154,18 @@
             "items": {
               "$ref": "#/components/schemas/TitleResponse"
             }
+          },
+          "era": {
+            "type": "integer",
+            "format": "int32",
+            "description": "이 응답의 데이터 시기(요청한 시기, 1 개편 전, 2 2부부터). 시기가 다른 관측은 섞지 않습니다."
           }
         },
         "required": [
           "characterName",
           "points",
-          "serverName"
+          "serverName",
+          "era"
         ]
       },
       "PointResponse": {

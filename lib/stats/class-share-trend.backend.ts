@@ -22,6 +22,7 @@ const errorCodes: Record<number, readonly string[]> = {
   // 404: the api has no such endpoint yet (the web out before api #1287; its missing-path code) - the screen leaves the
   // chart out.
   404: ["RESOURCE_NOT_FOUND"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 
