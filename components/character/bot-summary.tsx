@@ -2,9 +2,10 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
 import { summaryLine, type PublicSummary } from "@/lib/character/public-summary";
 import quote from "@/components/tools/material-quote.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 import styles from "./bot-summary.module.css";
 
-const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" });
+const kst = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" });
 
 /**
  * The page a search bot gets for a character (CHARACTER_INDEXING on): built

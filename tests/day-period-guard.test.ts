@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DAY_PERIOD_HOME, twelveHourClocks } from "../scripts/day-period-guard.mjs";
+import { DAY_PERIOD_HOME, PASS_THROUGH_HOME, twelveHourClocks } from "../scripts/day-period-guard.mjs";
 
 // check:regressions [H1] (hydration #418): an hour on the engine's own 12-hour cycle is flagged, wherever the options
 // sit and however they are spread over lines; a 24-hour clock, a date without an hour and numbers are not.
@@ -55,6 +55,22 @@ test("day-period guard gaps: no false hits on numbers, an h23 timeStyle, a local
     `new Intl.DateTimeFormat("ko-KR", { ...(withDate && { month: "long" }), day: "numeric" })`,
   ])
     assert.deepEqual(twelveHourClocks(src), [], src);
+});
+
+test("day-period guard: lazyDateFormat calls are read like Intl.DateTimeFormat (options where they are written)", () => {
+  const why = (src: string) => twelveHourClocks(src).map((hit) => hit.why);
+  assert.deepEqual(why(`const kst = lazyDateFormat("ko-KR", {\n  timeZone: "Asia/Seoul",\n  hour: "2-digit",\n  minute: "2-digit",\n})`), [
+    "hour on the engine's 12-hour cycle",
+  ]);
+  assert.deepEqual(why(`lazyDateFormat("ko-KR", opts)`), ["options not written out"]);
+  assert.deepEqual(why(`lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })`), []);
+  assert.deepEqual(why(`lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" })`), []);
+});
+
+test("day-period guard: only lazyDateFormat itself hands options on unread", () => {
+  assert.ok(PASS_THROUGH_HOME.test("lib/time/lazy-format.ts"));
+  assert.ok(PASS_THROUGH_HOME.test("lib\\time\\lazy-format.ts"));
+  assert.ok(!PASS_THROUGH_HOME.test("components/stats/basis-note.tsx"));
 });
 
 test("day-period guard: only lib/time/kst-clock.ts may build a 12-hour clock", () => {

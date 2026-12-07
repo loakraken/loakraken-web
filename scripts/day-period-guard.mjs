@@ -3,7 +3,9 @@
 // the first client render differs from the server HTML. Every clock either says hourCycle "h23" / hour12: false
 // (digits only) or uses lib/time/kst-clock.ts (오전 · 오후 from our own code).
 
-const CALL = /\bIntl\.DateTimeFormat\s*\(|\.toLocale(?:Time)?String\s*\(/g;
+// lazyDateFormat (lib/time/lazy-format.ts) takes the same (locale, options) and builds the formatter on first use, so its
+// calls are read the same way: the options are checked where they are written.
+const CALL = /\bIntl\.DateTimeFormat\s*\(|\blazyDateFormat\s*\(|\.toLocale(?:Time)?String\s*\(/g;
 
 /** The text of a call from its opening parenthesis to the matching close (strings and nesting skipped). */
 function callText(src, open) {
@@ -71,7 +73,7 @@ export function twelveHourClocks(src) {
       push("toLocaleTimeString");
       continue;
     }
-    if (m[0].includes("DateTimeFormat")) {
+    if (m[0].includes("DateTimeFormat") || m[0].includes("lazyDateFormat")) {
       const options = topLevelArgs(call)[1];
       if (options !== undefined && !options.startsWith("{")) {
         push("options not written out");
@@ -87,3 +89,6 @@ export function twelveHourClocks(src) {
 
 /** The one place allowed to build a 12-hour clock (and it does so from h23 parts). */
 export const DAY_PERIOD_HOME = /^lib[\\/]time[\\/]kst-clock\.ts$/;
+
+/** lazyDateFormat itself: it hands its caller's options on (read at every lazyDateFormat call instead). */
+export const PASS_THROUGH_HOME = /^lib[\\/]time[\\/]lazy-format\.ts$/;
