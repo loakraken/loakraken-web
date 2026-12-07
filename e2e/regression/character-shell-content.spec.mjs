@@ -168,6 +168,11 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
     });
     await page.getByRole("button", { name: "캐릭터 검색" }).first().click();
     const box = page.getByRole("combobox", { name: "캐릭터 이름" });
+    // The search's liquid surface is drawn at idle after the dialog opens. Its first draw in a browser with no shader
+    // cache (every test browser) can hold the GPU process for ~100-190 ms, so the next frames come late (#2474). A
+    // person types for longer than that; let it be drawn before typing so the bar is timed against Enter alone.
+    await expect(page.locator(".cmd-field[data-liquid]"), "검색창의 액체 표면").toHaveCount(1);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await box.fill(name);
     await box.press("Enter");
     await expect.poll(() => page.evaluate(() => window.__barAt), { message: "진행 막대" }).not.toBeNull();
