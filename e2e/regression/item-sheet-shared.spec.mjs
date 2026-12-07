@@ -95,8 +95,10 @@ test.describe("터치 화면", () => {
     test("390: 시트 코드를 못 받으면 그 아이템 팝오버로 열고, 나중에 누르면 다시 받아 시트로 연다 @regression", async ({ page }) => {
       const blocked = new Set();
       const errors = [];
+      // Allowed: the load failure of a blocked URL, nothing else (not another error from the same URL; #2487).
+      const blockedLoad = (m) => blocked.has(m.location().url) && m.text().startsWith("Failed to load resource");
       page.on("console", (m) => {
-        if (m.type() !== "error" || fixtureIgnoresConsole(m) || blocked.has(m.location().url)) return;
+        if (m.type() !== "error" || fixtureIgnoresConsole(m) || blockedLoad(m)) return;
         errors.push(`${m.text()} (${m.location().url})`);
       });
       page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
@@ -127,12 +129,20 @@ test.describe("터치 화면", () => {
       // Online again. The next press fetches the code; it may still be on its way at that press's click, which then
       // shows the popover once more. The press after it, once every blocked script has come and run, has the sheet.
       offline = false;
+      // Each blocked URL's next good response, within 10 s; a URL that never comes again is listed rather than left to
+      // the test's own time limit (#2487). Never rejects, so nothing is left unhandled if an earlier step fails.
       const fetched = Promise.all(
-        [...blocked].map((url) => page.waitForResponse((r) => r.url() === url && r.ok())),
+        [...blocked].map((url) =>
+          page.waitForResponse((r) => r.url() === url && r.ok(), { timeout: 10_000 }).then(
+            () => null,
+            () => url,
+          ),
+        ),
       );
       await item.tap();
       await expect(page.locator("[data-slot=item-tooltip] [data-slot=item-detail]")).toBeVisible();
-      await fetched;
+      const missing = (await fetched).filter(Boolean);
+      expect(missing, "다시 받지 못한 시트 코드 주소").toEqual([]);
       // The scripts run on load, then the import settles: two frames after the last response.
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       await page.keyboard.press("Escape");
