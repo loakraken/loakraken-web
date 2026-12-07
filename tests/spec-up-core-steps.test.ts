@@ -124,8 +124,11 @@ test("a goal answer with a core step passes the contract (change null, changes [
   const body = structuredClone(sample);
   body.data.steps.splice(1, 0, { ...core({ order: 2 }), icon: "https://cdn.test/core.png" });
   body.data.steps.forEach((step: GoalStep, i: number) => (step.order = i + 1));
+  // The api's contract (#1432) types deltaKind string or null: a measured step may send null as well as leave it out.
+  body.data.steps[0].deltaKind = null;
   const result = await requestSpecUpGoal("목캐릭터", "3100", "http://backend.test", {
     fetcher: async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }),
   });
   assert.equal(result.ok, true, JSON.stringify(result).slice(0, 300));
+  assert.equal(firstExpectedStep(body.data.steps), 1);
 });
