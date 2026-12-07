@@ -7,6 +7,7 @@
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
 import { drawnFace, useUntunedSystemFace } from "../support/fonts.mjs";
+import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 
 const BOARD = "section[aria-labelledby='board-heading']";
 
@@ -117,3 +118,33 @@ for (const face of ["site", "fallback"])
       expect(cut.probed, `잘라 본 곳(${cut.moved.join(" / ")})`).toBeGreaterThan(20);
       expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
     });
+
+// The board's own controls that swap the row set, pressed at the widths a7-controls does not open /market at (it
+// covers 1280 and 360): each sort chip and tier tab moves nothing on the page, and the rows that come keep one height
+// (at most 100px, as above).
+for (const width of WIDTHS.filter((w) => w > 420 && w !== 901 && w !== 1024))
+  test(`@A7 ${width} 시세: 정렬 · 티어를 눌러 줄이 바뀌어도 흔들림 0, 줄 높이 그대로 @regression`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, "/market");
+    const rows = page.locator(`${BOARD} ul:not([aria-busy]) > li > button`);
+    await expect(rows.first()).toBeVisible();
+    const moved = [];
+    for (const group of ["정렬", "티어"]) {
+      const controls = page.locator(BOARD).getByRole("group", { name: group }).getByRole("button");
+      const count = await controls.count();
+      expect(count, `${group} 단추`).toBeGreaterThan(1);
+      for (let i = 0; i < count; i++) {
+        const control = controls.nth(i);
+        if ((await control.getAttribute("aria-pressed")) === "true") continue;
+        const name = `${group}/${(await control.textContent()).trim()}`;
+        const shift = await shiftsDuring(page, () => control.click());
+        if (shift.all > 0) moved.push(`${name}: ${shift.all} (${shift.moved})`);
+        await expect(rows.first()).toBeVisible();
+        const hs = await rows.evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().height)));
+        if (new Set(hs).size !== 1 || hs[0] > 100) moved.push(`${name}: 줄 높이 ${[...new Set(hs)]}`);
+      }
+    }
+    expect(moved, `${width}: 누른 뒤 흔들림 · 줄 높이`).toEqual([]);
+  });
