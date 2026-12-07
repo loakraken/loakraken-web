@@ -384,9 +384,20 @@
     .rows .rowName {
       display: contents;
     }
+    /* The first line's height held from the name's start tag: the price's two lines (taller than the name's two),
+       or a first HTML cut before the price drew the first line one name line high and the sub-lines moved down when
+       the price came. Its parts from the top, the star and the tier badge on the first line. */
     .rows .rowName strong {
       grid-column: 2;
       grid-row: 1;
+      align-items: flex-start;
+      min-height: calc(30px * var(--leading-body));
+    }
+    .rows .rowName strong > svg {
+      margin-top: calc((14px * var(--leading-body) - 15px) / 2);
+    }
+    .rows .rowName strong i {
+      margin-top: calc((14px * var(--leading-body) - 11px * var(--leading-body) - 2px) / 2);
     }
     .rows .rowName > small {
       grid-column: 2 / -1;
