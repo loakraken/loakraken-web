@@ -23,10 +23,29 @@ test.describe("캐릭터 탭 선택 표시 @regression", () => {
     await expect.poll(async () => (await pillMatchesCurrent(page)).ok).toBe(true);
     expect((await pillMatchesCurrent(page)).pill).toBe("on");
 
+    // Every change of the clip and of data-instant from the click on, with the row's width: the move the click makes is
+    // the one that must slide. A later resize of the row is followed without sliding (tab-pill.ts), so the state read at
+    // the end may be instant for a reason other than the click (CI flaky on #2501); the log says which.
+    await page.evaluate(() => {
+      const nav = document.querySelector('nav[aria-label="캐릭터 정보 탭"]');
+      const layer = nav.querySelector('[aria-hidden="true"]');
+      const t0 = performance.now();
+      const log = (window.__pillMoves = []);
+      const snap = (why) =>
+        log.push({ t: Math.round(performance.now() - t0), why, instant: layer.hasAttribute("data-instant"), clip: layer.style.clipPath, nav: nav.clientWidth, live: layer.isConnected });
+      new MutationObserver(() => snap("layer")).observe(layer, { attributes: true, attributeFilter: ["data-instant", "style"] });
+      new ResizeObserver(() => snap("row")).observe(nav);
+      snap("start");
+    });
     await page.getByRole("navigation", { name: "캐릭터 정보 탭" }).getByRole("link", { name: "통계", exact: true }).click();
     await expect(page).toHaveURL(/\?tab=stats$/);
     await expect.poll(async () => (await pillMatchesCurrent(page)).ok).toBe(true);
-    expect((await pillMatchesCurrent(page)).instant, "마우스는 미끄러진다").toBe(false);
+    const moves = await page.evaluate(() => window.__pillMoves);
+    const start = moves[0].clip;
+    const moved = moves.find((m) => m.why === "layer" && m.clip !== start);
+    console.log(`탭 선택 표시 움직임: ${moves.map((m) => `${m.t}ms ${m.why} instant=${m.instant} nav=${m.nav}${m.live ? "" : " (떨어짐)"}`).join(" | ")}`);
+    expect(moved, "클릭으로 선택 표시가 같은 덮개에서 옮겨 감").toBeTruthy();
+    expect(moved.instant, "마우스는 미끄러진다").toBe(false);
   });
 
   test("키보드로 옮기면 즉시 옮겨진다", async ({ page }) => {
