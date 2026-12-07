@@ -38,10 +38,15 @@ const measure = (page) =>
         const icon = b.firstElementChild.getBoundingClientRect();
         return `${b.querySelector("strong")?.textContent.trim()}: top ${Math.round(r.top - at)} h ${Math.round(r.height)} icon ${Math.round(icon.top - at)}`;
       }),
+      // Each name's own text nodes, glyph boxes summed: the name's box (star and badge slots) is as wide in either face.
       text: buttons.reduce((sum, b) => {
-        const range = document.createRange();
-        range.selectNodeContents(b.querySelector("strong"));
-        return sum + range.getBoundingClientRect().width;
+        for (const node of b.querySelector("strong").childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) sum += rect.width;
+        }
+        return sum;
       }, 0),
     };
   });
@@ -76,7 +81,8 @@ for (const width of [421, 901, 960, 1024])
   });
 
 // The narrow board's rows (the phone row) with the first HTML cut anywhere in the board: what came later does not
-// move what was drawn (each line held from its start tag, as on phones).
+// move what was drawn (each line held from its start tag, as on phones). Before: the row's icon moved 9px when its
+// later sub-lines came (421, 901), and the tier tab's 'T' drawn before its number (421).
 for (const width of [421, 901])
   test(`@A7 ${width} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
     test.slow();

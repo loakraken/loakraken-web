@@ -1163,7 +1163,8 @@ function MarketContent({
                       aria-pressed={tier === t}
                       onClick={() => update({ tier: t, page: 1 })}
                     >
-                      T{t}
+                      {/* One text node: 'T' and the number as two, a first HTML cut between them drew 'T' alone (A7). */}
+                      {`T${t}`}
                     </button>
                   ))}
                 </div>
