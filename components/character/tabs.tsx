@@ -1101,7 +1101,7 @@ function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; suppo
   const meaning = arkEfficiencyMeaning(supporter);
   return (
     <>
-      <p className={styles.braceletEffHead}>
+      <p className={styles.braceletEffHead} data-ready={view.state === "ready" || undefined}>
         <Tooltip>
           <TooltipTrigger className={styles.braceletEffTerm} aria-label={`아크 그리드 효율: ${meaning}`}>
             아크 그리드 효율
@@ -2154,6 +2154,7 @@ function SkillOverview({
       title="스킬"
       wide
       defer={skillsHeight(list.map((skill) => ({ tripods: skill.tripods.length > 0 })))}
+      metaLine
       meta={
         <>
           {data.skillPoints &&

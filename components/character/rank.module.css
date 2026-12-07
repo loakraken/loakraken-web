@@ -170,6 +170,18 @@
     min-height: 2lh;
   }
 }
+/* Drawn late on phones (#2439): the conditions note (its line, then the basis button's 28px line), the tier legend and
+   the waiting line keep the lines they take on narrow phones on every phone width, so the panel's given height holds
+   wherever they wrap (#2466). */
+@media (max-width: 699px) {
+  [data-defer] .conditions {
+    min-height: calc(1lh + 28px);
+  }
+  [data-defer] .legend,
+  [data-defer] .waiting {
+    min-height: 2lh;
+  }
+}
 @media (max-width: 480px) {
   .cells strong {
     font-size: 15px;

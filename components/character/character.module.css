@@ -247,6 +247,13 @@
 .empty {
   margin: 22px 0 12px;
 }
+/* In a panel drawn late on phones (#2439) the line keeps the two lines it takes on narrow phones, so the panel's given
+   height holds wherever it wraps (#2466). */
+@media (max-width: 699px) {
+  [data-defer] .empty {
+    min-height: 2lh;
+  }
+}
 .sourceText {
   white-space: pre-line;
 }

@@ -4,20 +4,29 @@
  * offset: with the right lengths above it, it lands on the same panel the reader left. A wrong length moves them to
  * other content; scroll anchoring only keeps the screen still while they scroll.
  *
- * Border-box heights in px at the one-column phone layout (360 px wide), taken from the panels' parts as drawn
- * (e2e on the mock characters; the parts' CSS in detail.module.css). Parts that grow with the screen (card art, the
- * views heatmap) are CSS lengths in vw; the gem rows come for each column count a phone can fit. Text that wraps at
- * another width (a long panel meta at 320) is not followed: what is left is a few lines, which anchoring absorbs.
+ * Border-box heights in px, taken from the panels' parts as drawn (e2e on the mock characters; the parts' CSS in
+ * detail.module.css and the panels' own modules). The layout changes at a few widths up to 699 (DEFER_STEPS); each
+ * panel gives its height for every step. Parts that grow with the screen (card art, the views heatmap) are CSS
+ * lengths in vw. Text that would wrap to fewer lines on a wider phone keeps its most lines on phones instead (a
+ * min-height in lines on the note or head itself, #2466): where it wraps depends on the system's text drawing, so a
+ * step at a measured wrap width would hold on one system only. Below 360 (a long panel meta at 320) text that wraps
+ * to more lines is not followed: what is left is a few lines, which anchoring absorbs.
  */
 
-/** A panel's height on phones: at the narrow layout (px, or a CSS length), and on wider phones. */
+/**
+ * Widths (px) from which a panel's layout changes on phones (detail.module.css gives each its own height):
+ * 384 / 468 / 552 / 636 where 4..7 gems fit a row; 481, where the card record's element slots go three a row and the
+ * rank boxes leave their narrow type (both max-width 480); 512, where the short skill cards go two a row (220 px
+ * tracks); 521, where the card record's count joins its title line (max-width 520).
+ */
+export const DEFER_STEPS = [384, 468, 481, 512, 521, 552, 636] as const;
+export type DeferStep = (typeof DEFER_STEPS)[number];
+
+/** A panel's height on phones: below the first step (px, or a CSS length), and from each step where it changes. */
 export type DeferHeight = {
   readonly at: string;
-  /**
-   * From 384 / 468 / 552 / 636 px wide, where 4..7 gems fit a row (detail.module.css picks the one for the screen);
-   * the skills panel uses the same steps for its title line and its two cards a row.
-   */
-  readonly columns?: Readonly<Record<4 | 5 | 6 | 7, string>>;
+  /** From that width up to the next step listed (or 699): a step left out keeps the height before it. */
+  readonly steps?: Readonly<Partial<Record<DeferStep, string>>>;
 };
 
 const px = (value: number) => `${Math.round(value * 10) / 10}px`;
@@ -26,17 +35,43 @@ const sum = (parts: readonly number[]) => parts.reduce((total, part) => total + 
 /** Rows of `size` with `gap` between them. */
 const rows = (count: number, size: number, gap: number) => (count > 0 ? count * size + (count - 1) * gap : 0);
 
+/** The height at each width a phone can have: below the first step, and the steps where it differs from the one before. */
+const byWidth = (make: (width: number) => string): DeferHeight => {
+  const at = make(0);
+  const steps: Partial<Record<DeferStep, string>> = {};
+  let before = at;
+  for (const step of DEFER_STEPS) {
+    const value = make(step);
+    if (value !== before) steps[step] = value;
+    before = value;
+  }
+  return Object.keys(steps).length ? { at, steps } : { at };
+};
+
+/**
+ * The custom properties detail.module.css reads for a panel's height: --defer-h, and --defer-h<step> for every step
+ * from the first one that differs (each step's media rule falls back to --defer-h, so a step left out of `steps` is
+ * given the height before it here).
+ */
+export function deferVars(height: DeferHeight): Record<string, string> {
+  const vars: Record<string, string> = { "--defer-h": height.at };
+  let before = height.at;
+  for (const step of DEFER_STEPS) {
+    before = height.steps?.[step] ?? before;
+    if (before !== height.at) vars[`--defer-h${step}`] = before;
+  }
+  return vars;
+}
+
 /** Panel padding (22 top and bottom), title row, the 16 under it. */
 const HEAD = 44 + 22.9 + 16;
-/** A title row that wraps under a long meta (스킬: SP, 부위 파괴, 카운터, 자세히). */
+/**
+ * The skills title row: its meta (SP, 부위 파괴, 카운터, 자세히) wraps under the title on narrow phones, and the head
+ * keeps that second line on every phone (detail.module.css .panelHead[data-meta-line]).
+ */
 const HEAD_TWO_LINES = 44 + 46 + 16;
-/** <Empty>: its 22 above (over the title's 16), two lines on narrow phones and one from 384, 12 under. */
-const EMPTY = (wide: boolean) => 22 - 16 + (wide ? 20 : 40) + 12;
-/** A height whose text takes one line less from 384 px wide (detail.module.css: the 4-column step and up). */
-const wrapping = (make: (wide: boolean) => string): DeferHeight => {
-  const wide = make(true);
-  return { at: make(false), columns: { 4: wide, 5: wide, 6: wide, 7: wide } };
-};
+/** <Empty>: its 22 above (over the title's 16), two lines held on phones (character.module.css), 12 under. */
+const EMPTY = 22 - 16 + 40 + 12;
 /** A muted line and a retry button under it (views, card record failures; the rank panel has its own, RANK_RETRY). */
 const RETRY = 6 + 32;
 /** One line of muted 13px text (a failure line; a rate-limit wait sentence keeps two on phones, .waitLines). */
@@ -50,21 +85,33 @@ const GEM_GAP = 12;
 const gemGroup = (count: number, columns: number) => 17.2 + 8 + rows(Math.ceil(count / columns), GEM, GEM_GAP);
 
 /** `groups`: the gems in each group drawn (피해 증가, 재사용 대기시간 감소), empty groups left out. */
+/** Gems a row at a width (.gemGrid: 72 px tracks, 12 px gaps, 60 px around the content). */
+const gemColumns = (width: number) => (width >= 636 ? 7 : width >= 552 ? 6 : width >= 468 ? 5 : width >= 384 ? 4 : 3);
+
 export function gemsHeight(groups: readonly number[]): DeferHeight {
   const drawn = groups.filter((count) => count > 0);
-  if (!drawn.length) return wrapping((wide) => px(HEAD + EMPTY(wide)));
-  const at = (columns: number) => px(HEAD + sum(drawn.map((count) => gemGroup(count, columns))) + 16 * (drawn.length - 1));
-  return { at: at(3), columns: { 4: at(4), 5: at(5), 6: at(6), 7: at(7) } };
+  if (!drawn.length) return fixed(HEAD + EMPTY);
+  return byWidth((width) =>
+    px(HEAD + sum(drawn.map((count) => gemGroup(count, gemColumns(width)))) + 16 * (drawn.length - 1)),
+  );
 }
 
 /* 아크 그리드 ---------------------------------------------------------------- */
 
 /**
  * The efficiency line on top (ArkRealHead): none when hidden, one line in the other states, the figure with its
- * parts (wrapping to three lines) when ready, and the per-series line under it.
+ * parts when ready (three lines on narrow phones, held on every phone: detail.module.css .braceletEffHead[data-ready]),
+ * and the per-series line under it.
  */
 export type ArkHead = "hidden" | "line" | "ready" | "ready-series";
-const ARK_HEAD: Record<ArkHead, number> = { hidden: 0, line: 18.6 + 6, ready: 76.3 + 6, "ready-series": 76.3 + 6 + 17.2 };
+/** The ready head's three lines (detail.module.css holds the same). */
+export const ARK_READY_HEAD = 76.3;
+const ARK_HEAD: Record<ArkHead, number> = {
+  hidden: 0,
+  line: 18.6 + 6,
+  ready: ARK_READY_HEAD + 6,
+  "ready-series": ARK_READY_HEAD + 6 + 17.2,
+};
 
 export function arkGridHeight(grid: {
   present: boolean;
@@ -76,15 +123,13 @@ export function arkGridHeight(grid: {
 }): DeferHeight {
   // The head's 6 under it and the empty line's 22 above it are one margin (as the title's 16 is, with no head).
   const head = ARK_HEAD[grid.head];
-  if (!grid.present) return wrapping((wide) => px(HEAD + (head ? head - 6 + 16 : 0) + EMPTY(wide)));
-  return wrapping((wide) =>
-    px(
-      HEAD +
-        head +
-        (grid.effects ? rows(grid.effects, 20.2, 6) + 14 : 0) +
-        (grid.slots ? grid.slots * 59 : EMPTY(wide)) +
-        (grid.detail && grid.slots ? 8 + 44 : 0),
-    ),
+  if (!grid.present) return fixed(HEAD + (head ? head - 6 + 16 : 0) + EMPTY);
+  return fixed(
+    HEAD +
+      head +
+      (grid.effects ? rows(grid.effects, 20.2, 6) + 14 : 0) +
+      (grid.slots ? grid.slots * 59 : EMPTY) +
+      (grid.detail && grid.slots ? 8 + 44 : 0),
   );
 }
 
@@ -98,32 +143,42 @@ export type CardRecord =
   | { state: "limited" }
   | { state: "data"; observed: number; cards: number; sets: number };
 
-/** Its head, the refill line, the six element slots and the note; a fold each for the album and the sets. */
-const RECORD_BASE = 530.5;
 /**
- * The record's top when it has no records to show: its border line and the 14 under it, the head (two lines on
- * phones) and its 10, the refill line and its 12 (card-collection.module.css .collection, .head, .refill).
+ * The record's head (card-collection.module.css .head): the count on a line of its own up to 520 px wide, beside the
+ * title from 521.
  */
-const RECORD_TOP = 1 + 14 + 55.2 + 10 + 67 + 12;
+const recordHead = (width: number) => (width >= 521 ? 32 : 55.2);
+/** The six element slots (.elements): two a row up to 480 px wide, three from 481. */
+const recordSlots = (width: number) => (width >= 481 ? 216 : 327);
+/**
+ * Its head, the refill line (its note kept at two lines on phones), the six element slots and the note (two lines
+ * kept); a fold each for the album and the sets. 530.5 drawn below 481 px.
+ */
+const recordBase = (width: number) => 530.5 - (55.2 - recordHead(width)) - (327 - recordSlots(width));
+/**
+ * The record's top when it has no records to show: its border line and the 14 under it, the head and its 10, the
+ * refill line and its 12 (card-collection.module.css .collection, .head, .refill).
+ */
+const recordTop = (width: number) => 1 + 14 + recordHead(width) + 10 + 67 + 12;
 const RECORD_FOLD = 12 + 45;
 
-/** `wide`: from 384 px, where the note on a roster with nothing recorded yet takes one line. */
-function recordHeight(record: CardRecord, wide: boolean) {
+function recordHeight(record: CardRecord, width: number) {
   switch (record.state) {
     case "paused":
       return 20 + 10 + 34.3;
     case "failed":
-      return RECORD_TOP + MUTED_LINE + RETRY;
+      return recordTop(width) + MUTED_LINE + RETRY;
     case "limited":
       // The rate-limit wait sentence keeps two lines on phones (card-collection.module.css .waitLines).
-      return RECORD_TOP + 2 * MUTED_LINE + RETRY;
+      return recordTop(width) + 2 * MUTED_LINE + RETRY;
     case "pending":
       // The placeholder keeps the slots' and both folds' boxes.
-      return RECORD_BASE + 2 * RECORD_FOLD;
+      return recordBase(width) + 2 * RECORD_FOLD;
     case "data":
       return (
-        RECORD_BASE +
-        (record.observed === 0 ? 10 + (wide ? 17.1 : 34.3) : 0) +
+        recordBase(width) +
+        // The note on a roster with nothing recorded yet: two lines kept on phones.
+        (record.observed === 0 ? 10 + 34.3 : 0) +
         (record.cards > 0 ? RECORD_FOLD : 0) +
         (record.sets > 0 ? RECORD_FOLD : 0)
       );
@@ -135,9 +190,9 @@ const CARD_ROW = (count: number) => `${count} * (18.8px + 48.75vw) + ${(count - 
 
 export function cardsHeight(cards: { count: number; effects: boolean; record: CardRecord }): DeferHeight {
   const cardRows = Math.ceil(cards.count / 3);
-  return wrapping((wide) => {
+  return byWidth((width) => {
     // No cards: the empty line's 12 under it and the record's 16 above it are one margin.
-    const rest = HEAD + (cardRows ? (cards.effects ? 8 + 44 : 0) : EMPTY(wide) - 12) + 16 + recordHeight(cards.record, wide);
+    const rest = HEAD + (cardRows ? (cards.effects ? 8 + 44 : 0) : EMPTY - 12) + 16 + recordHeight(cards.record, width);
     return cardRows ? `calc(${px(rest)} + ${CARD_ROW(cardRows)})` : px(rest);
   });
 }
@@ -163,17 +218,20 @@ export type RankShown =
   | "limited"
   | { readonly metrics: readonly RankMetricShape[]; readonly legend: boolean };
 
-/** A row of boxes (scope 2 lines, rank, total, share, the next-tier 2 lines; 10px padding), 6 between rows. */
-const RANK_ROW = 143.8;
-/** The metric title, then its boxes and its waiting line (6 apart, the line's own 6 above it). */
-const rankMetric = ({ shown, waiting }: RankMetricShape) => {
+/**
+ * A row of boxes (scope 2 lines, rank, total, share, the next-tier 2 lines), 6 between rows: up to 480 px wide the
+ * boxes' narrow type (8 px padding, 15 px rank; rank.module.css), from 481 the full one (10 px, 17 px).
+ */
+const rankRow = (width: number) => (width >= 481 ? 150.6 : 143.8);
+/** The metric title, then its boxes and its waiting line (6 apart, the line's own 6 above it; two lines kept). */
+const rankMetric = ({ shown, waiting }: RankMetricShape, width: number) => {
   const columns = shown === 1 ? 1 : shown === 3 ? 3 : 2;
-  const boxes = shown ? 6 + rows(Math.ceil(shown / columns), RANK_ROW, 6) : 0;
+  const boxes = shown ? 6 + rows(Math.ceil(shown / columns), rankRow(width), 6) : 0;
   return 17.2 + boxes + (waiting ? 6 + 6 + 34.3 : 0);
 };
-/** The conditions note (its basis button on a line of its own), 10 above it. */
+/** The conditions note, 10 above it: its line and the basis button's line under it, kept on phones. */
 const RANK_NOTE = 10 + 44.5;
-/** The tier legend, 2 above it. */
+/** The tier legend, 2 above it: two lines kept on phones. */
 const RANK_LEGEND = 2 + 33;
 /** RankPanel's retry button (a 13px text button, no padding) and the 6 above it: not the 32px RETRY of other panels. */
 const RANK_RETRY = 6 + 18.5;
@@ -183,7 +241,15 @@ const RANK_FULL: RankShown = { metrics: [{ shown: 4, waiting: false }, { shown: 
 export function rankHeight(shown: RankShown): DeferHeight {
   if (typeof shown === "object" || shown === "pending") {
     const { metrics, legend } = typeof shown === "object" ? shown : (RANK_FULL as Exclude<RankShown, string>);
-    return fixed(HEAD + sum(metrics.map(rankMetric)) + 12 * (metrics.length - 1) + RANK_NOTE + (legend ? RANK_LEGEND : 0));
+    return byWidth((width) =>
+      px(
+        HEAD +
+          sum(metrics.map((metric) => rankMetric(metric, width))) +
+          12 * (metrics.length - 1) +
+          RANK_NOTE +
+          (legend ? RANK_LEGEND : 0),
+      ),
+    );
   }
   switch (shown) {
     case "excluded":
@@ -211,19 +277,17 @@ export function statsHeight(stats: { cells: number; detail: boolean }): DeferHei
  * bonus line under them (12 + 10 above a rule, one small line).
  */
 export function engravingsHeight(engravings: { head: boolean; count: number; bonus: boolean }): DeferHeight {
-  return wrapping((wide) =>
-    px(
-      HEAD +
-        (engravings.head ? 21.4 + 4 : 0) +
-        (engravings.count ? engravings.count * 45 - 1 : EMPTY(wide)) +
-        (engravings.bonus ? 12 + 10 + 1 + 17.2 : 0),
-    ),
+  return fixed(
+    HEAD +
+      (engravings.head ? 21.4 + 4 : 0) +
+      (engravings.count ? engravings.count * 45 - 1 : EMPTY) +
+      (engravings.bonus ? 12 + 10 + 1 + 17.2 : 0),
   );
 }
 
 /** `nodes`: for each tree listed under the points, its node count (no tree, no list). */
 export function arkPassiveHeight(passive: { present: boolean; nodes: readonly number[] }): DeferHeight {
-  if (!passive.present) return wrapping((wide) => px(HEAD + EMPTY(wide)));
+  if (!passive.present) return fixed(HEAD + EMPTY);
   const lists = passive.nodes.filter((count) => count > 0);
   // The points' 8 under them and a tree title's 14 above it are one margin.
   return fixed(HEAD + 62.9 + (lists.length ? sum(lists.map((count) => 14 + 20 + 6 + rows(count, 28, 4))) : 8));
@@ -241,19 +305,18 @@ export function viewsHeight(shown: ViewsShown): DeferHeight {
 }
 
 /**
- * `skills`: the cards drawn (each with its tripod row or not); undefined: not in this answer. The title's meta wraps
- * under it on narrow phones and fits beside it from 384; from 552 the cards go two a row (.skillGrid: 220px tracks).
+ * `skills`: the cards drawn (each with its tripod row or not); undefined: not in this answer. The title keeps two
+ * lines on phones (HEAD_TWO_LINES); from 512 px the cards go two a row (.skillGrid[data-compact]: 220 px tracks).
  */
 export function skillsHeight(skills: readonly { tripods: boolean }[] | undefined): DeferHeight {
   if (skills === undefined) return fixed(HEAD + 40);
+  if (!skills.length) return fixed(HEAD_TWO_LINES + EMPTY);
   const card = (skill: { tripods: boolean }) => (skill.tripods ? 75.2 : 65.2);
-  const list = (head: number, perRow: number) => {
-    if (!skills.length) return px(head + EMPTY(head === HEAD));
+  return byWidth((width) => {
+    const perRow = width >= 512 ? 2 : 1;
     const rowsOf = Array.from({ length: Math.ceil(skills.length / perRow) }, (_, i) =>
       Math.max(...skills.slice(i * perRow, i * perRow + perRow).map(card)),
     );
-    return px(head + sum(rowsOf) + 12 * (rowsOf.length - 1));
-  };
-  const wide = list(HEAD, 1);
-  return { at: list(HEAD_TWO_LINES, 1), columns: { 4: wide, 5: wide, 6: list(HEAD, 2), 7: list(HEAD, 2) } };
+    return px(HEAD_TWO_LINES + sum(rowsOf) + 12 * (rowsOf.length - 1));
+  });
 }
