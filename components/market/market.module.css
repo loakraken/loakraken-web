@@ -369,8 +369,15 @@
    row's height (about 97px), and no line is left blank. */
 @media (min-width: 421px) {
   @container market-rows (max-width: 420px) {
+    /* Each line's height held from the row's start tag: the price's two (taller than the name's two), then a sub-line
+       each. They add up to the row's height, so no line is stretched to fill it: with auto lines a first HTML cut
+       drew the first line one name line high (the sub-lines moved down when the price came), or stretched the lines
+       that had come (moving up when the last sub-line came). */
     .rows button {
-      grid-template-rows: auto auto auto;
+      grid-template-rows:
+        minmax(calc(30px * var(--leading-body)), auto)
+        minmax(calc(12px * var(--leading-body)), auto)
+        minmax(calc(12px * var(--leading-body)), auto);
       /* The lines stacked as in the name block on desktop (the row's 10px gap stays between the columns). */
       row-gap: 0;
       align-items: start;
@@ -384,20 +391,9 @@
     .rows .rowName {
       display: contents;
     }
-    /* The first line's height held from the name's start tag: the price's two lines (taller than the name's two),
-       or a first HTML cut before the price drew the first line one name line high and the sub-lines moved down when
-       the price came. Its parts from the top, the star and the tier badge on the first line. */
     .rows .rowName strong {
       grid-column: 2;
       grid-row: 1;
-      align-items: flex-start;
-      min-height: calc(30px * var(--leading-body));
-    }
-    .rows .rowName strong > svg {
-      margin-top: calc((14px * var(--leading-body) - 15px) / 2);
-    }
-    .rows .rowName strong i {
-      margin-top: calc((14px * var(--leading-body) - 11px * var(--leading-body) - 2px) / 2);
     }
     .rows .rowName > small {
       grid-column: 2 / -1;
