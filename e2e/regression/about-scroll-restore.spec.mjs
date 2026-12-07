@@ -13,9 +13,10 @@ async function openAbout(page, width) {
 }
 
 // Down the page by 70% of a screen at a time to its middle, each step held until the scroll position and the page
-// height have been still for 5 frames (the blocks on the way play their entrance as they come in).
-const toMiddle = (page) =>
-  page.evaluate(async () => {
+// height have been still for 5 frames (the blocks on the way play their entrance as they come in). With at once, the
+// last step is left after 2 frames: the blocks it brought in are still rising.
+const toMiddle = (page, { atOnce = false } = {}) =>
+  page.evaluate(async (atOnce) => {
     const still = async () => {
       let last = "";
       for (let n = 0, i = 0; n < 5 && i < 120; i++) {
@@ -32,9 +33,10 @@ const toMiddle = (page) =>
       await still();
     }
     scrollTo({ top: middle, behavior: "instant" });
-    await still();
+    if (atOnce) for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+    else await still();
     return Math.round(scrollY);
-  });
+  }, atOnce);
 
 // Every entrance on screen has finished: no CSS transition for 10 frames in a row (an entrance starts a frame or two
 // after its block mounts; the looping animations keep running and do not count).
@@ -57,11 +59,13 @@ const here = (page) =>
 async function reloadBack(page, before) {
   await page.reload();
   await page.waitForFunction(() => window.__lkHydrated);
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "스크롤 위치" }).toBeGreaterThan(before - 9);
+  // Waited for while the browser puts the page back; then it must be the same place (2px for rounding), not near it:
+  // the rise it went wrong by is 20px and fades out, so a looser bound only passes late reloads.
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "스크롤 위치" }).toBeGreaterThanOrEqual(before - 2);
   await entrancesDone(page);
   const after = await page.evaluate(() => Math.round(scrollY));
   console.log(`새로고침: ${before} -> ${after}`);
-  expect(Math.abs(after - before), "스크롤 위치").toBeLessThanOrEqual(8);
+  expect(Math.abs(after - before), "스크롤 위치").toBeLessThanOrEqual(2);
   const shift = await shiftsSince(page);
   expect(shift.all, `새로고침 첫 로드 흔들림 (${shift.moved})`).toBe(0);
 }
@@ -71,7 +75,7 @@ for (const width of [320, 360, 768, 1440]) {
     await watchShifts(page);
     await openAbout(page, width);
     // At once: the blocks that just came in are still rising.
-    await reloadBack(page, await toMiddle(page));
+    await reloadBack(page, await toMiddle(page, { atOnce: true }));
   });
 
   test(`${width}: 소개 중간에서 다 나타난 뒤 새로고침해도 그 자리로 돌아온다 @regression`, async ({ page }) => {
@@ -79,8 +83,16 @@ for (const width of [320, 360, 768, 1440]) {
     await openAbout(page, width);
     const before = await toMiddle(page);
     await entrancesDone(page);
-    // A moment for the looping lines in the evidence picture to be somewhere along their way.
-    await page.evaluate(() => new Promise((done) => setTimeout(done, 1200)));
+    // The looping lines in the evidence picture held partway along their way (2s of 2.8s, 34px down), so the place
+    // they are at when the page is left does not depend on timing.
+    await page.evaluate(() =>
+      document.getAnimations().forEach((a) => {
+        if (a instanceof CSSAnimation && a.animationName === "pipeline-flow") {
+          a.pause();
+          a.currentTime = 2000;
+        }
+      }),
+    );
     await reloadBack(page, before);
   });
 
@@ -94,12 +106,12 @@ for (const width of [320, 360, 768, 1440]) {
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await expect(page.locator("#preview-heading")).toBeAttached();
-    await expect.poll(async () => (await here(page)).y, { message: "스크롤 위치" }).toBeGreaterThan(before.y - 9);
+    await expect.poll(async () => (await here(page)).y, { message: "스크롤 위치" }).toBeGreaterThanOrEqual(before.y - 2);
     // The blocks play their entrance again when the page is drawn anew; compared once they rest.
     await entrancesDone(page);
     const after = await here(page);
     console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
-    expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(8);
+    expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(2);
     expect(after.text, "화면 가운데 내용").toBe(before.text);
   });
 }
