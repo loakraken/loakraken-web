@@ -257,7 +257,8 @@ export function HomeDashboard({
         </MotionScope>
         <QuickMenu />
         <MaintenanceBanner renderedAt={renderedAt} />
-        <div className={styles.grid}>
+        {/* deferred: the cards below the first screen are laid out when they come near it (home.module.css). */}
+        <div className={`${styles.grid} ${styles.deferred}`}>
           <div className={styles.column}>
             <ScheduleBoard renderedAt={renderedAt} />
             <MarketSummary />

@@ -1,0 +1,103 @@
+// 홈 카드는 모든 폭에서 첫 화면 아래라서, 화면 가까이 올 때 그린다(home.module.css .deferred, content-visibility).
+// 미리 잡아 둔 높이가 실제와 많이 다르면 그릴 때 높이가 바뀐다. 화면 위쪽 카드가 바뀌면 브라우저가 스크롤 위치를
+// 고쳐(점프) 스크롤바가 튀고, 고치지 못하면 보이는 내용이 밀린다. CLS는 화면 밖 변화를 보지 못하므로, 스크롤할 때마다
+// 스크롤 위치가 그대로인지와 화면 가운데 요소가 제자리인지를 직접 본다. 위→아래, 맨 아래→위, #news 바로 가기,
+// 다른 페이지에 다녀온 뒤 뒤로 가기.
+import { test, expect } from "../support/fixtures.mjs";
+import { watchShifts, shiftMark, shiftsSince } from "../support/shifts.mjs";
+
+// A drawn card corrects the scroll position by its height minus its placeholder (only when it is above the screen).
+// The placeholders are each card's height on the mock data; live data moves a card by a row or two.
+const MAX_JUMP = 64;
+
+async function openHome(page, width, hash = "") {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto(`/${hash}`);
+  await page.waitForFunction(() => window.__lkHydrated);
+  await page.waitForTimeout(500);
+}
+
+// One step: scroll to y at once, note the element in the middle of the screen, let the page draw two frames and a
+// moment, then read how far the scroll position was corrected (jump) and how far that element moved on screen.
+const step = (page, y) =>
+  page.evaluate(async (target) => {
+    window.scrollTo({ top: target, behavior: "instant" });
+    const asked = scrollY;
+    const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    const before = el?.getBoundingClientRect().top ?? 0;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150))));
+    const after = el?.isConnected ? el.getBoundingClientRect().top : before;
+    return { y: Math.round(asked), jump: Math.round(scrollY - asked), moved: Math.round(after - before) };
+  }, y);
+
+const bottom = (page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+const screen = (page) => page.evaluate(() => innerHeight);
+
+function check(steps, name) {
+  const moved = steps.filter((s) => Math.abs(s.moved) > 1);
+  const jumps = steps.filter((s) => Math.abs(s.jump) > MAX_JUMP);
+  console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(jump ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ")}`);
+  expect(moved, `${name}: 화면 가운데 요소가 움직인 걸음`).toEqual([]);
+  expect(jumps, `${name}: 스크롤 위치가 ${MAX_JUMP}px 넘게 고쳐진 걸음`).toEqual([]);
+}
+
+for (const width of [320, 360, 768, 1440]) {
+  test(`${width}: 홈을 위→아래, 맨 아래→위로 스크롤해도 화면이 밀리거나 스크롤 위치가 튀지 않는다 @regression`, async ({ page }) => {
+    await watchShifts(page);
+    await openHome(page, width);
+    let mark = await shiftMark(page);
+    const stride = Math.round((await screen(page)) * 0.7);
+    const down = [];
+    for (let y = stride; y < (await bottom(page)) + stride; y += stride) down.push(await step(page, y));
+    check(down, "위→아래");
+    let shift = await shiftsSince(page, mark);
+    expect(shift.all, `위→아래 흔들림 (${shift.moved})`).toBe(0);
+    // From the very bottom at once (the cards on the way were never near the screen), then back up.
+    await openHome(page, width);
+    mark = await shiftMark(page);
+    const up = [await step(page, await bottom(page))];
+    for (let y = up[0].y - stride; y > -stride; y -= stride) up.push(await step(page, Math.max(0, y)));
+    check(up, "맨 아래→위");
+    shift = await shiftsSince(page, mark);
+    expect(shift.all, `맨 아래→위 흔들림 (${shift.moved})`).toBe(0);
+  });
+
+  test(`${width}: #news로 바로 가면 공지 제목이 화면 위에 오고, 그 뒤 위로 스크롤해도 제자리다 @regression`, async ({ page }) => {
+    await openHome(page, width, "#news");
+    const heading = page.locator("#notice-heading");
+    const top = () => heading.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const first = await top();
+    expect(first, "공지 제목이 화면 안 위쪽").toBeGreaterThanOrEqual(0);
+    expect(first).toBeLessThan(200);
+    await page.waitForTimeout(600);
+    expect(await top(), "잠시 뒤에도 같은 자리").toBe(first);
+    const stride = Math.round((await screen(page)) * 0.7);
+    const start = await page.evaluate(() => scrollY);
+    const up = [];
+    for (let y = start - stride; y > -stride; y -= stride) up.push(await step(page, Math.max(0, y)));
+    check(up, "#news→위");
+  });
+
+  test(`${width}: 홈 중간에서 다른 페이지에 다녀와 뒤로 가면 같은 자리로 돌아온다 @regression`, async ({ page }) => {
+    await openHome(page, width);
+    const stride = Math.round((await screen(page)) * 0.7);
+    const middle = Math.round((await bottom(page)) / 2);
+    for (let y = stride; y < middle; y += stride) await step(page, y);
+    await step(page, middle);
+    const here = () =>
+      page.evaluate(() => {
+        const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+        return { y: Math.round(scrollY), text: el?.textContent?.trim().slice(0, 30) ?? "", top: Math.round(el?.getBoundingClientRect().top ?? 0) };
+      });
+    const before = await here();
+    await page.getByRole("contentinfo").getByRole("link", { name: "LOAKraken 소개" }).click();
+    await expect(page).toHaveURL(/\/about$/);
+    await page.goBack();
+    await expect(page.locator("#home-main")).toBeVisible();
+    await page.waitForTimeout(800);
+    const after = await here();
+    console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+    expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(MAX_JUMP);
+    expect(after.text, "화면 가운데 내용").toBe(before.text);
+  });
+}
