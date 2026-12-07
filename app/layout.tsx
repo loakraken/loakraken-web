@@ -15,6 +15,7 @@ import { earlyClickScript } from "@/lib/early-clicks";
 import { SiteLegal } from "@/components/site/site-legal";
 import { PerRoute } from "@/components/site/per-route";
 import { NavPending } from "@/components/site/nav-pending";
+import { ItemSheetHost } from "@/components/ui/item-sheet-host";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -97,6 +98,8 @@ export default async function RootLayout({ children }: Readonly<{
             <div className="page-room">
               <Providers>{children}</Providers>
             </div>
+            {/* The one bottom sheet item cards open in on a touch press (nothing until then). */}
+            <ItemSheetHost />
             <PerRoute>
               <SiteLegal />
             </PerRoute>

@@ -1,10 +1,13 @@
 "use client"
 
 import * as React from "react"
-import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
+import { createPortal } from "react-dom"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { chromeBottom } from "@/components/ui/chrome-bottom"
+import { closeSheet, openSheet, setSheetLabel, sheetState, subscribeSheet, touchPress } from "./item-sheet-store"
+import { loadItemSheet } from "./item-sheet-load"
+import { ITEM_TIP_FACE as FACE, ITEM_TIP_SCROLL as SCROLL } from "./item-tooltip-face"
 
 // Item detail (equipment, accessories, stone, bracelet, gems, cores) as a card
 // beside the item. Every number below is a measured value (sheet v2.1
@@ -13,8 +16,11 @@ import { chromeBottom } from "@/components/ui/chrome-bottom"
 // Pointer devices get a Base UI Popover beside the item:
 // hovering previews it, while a click, Enter/Space opens it with focus inside,
 // so keyboard and screen reader users can read and scroll a long card and Esc
-// returns focus to the item (#319). Touch devices (no hover, coarse pointer)
-// get the same card in a bottom sheet at 390px.
+// returns focus to the item (#319). A touch press shows the same card in the
+// page's one bottom sheet instead (item-sheet.tsx). Touch is read at press
+// time, never while drawing: every item is the same popover on the server and
+// in the first client render, so hydration on a phone redraws nothing (before,
+// each item switched to a sheet of its own right after hydration).
 //
 // <ItemTooltip>
 //   <ItemTooltipTrigger aria-label="+19 운명의 전율 머리장식 상세">…</ItemTooltipTrigger>
@@ -33,15 +39,17 @@ type Grade = "normal" | "uncommon" | "rare" | "epic" | "legendary" | "relic" | "
 
 const GRADES: Grade[] = ["normal", "uncommon", "rare", "epic", "legendary", "relic", "ancient", "esther"]
 
-// --- Popover on pointer devices, bottom sheet on touch ------------------------
+// --- Popover on pointer devices, the page's sheet on a touch press ------------
 
-const TOUCH_QUERY = "(hover: none) and (pointer: coarse)"
-const subscribeTouch = (onChange: () => void) => {
-  const media = window.matchMedia(TOUCH_QUERY)
-  media.addEventListener("change", onChange)
-  return () => media.removeEventListener("change", onChange)
-}
-const ModeContext = React.createContext<"popover" | "sheet">("popover")
+const SheetContext = React.createContext<{
+  /** The element in the page's sheet this item's card goes into, while the sheet shows this item. */
+  slot: HTMLElement | null
+  /** The sheet is open on this item (the trigger says it is expanded). */
+  sheetOpen: boolean
+  /** The pointer type of the press now starting on the trigger (null: a key). */
+  notePointer: (pointerType: string | null) => void
+  id: string
+}>({ slot: null, sheetOpen: false, notePointer: () => {}, id: "" })
 
 // --- Staying below the sticky header and tab bar (chrome-bottom.ts) ---------
 
@@ -83,24 +91,6 @@ function useOneCard(id: string, shown: boolean, close: () => void) {
   }, [id, shown])
 }
 
-/** Phones: a tap on another item behind the sheet's backdrop opens that item
- * (the sheet closes on the same tap), instead of needing a second tap. */
-function openItemUnder(event: React.PointerEvent<HTMLElement>) {
-  if (event.target !== event.currentTarget) return
-  const item = document
-    .elementsFromPoint(event.clientX, event.clientY)
-    .map((element) => element.closest<HTMLElement>('[data-slot="item-tooltip-trigger"]'))
-    .find((element): element is HTMLElement => element != null)
-  if (!item) return
-  // After this sheet has closed and the page is no longer inert.
-  const open = (tries: number) =>
-    requestAnimationFrame(() => {
-      if (item.closest("[inert]") && tries > 0) open(tries - 1)
-      else item.click()
-    })
-  open(30)
-}
-
 /**
  * While the card is open (pointer devices): keep its top below the chrome
  * (collision padding from the measured bottom, not a fixed number), and close
@@ -139,23 +129,49 @@ function useBelowChrome(open: boolean, close: () => void) {
   const setTrigger = React.useCallback((element: HTMLElement | null) => {
     trigger.current = element
   }, [])
-  return { setTrigger, top }
+  return { setTrigger, top, trigger }
 }
 
 function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: PopoverPrimitive.Root.Props) {
-  // The server and the first client render use the popover; a touch device
-  // switches before anything can open, since nothing opens until a press.
-  const touch = React.useSyncExternalStore(subscribeTouch, () => window.matchMedia(TOUCH_QUERY).matches, () => false)
   const [innerOpen, setInnerOpen] = React.useState(defaultOpen ?? false)
   const shown = open ?? innerOpen
   const id = React.useId()
+  // This item's card goes to the page's sheet: set by a touch press (read at
+  // press time), never while drawing, so the first client render is the server's.
+  const [sheet, setSheet] = React.useState(false)
+  const pointer = React.useRef<string | null>(null)
+  const notePointer = React.useCallback((pointerType: string | null) => {
+    pointer.current = pointerType
+    if (pointerType === "touch") void loadItemSheet().catch(() => undefined)
+  }, [])
+  // Only the item the sheet shows reads anything new from it.
+  const slot = React.useSyncExternalStore(
+    subscribeSheet,
+    () => (sheetState().request?.id === id ? sheetState().slot : null),
+    () => null
+  )
+  const sheetOpen = React.useSyncExternalStore(
+    subscribeSheet,
+    () => sheetState().request?.id === id && sheetState().open,
+    () => false
+  )
   // Closed because another item's card took over: focus must not go back to
   // this item, or that focus claims again and closes the card the pointer is
   // on (user 11-01: a pinned card, then hovering another item, showed the
   // new card for a moment and then lost it).
   const takenOver = React.useRef(false)
   const change: NonNullable<PopoverPrimitive.Root.Props["onOpenChange"]> = (next, details) => {
-    if (next) takenOver.current = false
+    // While the sheet shows this card, only the sheet closes it (the mouse
+    // events a browser sends after a tap must not close it from the popover).
+    if (!next && sheet) return
+    if (next) {
+      takenOver.current = false
+      // Hover is a mouse; a press says its own pointer type when its event has
+      // one, else the press noted on the trigger; a key press goes by the device.
+      const { reason, event } = (details ?? {}) as { reason?: string; event?: Event }
+      const own = event && "pointerType" in event ? (event as PointerEvent).pointerType || null : null
+      setSheet(reason === "trigger-press" && touchPress(own ?? pointer.current))
+    }
     if (open === undefined) setInnerOpen(next)
     onOpenChange?.(next, details)
     if (next) claimCard({ id, source: (details as { event?: Event } | undefined)?.event?.target as Element | null })
@@ -164,36 +180,52 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
     if (open === undefined) setInnerOpen(false)
     onOpenChange?.(false, { reason: "none" } as never)
   }
-  const below = useBelowChrome(!touch && shown, close)
-  useOneCard(id, !touch && shown, () => {
+  const below = useBelowChrome(!sheet && shown, close)
+  useOneCard(id, !sheet && shown, () => {
     takenOver.current = true
     close()
   })
+  // The sheet: asked for once this item is to be shown there (a controlled
+  // `open` may come later, after its data); closed with it; and when the user
+  // closes the sheet, this item closes too and is a popover again.
+  const asked = React.useRef(false)
+  React.useEffect(() => {
+    if (!sheet) return
+    if (shown && !asked.current) {
+      asked.current = true
+      openSheet({ id, trigger: below.trigger.current })
+    } else if (!shown && asked.current) {
+      asked.current = false
+      closeSheet(id)
+      setSheet(false)
+    }
+  }, [sheet, shown, id, below.trigger])
+  // This item leaves the page (its panel redrawn, the page changed) while the
+  // sheet shows it: the sheet closes rather than stay up empty.
+  React.useEffect(() => () => closeSheet(id), [id])
+  const wasOpen = React.useRef(false)
+  React.useEffect(() => {
+    if (sheetOpen) wasOpen.current = true
+    else if (wasOpen.current) {
+      wasOpen.current = false
+      asked.current = false
+      setSheet(false)
+      close()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the sheet opening and closing only
+  }, [sheetOpen])
   const claim = React.useCallback((source: Element | null) => claimCard({ id, source }), [id])
   const returnFocus = React.useCallback(() => !takenOver.current, [])
   const anchor = React.useMemo(() => ({ ...below, claim, returnFocus }), [below, claim, returnFocus])
-  if (touch) {
-    return (
-      <ModeContext.Provider value="sheet">
-        <DrawerPrimitive.Root
-          open={open}
-          defaultOpen={defaultOpen}
-          onOpenChange={onOpenChange && ((next, details) => onOpenChange(next, details as never))}
-          swipeDirection="down"
-        >
-          {children}
-        </DrawerPrimitive.Root>
-      </ModeContext.Provider>
-    )
-  }
+  const sheetContext = React.useMemo(() => ({ slot, sheetOpen, notePointer, id }), [slot, sheetOpen, notePointer, id])
   return (
-    <ModeContext.Provider value="popover">
+    <SheetContext.Provider value={sheetContext}>
       <AnchorContext.Provider value={anchor}>
-        <PopoverPrimitive.Root open={shown} onOpenChange={change} {...props}>
+        <PopoverPrimitive.Root open={shown && !sheet} onOpenChange={change} {...props}>
           {children}
         </PopoverPrimitive.Root>
       </AnchorContext.Provider>
-    </ModeContext.Provider>
+    </SheetContext.Provider>
   )
 }
 
@@ -203,17 +235,8 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
  * the sheet. */
 /** `openOnHover={false}` for a trigger that should open on a press only (a list row). */
 function ItemTooltipTrigger({ className, openOnHover = true, ...props }: PopoverPrimitive.Trigger.Props) {
-  const mode = React.useContext(ModeContext)
   const { setTrigger, claim } = React.useContext(AnchorContext)
-  if (mode === "sheet") {
-    return (
-      <DrawerPrimitive.Trigger
-        data-slot="item-tooltip-trigger"
-        className={cn("cursor-default", className as string)}
-        {...(props as DrawerPrimitive.Trigger.Props)}
-      />
-    )
-  }
+  const { notePointer, sheetOpen } = React.useContext(SheetContext)
   return (
     <PopoverPrimitive.Trigger
       data-slot="item-tooltip-trigger"
@@ -223,6 +246,16 @@ function ItemTooltipTrigger({ className, openOnHover = true, ...props }: Popover
       closeDelay={100}
       className={cn("cursor-default", className)}
       {...props}
+      // The sheet is this item's card too: the item reads as expanded while it is open.
+      {...(sheetOpen ? { "aria-expanded": true } : {})}
+      onPointerDown={(event) => {
+        notePointer(event.pointerType || null)
+        props.onPointerDown?.(event)
+      }}
+      onKeyDown={(event) => {
+        notePointer(null)
+        props.onKeyDown?.(event)
+      }}
       // Keyboard focus on an item is the same as hovering it: a pinned card elsewhere closes.
       onFocus={(event) => {
         claim(event.currentTarget)
@@ -231,10 +264,6 @@ function ItemTooltipTrigger({ className, openOnHover = true, ...props }: Popover
     />
   )
 }
-
-// The glass face both shapes share: fill, blur and edge.
-const FACE = "bg-(--item-tip) text-(--item-tip-foreground) shadow-(--item-tip-shadow) backdrop-blur-[24px] backdrop-saturate-[1.8]"
-const SCROLL = "overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 
 /** Pointer: right of the item, top edges 8px apart (card higher), 12px gap;
  * flips to the left when the right has no room, goes below the item when
@@ -253,42 +282,15 @@ function ItemTooltipContent({
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
-  const mode = React.useContext(ModeContext)
   const { top, returnFocus } = React.useContext(AnchorContext)
-  if (mode === "sheet") {
-    return (
-      <DrawerPrimitive.Portal>
-        <DrawerPrimitive.Backdrop
-          className={cn(
-            "fixed inset-0 z-50 bg-black/60",
-            "opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]",
-            "data-starting-style:opacity-0 data-ending-style:opacity-0 data-swiping:transition-none"
-          )}
-        />
-        {/* The viewport carries swipe-to-close and touch scroll locking. Under
-            640px the sheet spans the screen minus 7px each side; wider, it is
-            at most 512px, centred (reference re-measure, PM 09:37). */}
-        <DrawerPrimitive.Viewport className="fixed inset-0 z-50" onPointerDown={openItemUnder}>
-        <DrawerPrimitive.Popup
-          data-slot="item-tooltip"
-          className={cn(
-            "fixed inset-x-[7px] bottom-[7px] z-50 mx-auto flex flex-col min-[640px]:max-w-[512px]",
-            "rounded-t-[24.5px] rounded-b-[10.5px]",
-            FACE,
-            "translate-y-(--drawer-swipe-movement-y) transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]",
-            "data-starting-style:translate-y-[calc(100%+7px)] data-ending-style:translate-y-[calc(100%+7px)] data-swiping:transition-none",
-            "outline-none focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-(--ring)",
-            className as string
-          )}
-          {...(props as DrawerPrimitive.Popup.Props)}
-        >
-          <span aria-hidden="true" className="absolute -top-3 left-1/2 h-1 w-[35px] -translate-x-1/2 rounded-full bg-white/60" />
-          <div className={cn("max-h-[calc(100dvh-56px)] p-4", SCROLL)}>{children}</div>
-        </DrawerPrimitive.Popup>
-        </DrawerPrimitive.Viewport>
-      </DrawerPrimitive.Portal>
-    )
-  }
+  const { slot, id } = React.useContext(SheetContext)
+  // The page's sheet shows this item: the card goes into it, still inside this
+  // item's React tree (its context stays), named for assistive tech.
+  const label = props["aria-label"]
+  React.useLayoutEffect(() => {
+    if (slot) setSheetLabel(id, label)
+  }, [slot, id, label])
+  if (slot) return createPortal(children, slot)
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
