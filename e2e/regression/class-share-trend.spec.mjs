@@ -136,7 +136,7 @@ const oneDay = {
   envelope: {
     code: "STATS_CLASS_SHARE_TREND_SUCCESS",
     message: "",
-    data: { days: 30, dates: [{ date: "2026-12-02", population: 10, classes: [{ className: "바드", characters: 10, dealers: null, supports: null, share: 100 }] }] },
+    data: { era: 1, days: 30, dates: [{ date: "2026-12-02", population: 10, classes: [{ className: "바드", characters: 10, dealers: null, supports: null, share: 100 }] }] },
   },
 };
 
