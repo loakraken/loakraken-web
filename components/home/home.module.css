@@ -137,7 +137,10 @@
    real height at 320-1440 (mock data, measured 12-07): a card drawn taller than its placeholder grows the page under
    what is on screen, which the browser keeps still (scroll anchoring), while one drawn shorter would shorten the page
    and, at its bottom, pull what is on screen down. */
-.deferred > .column > * {
+/* Only where the browser keeps what is on screen still while the page above it changes height (scroll anchoring,
+   overflow-anchor; not Safari): elsewhere every card is drawn at once, as before (#2439 does the same). */
+@supports (overflow-anchor: auto) {
+  .deferred > .column > * {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 180px;
 }
@@ -178,6 +181,7 @@
    restores that place while the page is still coming in, so every card is drawn at once, as before (app/page.tsx). */
 :root[data-home-defer="off"] .deferred > .column > * {
   content-visibility: visible;
+}
 }
 .panel {
   min-width: 0;
