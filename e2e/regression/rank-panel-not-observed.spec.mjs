@@ -145,20 +145,27 @@ for (const width of [320, 360]) {
 }
 
 // #2499: a loaded machine can pause the page's HTML anywhere, and the browser draws what it has. Held here right after
-// the rank panel's opening tag for 1 s, so a frame shows the panel's box with nothing in it yet (300 ms was not always
-// long enough for the page's style sheets to come in and a frame to be drawn: 1 run of 5 drew none).
+// the rank panel's opening tag until a frame has shown the panel's box with nothing in it yet (a fixed hold, 300 ms or
+// 1 s, did not always see one drawn on a busy machine: the style sheets had not come in).
 test("320px: 페이지 HTML이 순위 패널 안에서 잠깐 멈춰도 순위 패널은 첫 그림부터 순위 칸이고 높이가 같다 @regression", async ({ page }) => {
   const proxy = await heldHtmlProxy(test.info().project.use.baseURL, {
     holdAfter: 'aria-label="순위"',
-    ms: 1_000,
+    ms: 15_000,
     heldPaths: (path) => path.startsWith("/character/"),
   });
+  test.setTimeout(60_000);
   try {
     await page.setViewportSize({ width: 320, height: 800 });
     await sampleRankPanel(page);
     const asks = await holdRankAsks(page);
 
-    await gotoReady(page, `${proxy.origin}${characterPath("상세")}`);
+    const going = gotoReady(page, `${proxy.origin}${characterPath("상세")}`);
+    // The hold has drawn the panel's box before its contents (else this test proves nothing); then the rest comes.
+    await expect
+      .poll(() => page.evaluate(() => window.__rankEmptyFrames?.length ?? 0).catch(() => 0), { timeout: 15_000 })
+      .toBeGreaterThan(0);
+    proxy.release();
+    await going;
     const panel = page.getByRole("region", { name: "순위", exact: true });
     await expect(panel.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(2_000);

@@ -1,14 +1,17 @@
-// A proxy in front of the app that holds a page's HTML at a chosen point for a while, so the browser draws a frame
-// mid-parse (#2499: on a loaded CI machine the server's stream can pause anywhere, and a frame was drawn with the
-// rank panel's box open but nothing in it yet). Every other request passes through as is.
+// A proxy in front of the app that holds a page's HTML at a chosen point, so the browser draws a frame mid-parse
+// (#2499: on a loaded CI machine the server's stream can pause anywhere, and a frame was drawn with the rank panel's
+// box open but nothing in it yet). Every other request passes through as is.
 import http from "node:http";
 
 /**
  * Starts the proxy. `holdAfter` is the text after whose first match (up to the end of that tag) the page's HTML is
- * held `ms` milliseconds; `heldPaths` picks the documents that are held. Returns its origin and a close().
+ * held until release() (or `ms` at most, so a test that never releases cannot hang the page); `heldPaths` picks the
+ * documents that are held. Returns its origin, release() and close().
  */
 export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
   const upstream = new URL(target);
+  let release;
+  const released = new Promise((done) => (release = done));
   const server = http.createServer((req, res) => {
     const headers = { ...req.headers, host: upstream.host, "accept-encoding": "identity" };
     const out = http.request({ hostname: upstream.hostname, port: upstream.port, path: req.url, method: req.method, headers }, (answer) => {
@@ -29,10 +32,10 @@ export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
         res.write(seen.subarray(0, end + 1));
         const rest = seen.subarray(end + 1);
         answer.pause();
-        setTimeout(() => {
+        Promise.race([released, new Promise((late) => setTimeout(late, ms))]).then(() => {
           res.write(rest);
           answer.resume();
-        }, ms);
+        });
       });
       answer.on("end", () => {
         if (!done) res.write(seen);
@@ -47,7 +50,8 @@ export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
   const { port } = server.address();
   return {
     origin: `http://127.0.0.1:${port}`,
+    release: () => release(),
     // The browser keeps its connections open: drop them, or close() waits on them.
-    close: () => new Promise((closed) => { server.close(closed); server.closeAllConnections(); }),
+    close: () => new Promise((closed) => { release(); server.close(closed); server.closeAllConnections(); }),
   };
 }
