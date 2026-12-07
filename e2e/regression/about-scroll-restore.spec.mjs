@@ -1,7 +1,9 @@
 // 소개(/about) 중간에서 새로고침하거나 다른 페이지에 다녀와 뒤로 가면 보던 자리로 돌아온다 (#2512).
 // 브라우저는 화면 안의 한 요소를 기준으로 자리를 지키고(스크롤 앵커), 새로고침 때는 그 요소의 저장된 자리로 페이지를
 // 되돌린다. 기준이 된 요소가 그때 나타나며 20px 올라오는 중이면 그만큼 어긋난 자리로 돌아왔다(320·360에서 13~21px
-// 위). 스크롤 직후 새로고침(나타나는 중)과, 다 나타난 뒤 새로고침, 다른 페이지에 다녀와 뒤로 가기를 본다.
+// 위). 근거 그림의 흐르는 선(2.8초마다 되풀이)이 기준이 되면, 새로 연 페이지에서 선이 처음 자리부터 다시 흘러 떠날 때
+// 선이 있던 만큼 어긋났다(320에서 45~54px 위). 스크롤 직후 새로고침(나타나는 중)과, 다 나타난 뒤 새로고침, 다른
+// 페이지에 다녀와 뒤로 가기를 본다.
 import { test, expect } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
 
@@ -81,8 +83,12 @@ for (const width of [320, 360, 768, 1440]) {
   test(`${width}: 소개 중간에서 다 나타난 뒤 새로고침해도 그 자리로 돌아온다 @regression`, async ({ page }) => {
     await watchShifts(page);
     await openAbout(page, width);
-    const before = await toMiddle(page);
+    const scrolled = await toMiddle(page);
     await entrancesDone(page);
+    // The place the page is left at: compared with that, not with where the scroll went, which can move while the
+    // entrances finish (one 320 run scrolled to 2980 and was put back at 3020; the log line below shows such a move).
+    const before = await page.evaluate(() => Math.round(scrollY));
+    if (before !== scrolled) console.log(`떠날 때 자리: ${scrolled} -> ${before}`);
     await reloadBack(page, before);
   });
 
