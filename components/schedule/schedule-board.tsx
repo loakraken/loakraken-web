@@ -552,108 +552,108 @@ export function ScheduleBoard({
   };
   // The view rides along on the category links too, so a new tab or a copied link keeps it (codex P3-3).
   const showQuery = show === "all" ? "" : `?show=${show}`;
-  const official = query.isPending ? (
-    <p className={styles.muted}>일정을 불러오고 있어요…</p>
-  ) : !data ? (
-    <div className={styles.muted}>
-      <p>{limit.limited ? countdownText(limit.seconds) : "일정을 불러오지 못했어요."}</p>
-      <button
-        type="button"
-        className={`${styles.textButton} hit-44`}
-        onClick={() => query.refetch()}
-        disabled={limit.seconds > 0}
-      >
-        {retryLabel(limit.seconds)}
-      </button>
-    </div>
-  ) : page ? (
-    <div
-      // Drawn anew for another day: rows rewritten in place count as
-      // moving when their text starts elsewhere, new rows do not (A7).
-      key={data.date}
-      className={styles.sections}
-      {...pendingProps(query)}
-    >
-      {show !== "mine" && shownGroups.map((group) => (
-        <Section
-          key={group.key}
-          title={group.label}
-          hidePast={hidePast}
-          onShowTomorrow={showTomorrow}
-          withPlaces={group.key === "chaos-gate" || group.key === "field-boss"}
-          gold={group.key === "chaos-gate"}
-          items={group.items}
-          live={live}
-          clock={now}
-        />
-      ))}
-      {show !== "mine" && !shownGroups.some((group) => group.items.length > 0) && (
-        <p className={styles.muted}>
-          {shownCategory
-            ? `이 날은 ${categoryLabel(shownCategory)} 일정이 없어요.`
-            : "이 날은 일정이 없어요."}
-        </p>
-      )}
-    </div>
-  ) : (
-    <div
-      // Drawn anew for another day: rows rewritten in place count as
-      // moving when their text starts elsewhere, new rows do not (A7).
-      key={data.date}
-      className={styles.sections}
-      {...pendingProps(query)}
-    >
-      <Section
-        title="모험 섬"
-        hidePast={hidePast}
-        onShowTomorrow={showTomorrow}
-        items={data.adventureIslands}
-        live={live}
-        clock={now}
-      />
-      <Section
-        title="카오스게이트"
-        hidePast={hidePast}
-        onShowTomorrow={showTomorrow}
-        withPlaces
-        gold
-        items={mergeSameRounds(running(data.chaosGates), "카오스게이트")}
-        live={live}
-        clock={now}
-      />
-      <Section
-        title="필드 보스"
-        hidePast={hidePast}
-        onShowTomorrow={showTomorrow}
-        withPlaces
-        items={mergeSameRounds(running(data.fieldBosses), "필드 보스")}
-        live={live}
-        clock={now}
-      />
-      {data.others.length > 0 && (
-        <details className={`${styles.others} ${expand.expand}`}>
-          <summary>
-            기타 일정 <span>{data.others.length}개</span>
-            <ChevronRight size={14} aria-hidden="true" />
-          </summary>
-          <Section
-            title="기타 일정"
-            hidePast={hidePast}
-            items={data.others}
-            live={live}
-            clock={now}
-          />
-        </details>
-      )}
-      {!data.adventureIslands.length &&
-        !running(data.chaosGates).length &&
-        !running(data.fieldBosses).length && (
-          <p className={styles.muted}>
-            이 날은 모험 섬·카오스게이트·필드 보스 일정이 없어요.
-          </p>
-        )}
-    </div>
-  );
+  const official = query.isPending ? (
+    <p className={styles.muted}>일정을 불러오고 있어요…</p>
+  ) : !data ? (
+    <div className={styles.muted}>
+      <p>{limit.limited ? countdownText(limit.seconds) : "일정을 불러오지 못했어요."}</p>
+      <button
+        type="button"
+        className={`${styles.textButton} hit-44`}
+        onClick={() => query.refetch()}
+        disabled={limit.seconds > 0}
+      >
+        {retryLabel(limit.seconds)}
+      </button>
+    </div>
+  ) : page ? (
+    <div
+      // Drawn anew for another day: rows rewritten in place count as
+      // moving when their text starts elsewhere, new rows do not (A7).
+      key={data.date}
+      className={styles.sections}
+      {...pendingProps(query)}
+    >
+      {show !== "mine" && shownGroups.map((group) => (
+        <Section
+          key={group.key}
+          title={group.label}
+          hidePast={hidePast}
+          onShowTomorrow={showTomorrow}
+          withPlaces={group.key === "chaos-gate" || group.key === "field-boss"}
+          gold={group.key === "chaos-gate"}
+          items={group.items}
+          live={live}
+          clock={now}
+        />
+      ))}
+      {show !== "mine" && !shownGroups.some((group) => group.items.length > 0) && (
+        <p className={styles.muted}>
+          {shownCategory
+            ? `이 날은 ${categoryLabel(shownCategory)} 일정이 없어요.`
+            : "이 날은 일정이 없어요."}
+        </p>
+      )}
+    </div>
+  ) : (
+    <div
+      // Drawn anew for another day: rows rewritten in place count as
+      // moving when their text starts elsewhere, new rows do not (A7).
+      key={data.date}
+      className={styles.sections}
+      {...pendingProps(query)}
+    >
+      <Section
+        title="모험 섬"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        items={data.adventureIslands}
+        live={live}
+        clock={now}
+      />
+      <Section
+        title="카오스게이트"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        withPlaces
+        gold
+        items={mergeSameRounds(running(data.chaosGates), "카오스게이트")}
+        live={live}
+        clock={now}
+      />
+      <Section
+        title="필드 보스"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        withPlaces
+        items={mergeSameRounds(running(data.fieldBosses), "필드 보스")}
+        live={live}
+        clock={now}
+      />
+      {data.others.length > 0 && (
+        <details className={`${styles.others} ${expand.expand}`}>
+          <summary>
+            기타 일정 <span>{data.others.length}개</span>
+            <ChevronRight size={14} aria-hidden="true" />
+          </summary>
+          <Section
+            title="기타 일정"
+            hidePast={hidePast}
+            items={data.others}
+            live={live}
+            clock={now}
+          />
+        </details>
+      )}
+      {!data.adventureIslands.length &&
+        !running(data.chaosGates).length &&
+        !running(data.fieldBosses).length && (
+          <p className={styles.muted}>
+            이 날은 모험 섬·카오스게이트·필드 보스 일정이 없어요.
+          </p>
+        )}
+    </div>
+  );
 
   return (
     <section
