@@ -30,13 +30,14 @@ for (const [name, label, line] of REASONS)
         // Any change: the first gem one step down.
         await page.getByRole("combobox", { name: / 레벨$/ }).first().click();
         await page.getByRole("option").first().click();
-        await expect(page.getByText(line, { exact: true })).toHaveCount(1);
 
+        // The label first: it changes once the answer is in, and before this fix it read '예상 전투력' here.
         await expect(head).toHaveText(/^공식 전투력 · \d{1,2}월 \d{1,2}일 \d{2}:\d{2} 기준$/);
         await expect(band).not.toContainText("예상");
         // The value is today's official one; the change is '—', never a number.
         await expect(band.locator("p").nth(1)).toHaveText(official);
         await expect(band).toContainText("지금 캐릭터보다 —");
+        await expect(page.getByText(line, { exact: true })).toHaveCount(1);
         await expect(band).not.toContainText(/0\.00|▲|▼/);
         // Nothing of ours to pin.
         const pin = band.getByRole("button", { name: "이 상태 고정" });
