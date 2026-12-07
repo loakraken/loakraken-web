@@ -31,24 +31,33 @@ for (const width of [320, 1280])
       await open(page, i);
       const card = page.getByRole("dialog");
       await expect(card).toBeVisible();
+      // Shifts count from the card's first frame (the note comes with the path row): nothing may move once it is open.
+      const mark = await shiftMark(page);
       const note = card.getByText(sentence, { exact: true });
       await expect(note).toBeVisible();
       await expect(card).not.toContainText(other);
-      // Wrapped inside the card, never cut (A37): no ellipsis, nothing scrolled away, inside the card's box. The card has
-      // just opened, so this is checked again until it holds (expect.poll), not read once.
-      const fit = () =>
-        note.evaluate((el) => {
-          const box = el.getBoundingClientRect();
-          const cardBox = el.closest('[role="dialog"]').getBoundingClientRect();
-          const style = getComputedStyle(el);
-          return {
-            cut: el.scrollWidth > el.clientWidth + 1 || style.textOverflow === "ellipsis" || style.whiteSpace === "nowrap",
-            inside: box.left >= cardBox.left - 0.5 && box.right <= cardBox.right + 0.5,
-          };
-        });
-      await expect.poll(fit, { message: "문장은 카드 안에서 줄바꿈, 말줄임 없음" }).toEqual({ cut: false, inside: true });
-      // In the card from its first frame (it comes with the path row): nothing moves once it is open.
-      const mark = await shiftMark(page);
+      // Read once, after the opening has finished (no starting style, its own finite animations done), so a note that
+      // is cut or out of place while it opens is not passed by a retry that waits for it to settle.
+      await expect(card).not.toHaveAttribute("data-starting-style");
+      await card.evaluate((el) =>
+        Promise.all(
+          el
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => {}))
+        )
+      );
+      // Wrapped inside the card, never cut (A37): no ellipsis, nothing scrolled away, inside the card's box.
+      const fit = await note.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const cardBox = el.closest('[role="dialog"]').getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          cut: el.scrollWidth > el.clientWidth + 1 || style.textOverflow === "ellipsis" || style.whiteSpace === "nowrap",
+          inside: box.left >= cardBox.left - 0.5 && box.right <= cardBox.right + 0.5,
+        };
+      });
+      expect(fit, "문장은 카드 안에서 줄바꿈, 말줄임 없음").toEqual({ cut: false, inside: true });
       await page.waitForTimeout(400);
       const shift = await shiftsSince(page, mark);
       expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
