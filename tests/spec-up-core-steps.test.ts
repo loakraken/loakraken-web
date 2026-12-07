@@ -98,7 +98,7 @@ test("only deltaKind EXPECTED is an expected step; from the first one on, values
 
 test("a combat-power path: the core step's gain says 기대 on its number", () => {
   const f = stepFigures(core(), false);
-  assert.equal(stepGainText(f.gain, isExpectedStep(core()), signedTwo), "기대 +154.45");
+  assert.equal(stepGainText(f.gain, isExpectedStep(core()), signedTwo), "기대\u00a0+154.45");
   assert.equal(stepAfterText(f.after, true, two), "→ 3,812.25 (기대값 포함)");
 });
 
@@ -107,7 +107,7 @@ test("(i) a dealer's 점수 효율 core step past the stop order: combat power '
   assert.equal(stepGainText(cp.gain, true, signedTwo), "—");
   assert.equal(stepAfterText(cp.after, true, two), null);
   const score = stepFigures(dealerPastStop, true);
-  assert.equal(stepGainText(score.gain, true, signedTwo), "기대 +3.21");
+  assert.equal(stepGainText(score.gain, true, signedTwo), "기대\u00a0+3.21");
   assert.equal(stepAfterText(score.after, true, two), "→ 612.40 (기대값 포함)");
 });
 
@@ -117,7 +117,7 @@ test("(ii) a supporter's 점수 효율 core step: combat power null (never the s
   assert.equal(cp.after, null);
   assert.equal(stepGainText(cp.gain, true, signedTwo), "—");
   assert.equal(stepAfterText(cp.after, true, two), null);
-  assert.equal(stepGainText(stepFigures(supporter, true).gain, true, signedTwo), "기대 +5.50");
+  assert.equal(stepGainText(stepFigures(supporter, true).gain, true, signedTwo), "기대\u00a0+5.50");
 });
 
 test("a goal answer with a core step passes the contract (change null, changes [], coreGemSwap, deltaKind)", async () => {

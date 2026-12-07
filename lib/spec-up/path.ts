@@ -112,7 +112,8 @@ export const EXPECTED_STEPS_NOTE =
  * EXPECTED).
  */
 export const stepGainText = (gain: number | null, expected: boolean, signed: (n: number) => string) =>
-  gain == null ? "—" : expected ? `기대 ${signed(gain)}` : signed(gain);
+  // A no-break space: the word stays on the number's line in a narrow gain cell.
+  gain == null ? "—" : expected ? `기대 ${signed(gain)}` : signed(gain);
 
 /** The value after a step ('→ 3,812.25'), with '(기대값 포함)' from the first expected step on; null when not given. */
 export const stepAfterText = (after: number | null, includesExpected: boolean, fmt: (n: number) => string) =>
