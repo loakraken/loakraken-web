@@ -69,8 +69,11 @@ test.describe("캐릭터 탭 전환(서버 없이) @regression", () => {
     const opened = context.waitForEvent("page");
     await tabBar(page).getByRole("link", { name: "스킬", exact: true }).click({ modifiers: ["Control"] });
     const other = await opened;
-    await other.waitForLoadState("domcontentloaded");
-    expect(other.url()).toMatch(/\?tab=skills$/);
+    // A new tab starts as about:blank and its load state can be that blank document's, so wait for the address itself
+    // (PM-프론트 #2501: CI read 'about:blank').
+    const first = other.url();
+    await other.waitForURL(/\?tab=skills$/);
+    console.log(`ctrl 클릭 새 탭: 처음 ${first} → ${new URL(other.url()).search}`);
     await expect(heading(page)).toHaveText("전투 탭");
     await other.close();
   });
