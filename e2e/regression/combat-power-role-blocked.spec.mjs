@@ -11,7 +11,7 @@ const REASONS = [
 
 for (const [name, label, line] of REASONS)
   for (const shape of ["api 지금(after = before, delta 0.00)", "api #1434 뒤(after·delta null)"])
-    for (const width of [360, 1440])
+    for (const width of [320, 360, 1440])
       test(`${label}, ${shape} @${width}: 값을 바꾸면 '공식 전투력'과 날짜, 변화는 '—', 고정 없음, 이유 한 줄 @regression`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         // The api after #1434: the same answer with after · delta · deltaPercent emptied (only answers that carry data).
@@ -54,10 +54,32 @@ for (const [name, label, line] of REASONS)
         await expect(band.getByText(line, { exact: true })).toBeVisible();
         // A role not read is never called a supporter anywhere on the page.
         if (name === "역할판정불가") await expect(page.locator("main")).not.toContainText("서포터 전투력");
-        // The label holds one line at a phone's width (it says more than '예상 전투력').
-        const lines = await head.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-        expect(lines, "라벨 줄 수").toBe(1);
         // The null shape was really what the page read.
         if (shape.includes("null")) expect(emptied.length, "after·delta를 비운 답").toBeGreaterThan(0);
         console.log(`역할 막힘 ${label} ${shape.slice(0, 9)} @${width}: ${(await band.innerText()).replace(/\s+/g, " ").slice(0, 160)}`);
+
+        // Offline, one more change (code review P2 on #2510): the role is the character's, so the band still says
+        // '공식 전투력' with today's value and the reason, never '예상' or 'computed once connected'.
+        await page.context().setOffline(true);
+        const second = page.getByRole("combobox", { name: / 레벨$/ }).nth(1);
+        await second.click();
+        await page.getByRole("option").first().click();
+        await expect(second).toHaveText("빼기");
+        // The edits are settled into their ask, which waits for the connection (paused, so not fetching: not dimmed).
+        await expect(band).not.toHaveAttribute("data-stale", /.*/);
+        await expect(head).toHaveText(/^공식 전투력 · \d{1,2}월 \d{1,2}일 \d{2}:\d{2} 기준$/);
+        await expect(band.locator("p").nth(1)).toHaveText(official);
+        await expect(band).toContainText("지금 캐릭터보다 —");
+        await expect(band.getByText(line, { exact: true })).toBeVisible();
+        await expect(band).not.toContainText(/예상|인터넷 연결/);
+        console.log(`역할 막힘 ${label} ${shape.slice(0, 9)} @${width} 오프라인: ${(await band.innerText()).replace(/\s+/g, " ").slice(0, 160)}`);
+        await page.context().setOffline(false);
+
+        // The label holds one line at a phone's width (it says more than '예상 전투력'), with the widest date it can
+        // print (two-digit day; the label is written over at the very end, after every check on it).
+        const lines = await head.evaluate((el) => {
+          el.textContent = "공식 전투력 · 12월 28일 20:00 기준";
+          return Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+        });
+        expect(lines, "가장 넓은 라벨 줄 수").toBe(1);
       });

@@ -1198,7 +1198,13 @@ function ResultBand({
   onUnpin,
   offline = false,
   rereading = false,
+  role = null,
+  readAt = null,
 }: {
+  /** The character's role reason from its last own answer (kept offline and while read again), or null. */
+  role?: string | null;
+  /** When the character on screen was read: the date of '공식 전투력 · … 기준'. */
+  readAt?: string | null;
   /** No connection while these edits wait for their answer: '—' and the reason, never the last edits' numbers. */
   offline?: boolean;
   /** The character was read again and this data's answer is not in yet: '—', never the old data's numbers (#2306). */
@@ -1233,17 +1239,22 @@ function ResultBand({
     `${pending > 0 ? ` · 계산 준비 중 ${pending}개` : ""}${held > 0 ? ` · 계산하지 않음 ${held}개` : ""}`;
   // A supporter, or a role not read (backend #332): nothing of ours is worked out, so the value is today's official one
   // with its date, the changes are '—' (never '+0.00', which reads as 'no change') and nothing can be pinned; the line
-  // under it says why, by reason (PM 총괄 12-08). The same for after = before with delta 0.00 or after / delta null.
-  const role = data && !waiting ? roleReasonOf(data) : null;
+  // under it says why, by reason (PM 총괄 12-08). The same for after = before with delta 0.00 or after / delta null,
+  // and offline or while the character is read again: the role is the character's (the caller keeps it).
   const blocked = !!role && changed > 0;
+  const at = data?.fetchedAt ?? readAt;
   return (
     <section className={styles.band} aria-labelledby="cp-result" data-stale={stale || undefined}>
       <p id="cp-result" className={styles.bandLabel}>
         {/* Today's value under the guard is not an estimate (2부-day guard walk, PM 총괄 12-04). */}
-        {bandLabel(changed, guarded, blocked && data ? savedTime(data.fetchedAt) : null)}
+        {bandLabel(changed, guarded, blocked && at ? savedTime(at) : null)}
       </p>
       <p className={styles.bandValue}>
-        {before == null || waiting ? "—" : power(computed && data.after != null ? data.after : before)}
+        {blocked && base != null
+          ? power(base)
+          : before == null || waiting
+            ? "—"
+            : power(computed && data.after != null ? data.after : before)}
       </p>
       {/* Its own line, held from the start: beside the value it wrapped under
           it on the first change and pushed everything below 24px (A7). */}
@@ -1299,14 +1310,15 @@ function ResultBand({
       <p className={styles.bandNote}>
         {changed === 0
           ? "아래에서 값을 바꾸면 바로 다시 계산해요."
+          : // First: offline or read again, nothing of ours would be worked out for this character anyway.
+            blocked && role
+            ? roleLine(role)
           : offline
             ? "인터넷 연결이 없어 바꾼 값을 아직 계산하지 못했어요. 연결되면 다시 계산해요."
           : rereading
             ? "다시 받은 캐릭터 정보로 계산하고 있어요."
           : guarded
             ? GAME_UPDATE_COPY.simulator(changed)
-          : role
-            ? roleLine(role)
           : computed && data.delta === 0 && !data.partial
             ? "바꾼 항목은 전투력에 영향이 없어요. 이유는 아래 ‘바꾼 것’에 있어요."
             : computed
@@ -1614,6 +1626,13 @@ export function CombatPowerSimulator({
   // answer — never shown as these edits' numbers (the band says why). Online, a fetch in flight keeps the dimmed last
   // answer as before.
   const offline = simulation.isPlaceholderData && simulation.fetchStatus === "paused";
+  // The role reason (서포터, 역할 판정 불가) is the character's, not the edits': kept from this character's last own answer
+  // while offline or while the character is read again, so the band keeps '공식 전투력' and its reason line (code review
+  // P2 on #2510). A newer own answer replaces it, and another character drops it.
+  const own = simulation.data && !simulation.isPlaceholderData ? simulation.data.data : null;
+  const [roleOf, setRoleOf] = useState<{ name: string; reason: string | null } | null>(null);
+  if (own && (roleOf?.name !== name || roleOf.reason !== roleReasonOf(own))) setRoleOf({ name, reason: roleReasonOf(own) });
+  const roleReason = roleOf?.name === name ? roleOf.reason : null;
   // The answer is these edits' own (not a placeholder), and nothing newer is on its way: the pin line may use it.
   const settled = changes === debounced && !simulation.isFetching && !simulation.isPlaceholderData;
   // The character being read again (갱신, 다시 불러오기): the pinned answer may be on the old data — '—' until the new
@@ -1729,6 +1748,8 @@ export function CombatPowerSimulator({
             itemLevel={data.itemLevel ?? null}
             ark={ark}
             data={offline ? null : result}
+            role={roleReason}
+            readAt={data.fetchedAt}
             offline={offline}
             rereading={foreign}
             changed={changes.length}
