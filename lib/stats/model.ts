@@ -220,11 +220,6 @@ export function share(n: number | null | undefined) {
   return `${n.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
 
-/** The filters alone ("최근 30일 안에 확인 · 아이템 레벨 1,640 이상"), for under the basis line. */
-export function sampleConditions(meta: StatsMeta) {
-  return conditionsText(meta.conditions);
-}
-
 /** The filters in words, from any stats or rank response conditions. */
 export function conditionsText(c: StatsMeta["conditions"]) {
   return conditionParts(c, "확인").join(" · ");
