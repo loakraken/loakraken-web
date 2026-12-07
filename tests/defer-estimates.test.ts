@@ -45,7 +45,7 @@ test("상세 (every part filled): each panel within 1px of its drawn height at 3
   near(at(engravingsHeight({ head: true, count: 1, bonus: false })), 152.3, "각인");
   near(at(arkPassiveHeight({ present: true, nodes: [0, 0, 0] })), 153.8, "아크 패시브");
   near(at(viewsHeight("data")), 347.5, "조회수");
-  near(at(skillsHeight([{ tripods: true }, { tripods: true }, { tripods: false }])), 345.5, "스킬");
+  near(at(skillsHeight([{ tripods: true, breakLine: false }, { tripods: true, breakLine: false }, { tripods: false, breakLine: false }])), 345.5, "스킬");
 });
 
 test("rank failure and rate-limit wait (#2451): as drawn at 360, the wait keeps two lines", () => {
@@ -61,7 +61,7 @@ test("희소 (no ark grid, one gem and one card, not ranked, no card record): wi
   near(at(arkGridHeight({ present: false, head: "line", effects: 0, slots: 0, detail: false })), 175.5, "아크 그리드");
   near(at(cardsHeight({ count: 1, effects: true, record: { state: "data", observed: 0, cards: 0, sets: 0 } })), 919.9, "카드");
   near(at(rankHeight("not-observed")), 101.5, "순위");
-  near(at(skillsHeight([{ tripods: true }])), 181.2, "스킬");
+  near(at(skillsHeight([{ tripods: true, breakLine: false }])), 181.2, "스킬");
 });
 
 // The mock 대세블레이드 has no cards; 상세서포터 lists two 깨달음 nodes (their mock icons are missing: 18.6 a row
@@ -99,13 +99,13 @@ test("wider phones: more gems a row, larger card art and heatmap", () => {
   near(at(viewsHeight("data"), 320), 331, "조회수 at 320");
   near(at(viewsHeight("data"), 390), 359.8, "조회수 at 390");
   // The skills title keeps its two lines on every phone (#2466): 390 as 360.
-  const skills = skillsHeight([{ tripods: true }, { tripods: true }, { tripods: false }]);
+  const skills = skillsHeight([{ tripods: true, breakLine: false }, { tripods: true, breakLine: false }, { tripods: false, breakLine: false }]);
   assert.equal(at(skills, 390), at(skills, 360), "스킬 at 390");
 });
 
-// #2466, measured on develop with the site font (the parts of each panel at 360..699): the layout changes at 481, 512
+// #2466, measured on develop with the site font (the parts of each panel at 360..699): the layout changes at 481, 521
 // and 521; everything else that changed with width was text wrapping, which now keeps its lines on phones.
-test("the layout steps: card record slots and rank boxes at 481, short skill cards two a row at 512, record count at 521", () => {
+test("the layout steps: card record slots and rank boxes at 481, record count at 521, short skill cards two a row at 592", () => {
   const record = { state: "data", observed: 3, cards: 12, sets: 2 } as const;
   const cards = cardsHeight({ count: 1, effects: true, record });
   near(stepOff(cards, 480, 481), -111, "카드: 원소 칸 2열 → 3열 (327 → 216)");
@@ -116,8 +116,12 @@ test("the layout steps: card record slots and rank boxes at 481, short skill car
   // Rank: two rows of boxes in each of the two metrics, 6.8 taller each from 481 (10px padding, 17px rank).
   near(stepOff(rankHeight(FULL_RANK), 480, 481), 4 * 6.8, "순위 칸 481");
   near(stepOff(rankHeight({ metrics: [{ shown: 3, waiting: true }], legend: true }), 480, 481), 6.8, "순위 한 줄 481");
-  // Skills: three cards (two with tripods), one a row up to 511, two a row from 512: one 75.2 row and one 12 gap less.
-  near(stepOff(skillsHeight([{ tripods: true }, { tripods: true }, { tripods: false }]), 511, 512), -(75.2 + 12), "스킬 512");
+  // Skills: three cards (two with tripods), one a row up to 591, two a row from 592: one 75.2 row and one 12 gap less.
+  near(stepOff(skillsHeight([{ tripods: true, breakLine: false }, { tripods: true, breakLine: false }, { tripods: false, breakLine: false }]), 591, 592), -(75.2 + 12), "스킬 592");
+  // A card's 부위 파괴 · 카운터 line (skillBreakLine) is a line of its own on phones: 17.1 more, on its row only.
+  const lines = (breakLine: boolean) => skillsHeight([{ tripods: true, breakLine }, { tripods: false, breakLine: false }]);
+  near(at(lines(true)) - at(lines(false)), 17.1, "스킬 부위 파괴 줄 (한 줄에 하나)");
+  near(at(lines(true), 600) - at(lines(false), 600), 17.1, "스킬 부위 파괴 줄 (한 줄에 둘)");
   // The ark grid's only step is 360 (its title's second line below it): its ready head keeps its three lines on phones.
   assert.deepEqual(Object.keys(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true }).steps ?? {}), ["360"]);
 });
@@ -151,15 +155,15 @@ test("deferVars: each step whose height is not --defer-h's carries it (a step's 
   assert.deepEqual(deferVars({ at: "10px", steps: { 481: "8px" } }), {
     "--defer-h": "10px",
     "--defer-h481": "8px",
-    "--defer-h512": "8px",
     "--defer-h521": "8px",
     "--defer-h552": "8px",
+    "--defer-h592": "8px",
     "--defer-h636": "8px",
   });
   // A step left out keeps the height before it; one back to the first height needs no variable (the fallback).
   const vars = deferVars({ at: "10px", steps: { 384: "9px", 521: "10px" } });
   assert.equal(vars["--defer-h468"], "9px");
-  assert.equal(vars["--defer-h512"], "9px");
+  assert.equal(vars["--defer-h481"], "9px");
   assert.equal(vars["--defer-h521"], undefined);
   assert.equal(vars["--defer-h636"], undefined);
 });
@@ -191,7 +195,7 @@ test("the height follows the data: more of a thing, a taller panel; a missing pa
   assert.ok(at(engravingsHeight({ head: true, count: 5, bonus: true })) > at(engravingsHeight({ head: true, count: 1, bonus: false })));
   assert.ok(at(arkPassiveHeight({ present: true, nodes: [0, 2, 0] })) > at(arkPassiveHeight({ present: true, nodes: [] })));
   assert.ok(at(viewsHeight("pending")) < at(viewsHeight("data")));
-  assert.ok(at(skillsHeight(undefined)) < at(skillsHeight([{ tripods: true }])));
+  assert.ok(at(skillsHeight(undefined)) < at(skillsHeight([{ tripods: true, breakLine: false }])));
 });
 
 test("card record states: the placeholder keeps the filled shape, paused is one line", () => {

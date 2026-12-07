@@ -18,10 +18,10 @@
  * the four rank boxes are wide enough for their scope in two lines (rank.module.css: 127 px container); 360, the
  * small-phone range's end (rank.module.css max-width 359, the lines kept below 360); 384 / 468 / 552 / 636 where 4..7
  * gems fit a row; 481, where the card record's element slots go three a row and the rank boxes leave their narrow type
- * (both max-width 480); 512, where the short skill cards go two a row (220 px tracks); 521, where the card record's
- * count joins its title line (max-width 520).
+ * (both max-width 480); 521, where the card record's count joins its title line (max-width 520); 592, where the short
+ * skill cards go two a row (260 px tracks on phones).
  */
-export const DEFER_STEPS = [353, 360, 384, 468, 481, 512, 521, 552, 636] as const;
+export const DEFER_STEPS = [353, 360, 384, 468, 481, 521, 552, 592, 636] as const;
 /** Below 360: small phones, where text keeps the lines it takes at 320. */
 const small = (width: number) => width < 360;
 export type DeferStep = (typeof DEFER_STEPS)[number];
@@ -319,15 +319,16 @@ export function viewsHeight(shown: ViewsShown): DeferHeight {
 }
 
 /**
- * `skills`: the cards drawn (each with its tripod row or not); undefined: not in this answer. The title keeps two
- * lines on phones (HEAD_TWO_LINES); from 512 px the cards go two a row (.skillGrid[data-compact]: 220 px tracks).
+ * `skills`: the cards drawn, each with its tripod row or not and its 부위 파괴 · 카운터 line or not (skillBreakLine);
+ * undefined: not in this answer. The title keeps two lines on phones (HEAD_TWO_LINES); from 592 px the cards go two a
+ * row (.skillGrid[data-compact] on phones: 260 px tracks, no card narrower than at 320, so its lines fit one each).
  */
-export function skillsHeight(skills: readonly { tripods: boolean }[] | undefined): DeferHeight {
+export function skillsHeight(skills: readonly { tripods: boolean; breakLine: boolean }[] | undefined): DeferHeight {
   if (skills === undefined) return fixed(HEAD + 40);
   if (!skills.length) return fixed(HEAD_TWO_LINES + EMPTY);
-  const card = (skill: { tripods: boolean }) => (skill.tripods ? 75.2 : 65.2);
+  const card = (skill: { tripods: boolean; breakLine: boolean }) => (skill.tripods ? 75.2 : 65.2) + (skill.breakLine ? 17.1 : 0);
   return byWidth((width) => {
-    const perRow = width >= 512 ? 2 : 1;
+    const perRow = width >= 592 ? 2 : 1;
     const rowsOf = Array.from({ length: Math.ceil(skills.length / perRow) }, (_, i) =>
       Math.max(...skills.slice(i * perRow, i * perRow + perRow).map(card)),
     );
