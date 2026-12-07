@@ -166,6 +166,7 @@ import { RankPanel } from "./rank-panel";
 import { byObservedOrder, groupByDay } from "@/lib/character/titles";
 import { CardCollection, useCardRecord } from "./card-collection-panel";
 import { CardArt, GameIcon, useImageState } from "./imagery";
+import { handedOr, useHanded } from "./handed-parts";
 import {
   Empty,
   Evidence,
@@ -3121,9 +3122,11 @@ export function SiblingsTab({ data }: { data: Character }) {
 
 function RosterCharacters({ data }: { data: Character }) {
   const embedded = data.siblings;
+  const take = useHanded();
   const query = useQuery({
     queryKey: ["siblings", data.characterName],
-    queryFn: ({ signal }) => fetchSiblings(data.characterName, signal),
+    // The server's own answer when it handed one on this load (handed-parts.tsx), else the tab's request.
+    queryFn: ({ signal }) => handedOr(take("siblings"), () => fetchSiblings(data.characterName, signal)),
     enabled: embedded == null,
     retry: false,
     staleTime: 60_000,

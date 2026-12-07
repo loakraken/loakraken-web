@@ -72,6 +72,8 @@ export async function characterRoster({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/siblings") {
     const who = url.searchParams.get("characterName");
     if (who === "원정대오류") return send({ code: "LOST_ARK_API_ERROR" }, 502);
+    // 원정대조금늦음: 0.4s late (after the page's 150ms wait, inside the server's 1s cap): the tab takes the server's answer.
+    if (who === "원정대조금늦음") await new Promise((resolve) => setTimeout(resolve, 400));
     const now = Date.now();
     const base = JSON.parse(readFileSync(new URL("../siblings-fixtures/character-siblings.json", import.meta.url), "utf8"));
     base.data.characterName = who;
@@ -227,6 +229,8 @@ export async function characterRoster({ req, url, send }) {
     if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     // 카드늦음: slower than the page's 1s wait, so the records arrive after the first paint.
     if (who === "카드늦음") await new Promise((resolve) => setTimeout(resolve, 1500));
+    // 카드조금늦음: 0.4s late, after the page's 150ms wait but inside the server's 1s cap: the panel takes the server's answer.
+    if (who === "카드조금늦음") await new Promise((resolve) => setTimeout(resolve, 400));
     const kind = who === "기록없음" || who === "희소" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
     const body = JSON.parse(readFileSync(new URL(`../card-fixtures/card-collection-${kind}.json`, import.meta.url), "utf8"));
     body.data.characterName = who;
