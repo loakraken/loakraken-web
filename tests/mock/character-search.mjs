@@ -11,6 +11,9 @@ export async function search({ url, send }) {
   // '느린답…' (web #1959): a slow backend, 1.8 s per answer — past the simulator page's 1.2 s server wait and well inside
   // the 2.5 s it had before, so the first HTML alone tells the two apart (no wall-clock bound in the test).
   if (name?.startsWith("느린답")) await new Promise((done) => setTimeout(done, 1800));
+  // '나중느림…' (web #2498): the first answer at once (the page opens by the quick path), every later one 1.8 s late
+  // (a tab switch is a server render too, and it goes by the loading-screen path).
+  if (name?.startsWith("나중느림") && counts[name] > 1) await new Promise((done) => setTimeout(done, 1800));
   const errors = {
     미존재: [404, "CHARACTER_NOT_FOUND"],
     제한: [429, "LOST_ARK_RATE_LIMITED"],
