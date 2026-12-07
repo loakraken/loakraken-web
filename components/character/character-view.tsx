@@ -15,14 +15,14 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "@/components/ui/icons/arrow-left";
 import { ArrowRight } from "@/components/ui/icons/arrow-right";
 import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
 import { SearchNormal } from "@/components/ui/icons/search-normal";
 import { LandingMotion } from "@/components/landing/motion";
 import { InlineOrb } from "@/components/landing/orb";
-import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
+import { CharacterQueryError, fetchCharacter, fetchRank } from "@/lib/character/client";
 import { positionOf } from "@/lib/character/detail";
 import {
   characterNameError,
@@ -328,6 +328,7 @@ function CharacterContent({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const client = useQueryClient();
   const envelope = query.data;
   const data = envelope?.data;
   const error =
@@ -365,6 +366,16 @@ function CharacterContent({
   }, []);
   async function refresh() {
     if (query.isFetching || rateLimitSeconds > 0 || invalidName) return;
+    // 갱신 brings the rank too (PM 총괄 12-08, #2501): a tab switch no longer draws the page again on the server, so
+    // this press is the page's way to a newer rank. Only on a drawn character (its banner and panel show the rank),
+    // beside the character ask, never waited on: a new answer replaces the shown one; a failed one leaves it, with no
+    // error text (it never touches the query's own state).
+    // Under the character's own spelling, as the banner and the panel read it (the address may differ in case or form).
+    if (data)
+      void fetchRank(data.characterName, AbortSignal.timeout(10_000)).then(
+        (rank) => client.setQueryData(["character-rank", data.characterName], rank),
+        () => undefined,
+      );
     await query.refetch();
     setRefreshed(true);
     setNow(Date.now());
