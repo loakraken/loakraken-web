@@ -220,7 +220,8 @@ test.describe("전투력 시뮬레이터 @smoke", () => {
     const gem = page.getByRole("combobox", { name: / 레벨$/ }).first();
     await gem.click();
     await page.getByRole("option").first().click();
-    const note = page.getByText("서포터 전투력 계산식은 아직 적용하지 않았어요.");
+    // Said in the result band, by its reason (PM 총괄 12-08; before, the api's sentence above the band).
+    const note = page.getByText("서포터 전투력은 아직 계산하지 않아, 바꾼 값을 반영하지 않았어요.");
     await expect(note).toHaveCount(1);
     await expect(note).toBeVisible();
   });

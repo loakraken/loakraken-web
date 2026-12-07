@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GAME_UPDATE_COPY, GAME_UPDATE_UNSUPPORTED, isGameUpdate } from "../lib/api/game-update";
 import { KRAKEN_NOTE_ALL, guardedGuide, krakenUnavailableCopy, krakenUnavailableNote } from "../lib/spec-up/model";
-import { bandLabel } from "../lib/combat-power/model";
+import { bandLabel, roleLine, roleReasonOf, type Simulation } from "../lib/combat-power/model";
 
 // 2부 raw-shape guard (api contract draft 11-28, web #1977).
 test("game update: the code is known by its exact value only", () => {
@@ -39,4 +39,27 @@ test("game update: the simulator band reads 전투력 when the guard holds every
   assert.equal(bandLabel(0, false), "전투력");
   assert.equal(bandLabel(2, false), "예상 전투력");
   assert.equal(bandLabel(2, true), "전투력");
+});
+
+// Role-blocked (PM 총괄 12-08): today's official value with its date, never '예상'; the line by reason, and a character
+// whose role was not read is never called a supporter.
+test("role-blocked: the band says 공식 전투력 with its date, and the line names the reason", () => {
+  assert.equal(bandLabel(1, false, "12월 8일 04:23"), "공식 전투력 · 12월 8일 04:23 기준");
+  assert.equal(bandLabel(1, true, "12월 8일 04:23"), "공식 전투력 · 12월 8일 04:23 기준");
+  assert.equal(bandLabel(0, false, "12월 8일 04:23"), "전투력");
+  assert.match(roleLine("SUPPORTER_MODEL_PENDING"), /^서포터 전투력은 아직 계산하지 않아/);
+  assert.match(roleLine("ROLE_UNKNOWN"), /^딜러인지 서포터인지 읽지 못해/);
+  assert.doesNotMatch(roleLine("ROLE_UNKNOWN"), /서포터 전투력/);
+  assert.doesNotMatch(roleLine("A_LATER_ROLE_REASON"), /서포터/);
+  for (const line of [roleLine("SUPPORTER_MODEL_PENDING"), roleLine("ROLE_UNKNOWN")]) assert.doesNotMatch(line, /예상|준비 중|확인하고/);
+});
+
+test("role-blocked: the reason is read from the rows, whichever way the api says the number", () => {
+  const row = (reasonCode: string | null) => ({ kind: "GEM_LEVEL", target: "보석", from: "9", to: "8", delta: null, status: "UNSUPPORTED" as const, basis: "", reasonCode });
+  const answer = (rows: ReturnType<typeof row>[], after: number | null, delta: number | null) =>
+    ({ ruleVersion: "v", characterName: "a", fetchedAt: "2026-12-08T04:23:00+09:00", before: 3345.24, modelBefore: null, after, delta, deltaPercent: delta, partial: true, contributions: rows, unsupportedCount: rows.length, assumptions: [] }) as Simulation;
+  assert.equal(roleReasonOf(answer([row("SUPPORTER_MODEL_PENDING")], 3345.24, 0)), "SUPPORTER_MODEL_PENDING");
+  assert.equal(roleReasonOf(answer([row("ROLE_UNKNOWN")], null, null)), "ROLE_UNKNOWN");
+  assert.equal(roleReasonOf(answer([row("MODEL_UNCONFIRMED")], 3345.24, 0)), null);
+  assert.equal(roleReasonOf(null), null);
 });
