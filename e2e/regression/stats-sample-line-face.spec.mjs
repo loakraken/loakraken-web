@@ -2,6 +2,7 @@
 // 첫 그림까지 준비되지 않은 방문은 끝까지 대체 글꼴로 그리고, 그 글꼴에서 360의 표본 줄은 '딜러'가 붙으면 한 줄 늘어
 // 아래 탭 본문 전체가 18px 밀렸다(develop 10번 중 1번). 사이트 글꼴에서도 '7일'이면 한 줄 줄었다. 그래서 두 글꼴, 네 너비에서
 // 누른 직후를 포함해 흔들림 0과 높이 그대로를 본다. 사용자가 정한 두 말('LOAKraken이 확인한 캐릭터 기준' 강조, '표본 N명')도 본다.
+// 표본 부족 문장은 이 줄에서 뺐다(PM 총괄 12-08): 표본이 모자란 답에서도 줄에는 없고, 탭의 숫자 쪽(카드의 '참고값')이 말한다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 import { drawnFace } from "../support/fonts.mjs";
@@ -49,9 +50,8 @@ for (const face of ["site", "fallback"])
         await expect(shown).toContainText(/ · 표본 [\d,]+명 · /);
         const height = () => line.evaluate((el) => el.getBoundingClientRect().height);
         const first = await height();
-        // No blank room at 360: the words shown fill the line's room (the widest twin is not taller). Counted in lines,
-        // not the words' box: an inline box is shorter than its lines, and a grid item stretches to the row. At 320 the
-        // room keeps one more line for the below-minimum sentence (the same height for every answer comes first).
+        // No blank room on a phone: the words shown fill the line's room (the widest twin is not taller). Counted in
+        // lines, not the words' box: an inline box is shorter than its lines, and a grid item stretches to the row.
         if (width <= 360) {
           const words = await shown.evaluate((el) => {
             const range = document.createRange();
@@ -62,7 +62,7 @@ for (const face of ["site", "fallback"])
             return lines * step;
           });
           console.log(`표본 줄 ${face} ${width}: 글 ${words}px, 줄 ${first}px (그린 글꼴 ${drawn})`);
-          if (width === 360) expect(Math.abs(words - first), `360px 표본 줄 빈 자리 (글 ${words}px, 줄 ${first}px)`).toBeLessThan(1);
+          expect(Math.abs(words - first), `${width}px 표본 줄 빈 자리 (글 ${words}px, 줄 ${first}px)`).toBeLessThan(1);
         }
         const pressed = [];
         const moved = [];
@@ -80,3 +80,21 @@ for (const face of ["site", "fallback"])
         for (const entry of pressed) expect(entry, "표본 줄 높이").toMatch(new RegExp(` ${first}px$`));
       });
   });
+
+// Below the minimum: the line says only the base, the count and the time, and the numbers under it say 참고값.
+test("표본이 최소보다 적은 답: 표본 줄에는 부족 문장이 없고, 카드가 '참고값'으로 말한다 @A7 @regression", async ({ page }) => {
+  // The first answer comes with the page; a pressed period asks the browser's own, answered here as below the minimum.
+  await page.route(/\/api\/stats\/summary\?.*activeDays=7/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    Object.assign(body.data.meta, { population: 12, sampleStatus: "COLLECTING" });
+    await route.fulfill({ response, json: body });
+  });
+  await page.setViewportSize({ width: 360, height: 900 });
+  await gotoReady(page, "/stats");
+  await page.locator(CONTROLS).filter({ hasText: /^7일$/ }).first().click();
+  const shown = page.locator("form p[role=note] > span:not([aria-hidden])").first();
+  await expect(shown).toContainText(/ · 표본 12명 · \d{1,2}월 \d{1,2}일 \d{2}:\d{2} 집계$/);
+  await expect(shown).not.toContainText("모이면");
+  await expect(page.locator("dl dt").filter({ hasText: "참고값" }).first()).toBeVisible();
+});
