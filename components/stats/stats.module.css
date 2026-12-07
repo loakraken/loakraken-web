@@ -350,9 +350,11 @@
 .range input:disabled {
   background: transparent;
 }
-/* The sample line: whose characters, how many, under which conditions. Held
-   at one line's height (two on a phone) before the answer (A7). */
+/* The sample line: whose characters, how many, when counted. Its room is the
+   twin's with the widest values, in the same cell: the same height before the
+   answer and for every answer, filter and face (A7, #2502). */
 .sample {
+  display: grid;
   min-height: 1.5em;
   margin: 0;
   color: var(--muted-foreground);
@@ -363,6 +365,12 @@
 .sample strong {
   color: var(--foreground);
   font-weight: 600;
+}
+.sample > * {
+  grid-area: 1 / 1;
+}
+.sampleSizer {
+  visibility: hidden;
 }
 .tabs {
   margin-bottom: 10px;

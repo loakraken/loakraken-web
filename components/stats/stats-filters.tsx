@@ -8,7 +8,7 @@ import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-contr
 import { pendingProps } from "@/lib/api/pending";
 import { fetchStats } from "@/lib/stats/client";
 import { controlApplies } from "@/lib/stats/applied-filters";
-import { sampleConditions, statsKey, whole, type StatsQuery } from "@/lib/stats/model";
+import { statsKey, whole, type StatsQuery } from "@/lib/stats/model";
 import { HelpInfo } from "./basis-note";
 import styles from "./stats.module.css";
 import { lazyDateFormat } from "@/lib/time/lazy-format";
@@ -194,9 +194,12 @@ export function StatsFilters({
 }
 
 /**
- * Whose numbers these are, before any number (user, 23:23): LOAKraken's
- * observed characters, never the game's population, then the sample and the
- * conditions. One line under the bar; it holds its height before the answer.
+ * Whose numbers these are, before any number: "LOAKraken이 확인한 캐릭터 기준" and the sample count stand out (user,
+ * 10-10 23:23: LOAKraken's observed characters, never the game's population). Then when it was counted. The conditions
+ * are not repeated here (#2502): the bar right above shows them, and each tab's basis note at its end says them with
+ * the count. One line under the bar, the same height for every answer and filter: an unseen twin with the widest
+ * values (the largest sample, the widest date and the below-minimum sentence) sits in the same cell. Its length
+ * changed with the conditions, and in a face that wrapped it one line more after '딜러' everything below moved (A7).
  */
 function SampleLine({ query, inverted }: { query: StatsQuery; inverted: boolean }) {
   const summary = useQuery({
@@ -208,22 +211,29 @@ function SampleLine({ query, inverted }: { query: StatsQuery; inverted: boolean 
     refetchOnWindowFocus: false,
   });
   const meta = summary.data?.data.meta;
+  const words = (population: string, at: string, below: string | null) => (
+    <>
+      <strong>LOAKraken이 확인한 캐릭터 기준</strong>
+      {` · 표본 ${population}명 · ${at} 집계${below ? ` · 표본 ${below}명이 모이면 분포를 보여 드려요` : ""}`}
+    </>
+  );
   return (
-    // Read out when new conditions land: the count says the answer changed (frontend-a11y).
+    // Read out when a new answer lands: the count says the answer changed (frontend-a11y).
     <p className={styles.sample} role="note" aria-live="polite" {...pendingProps(summary)}>
       {inverted ? (
         // In the line's own place (no move): why the numbers did not change.
         <span className={styles.sampleWarn}>전투력 최소가 최대보다 커요. 두 값을 바꾸면 그 범위로 다시 계산해요.</span>
       ) : meta ? (
         // Keyed by what it says (A7): see basis-note.tsx.
-        <span key={`${meta.population}-${sampleConditions(meta)}-${meta.aggregatedAt}-${meta.sampleStatus}`}>
-          <strong>LOAKraken이 확인한 캐릭터 기준</strong> · 표본 <span>{whole(meta.population)}명</span> ·{" "}
-          {sampleConditions(meta)} · {kst.format(new Date(meta.aggregatedAt))} 집계
-          {meta.sampleStatus !== "READY" && ` · 표본 ${meta.minSample}명이 모이면 분포를 보여 드려요`}
+        <span key={`${meta.population}-${meta.aggregatedAt}-${meta.sampleStatus}`}>
+          {words(whole(meta.population), kst.format(new Date(meta.aggregatedAt)), meta.sampleStatus !== "READY" ? `${meta.minSample}` : null)}
         </span>
       ) : (
-        " "
+        <span> </span>
       )}
+      <span className={styles.sampleSizer} aria-hidden="true">
+        {words("8,888,888", "12월 28일 20:00", "888")}
+      </span>
     </p>
   );
 }
