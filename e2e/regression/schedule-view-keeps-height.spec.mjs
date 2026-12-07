@@ -42,10 +42,32 @@ for (const [clock, pin] of DAYS)
       await chips.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: "instant" }));
       await expect.poll(() => chips.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(120);
 
+      // The side column and the page's last block (under the board on one column; the last block on any width), in
+      // screen coordinates, and the scroll position.
+      const under = () =>
+        page.evaluate(() => {
+          const rect = (el) => {
+            const r = el?.getBoundingClientRect();
+            return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom) } : null;
+          };
+          const last = [...document.body.children].filter((el) => el instanceof HTMLElement && el.offsetHeight > 0).at(-1);
+          return { side: rect(document.querySelector("aside[aria-label='이번 주 모험 섬']")), last: rect(last), scroll: Math.round(scrollY) };
+        });
+      const seen = (r) => !!r && r.top < 900 && r.bottom > 0;
       const press = async (name) => {
         const chip = chips.getByRole("button", { name, exact: true });
+        const before = await under();
         const shift = await shiftsDuring(page, () => chip.click());
+        const after = await under();
+        console.log(`${clock} @${width} ${name}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
         await expect(chip).toHaveAttribute("aria-pressed", "true");
+        // What is under the board stays put on the screen. Read from the boxes, not only the layout-shift entries: a
+        // block coming up from below the screen into it was not always reported as a shift (develop, 1139 → 387 at 360
+        // with a shift of 0 here, while the a7 sweep's run caught it).
+        expect(after.scroll, `${name}: 스크롤 위치`).toBe(before.scroll);
+        for (const key of ["side", "last"])
+          if (seen(before[key]) || seen(after[key]))
+            expect(after[key].top, `${name}: ${key === "side" ? "옆 칸" : "맨 아래 칸"}이 화면에서 움직임`).toBe(before[key].top);
         // The side column keeps its own height: the kept board does not stretch its grid row (align-items: start).
         expect((await box(aside)).height, `${name}: 옆 칸 높이 그대로`).toBe(asideHeight);
         return shift;
@@ -82,7 +104,7 @@ for (const [clock, pin] of DAYS)
       }
 
       // 전체 ↔ 내 일정 directly: 내 일정 stays and the official groups above it go or come back, so the 내 일정 block
-      // itself moves up or down with them (the view asked for). Logged; what is under the board never moves.
+      // itself may move with them (the view asked for). Logged; what is under the board never moves (press checks it).
       for (const name of ["내 일정", "전체"]) {
         const shift = await press(name);
         console.log(`${clock} @${width}: 전체↔내 일정 ${name}: 흔들림 ${shift.all} (${shift.moved})`);
