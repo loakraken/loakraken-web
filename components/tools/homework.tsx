@@ -823,8 +823,8 @@ function CellCheck({
           const pin = cell?.parentElement?.querySelector("th");
           if (!cell || !box || !pin) return;
           const covered = pin.getBoundingClientRect().right - cell.getBoundingClientRect().left;
-          // The browser snaps the scroll position to whole pixels, so a covered width with a fraction (the name
-          // column's width follows its text) could stop up to a pixel short: round the new position down instead.
+          // The covered width has a fraction (it follows the columns' text) and the browser rounds the scroll
+          // position to a whole pixel, which could stop up to half a pixel short (#2467): round down instead.
           if (covered > 0) box.scrollLeft = Math.floor(box.scrollLeft - covered);
         }}
         onBlur={() => {
