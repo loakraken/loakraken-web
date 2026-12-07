@@ -1,7 +1,8 @@
 "use client";
 
 import { useContext, useId, useMemo, useState, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { writeUrlParam } from "@/lib/tools/url-state";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowRight } from "@/components/ui/icons/arrow-right";
@@ -472,16 +473,12 @@ export function SiblingsTab({ data }: { data: Character }) {
   const views = ROSTER_VIEWS.filter((item) => item.id !== "receipt" || receipt);
   const asked = useSearchParams().get("view");
   const view: RosterView = views.find((item) => item.id === asked)?.id ?? "characters";
-  const router = useRouter();
   // Every view keeps the tallest one's room, so a shorter view (or its
   // loading line) does not pull the footer up (A7).
   const [viewRef, viewHeight] = useTallest();
-  const choose = (next: RosterView) => {
-    const params = new URLSearchParams(window.location.search);
-    if (next === "characters") params.delete("view");
-    else params.set("view", next);
-    router.replace(`?${params}`, { scroll: false });
-  };
+  // A plain replaceState, synced into useSearchParams with no server render (web #2498, as the tab links): a
+  // router.replace rendered the page on the server again and asked the backend for the character each time.
+  const choose = (next: RosterView) => writeUrlParam("view", next === "characters" ? null : next);
   return (
     <div className={styles.layout}>
       <PillTabs
