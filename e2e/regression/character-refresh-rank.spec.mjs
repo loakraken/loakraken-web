@@ -69,6 +69,7 @@ test.describe("순위 실패", () => {
 
     expect(failed, "순위를 다시 물음").toBe(1);
     expect({ row: await row.textContent(), panel: await panel.textContent() }, "배너와 순위 패널의 글").toEqual(before);
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    // No alert of the page's own (Next's route announcer is an alert too, always there).
+    await expect(page.locator("[role=alert]:not(#__next-route-announcer__)")).toHaveCount(0);
   });
 });
