@@ -114,3 +114,25 @@ for (const highlight of [false, true])
     expect(await box.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
     await expect.poll(() => covered(box), "키보드로 온 칸은 이름 칸에 가려지지 않음").toBeLessThanOrEqual(0);
   });
+
+// #2467: on Tab the browser first scrolls the box into view itself, which leaves its cell a fractional width under the
+// pinned name column (the fraction follows the columns' text, so the fonts actually drawn). The page then scrolls back
+// by that width, but the browser rounds the scroll position to a whole pixel: with a fraction under .5 the cell stayed
+// up to half a pixel under (0.296875px seen with the fallback font). Here the table is shifted by a chosen fraction, so
+// every rounding direction is met every run.
+test("390 표 보기: 가려진 폭에 소수점이 있어도 키보드로 온 칸은 전혀 가려지지 않는다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const table = await openTable(page);
+  const row = table.locator("tbody tr").first();
+  const box = row.getByRole("checkbox").first();
+  for (const shift of [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+    // The cells move by the shift; the pinned name column stays at the box's edge.
+    await table.getByRole("table").evaluate((el, px) => (el.style.marginLeft = `${px}px`), shift);
+    await table.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    expect(await covered(box), `${shift}: 끝까지 넘기면 첫 칸이 이름 칸 밑`).toBeGreaterThan(0);
+    await row.locator("th").getByRole("button").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(box).toBeFocused();
+    await expect.poll(() => covered(box), `${shift}: 키보드로 온 칸은 이름 칸에 가려지지 않음`).toBeLessThanOrEqual(0);
+  }
+});
