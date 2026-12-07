@@ -21,15 +21,16 @@ for (const face of ["site", "fallback"])
         await gotoReady(page, "/stats");
         await page.waitForTimeout(600);
         const line = page.locator("form p[role=note]").first();
-        // The user's words (10-10): the base in bold, then the sample count.
-        await expect(line.locator("strong").first()).toHaveText("LOAKraken이 확인한 캐릭터 기준");
-        await expect(line).toContainText(/ · 표본 [\d,]+명 · /);
+        // The user's words (10-10): the base in bold, then the sample count, in the words shown (not the unseen twin).
+        const shown = line.locator(":scope > span:not([aria-hidden])").first();
+        await expect(shown.locator("strong")).toHaveText("LOAKraken이 확인한 캐릭터 기준");
+        await expect(shown).toContainText(/ · 표본 [\d,]+명 · /);
         const height = () => line.evaluate((el) => el.getBoundingClientRect().height);
         const first = await height();
         // No blank room on a phone: the words shown fill the line's room (the widest twin is not taller).
         if (width <= 360) {
-          const shown = await line.evaluate((el) => el.firstElementChild.getBoundingClientRect().height);
-          expect(Math.abs(shown - first), `${width}px 표본 줄 빈 자리 (글 ${shown}px, 줄 ${first}px)`).toBeLessThan(1);
+          const words = await shown.evaluate((el) => el.getBoundingClientRect().height);
+          expect(Math.abs(words - first), `${width}px 표본 줄 빈 자리 (글 ${words}px, 줄 ${first}px)`).toBeLessThan(1);
         }
         const pressed = [];
         const moved = [];
