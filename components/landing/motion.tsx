@@ -95,6 +95,13 @@ export function Reveal({ children, className, delay = 0 }: {
       stopNear();
     };
   }, []);
+  // At rest once its rise is over: timed, not from transitionend, which never comes when the hidden state was not drawn
+  // before it came in (no transition runs), and the element would then never be the one kept again.
+  useEffect(() => {
+    if (entered !== "in" || resting) return;
+    const rest = window.setTimeout(() => setResting(true), (delay + 0.55) * 1000 + 50);
+    return () => window.clearTimeout(rest);
+  }, [entered, resting, delay]);
   const hidden = enabled && entered === "out";
   const style: CSSProperties | undefined =
     entered === "unknown"
@@ -109,15 +116,7 @@ export function Reveal({ children, className, delay = 0 }: {
           overflowAnchor: enabled && !resting ? "none" : undefined,
         };
   return (
-    <div
-      ref={ref}
-      className={className}
-      style={style}
-      data-in-view={near}
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget && event.propertyName === "transform" && entered === "in") setResting(true);
-      }}
-    >
+    <div ref={ref} className={className} style={style} data-in-view={near}>
       {children}
     </div>
   );
