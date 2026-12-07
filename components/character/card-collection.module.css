@@ -129,13 +129,14 @@
   border-radius: 10px;
   background: var(--background);
 }
+/* No font here: the page's `.page button { font: inherit }` (character.module.css, the same weight) has always won,
+   since this file came first, so the kinds draw at the page's 14px. With the tab bodies in their own chunks this file
+   can come after it, and a 12px/600 here would then win and change the look. */
 .roles button {
   min-height: 26px;
   padding: 0 9px;
   border-radius: 8px;
   color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 600;
 }
 .roles button[aria-pressed="true"] {
   background: var(--foreground);
@@ -276,6 +277,23 @@
 @media (max-width: 699px) {
   .waitLines {
     min-height: 2lh;
+  }
+}
+/* The same for the record's notes and the refill note in the cards panel drawn late on phones: they take two lines at
+   360 and fewer wider, three at 320; where depends on the system's text drawing. They keep two lines from 360 and
+   three below (#2466). Only where the panels are drawn late (detail.module.css, @supports overflow-anchor). */
+@supports (overflow-anchor: auto) {
+  @media (max-width: 699px) {
+    [data-defer] .note,
+    [data-defer] .refillNote {
+      min-height: 2lh;
+    }
+  }
+  @media (max-width: 359px) {
+    [data-defer] .note,
+    [data-defer] .refillNote {
+      min-height: 3lh;
+    }
   }
 }
 @media (max-width: 1100px) {

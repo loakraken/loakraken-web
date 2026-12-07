@@ -3,10 +3,11 @@
 // 폰에서 카드 패널은 화면 가까이 올 때까지 그리기를 미루고 정해 둔 높이로 자리를 잡는다(#2439). 대기 문장은 좁은 폭에서
 // 두 줄이라, 폰에서는 늘 두 줄 자리를 갖고 정해 둔 높이도 그만큼이다(#2451과 같은 규칙). 기록을 불러오지 못한 상태의
 // 정해 둔 높이도 함께 본다: 두 상태 모두 기록 칸의 윗줄과 여백을 빠뜨려 좁은 폰에서 36px쯤 모자랐다.
+// 조회수(#2458): 웹의 계약 사본에 429가 없어 502로 바뀌던 것이 이제 그대로 와서, 조회수 패널도 같은 대기 문장과 높이를 본다.
 import { test, expect, characterPath } from "../support/fixtures.mjs";
 
 const WAIT = "짧은 시간에 검색이 많아 잠깐 쉬어 가요. 잠시 뒤 다시 시도해 주세요.";
-const PANELS = ["카드"];
+const PANELS = ["카드", "조회수"];
 
 /** The site font asked for once before the page under test (as banner-rank-length): the face the reader gets. */
 const warmSiteFont = async (page) => {
@@ -31,13 +32,13 @@ async function givenAndDrawn(page) {
           const given = intrinsic
             ? px(intrinsic[1]) + px(style.paddingTop) + px(style.paddingBottom) + px(style.borderTopWidth) + px(style.borderBottomWidth)
             : null;
-          // The refill note (11px, two lines on phones in the estimate) is the record's longest line: at 320 it only
-          // just fits two lines, and with Linux's text drawing it takes a third (CI, #2457). The estimates follow the
-          // 360 layout and leave text that wraps at another width to scroll anchoring (lib/character/defer-estimates.ts),
-          // so that line is counted here, not budgeted.
+          // The refill note (11px) is the record's longest line: at 320 it takes three lines with Linux's text drawing
+          // and two with Windows' (CI, #2457). It keeps three below 360 and two from 360 on every system (#2466), so the
+          // given height holds; its line count is read to show it never takes more. Panels without it (조회수) give null.
           const note = panel.querySelector('[id^="card-refill-note-"]');
-          const lineHeight = note ? parseFloat(getComputedStyle(note).lineHeight) : 0;
-          const noteLines = note ? Math.round(note.getBoundingClientRect().height / lineHeight) : 2;
+          const noteLines = note
+            ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight))
+            : null;
           return [
             name,
             {
@@ -45,7 +46,6 @@ async function givenAndDrawn(page) {
               given: given == null ? null : Math.round(given * 10) / 10,
               drawn: Math.round(panel.getBoundingClientRect().height * 10) / 10,
               noteLines,
-              noteExtra: Math.max(0, noteLines - 2) * lineHeight,
             },
           ];
         }),
@@ -60,14 +60,15 @@ async function checkHeights(page) {
   const heights = await givenAndDrawn(page);
   const width = page.viewportSize().width;
   for (const name of PANELS) {
-    const { deferred, given, drawn, noteLines, noteExtra } = heights[name];
+    const { deferred, given, drawn, noteLines } = heights[name];
     // Else this would check nothing.
     expect(deferred, `${name}: 미루는 패널`).toBe(true);
     expect(given, `${name}: 정해 둔 높이`).not.toBeNull();
-    // From 360 the note keeps its two lines on every system; below, a third is allowed and counted.
-    expect(noteLines, `${name}: 기록 채우기 안내 ${noteLines}줄`).toBeLessThanOrEqual(width < 360 ? 3 : 2);
+    // The card note keeps two lines from 360 and three below, and never takes more.
+    if (name === "카드") expect(noteLines, `${name}: 기록 채우기 안내`).not.toBeNull();
+    if (noteLines != null) expect(noteLines, `${name}: 기록 채우기 안내 ${noteLines}줄`).toBe(width < 360 ? 3 : 2);
     expect(
-      Math.abs(drawn - noteExtra - given),
+      Math.abs(drawn - given),
       `${name}: 잡아 둔 ${given}px, 그린 ${drawn}px (안내 ${noteLines}줄)`,
     ).toBeLessThanOrEqual(2);
   }
@@ -75,10 +76,10 @@ async function checkHeights(page) {
 
 /** 기록한도 at this width: one count on screen per panel, the given and drawn heights agree, two lines at most. */
 async function checkLimited(page) {
-  // 기록한도: the card record gets a 429 (the app does not retry a rate limit).
+  // 기록한도: the card record and the views get a 429 (the app does not retry a rate limit).
   await page.goto(characterPath("기록한도"));
   const main = page.locator("#character-main");
-  await expect(main.getByText(WAIT, { exact: true })).toHaveCount(1);
+  await expect(main.getByText(WAIT, { exact: true })).toHaveCount(PANELS.length);
   await checkHeights(page);
   for (const name of PANELS) {
     const panel = page.getByRole("region", { name, exact: true });
@@ -90,9 +91,9 @@ async function checkLimited(page) {
   }
 }
 
-// Phone widths: the estimates follow the phone layout, where the record's head takes two lines. At 600 px it
-// takes one, which the estimates do not follow (lib/character/defer-estimates.ts).
-const WIDTHS = [320, 360, 414];
+// Phone widths: below 360 (the notes' third line kept), 360 and 414 (the record's head on two lines), 600 (on one,
+// from 521: lib/character/defer-estimates.ts).
+const WIDTHS = [320, 360, 414, 600];
 
 test.describe("요청 한도 대기 문장: 원정대 카드 기록 @regression", () => {
   for (const width of WIDTHS) {

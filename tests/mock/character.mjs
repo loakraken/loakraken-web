@@ -155,7 +155,7 @@ export async function characterRoster({ req, url, send }) {
       lastConfirmedAt: new Date(start + i * 12 * day + (i === values.length - 1 ? 4 * day : day)).toISOString(),
       className: "블래스터", characterLevel: 70, itemLevel, combatPower, expeditionLevel,
     }));
-    return send({ code: "CHARACTER_HISTORY_SUCCESS", message: "성공", data: { characterName: who, serverName: url.searchParams.get("serverName"), points } });
+    return send({ code: "CHARACTER_HISTORY_SUCCESS", message: "성공", data: { characterName: who, serverName: url.searchParams.get("serverName"), points, era: 1 } });
   }
   // 순위 기록 (api #1307): built days only, date-ascending, KST days ending today. '기록없음' (new / excluded /
   // unknown: the same 200 with no points), '기록하나' (one day), '순위기록오류' (503). Everyone else: 35 days with
@@ -175,7 +175,7 @@ export async function characterRoster({ req, url, send }) {
       rankServer: (il ? 160 : 120) + back * 4,
       rankClass: (il ? 70 : 42) + back * 2,
     }));
-    return send({ code: "CHARACTER_RANK_HISTORY_SUCCESS", message: "성공", data: { metric, days: 35, points } });
+    return send({ code: "CHARACTER_RANK_HISTORY_SUCCESS", message: "성공", data: { metric, days: 35, points, era: 1 } });
   }
   // Name autocomplete (backend #372): names starting with q, item level order, max 8.
   if (url.pathname === "/api/v1/characters/suggest") {
@@ -485,6 +485,8 @@ export async function characterCards({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/views") {
     const who = url.searchParams.get("characterName");
     if (who === "기록끔") return send({ code: "CHARACTER_VIEWS_DISABLED" }, 503);
+    // 기록한도: the views too (contract 429 CLIENT_RATE_LIMITED since the web's copy caught up with the api, #2458).
+    if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     const length = Number(url.searchParams.get("days") || 112);
     const today = new Date(Date.now() + 9 * 3_600_000);
     const days = Array.from({ length }, (_, i) => {

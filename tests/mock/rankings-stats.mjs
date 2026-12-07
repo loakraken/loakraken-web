@@ -444,7 +444,7 @@ export async function rankingsStats({ url, send }) {
       });
       dates.push({ date, population: 12000, classes });
     }
-    return send({ code: "STATS_CLASS_SHARE_TREND_SUCCESS", message: "ok", data: { days, dates } });
+    return send({ code: "STATS_CLASS_SHARE_TREND_SUCCESS", message: "ok", data: { days, dates, era: 1 } });
   }
   // 전체 인구 (api #788): the weekly snapshot; ?server= scopes classes and levels.
   if (url.pathname === "/api/v1/stats/population") {
@@ -467,7 +467,7 @@ export async function rankingsStats({ url, send }) {
     for (let from = 1100; from < 1780; from += 10) if (from < 1300 || from >= 1400) froms.push(from);
     const levelCounts = spread(froms.map((from) => (from >= 1640 ? 2600 - Math.abs(from - 1710) * 30 : 120)));
     const levels = froms.map((from, i) => ({ from, to: from + 10, count: levelCounts[i] }));
-    return send({ code: "STATS_POPULATION_SUCCESS", message: "성공", data: { snapshotDate: "2026-10-31", server, total, servers, classes, levels } });
+    return send({ code: "STATS_POPULATION_SUCCESS", message: "성공", data: { snapshotDate: "2026-10-31", server, total, servers, classes, levels, era: 1 } });
   }
   if (url.pathname.startsWith("/api/v1/stats/")) {
     const q = url.searchParams;
