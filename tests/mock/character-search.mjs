@@ -11,6 +11,9 @@ export async function search({ url, send }) {
   // '느린답…' (web #1959): a slow backend, 1.8 s per answer — past the simulator page's 1.2 s server wait and well inside
   // the 2.5 s it had before, so the first HTML alone tells the two apart (no wall-clock bound in the test).
   if (name?.startsWith("느린답")) await new Promise((done) => setTimeout(done, 1800));
+  // '나중느림…' (web #2498): the first answer at once (the page opens by the quick path), every later one 1.8 s late
+  // (a tab switch is a server render too, and it goes by the loading-screen path).
+  if (name?.startsWith("나중느림") && counts[name] > 1) await new Promise((done) => setTimeout(done, 1800));
   const errors = {
     미존재: [404, "CHARACTER_NOT_FOUND"],
     제한: [429, "LOST_ARK_RATE_LIMITED"],
@@ -216,7 +219,7 @@ export async function search({ url, send }) {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "역할판정불가" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -237,6 +240,8 @@ export async function search({ url, send }) {
     const now = Date.now();
     d.fetchedAt = new Date(now - 90_000).toISOString();
     d.refreshAvailableAt = new Date(now + 210_000).toISOString();
+    // Specs that press 갱신 at once to get the rank again (web #2501: 갱신 asks for the rank too): no wait.
+    if (/^(순위바뀜|순위줄어듦|갱신순위)/.test(name)) d.refreshAvailableAt = new Date(now - 1_000).toISOString();
     if (process.env.MOCK_PORTRAIT_URL) d.imageUrl = process.env.MOCK_PORTRAIT_URL;
     // A character with a render for the banner and avatar tab (portrait specs): an official-CDN-shaped
     // address that belongs to no real character; the e2e network answers it with a 1x1 PNG.

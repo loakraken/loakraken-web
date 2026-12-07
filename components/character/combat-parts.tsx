@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import Link from "next/link";
+import { TabLink } from "./tab-link";
 import { ARK_TREES, engravingBookString, sortEngravings, groupEquipment, parsePassiveNode, skillGems, otherSkillGems, skillSummary, stoneBonus, type Skill } from "@/lib/character/detail";
 import { gradeKey, type Character } from "@/lib/character/model";
 import { Panel } from "./panel";
@@ -69,9 +69,9 @@ export function ArkPassiveSummary({
       defer={arkPassiveHeight({ present: true, nodes: pointsOnly ? [] : trees.map(({ nodes }) => nodes.length) })}
       meta={
         detailed ? undefined : (
-          <Link href="?tab=arkpassive" replace className="hit-44">
+          <TabLink tab="arkpassive" className="hit-44">
             자세히
-          </Link>
+          </TabLink>
         )
       }
     >
@@ -480,9 +480,9 @@ export function SkillOverview({
           {!full && (
             <>
               {" · "}
-              <Link href="?tab=skills" replace className="hit-44">
+              <TabLink tab="skills" className="hit-44">
                 자세히
-              </Link>
+              </TabLink>
             </>
           )}
         </>
