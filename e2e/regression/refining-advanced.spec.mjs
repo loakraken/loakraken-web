@@ -155,6 +155,36 @@ test("상급만 실패해도(409) 일반 결과는 그대로, 상급은 따로 �
   await expect(page.getByRole("button", { name: "다시 계산", exact: true })).toHaveCount(0);
 });
 
+test("상급만 요청 한도(429)면 대기 문장은 고정, 다시 계산은 남은 시간 동안 잠긴다 @regression", async ({ page }) => {
+  // The web route passes the visitor rate limit on with its wait (#2458): before, it read as a 502 and the retry stayed open.
+  const asked = [];
+  await page.route(
+    (url) => url.pathname === ADVANCED,
+    async (route) => {
+      asked.push(route.request().postDataJSON().equipmentType);
+      await route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "30" },
+        json: { ok: false, error: { code: "LOST_ARK_RATE_LIMITED", status: 429, retryAt: Date.now() + 30_000, limit: "client" } },
+      });
+    },
+  );
+  const adv = JSON.stringify({ weapon: { current: 39, target: 40 } });
+  await gotoReady(page, `/tools/refining?adv=${encodeURIComponent(adv)}`);
+  await page.getByRole("group", { name: "모든 부위 목표 단계" }).getByRole("button", { name: "+20" }).click();
+  await expect(page.getByRole("heading", { name: "필요 재료" })).toBeVisible();
+  const notice = page.getByRole("alert").filter({ hasText: "짧은 시간에 검색이 많아 잠깐 쉬어 가요" });
+  await expect(notice).toContainText("잠시 뒤 다시 시도해 주세요. 위 합계에는 상급 재련이 빠져 있어요.");
+  const retry = page.getByRole("button", { name: /^\d+초 뒤 상급 재련 다시 계산$/ });
+  await expect(retry).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => asked.length).toBe(1);
+  // Pressing it while it waits asks nothing.
+  // aria-disabled keeps it focusable and reachable (a native disabled would drop it from the tab order), so force the press.
+  await retry.click({ force: true });
+  await page.waitForTimeout(300);
+  expect(asked, "상급 요청").toEqual(["WEAPON"]);
+});
+
 /** Each part's first 상급 request answers 409 (price pending), later ones go through: two parts fail, then a retry. */
 async function failFirstPerPart(page, asked) {
   const seen = new Set();
