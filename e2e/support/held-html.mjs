@@ -3,15 +3,23 @@
 // box open but nothing in it yet). Every other request passes through as is.
 import http from "node:http";
 
+// React's streamed part: content that came after the first HTML waits in a hidden box until its script moves it in.
+const STREAMED = '<div hidden id="S:';
+
 /**
  * Starts the proxy. `holdAfter` is the text after whose first match (up to the end of that tag) the page's HTML is
  * held until release() (or `ms` at most, so a test that never releases cannot hang the page); `heldPaths` picks the
- * documents that are held. Returns its origin, release() and close().
+ * documents that are held. Returns its origin, nextHold() (resolves when the next document is held, with `streamed`:
+ * the held point is inside a streamed part, hidden until it is all there), release() and close().
  */
 export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
   const upstream = new URL(target);
-  let release;
-  const released = new Promise((done) => (release = done));
+  // Holds in progress (each ends on release() or after `ms`) and tests waiting for the next hold.
+  const holding = [];
+  const waiting = [];
+  const release = () => {
+    for (const end of holding.splice(0)) end();
+  };
   const server = http.createServer((req, res) => {
     const headers = { ...req.headers, host: upstream.host, "accept-encoding": "identity" };
     const out = http.request({ hostname: upstream.hostname, port: upstream.port, path: req.url, method: req.method, headers }, (answer) => {
@@ -32,10 +40,15 @@ export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
         res.write(seen.subarray(0, end + 1));
         const rest = seen.subarray(end + 1);
         answer.pause();
-        Promise.race([released, new Promise((late) => setTimeout(late, ms))]).then(() => {
+        new Promise((over) => {
+          holding.push(over);
+          setTimeout(over, ms);
+        }).then(() => {
           res.write(rest);
           answer.resume();
         });
+        const streamed = seen.subarray(0, at).includes(STREAMED);
+        for (const tell of waiting.splice(0)) tell({ streamed });
       });
       answer.on("end", () => {
         if (!done) res.write(seen);
@@ -50,7 +63,8 @@ export async function heldHtmlProxy(target, { holdAfter, ms, heldPaths }) {
   const { port } = server.address();
   return {
     origin: `http://127.0.0.1:${port}`,
-    release: () => release(),
+    nextHold: () => new Promise((told) => waiting.push(told)),
+    release,
     // The browser keeps its connections open: drop them, or close() waits on them.
     close: () => new Promise((closed) => { release(); server.close(closed); server.closeAllConnections(); }),
   };

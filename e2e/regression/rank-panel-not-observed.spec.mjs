@@ -150,7 +150,8 @@ for (const width of [320, 360]) {
 
 // #2499: a loaded machine can pause the page's HTML anywhere, and the browser draws what it has. Held here right after
 // the rank panel's opening tag until a frame has shown the panel's box with nothing in it yet (a fixed hold, 300 ms or
-// 1 s, did not always see one drawn on a busy machine: the style sheets had not come in).
+// 1 s, did not always see one drawn on a busy machine: the style sheets had not come in). The asks are counted over
+// every load of the page here: none of them asks for the rank.
 test("320px: 페이지 HTML이 순위 패널 안에서 잠깐 멈춰도 순위 패널은 첫 그림부터 순위 칸이고 높이가 같다 @regression", async ({ page }) => {
   const proxy = await heldHtmlProxy(test.info().project.use.baseURL, {
     holdAfter: 'aria-label="순위"',
@@ -164,17 +165,35 @@ test("320px: 페이지 HTML이 순위 패널 안에서 잠깐 멈춰도 순위 �
     const asks = await holdRankAsks(page);
 
     // The hold has drawn the panel's box before its contents (else this test proves nothing); then the rest comes.
+    // A server past its 150ms wait sends the loading screen and streams the page after it, in a box hidden until it is
+    // all there: no frame can show that panel half-made, so that load is let through and the page is opened again.
     let drawn;
-    const emptyDrawn = new Promise((done) => (drawn = done));
-    await page.exposeFunction("rankEmptyDrawn", (height) => drawn(height));
-    const going = gotoReady(page, `${proxy.origin}${characterPath("상세")}`);
-    const first = await Promise.race([emptyDrawn, new Promise((late) => setTimeout(() => late(null), 15_000))]);
-    proxy.release();
-    await going;
-    if (first === null) {
-      const state = await page.evaluate(() => ({ frames: window.__rankFrames.length, firstText: (window.__rankFirstText ?? "").slice(0, 20) }));
-      expect(first, `HTML이 멈춘 사이 빈 패널 프레임이 그려짐 (${JSON.stringify(state)})`).not.toBeNull();
+    await page.exposeFunction("rankEmptyDrawn", (height) => drawn?.(height));
+    const within = (promise) => Promise.race([promise, new Promise((late) => setTimeout(() => late(null), 15_000))]);
+    const tries = [];
+    let first = null;
+    for (let attempt = 1; attempt <= 4 && first === null; attempt++) {
+      const emptyDrawn = new Promise((done) => (drawn = done));
+      const hold = proxy.nextHold();
+      const going = gotoReady(page, `${proxy.origin}${characterPath("상세")}`);
+      const held = await within(hold);
+      if (held?.streamed) {
+        tries.push("로딩 화면 경로");
+        proxy.release();
+        await going;
+        continue;
+      }
+      first = held && (await within(emptyDrawn));
+      proxy.release();
+      await going;
+      if (first === null) {
+        const state = await page.evaluate(() => ({ frames: window.__rankFrames.length, firstText: (window.__rankFirstText ?? "").slice(0, 20) }));
+        tries.push(held ? `빈 프레임 없음 ${JSON.stringify(state)}` : "HTML 멈춤 없음");
+        break;
+      }
     }
+    if (tries.length) console.log(`순위 패널(HTML 멈춤) 다시 연 이유: ${tries.join(", ")}`);
+    expect(first, `HTML이 멈춘 사이 빈 패널 프레임이 그려짐 (${tries.join(", ")})`).not.toBeNull();
     const panel = page.getByRole("region", { name: "순위", exact: true });
     await expect(panel.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(2_000);
