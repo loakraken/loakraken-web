@@ -7,7 +7,9 @@ import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs"
 
 test("탭 이동이 불러오는 화면 쪽 길로 가도 캐릭터 화면은 그대로이고 포커스는 새 탭 제목으로 간다 @regression", async ({ page }, info) => {
   // Its own name per run: the mock counts rank asks per name.
-  const name = `순위둘째늦음${info.repeatEachIndex}${info.retry}${Math.floor(Math.random() * 90 + 10)}`;
+  // One name per run on the shared mock: a name another run already opened would take the slow path on load too and pass
+  // on broken code (code review P3 on #2511). The worker, repeat and retry, plus the time, never repeat.
+  const name = `순위둘째늦음${info.workerIndex}${info.repeatEachIndex}${info.retry}${Date.now()}`;
   await gotoReady(page, characterPath(name));
   const skip = page.getByRole("link", { name: "본문으로 건너뛰기" });
   await expect(skip).toBeAttached();
