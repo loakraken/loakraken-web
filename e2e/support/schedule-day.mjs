@@ -18,13 +18,6 @@ export async function pinScheduleShape(page, hhmm) {
   return pinTo(page, nextDate((d) => d.getUTCDay() === 4 && d.getUTCDate() % 6 === 2), hhmm);
 }
 
-// The short board: an odd date (the mock's field boss, one name, instead of the chaos gates' 13 places), pinned to `hhmm`
-// KST on it. The a7 sweep went red on such a night, when the official list was short enough for what is under it to
-// come into view (#2492).
-export async function pinScheduleOddDay(page, hhmm) {
-  return pinTo(page, nextDate((d) => d.getUTCDate() % 2 === 1), hhmm);
-}
-
 /** The first KST date after today that `fits` (a Date at that KST day's midnight, read with getUTC*). */
 function nextDate(fits) {
   const day = 86_400_000;
