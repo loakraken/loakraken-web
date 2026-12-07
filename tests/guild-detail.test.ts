@@ -33,6 +33,24 @@ test("guild tab paths: web route and backend request", async () => {
   if (!result.ok) assert.equal(result.error.code, "STATS_GUILD_NOT_OBSERVED");
 });
 
+test("a guild 429 (the contract's CLIENT_RATE_LIMITED) stays a 429 with its wait, not a 502", async () => {
+  // #2456: the tab shows the wait sentence and locks its retry only when the 429 and Retry-After reach it.
+  const limited = (async () =>
+    new Response(JSON.stringify({ code: "CLIENT_RATE_LIMITED", message: "", data: null }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+    })) as unknown as typeof fetch;
+  const before = Date.now();
+  const answer = await requestGuildDetail({ serverName: "루페온", guildName: "합성길드", activeDays: 30 }, "http://backend.test", { fetcher: limited });
+  assert.equal(answer.ok, false);
+  if (!answer.ok) {
+    assert.equal(answer.error.status, 429);
+    assert.equal(answer.error.code, "CLIENT_RATE_LIMITED");
+    assert.equal(answer.error.limit, "client");
+    assert.ok(answer.error.retryAt !== undefined && answer.error.retryAt >= before + 29_000);
+  }
+});
+
 test("guild tab bins read as ranges", () => {
   const bins = [{ from: 1680, count: 2 }, { from: 1690, count: 1 }];
   assert.equal(binLabel(bins, 0, 10), "1,680~1,690");

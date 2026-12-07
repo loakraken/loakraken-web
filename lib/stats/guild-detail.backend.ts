@@ -21,6 +21,8 @@ export const isGuildDetailEnvelope = (value: unknown): value is GuildDetailEnvel
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
   404: ["STATS_GUILD_NOT_OBSERVED"],
+  // The contract's per-visitor limit: passed on as a 429 with its Retry-After, so the tab counts the wait (#2456).
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 

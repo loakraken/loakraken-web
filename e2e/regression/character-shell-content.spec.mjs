@@ -1,6 +1,6 @@
 // 회귀(#2437): 캐릭터 첫 로드. 백엔드가 150ms 안에 답하면 첫 HTML에 내용이 바로 오고(조회 중 화면 없음),
 // 늦으면 조회 중 화면을 먼저 보낸 뒤 같은 요청의 답으로 내용을 채운다. 어느 길이든 캐릭터 조회는 한 번이다.
-import { test, expect, characterPath } from "../support/fixtures.mjs";
+import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
 
 const MOCK = `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
 const searches = async (request, name) => ((await (await request.get(`${MOCK}/__counts`)).json())[name] ?? 0);
@@ -37,6 +37,69 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
     await expect(page.locator("main[aria-busy]")).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     expect(await searches(request, name), "브라우저로 한 번 열기 = 서버 렌더의 조회 한 번만").toBe(2);
+  });
+
+  // PM 총괄 12-07: 조회 중 화면으로 갈지는 캐릭터와 순위 답이 정한다(순위가 넓은 화면의 첫 화면 높이를 정함). 원정대 카드
+  // 기록이 늦어도(목 '카드늦음': 1.5초) 둘이 빠르면 조회 중 화면 없이 첫 HTML에 내용이 오고, 카드 기록은 패널이 나중에 채운다.
+  test("빠른 캐릭터 · 늦은 카드 기록: 조회 중 화면 없이 첫 HTML에 내용, 카드 기록은 나중에", async ({ page, request }) => {
+    const started = Date.now();
+    const html = await (await request.get(characterPath("카드늦음"))).text();
+    const took = Date.now() - started;
+    expect(html, "조회 중 화면").not.toContain("aria-busy=\"true\"");
+    expect(html).toContain("<h1");
+    // The page did not wait for the card record (1.5 s late; the server's own wait for it is 1 s).
+    expect(took, "첫 HTML까지").toBeLessThan(900);
+    await page.goto(characterPath("카드늦음"));
+    await expect(page.locator("main h1")).toBeVisible();
+    const loadingRecord = page.getByRole("status").filter({ hasText: "카드 기록을 불러오고 있어요" });
+    await expect(loadingRecord).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("region", { name: "원정대 카드 기록" })).toBeVisible();
+  });
+
+  // 순위가 대기(150ms)를 넘기면(목 '순위조금늦음': 0.4초) develop처럼 조회 중 화면을 먼저 보내고, 내용은 순위까지 넣어 보낸다.
+  test("빠른 캐릭터 · 늦은 순위: 조회 중 화면을 거쳐, 내용에는 순위가 들어 있다", async ({ page, request }) => {
+    const html = await (await request.get(characterPath("순위조금늦음"))).text();
+    expect(html, "조회 중 화면이 먼저").toContain("aria-busy=\"true\"");
+    expect(html.indexOf("aria-busy=\"true\""), "내용은 조회 중 화면 뒤에").toBeLessThan(html.lastIndexOf("<h1"));
+    let asked = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/characters/rank?")) asked++;
+    });
+    await page.goto(characterPath("순위조금늦음"));
+    const rank = page.getByRole("region", { name: "순위", exact: true });
+    await expect(rank.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
+    await page.waitForLoadState("networkidle");
+    expect(asked, "순위는 서버가 넘겨 브라우저가 묻지 않는다").toBe(0);
+  });
+
+  // PM 총괄 12-07: 다른 화면에서 넘어올 때 답이 늦으면, 누른 뒤 100ms 안에 위쪽 진행 막대가 뜨고 그동안 이전 화면이 남으며,
+  // 답이 오면 캐릭터 화면으로 바뀐다.
+  test("느린 답으로 넘어오기: 진행 막대가 100ms 안에 뜨고, 답이 오면 화면이 바뀐다", async ({ page }) => {
+    const name = fresh("느린답");
+    await gotoReady(page, "/rankings");
+    await page.evaluate(() => {
+      window.__pressAt = null;
+      window.__barAt = null;
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && window.__pressAt === null) window.__pressAt = performance.now();
+      }, true);
+      const bar = document.querySelector("[data-nav-pending]");
+      new MutationObserver(() => {
+        if (bar.hasAttribute("data-pending") && window.__barAt === null) window.__barAt = performance.now();
+      }).observe(bar, { attributes: true });
+    });
+    await page.getByRole("button", { name: "캐릭터 검색" }).first().click();
+    const box = page.getByRole("combobox", { name: "캐릭터 이름" });
+    await box.fill(name);
+    await box.press("Enter");
+    await expect.poll(() => page.evaluate(() => window.__barAt), { message: "진행 막대" }).not.toBeNull();
+    const { pressAt, barAt } = await page.evaluate(() => ({ pressAt: window.__pressAt, barAt: window.__barAt }));
+    expect(barAt - pressAt, "누른 뒤 진행 막대까지(ms)").toBeLessThan(100);
+    // The old page is still there while the answer is on its way (1.8 s late).
+    await expect(page).toHaveURL(/\/rankings/);
+    await page.waitForURL(/\/character\//, { timeout: 20_000 });
+    await expect(page.locator("main h1")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("main[aria-busy]")).toHaveCount(0);
   });
 
   // 없는 캐릭터: 빠르든 늦든 오늘과 같은 안내(늦으면 조회 중 화면을 거쳐서).
