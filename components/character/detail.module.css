@@ -3305,7 +3305,8 @@
 .siblingGrid[data-compact] div {
   grid-template-areas: "name level arrow" "power power arrow" "best best arrow";
 }
-.siblingGrid[data-stale] {
+.siblingGrid[data-stale],
+.rankHistory .chartGrid[data-stale] {
   opacity: 0.55;
   transition: opacity 150ms ease;
 }

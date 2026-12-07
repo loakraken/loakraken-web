@@ -298,7 +298,12 @@ function RankHistorySection({ data }: { data: Character }) {
           ))}
         </SegmentedControl>
       </div>
-      <div className={styles.chartGrid} aria-busy={query.isFetching || undefined}>
+      <div
+        className={styles.chartGrid}
+        aria-busy={query.isFetching || undefined}
+        // The other metric's ranks stay until the new ones land: dimmed meanwhile (A8, as the roster list).
+        data-stale={query.isPlaceholderData || undefined}
+      >
         {query.isPending
           ? held((i) =>
               i === 0 && (
