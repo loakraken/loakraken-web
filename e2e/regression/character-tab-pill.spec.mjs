@@ -24,8 +24,8 @@ test.describe("캐릭터 탭 선택 표시 @regression", () => {
     expect((await pillMatchesCurrent(page)).pill).toBe("on");
 
     // Every change of the clip and of data-instant from the click on, with the row's width: the move the click makes is
-    // the one that must slide. A later resize of the row is followed without sliding (tab-pill.ts), so the state read at
-    // the end may be instant for a reason other than the click (CI flaky on #2501); the log says which.
+    // the one that must slide. A later resize of the row is followed without sliding (tab-pill.ts), so the log says if
+    // the state at the end is from something else.
     await page.evaluate(() => {
       const nav = document.querySelector('nav[aria-label="캐릭터 정보 탭"]');
       const layer = nav.querySelector('[aria-hidden="true"]');
@@ -39,6 +39,9 @@ test.describe("캐릭터 탭 선택 표시 @regression", () => {
     });
     await page.getByRole("navigation", { name: "캐릭터 정보 탭" }).getByRole("link", { name: "통계", exact: true }).click();
     await expect(page).toHaveURL(/\?tab=stats$/);
+    // The address changes in the click itself and the tab bar on the next render (#2498): read the pill once the bar
+    // has the new tab, or it is still the first placing on 전투 (instant), as on CI.
+    await expect(page.getByRole("navigation", { name: "캐릭터 정보 탭" }).getByRole("link", { name: "통계", exact: true })).toHaveAttribute("aria-current", "page");
     await expect.poll(async () => (await pillMatchesCurrent(page)).ok).toBe(true);
     const moves = await page.evaluate(() => window.__pillMoves);
     const start = moves[0].clip;
@@ -54,6 +57,7 @@ test.describe("캐릭터 탭 선택 표시 @regression", () => {
     await link.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\?tab=skills$/);
+    await expect(link).toHaveAttribute("aria-current", "page");
     await expect.poll(async () => (await pillMatchesCurrent(page)).ok).toBe(true);
     expect((await pillMatchesCurrent(page)).instant, "키보드는 즉시").toBe(true);
   });
