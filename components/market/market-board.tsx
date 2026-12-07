@@ -74,7 +74,7 @@ import { MarketCategoryRow } from "./category-row";
 import { useTallest } from "@/components/ui/use-tallest";
 import styles from "./market.module.css";
 import { CrystalCard, type CrystalShopRate } from "./crystal-card";
-import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
+import { rateLimitCopy, refreshEvery, retryLabel } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -364,7 +364,8 @@ function Detail({
     queryFn: ({ signal }) => fetchItemMinutes(item.itemId, signal),
     enabled: range === "hour",
     staleTime: 30_000,
-    refetchInterval: range === "hour" ? 60_000 : false,
+    // Each minute; after a 429 (passed on since #2458) the next ask waits for its retry time.
+    refetchInterval: range === "hour" ? refreshEvery(60_000) : false,
     ...quiet,
   });
   const minute = minutes.data?.data;
