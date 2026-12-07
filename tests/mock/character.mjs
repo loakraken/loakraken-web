@@ -1,6 +1,6 @@
 // Synthetic backend for e2e: character (split from tests/mock-backend.mjs, web mock split 12-01).
 import { readFileSync } from "node:fs";
-import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, rankAsks, read, receiptCalls, receiptFill, staggerSkills } from "./state.mjs";
+import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, held, rankAsks, read, receiptCalls, receiptFill, staggerSkills } from "./state.mjs";
 import { ROLE_ROSTER } from "./gear.mjs";
 import { NEXT } from "./next.mjs";
 
@@ -72,6 +72,9 @@ export async function characterRoster({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/siblings") {
     const who = url.searchParams.get("characterName");
     if (who === "원정대오류") return send({ code: "LOST_ARK_API_ERROR" }, 502);
+    // 원정대조금늦음*: late (after the page's 150ms wait, inside the server's 1s cap): held until the test sees the page out
+    // without it (POST /__release?key=siblings:<name>) or 900ms, so the tab takes the server's answer (web #2472 review P3).
+    if (who.startsWith("원정대조금늦음")) await held(`siblings:${who}`, 900);
     const now = Date.now();
     const base = JSON.parse(readFileSync(new URL("../siblings-fixtures/character-siblings.json", import.meta.url), "utf8"));
     base.data.characterName = who;
@@ -227,6 +230,9 @@ export async function characterRoster({ req, url, send }) {
     if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     // 카드늦음: slower than the page's 1s wait, so the records arrive after the first paint.
     if (who === "카드늦음") await new Promise((resolve) => setTimeout(resolve, 1500));
+    // 카드조금늦음*: late, after the page's 150ms wait but inside the server's 1s cap: held until the test sees the page out
+    // without it (POST /__release?key=cards:<name>) or 900ms, so the panel takes the server's answer (web #2472 review P3).
+    if (who.startsWith("카드조금늦음")) await held(`cards:${who}`, 900);
     const kind = who === "기록없음" || who === "희소" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
     const body = JSON.parse(readFileSync(new URL(`../card-fixtures/card-collection-${kind}.json`, import.meta.url), "utf8"));
     body.data.characterName = who;

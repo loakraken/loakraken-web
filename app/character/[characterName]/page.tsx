@@ -93,7 +93,7 @@ export default async function CharacterPage({
   if (quick) {
     const ready = await arrived(parts, wait.done);
     wait.cancel();
-    return <Character name={name} result={quick.value[0]} parts={ready} />;
+    return <Character name={name} result={quick.value[0]} parts={ready} asked={parts} />;
   }
   return (
     <Suspense fallback={<CharacterLoading />}>
@@ -111,7 +111,7 @@ type Arrived = readonly [Result<typeof getRank> | null, Result<typeof getSibling
  * column, and only its answer says how tall the panel is (the ranked boxes or the one-line not-observed note), so a
  * page without it could shift by ~700px. On the quick path it is already in; past the loading screen the content
  * waits for it as develop did. The roster and card record go in if they came by the time the page goes out (the
- * later of `done` and the rank); one that did not is left to its panel.
+ * later of `done` and the rank); one that did not is handed to its panel (see handed).
  */
 async function arrived(parts: Parts, done: Promise<unknown>): Promise<Arrived> {
   const [rank, siblings, cards] = parts;
@@ -120,13 +120,19 @@ async function arrived(parts: Parts, done: Promise<unknown>): Promise<Arrived> {
   return Promise.all([rank, one(siblings), one(cards)]);
 }
 
+/** What each part answered, once it has: read by the slow path the moment the character and the rank are in. */
+const answered = new WeakMap<Promise<unknown>, { value: unknown }>();
+
 /** Marks a part handled from the start: on the slow path nothing awaits it until the character is in, and a part
  *  that rejects before then (a request-context read that rethrows) must not be an unhandled rejection. Whoever
- *  awaits it later still sees the rejection. */
+ *  awaits it later still sees the rejection. Its answer is noted as it comes (answered). */
 const started = <P extends Promise<unknown> | null>(part: P): P => {
-  part?.catch(() => {});
+  part?.then((value) => answered.set(part, { value }), () => {});
   return part;
 };
+
+/** The part's answer if it has already come, else null (it is handed to its panel). */
+const answeredNow = <T,>(part: Promise<T> | null): T | null => (part ? ((answered.get(part)?.value as T | undefined) ?? null) : null);
 
 function load(name: string, tab: string | string[] | undefined, cardsPaused: boolean): Parts {
   const parts = [
@@ -150,17 +156,34 @@ function load(name: string, tab: string | string[] | undefined, cardsPaused: boo
 
 type CharacterResult = Awaited<ReturnType<typeof getCharacter>>;
 
-/** The page once the character is in: past the loading screen (a slow answer), with the rank and the parts in by then. */
+/** The page once the character is in: past the loading screen (a slow answer), with the rank (its own 1s cap) and the
+ *  roster and card record that had answered by the moment both were in; the rest are handed to their panels. */
 async function LateCharacter({ name, character, parts }: { name: string; character: Promise<CharacterResult>; parts: Parts }) {
-  const result = await character;
-  // The parts already in (a timer turn, so each settled one has answered); the rest are left to their panels.
-  const now = deadline(0);
-  const ready = await arrived(parts, now.done);
-  now.cancel();
-  return <Character name={name} result={result} parts={ready} />;
+  const [result, rank] = await Promise.all([character, parts[0]]);
+  return <Character name={name} result={result} parts={[rank, answeredNow(parts[1]), answeredNow(parts[2])]} asked={parts} />;
 }
 
-function Character({ name, result, parts: [rank, siblings, cards] }: { name: string; result: CharacterResult; parts: Arrived }) {
+/**
+ * A part asked for but not in the first HTML goes down the same response once it answers (a promise prop), and its
+ * panel takes it instead of asking the backend again (handed-parts.tsx): one request per part per load (web #2455
+ * review). It settles to null when the server's request failed or passed its 1s cap; the panel then asks on its own.
+ */
+function handed<E>(part: Promise<{ ok: true; envelope: E } | { ok: false }> | null, got: unknown): Promise<E | null> | undefined {
+  if (!part || got) return undefined;
+  return part.then((answer) => (answer.ok ? answer.envelope : null), () => null);
+}
+
+function Character({
+  name,
+  result,
+  parts: [rank, siblings, cards],
+  asked,
+}: {
+  name: string;
+  result: CharacterResult;
+  parts: Arrived;
+  asked: Parts;
+}) {
   const cardsPaused = isToolPaused("card-collection");
   // Request-time snapshot in a dynamic Server Component, shared with hydration.
   // eslint-disable-next-line react-hooks/purity
@@ -207,6 +230,7 @@ function Character({ name, result, parts: [rank, siblings, cards] }: { name: str
         characterEfficiency={isCharacterEfficiencyEnabled()}
         byok={byokEnabled()}
         simRemovedKinds={simRemovedKinds()}
+        handed={result.ok ? { siblings: handed(asked[1], siblings), cards: handed(asked[2], cards) } : undefined}
       />
     </HydrationBoundary>
   );
