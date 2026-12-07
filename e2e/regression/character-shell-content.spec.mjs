@@ -89,25 +89,37 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
     expect(cards.asked, "서버의 1초 제한을 넘긴 카드 기록은 패널이 한 번 묻는다").toBe(1);
   });
 
-  // #2455 리뷰 P3(PM 총괄 12-07): 대기(150ms) 뒤 · 서버의 1초 제한 안에 온 부분(목 '카드조금늦음' · '원정대조금늦음': 0.4초)은
+  // #2455 리뷰 P3(PM 총괄 12-07): 대기(150ms) 뒤 · 서버의 1초 제한 안에 온 부분(목 '카드조금늦음' · '원정대조금늦음')은
   // 서버가 이미 보낸 요청의 답을 패널이 이어받는다. 브라우저가 다시 묻지 않아, 한 로드에 부분마다 요청 하나다.
-  test("늦은 카드 기록(0.4초): 첫 HTML에는 없고, 패널이 서버의 답을 이어받아 브라우저는 묻지 않는다", async ({ page, request }) => {
-    const html = await (await request.get(characterPath("카드조금늦음"))).text();
+  // 목은 그 부분의 답을 이 시험이 놓아줄 때까지(최대 0.9초) 쥐고 있다: 화면이 그 부분 없이 나간 것을 본 뒤에 놓아주어,
+  // 답이 늘 대기 뒤에 온다(#2472 리뷰 P3). 이름은 시험마다 새로 지어 다른 시험의 놓아주기와 섞이지 않는다.
+  const letGo = (request, key) => request.post(`${MOCK}/__release?key=${encodeURIComponent(key)}`);
+
+  test("늦은 카드 기록: 첫 HTML에는 없고, 패널이 서버의 답을 이어받아 브라우저는 묻지 않는다", async ({ page, request }) => {
+    const first = fresh("카드조금늦음");
+    const html = await (await request.get(characterPath(first))).text();
     expect(html, "조회 중 화면").not.toContain("aria-busy=\"true\"");
     expect(html, "카드 기록은 첫 HTML에서 불러오는 중").toContain("카드 기록을 불러오고 있어요");
+    const name = fresh("카드조금늦음");
     const cards = counting(page, "/api/characters/card-collection");
-    await page.goto(characterPath("카드조금늦음"));
+    await page.goto(characterPath(name), { waitUntil: "commit" });
     const record = page.getByRole("region", { name: "원정대 카드 기록" });
+    const loading = page.getByRole("status").filter({ hasText: "카드 기록을 불러오고 있어요" });
+    await expect(loading, "화면은 카드 기록 없이 나감").toBeVisible();
+    await letGo(request, `cards:${name}`);
+    await expect(loading).toHaveCount(0, { timeout: 10_000 });
     await expect(record).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "카드 기록을 불러오고 있어요" })).toHaveCount(0, { timeout: 10_000 });
     await expect(record.getByRole("button", { name: /다시 시도/ })).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     expect(cards.asked, "브라우저의 카드 기록 요청").toBe(0);
   });
 
-  test("늦은 원정대(0.4초): 원정대 탭이 서버의 답을 이어받아 브라우저는 묻지 않는다", async ({ page }) => {
+  test("늦은 원정대: 원정대 탭이 서버의 답을 이어받아 브라우저는 묻지 않는다", async ({ page, request }) => {
+    const name = fresh("원정대조금늦음");
     const siblings = counting(page, "/api/characters/siblings");
-    await page.goto(characterPath("원정대조금늦음", "siblings"));
+    await page.goto(characterPath(name, "siblings"), { waitUntil: "commit" });
+    await expect(page.getByRole("status").filter({ hasText: "원정대를 불러오고 있어요" }), "화면은 원정대 없이 나감").toBeVisible();
+    await letGo(request, `siblings:${name}`);
     await expect(page.getByRole("region", { name: "아만", exact: true }).locator("li").first()).toBeVisible({ timeout: 10_000 });
     await page.waitForLoadState("networkidle");
     expect(siblings.asked, "브라우저의 원정대 요청").toBe(0);

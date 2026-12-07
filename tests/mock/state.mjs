@@ -32,6 +32,29 @@ export const staggerSkills = () =>
 // Client addresses that already had their one busy goal answer (api #922, spec-up-goal-retry spec).
 export const goalBusyOnce = new Map();
 export const rankAsks = new Map();
+
+/**
+ * Held answers (web #2472 review P3): a late part waits until its test releases it (POST /__release?key=...) once the
+ * page is out without it, or `maxMs` (inside the web server's 1s cap for a handed part), whichever comes first. A key
+ * released before its request comes is not held.
+ */
+const gates = new Map();
+export function held(key, maxMs) {
+  if (gates.get(key) === "released") return Promise.resolve();
+  return new Promise((resolve) => {
+    const waiting = gates.get(key) ?? [];
+    waiting.push(resolve);
+    gates.set(key, waiting);
+    setTimeout(resolve, maxMs);
+  });
+}
+export function release(key) {
+  const waiting = gates.get(key);
+  gates.set(key, "released");
+  if (!Array.isArray(waiting)) return 0;
+  waiting.forEach((resolve) => resolve());
+  return waiting.length;
+}
 /** BYOK: last four characters of the X-LK-User-Key each character read carried. */
 export const userKeys = {};
 

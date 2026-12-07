@@ -9,7 +9,7 @@ import { CharacterQueryError, fetchCardCollection } from "@/lib/character/client
 import { ChevronDown } from "@/components/ui/icons";
 import { CardArt } from "./imagery";
 import { CardRefresh } from "./card-refresh";
-import { handedOr, useHanded } from "./handed-parts";
+import { handedQueryFn, useHanded } from "./handed-parts";
 import styles from "./card-collection.module.css";
 import expand from "@/components/site/expand.module.css";
 import { failureOf, isRateLimitCode, retryLabel, waitSentence } from "@/lib/api/rate-limit";
@@ -88,12 +88,14 @@ export function CardCollection({ name }: { name: string }) {
   return <LiveCardCollection name={name} />;
 }
 
-/** The server's own answer when it handed one on this load (handed-parts.tsx), else the panel's request. */
+const CARD_RECORD_FRESH = 5 * 60_000;
+
+/** The first fetch takes the server's own answer when it handed one on this load (handed-parts.tsx); else the network. */
 const cardRecordQuery = (name: string, take: ReturnType<typeof useHanded>) =>
   queryOptions({
     queryKey: ["card-collection", name],
-    queryFn: ({ signal }) => handedOr(take("cards"), () => fetchCardCollection(name, signal)),
-    staleTime: 5 * 60_000,
+    queryFn: handedQueryFn(take, "cards", CARD_RECORD_FRESH, (signal) => fetchCardCollection(name, signal)),
+    staleTime: CARD_RECORD_FRESH,
   });
 
 /**
