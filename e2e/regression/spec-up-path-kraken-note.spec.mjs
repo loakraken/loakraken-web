@@ -36,16 +36,12 @@ for (const width of [320, 1280])
       const note = card.getByText(sentence, { exact: true });
       await expect(note).toBeVisible();
       await expect(card).not.toContainText(other);
-      // Read once, after the opening has finished (no starting style, its own finite animations done), so a note that
-      // is cut or out of place while it opens is not passed by a retry that waits for it to settle.
+      // Read once, after the opening has settled (no starting style, then two frames), so a note that is cut or out of
+      // place while it opens is not passed by a retry that waits for it to settle. Waits on state, not on animations
+      // finishing: a CSS transition can stall in the test browser and never finish.
       await expect(card).not.toHaveAttribute("data-starting-style");
-      await card.evaluate((el) =>
-        Promise.all(
-          el
-            .getAnimations({ subtree: true })
-            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-            .map((a) => a.finished.catch(() => {}))
-        )
+      await card.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
       );
       // Wrapped inside the card, never cut (A37): no ellipsis, nothing scrolled away, inside the card's box.
       const fit = await note.evaluate((el) => {
