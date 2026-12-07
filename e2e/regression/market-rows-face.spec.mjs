@@ -1,8 +1,9 @@
 // 회귀(#2494, A7; #2491 CI의 header-late-part 901 시세): 첫 로드에서 시세 보드 줄의 아이콘이 내려갔다(644→662, 첫 그림 뒤
 // 193ms). 사이트 글꼴(display: optional)이 오기 전에는 대체 글꼴로 배치하고, 글꼴이 오면 다시 배치한다. 보드 칸이 좁은
 // 폭(두 칸 861~1000쯤, 한 칸 421~470쯤: 이름 칸 140~200px)에서는 이름과 '전일 평균 · 거래량' 줄이 글꼴의 글자 폭에 따라
-// 한 줄 또는 두 줄이 되어, 줄 높이가 74→111px로 바뀌었다. 이제 보드 칸이 420px 이하이면 폰과 같은 줄(이름 두 줄과 부분마다
-// 한 줄을 미리 잡음)이라, 줄의 높이와 아이콘 자리는 글꼴과 상관없다.
+// 한 줄 또는 두 줄이 되어, 줄 높이가 74→111px로 바뀌었다. 이제 보드 칸이 420px 이하이면 줄마다 높이를 미리 잡은 좁은 줄
+// (폰: 부분마다 한 줄, 421 이상: 이름과 가격이 두 줄을 같이 쓰고 보조 줄은 줄 전체 폭에 한 줄씩)이라, 줄의 높이와 아이콘
+// 자리는 글꼴과 상관없다. 421 이상의 좁은 줄은 100px 이하로 모두 같은 높이다(폰 줄 175px의 빈 줄, #2494 후속).
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
 import { drawnFace, useUntunedSystemFace } from "../support/fonts.mjs";
@@ -51,7 +52,10 @@ const measure = (page) =>
     };
   });
 
-// Every board width that now takes the phone row: 421 and 480 (one column, its ends), 861 and 1020 (two columns, its
+// The rows' heights from the measured lines ('…: top T h H icon I').
+const heights = (rows) => rows.map((row) => Number(/ h (\d+) /.exec(row)[1]));
+
+// Every board width that now takes the narrow row: 421 and 480 (one column, its ends), 861 and 1020 (two columns, its
 // ends), 901 (CI), 960 and 980 (where the old row still wrapped by face). 1024: the row as before (price beside the
 // name), wide enough for every name and sub-line in either face.
 for (const width of [421, 480, 861, 901, 960, 980, 1020, 1024])
@@ -79,10 +83,15 @@ for (const width of [421, 480, 861, 901, 960, 980, 1020, 1024])
     // Proof the two really are drawn in different faces: otherwise the same rows prove nothing.
     expect(Math.abs(after.text - before.text), `글자 폭이 바뀌어야 함 (전 ${before.text}, 후 ${after.text})`).toBeGreaterThan(1);
     expect(after.rows, "줄마다 위 · 높이 · 아이콘 자리").toEqual(before.rows);
+    // The narrow row: every row one height, at most 100px (the phone row here was 175px, mostly held blank lines).
+    if (width < 1024) {
+      expect(new Set(heights(after.rows)).size, `줄 높이가 모두 같음 (${heights(after.rows)})`).toBe(1);
+      expect(heights(after.rows)[0], "좁은 줄 높이").toBeLessThanOrEqual(100);
+    }
   });
 
-// The narrow board's rows (the phone row) with the first HTML cut anywhere in the board: what came later does not
-// move what was drawn (each line held from its start tag, as on phones). Before: the row's icon moved 9px when its
+// The narrow board's rows with the first HTML cut anywhere in the board: what came later does not move what was drawn
+// (each line held from its start tag). Before: the row's icon moved 9px when its
 // later sub-lines came (421, 901), and the tier tab's 'T' drawn before its number (421).
 for (const width of [421, 480, 861, 901, 980, 1020])
   test(`@A7 ${width} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
