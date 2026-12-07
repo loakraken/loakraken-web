@@ -13,13 +13,15 @@ import { SpecUpQueryError, fetchSpecUpGoal, seatRetry, seatRetryDelay } from "@/
 import {
   PATH_STOPS,
   parseTarget,
+  coreSwapSteps,
+  simulatorLeftOut,
   simulatorPath,
   stepCost,
   stepKindLabel,
   targetError,
   type Goal,
 } from "@/lib/spec-up/goal";
-import { stepCandidate } from "@/lib/spec-up/path";
+import { EXPECTED_STEPS_NOTE, firstExpectedStep, isExpectedStep, stepCandidate } from "@/lib/spec-up/path";
 import { gearTypeOf, koreanGold, notCachedText, tryPathParam, type GearType } from "@/lib/spec-up/model";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
@@ -310,6 +312,9 @@ function GoalAnswer({
   }, [shown]);
   const known = (PATH_STOPS as readonly string[]).includes(goal.stopReasonCode);
   const final = goal.finalCombatPower;
+  // From the first core step on, the combat power after it, the final and the reached line include an expected value.
+  const expectedFrom = firstExpectedStep(steps);
+  const expected = expectedFrom >= 0;
   const cost = goal.totalCost != null ? `${koreanGold(goal.totalCost)}G` : null;
   const costLine =
     cost ?? (goal.unpricedSteps > 0 ? `미정(비용을 모르는 단계 ${goal.unpricedSteps}개)` : null);
@@ -329,11 +334,11 @@ function GoalAnswer({
       <p className={styles.summary}>
         {goal.reached ? (
           <>
-            <b>{steps.length}단계</b>면 전투력 <b>{two(final)}</b>(목표 {two(goal.targetCombatPower)})
+            <b>{steps.length}단계</b>면 전투력 <b>{two(final)}</b>{expected && " 기대값 포함 "}(목표 {two(goal.targetCombatPower)})
           </>
         ) : (
           <>
-            {steps.length}단계까지 올려도 전투력 <b>{two(final)}</b>, 목표까지{" "}
+            {steps.length}단계까지 올려도 전투력 <b>{two(final)}</b>{expected && " 기대값 포함"}, 목표까지{" "}
             <b>{two(goal.targetCombatPower - final)}</b> 남아요
           </>
         )}
@@ -347,7 +352,7 @@ function GoalAnswer({
       {!goal.reached && <p className={styles.note}>{goal.stopReason}</p>}
       {steps.length > 0 && (
         <ol ref={listRef} className={styles.steps} aria-label="효율 순으로 고른 경로">
-          {visible.map((step) => (
+          {visible.map((step, i) => (
             <li key={`${step.order}-${step.candidateId}`}>
               <span className={styles.kind}>{stepKindLabel(step.kind)}</span>
               {/* The target opens this step's own detail, counted after the earlier steps with this goal's target and
@@ -360,7 +365,16 @@ function GoalAnswer({
                   free={free}
                   inline
                   step={{ goal: true, order: step.order, target: goal.targetCombatPower, fetchedAt: goal.fetchedAt ?? null, pricesAt: goal.pricesAt ?? null }}
+                  // The card marks its gain and its before → after as the path does (code review P2 on #2509); visible is a
+                  // head of steps, so its index is the step's.
+                  expected={{ gain: isExpectedStep(step), after: expected && i >= expectedFrom }}
                 />
+                {/* A core step: the gem swap its cost and gain assume (coreGemSwap.label) and that the gain is expected. */}
+                {isExpectedStep(step) && (
+                  <small className={styles.expected}>
+                    {[step.coreGemSwap?.label?.trim(), "전투력 증가는 기대값"].filter(Boolean).join(" · ")}
+                  </small>
+                )}
               </span>
               <span className={styles.change}>
                 {step.from} → {step.to}
@@ -392,14 +406,15 @@ function GoalAnswer({
               이 경로를 시뮬레이터에서 열기
             </Link>
           ) : (
-            <span>이 경로의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
+            path.skipped > 0 && <span>이 경로의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
           )}
-          {path.changes.length > 0 && path.skipped > 0 && ` · ${path.skipped}개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`}
+          {simulatorLeftOut(path, coreSwapSteps(steps))}
         </p>
       )}
       <p className={styles.note}>
         전투력은 단계를 차례로 시뮬레이터에 넣어 계산한 값이에요. 기대 비용은 단계별 기대 비용의 합이에요.
       </p>
+      {expected && <p className={styles.note}>{EXPECTED_STEPS_NOTE}</p>}
     </>
   );
 }

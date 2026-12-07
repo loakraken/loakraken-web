@@ -4,6 +4,85 @@ import { ADVANCED_REFINE_BASIS, counts, goalBusyOnce, read } from "./state.mjs";
 import { ARMOR_GATE_NAMES, ARMOR_OPEN, AVATAR_NAME, ARMOR_RESIDUAL_CODE, ARMOR_RESIDUAL_TEXT, GUARDED, GUARD_CODE, GUARD_TEXT, UPGRADE_WEAPON, withSimulatorGear } from "./gear.mjs";
 import { NEXT } from "./next.mjs";
 
+/**
+ * 아크 그리드 코어 단계 in 추천 순서 and 목표 경로 (the core-path note, behind the api's spec-up.core-path.enabled): put at
+ * `at` in `steps`, after the step before it. change null, changes [], coreGemSwap, deltaKind EXPECTED; its gain is the
+ * list line's expected gain; every later step's combat power is scaled by the core's expected factor (api #1436), a later
+ * krakenScoreAfter carries the expected Δ score on top, and so do the cumulative costs carry its gold. `cp` null: no combat power (a supporter's, or a dealer's KRAKEN step past the stop order).
+ * '코어단계' (any sort, goal), '코어단계점수' (a dealer's KRAKEN, past the CP stop), '코어단계서폿' (a supporter's KRAKEN).
+ */
+// '코어단계' path and goal answers as last sent (by sort / target), so a step's detail is counted on that answer's own
+// steps, as the api's step detail is (from the core step on, its before and after include the expected gain).
+const coreAnswers = new Map();
+/** A step detail of a '코어단계' answer: that step's figures, and no market, stats or refine for the core step itself. */
+function coreStepDetail(own, order, envelope, who) {
+  const i = own ? own.steps.findIndex((s) => s.order === order) : -1;
+  if (i < 0) return null;
+  const step = own.steps[i];
+  const d = envelope.data;
+  Object.assign(d, {
+    characterName: who,
+    fetchedAt: own.fetchedAt,
+    pricesAt: own.pricesAt,
+    combatPowerBefore: i > 0 ? own.steps[i - 1].combatPowerAfter : own.combatPower,
+    combatPowerAfter: step.combatPowerAfter,
+  });
+  Object.assign(d.candidate, { id: step.candidateId, kind: step.kind, target: step.target, from: step.from, to: step.to, deltaCombatPower: step.deltaCombatPower });
+  const level = (text) => String(text).replace(/\D/g, "");
+  if (step.kind === "ARK_GRID_CORE") Object.assign(d, { market: null, stats: [], refine: null, materials: null, goldFee: null });
+  else if (d.market?.length >= 2) {
+    d.market[0].itemName = `${level(step.to)}레벨 겁화의 보석`;
+    d.market[1].itemName = `${level(step.from)}레벨 겁화의 보석`;
+  }
+  return envelope;
+}
+const CORE_SWAP = { gemIndex: 1, type: "안정", grade: "RARE", label: "2번 젬을 희귀 안정 젬으로 바꿀 때" };
+function withCoreStep(steps, at, { cp = 154.45, score = null, support = false } = {}) {
+  const prev = steps[at - 1];
+  const amount = 44632;
+  const step = {
+    ...structuredClone(prev),
+    order: at + 1,
+    candidateId: "ARK_GRID_CORE:0:17",
+    kind: "ARK_GRID_CORE",
+    target: "질서의 해 코어 : 일섬",
+    from: "고대 16P",
+    to: "고대 17P",
+    grade: "고대",
+    skillName: null,
+    change: null,
+    changes: [],
+    deltaCombatPower: cp,
+    combatPowerAfter: cp == null || prev.combatPowerAfter == null ? null : Math.round((prev.combatPowerAfter + cp) * 100) / 100,
+    cost: { ...prev.cost, unit: "GOLD", amount, status: "OK", code: support ? "CORE_GEM_SWAP_EXPECTED_SUPPORT" : "CORE_GEM_SWAP_EXPECTED", basis: "코어 젬 교체 기대 비용" },
+    cumulativeCost: prev.cumulativeCost == null ? null : prev.cumulativeCost + amount,
+    extraCost: amount,
+    combatPowerPer10kGold: cp == null ? null : Math.round((cp / amount) * 1e6) / 100,
+    deltaKrakenScore: score,
+    krakenScoreAfter: score == null || prev.krakenScoreAfter == null ? null : Math.round((prev.krakenScoreAfter + score) * 100) / 100,
+    krakenScorePer100kGold: score == null ? null : Math.round((score / amount) * 1e7) / 100,
+    krakenScoreNote: null,
+    coreGemSwap: CORE_SWAP,
+    deltaKind: "EXPECTED",
+  };
+  // api #1436: a later step's combat power is its measure without the swap × the core's expected factor (1 + g), g the
+  // core gain over the combat power where it is picked; a score after it still adds the expected Δ score.
+  const factor = cp == null || prev.combatPowerAfter == null ? null : 1 + cp / prev.combatPowerAfter;
+  let before = step.combatPowerAfter;
+  for (const later of steps.slice(at)) {
+    later.order += 1;
+    if (factor != null && later.combatPowerAfter != null) {
+      later.combatPowerAfter = Math.round(later.combatPowerAfter * factor * 100) / 100;
+      // Δ = after − previous, so previous + Δ = after still holds (rounded to 2 decimals).
+      if (later.deltaCombatPower != null && before != null) later.deltaCombatPower = Math.round((later.combatPowerAfter - before) * 100) / 100;
+      before = later.combatPowerAfter;
+    }
+    if (score != null && later.krakenScoreAfter != null) later.krakenScoreAfter = Math.round((later.krakenScoreAfter + score) * 100) / 100;
+    if (later.cumulativeCost != null) later.cumulativeCost += amount;
+  }
+  steps.splice(at, 0, step);
+}
+
 /** Segment 'specUp' of the mock's handler (moved as is from tests/mock-backend.mjs). */
 export async function specUp({ req, url, send }) {
   // 스펙업 가이드(백엔드 #318 표본). '스펙업꺼짐'은 SPEC_UP_DISABLED, '스펙업시세'는
@@ -79,11 +158,15 @@ export async function specUp({ req, url, send }) {
     // '점수순서방어구…' (api #1029): a dealer whose 점수 효율 path stops giving combat power at step 2 ('…첫': step 1).
     // '점수순서빈칸' (api #1222): the dealer's KRAKEN path whose gem steps fill / raise an empty gem slot, each with the
     // api's sentence on which skill the score assumed (form A, then form B); every other step null.
-    const krakenDealer = who === "점수순서딜러" || who === "점수순서빈칸" || !!who?.startsWith("점수순서방어구");
-    const supportOrder = krakenDealer || who === "점수순서서폿";
-    if (who === "점수순서서폿" && sort === "KRAKEN") {
+    const krakenDealer = who === "점수순서딜러" || who === "점수순서빈칸" || who === "코어단계점수" || !!who?.startsWith("점수순서방어구");
+    const supportOrder = krakenDealer || who === "점수순서서폿" || who === "코어단계서폿";
+    if ((who === "점수순서서폿" || who === "코어단계서폿") && sort === "KRAKEN") {
       const real = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-path-kraken-supporter.json", import.meta.url), "utf8"));
       Object.assign(real.data, { characterName: who, supportOrderAvailable: true, krakenScoreRole: "SUPPORT" });
+      if (who === "코어단계서폿") {
+        withCoreStep(real.data.steps, 1, { cp: null, score: 5.5, support: true });
+        real.data.finalKrakenScore = real.data.steps.at(-1).krakenScoreAfter;
+      }
       return send(withCostParts(real));
     }
     const envelope = JSON.parse(readFileSync(new URL("../spec-up-fixtures/character-spec-up-path.json", import.meta.url), "utf8"));
@@ -95,7 +178,7 @@ export async function specUp({ req, url, send }) {
     if (supportOrder) d.supportOrderAvailable = true;
     // With the switch off the api answers sort=KRAKEN in EFFICIENCY with DISABLED (the web never asks then).
     if (sort === "KRAKEN" && !supportOrder) Object.assign(d, { sort: "EFFICIENCY", krakenSortUnavailableReason: "DISABLED" });
-    if (who === "점수순서서폿") {
+    if (who === "점수순서서폿" || who === "코어단계서폿") {
       // A supporter's other orders: no combat-power model, no steps (as 상세서포터).
       Object.assign(d, { steps: [], unpriced: [], finalCombatPower: base, totalCost: null, stopReasonCode: "SUPPORTER_MODEL_PENDING", stopReason: "서포터 전투력 계산식은 아직 적용하지 않았어요." });
       return send(withCostParts(envelope));
@@ -263,6 +346,19 @@ export async function specUp({ req, url, send }) {
       });
       d.finalCombatPower = d.steps.at(-1).combatPowerAfter;
     }
+    if (who === "코어단계") {
+      withCoreStep(d.steps, 1);
+      d.finalCombatPower = d.steps.at(-1).combatPowerAfter;
+      if (d.totalCost != null) d.totalCost += 44632;
+      coreAnswers.set(`path|${sort}`, structuredClone(d));
+    }
+    // A dealer's KRAKEN path with the CP stop at step 2 (api #1029): the core step there has no combat power (PM 총괄 04:16 (i)).
+    if (who === "코어단계점수" && sort === "KRAKEN") {
+      d.steps.forEach((step) => step.order >= 2 && Object.assign(step, { deltaCombatPower: null, combatPowerAfter: null, combatPowerPer10kGold: null }));
+      withCoreStep(d.steps, 1, { cp: null, score: 3.21 });
+      Object.assign(d, { finalCombatPower: null, combatPowerStopOrder: 2, combatPowerStopReasonCode: "ARMOR_REFINE_CP_UNCONFIRMED", finalKrakenScore: d.steps.at(-1).krakenScoreAfter });
+      if (d.totalCost != null) d.totalCost += 44632;
+    }
     return send(withCostParts(envelope));
   }
   if (url.pathname === "/api/v1/characters/spec-up/goal") {
@@ -323,6 +419,8 @@ export async function specUp({ req, url, send }) {
       const length = url.searchParams.has("freeCurrencies") ? 8 : 12;
       d.steps = Array.from({ length }, (_, i) => ({ ...first, order: i + 1, candidateId: `${first.candidateId}#${i + 1}` }));
     }
+    // '코어단계': a core step second on the goal path (the core-path note); the final and the reached line (below) include its gain.
+    if (who === "코어단계") withCoreStep(d.steps, 1);
     // 스펙업무기재련 (#1567): a weapon refine step and an armour one at the end of the path.
     if (who === "스펙업무기재련") {
       const [gem] = d.steps;
@@ -390,6 +488,7 @@ export async function specUp({ req, url, send }) {
     d.unpricedSteps = d.steps.filter((step) => step.cost.status !== "OK").length;
     d.totalCost = d.unpricedSteps ? null : d.steps.reduce((sum, step) => sum + step.cost.amount, 0);
     if (!d.reached) Object.assign(d, { stopReasonCode: "NO_CANDIDATE", stopReason: "더 올릴 수 있는 후보가 없습니다." });
+    if (who === "코어단계") coreAnswers.set(`goal|${target}`, structuredClone(d));
     return send(envelope);
   }
   // 추천 순서 단계 상세 (api #1208): 백엔드's own answer (step 2 = 9→10 after 8→9 on one slot) for the path's steps, with the
@@ -406,6 +505,11 @@ export async function specUp({ req, url, send }) {
     const who = url.searchParams.get("characterName");
     if (who === "스펙목표단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
     const fixture = (name) => JSON.parse(readFileSync(new URL(`../spec-up-fixtures/${name}`, import.meta.url), "utf8"));
+    if (who === "코어단계") {
+      const own = coreAnswers.get(`goal|${Number(url.searchParams.get("targetCombatPower"))}`);
+      const envelope = coreStepDetail(own, Number(goalStepPath[1]), fixture("character-spec-up-goal-step.json"), who);
+      return envelope ? send(envelope) : send(fixture("character-spec-up-goal-step-not-found.json"), 404);
+    }
     const goal = fixture("character-spec-up-goal.json").data;
     const step = goal.steps.find((s) => s.order === Number(goalStepPath[1]));
     if (!step) return send(fixture("character-spec-up-goal-step-not-found.json"), 404);
@@ -428,6 +532,11 @@ export async function specUp({ req, url, send }) {
     if (who === "스펙단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
     const fixture = (name) => JSON.parse(readFileSync(new URL(`../spec-up-fixtures/${name}`, import.meta.url), "utf8"));
     const order = Number(stepPath[1]);
+    if (who === "코어단계") {
+      const own = coreAnswers.get(`path|${url.searchParams.get("sort") ?? "EFFICIENCY"}`);
+      const envelope = coreStepDetail(own, order, fixture("character-spec-up-path-step.json"), who);
+      return envelope ? send(envelope) : send(fixture("character-spec-up-path-step-not-found.json"), 404);
+    }
     // '점수순서서폿' (KRAKEN, krakenScoreRole SUPPORT): the step of its own path answer, with no combat power anywhere
     // (combatPowerBefore/After and the candidate's ΔCP null), as the api sends a supporter's step (W-SO walk 12-01).
     if (who === "점수순서서폿") {
@@ -791,16 +900,16 @@ export async function specUp({ req, url, send }) {
       kraken.data.characterName = who;
       kraken.data.cooldownGemsIncluded = url.searchParams.get("includeCooldownGems") === "true";
       if (who === "서포터옛응답") kraken.data.krakenSortUnavailableReason = "SUPPORTER_PENDING";
-      if (who === "상세서포터" || who === "점수순서서폿")
+      if (who === "상세서포터" || who === "점수순서서폿" || who === "코어단계서폿")
         for (const c of kraken.data.candidates)
           Object.assign(c, { deltaCombatPower: null, combatPowerPer10kGold: null, deltaPercent: null });
-      if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who === "점수순서서폿")
-        Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" ? "SUPPORT" : "DEALER" });
+      if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who === "점수순서서폿" || who === "코어단계점수" || who === "코어단계서폿")
+        Object.assign(kraken.data, { supportOrderAvailable: true, krakenScoreRole: who === "점수순서서폿" || who === "코어단계서폿" ? "SUPPORT" : "DEALER" });
       if (freeEchoOf()) kraken.data.freeCurrencies = freeEchoOf();
       return send(withAvatarGradeRows(withTailRows(withCoreRows(kraken))));
     }
     const envelope = specUp(who === "스펙업시세" ? "character-spec-up-pending.json" : "character-spec-up.json");
-    if (who === "점수순서딜러" || who === "점수순서빈칸" || who?.startsWith("점수순서방어구") || who?.startsWith("실표본")) envelope.data.supportOrderAvailable = true;
+    if (who === "점수순서딜러" || who === "점수순서빈칸" || who === "코어단계점수" || who?.startsWith("점수순서방어구") || who?.startsWith("실표본")) envelope.data.supportOrderAvailable = true;
     // 스펙업무기재련 (#1567): the weapon's refine step is computed (api #884) and an
     // armour one comes OK too, so the screen's own gate (weapon only) is what keeps
     // '적용해 보기' off the armour row.
