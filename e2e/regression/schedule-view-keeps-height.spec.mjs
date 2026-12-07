@@ -65,5 +65,5 @@ for (const clock of ["10:00", "23:30"])
       // a resize is the browser's own reflow, the same on a board that kept nothing.
       const resized = await shiftsDuring(page, () => page.setViewportSize({ width: width + 30, height: 900 }));
       console.log(`${clock} @${width}: 폭 바꿈 흔들림 ${resized.all} (${resized.moved})`);
-      await expect(board).not.toHaveAttribute("data-kept", "");
+      await expect(board).not.toHaveAttribute("data-kept");
     });
