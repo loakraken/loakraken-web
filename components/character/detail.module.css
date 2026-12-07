@@ -3753,15 +3753,18 @@
    it wraps depends on the system's text drawing, so the panel's given height (lib/character/defer-estimates) holds
    only if the line count does not change. Only these lines, never the whole panel. The lines are counted in two
    ranges: below 360 (small phones) and 360 to 699. The ark grid's efficiency line when ready: three lines (76.3px,
-   ARK_READY_HEAD). A title whose meta goes under it: its meta's second line (46px), the skills title on every phone,
-   the ark grid's below 360. Only where the panels are drawn late (the @supports above): elsewhere (Safari) they draw
-   at once, and the held lines would be blank for nothing. */
+   ARK_READY_HEAD). A title whose meta goes under it: its meta's second line (46px), the skills title below 384 (from
+   384 its longest meta fits beside it with 21px to spare, so wider phones show no blank line), the ark grid's below
+   360. Only where the panels are drawn late (the @supports above): elsewhere (Safari) they draw at once, and the held
+   lines would be blank for nothing. */
 @supports (overflow-anchor: auto) {
   @media (max-width: 699px) {
     .panel[data-defer] .braceletEffHead[data-ready] {
       min-height: 76.3px;
     }
-    .panel[data-defer] > .panelHead[data-meta-line="phones"] {
+  }
+  @media (max-width: 383px) {
+    .panel[data-defer] > .panelHead[data-meta-line="narrow"] {
       min-height: 46px;
     }
   }

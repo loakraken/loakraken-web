@@ -98,9 +98,11 @@ test("wider phones: more gems a row, larger card art and heatmap", () => {
   near(at(cards, 320) - at(cards, 360), 174.8 - 194.3 + 17.2 + 16.5, "카드 360 → 320");
   near(at(viewsHeight("data"), 320), 331, "조회수 at 320");
   near(at(viewsHeight("data"), 390), 359.8, "조회수 at 390");
-  // The skills title keeps its two lines on every phone (#2466): 390 as 360.
+  // The skills title keeps its second line below 384 only (#2466 ruling): 383 as 360, one line from 384 (46 → 22.9).
   const skills = skillsHeight([{ tripods: true, breakLine: false }, { tripods: true, breakLine: false }, { tripods: false, breakLine: false }]);
-  assert.equal(at(skills, 390), at(skills, 360), "스킬 at 390");
+  assert.equal(at(pick(skills, 383), 383), at(pick(skills, 360), 360), "스킬 at 383");
+  near(stepOff(skills, 383, 384), -(46 - 22.9), "스킬 제목 줄 384");
+  near(stepOff(skillsHeight([]), 383, 384), -(46 - 22.9), "빈 스킬 제목 줄 384");
 });
 
 // #2466, measured on develop with the site font (the parts of each panel at 360..699): the layout changes at 481, 521

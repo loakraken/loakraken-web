@@ -71,7 +71,7 @@ export function deferVars(height: DeferHeight): Record<string, string> {
 const HEAD = 44 + 22.9 + 16;
 /**
  * A title row whose meta wraps under the title, its second line kept (detail.module.css .panelHead[data-meta-line]):
- * the skills title (SP, 부위 파괴, 카운터, 자세히) on every phone, the ark grid's (질서, 혼돈, 의지력) below 360.
+ * the skills title (SP, 부위 파괴, 카운터, 자세히) below 384, the ark grid's (질서, 혼돈, 의지력) below 360.
  */
 const HEAD_TWO_LINES = 44 + 46 + 16;
 /** <Empty>: its 22 above (over the title's 16), two lines held on phones (character.module.css), 12 under. */
@@ -88,10 +88,10 @@ const GEM_GAP = 12;
 /** A group: its small title, 8 under it, the rows; 16 between groups. */
 const gemGroup = (count: number, columns: number) => 17.2 + 8 + rows(Math.ceil(count / columns), GEM, GEM_GAP);
 
-/** `groups`: the gems in each group drawn (피해 증가, 재사용 대기시간 감소), empty groups left out. */
 /** Gems a row at a width (.gemGrid: 72 px tracks, 12 px gaps, 60 px around the content). */
 const gemColumns = (width: number) => (width >= 636 ? 7 : width >= 552 ? 6 : width >= 468 ? 5 : width >= 384 ? 4 : 3);
 
+/** `groups`: the gems in each group drawn (피해 증가, 재사용 대기시간 감소), empty groups left out. */
 export function gemsHeight(groups: readonly number[]): DeferHeight {
   const drawn = groups.filter((count) => count > 0);
   if (!drawn.length) return fixed(HEAD + EMPTY);
@@ -325,18 +325,26 @@ export function viewsHeight(shown: ViewsShown): DeferHeight {
 
 /**
  * `skills`: the cards drawn, each with its tripod row or not and its 부위 파괴 · 카운터 line or not (skillBreakLine);
- * undefined: not in this answer. The title keeps two lines on phones (HEAD_TWO_LINES); from 592 px the cards go two a
- * row (.skillGrid[data-compact] on phones: 260 px tracks, no card narrower than at 320, so its lines fit one each).
+ * undefined: not in this answer. From 592 px the cards go two a row (.skillGrid[data-compact] on phones: 260 px tracks,
+ * no card narrower than at 320, so its lines fit one each).
  */
 export function skillsHeight(skills: readonly { tripods: boolean; breakLine: boolean }[] | undefined): DeferHeight {
   if (skills === undefined) return fixed(HEAD + 40);
-  if (!skills.length) return fixed(HEAD_TWO_LINES + EMPTY);
+  if (!skills.length) return byWidth((width) => px(skillsHead(width) + EMPTY));
   const card = (skill: { tripods: boolean; breakLine: boolean }) => (skill.tripods ? 75.2 : 65.2) + (skill.breakLine ? 17.1 : 0);
   return byWidth((width) => {
     const perRow = width >= 592 ? 2 : 1;
     const rowsOf = Array.from({ length: Math.ceil(skills.length / perRow) }, (_, i) =>
       Math.max(...skills.slice(i * perRow, i * perRow + perRow).map(card)),
     );
-    return px(HEAD_TWO_LINES + sum(rowsOf) + 12 * (rowsOf.length - 1));
+    return px(skillsHead(width) + sum(rowsOf) + 12 * (rowsOf.length - 1));
   });
 }
+
+/**
+ * The skills title row (detail.module.css .panelHead[data-meta-line="narrow"]). Its meta (SP 480/480 · 부위 파괴 Lv.2
+ * ×3 · 카운터 4개 · 자세히; tabular figures, so any such counts are this long) needs 302.7 px beside the title with the
+ * site font and 295.5 with the fallback, which fits from a 363 px wide screen. Below 384 it may wrap, so the second line
+ * is kept; from 384 it fits with 21 px to spare and the row is one line (#2466 ruling: no blank line at 390-430).
+ */
+const skillsHead = (width: number) => (width < 384 ? HEAD_TWO_LINES : HEAD);

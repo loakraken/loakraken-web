@@ -2161,7 +2161,7 @@ function SkillOverview({
       title="스킬"
       wide
       defer={skillsHeight(list.map((skill) => ({ tripods: skill.tripods.length > 0, breakLine: skillBreakLine(skill) != null })))}
-      metaLine="phones"
+      metaLine="narrow"
       meta={
         <>
           {data.skillPoints &&

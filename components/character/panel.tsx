@@ -43,10 +43,10 @@ export function Panel({
   /** Its height on phones, from its data, when the tab draws it late (DeferredPanels). */
   defer?: DeferHeight;
   /**
-   * A meta that wraps under the title on narrow phones: when drawn late, the head keeps that line on every phone
-   * width ("phones": 스킬) or below 360 ("small": 아크 그리드), so its given height holds wherever the meta wraps (#2466).
+   * A meta that wraps under the title on narrow phones: when drawn late, the head keeps that line below 384
+   * ("narrow": 스킬) or below 360 ("small": 아크 그리드), so its given height holds wherever the meta wraps (#2466).
    */
-  metaLine?: "phones" | "small";
+  metaLine?: "narrow" | "small";
 }) {
   const deferred = useContext(DeferredPanels) && defer ? defer : null;
   return (
