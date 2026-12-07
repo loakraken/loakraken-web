@@ -32,14 +32,20 @@ for (const clock of ["10:00", "23:30"])
       await expect(aside.getByRole("heading", { name: "이번 주 모험 섬" })).toBeVisible();
       const asideHeight = (await box(aside)).height;
 
-      // The order the a7 sweep presses them in (전체 is pressed at first), then back and the direct 전체 → 내 일정.
-      for (const name of ["공식", "내 일정", "전체", "내 일정"]) {
+      const press = async (name) => {
         const chip = chips.getByRole("button", { name, exact: true });
         const shift = await shiftsDuring(page, () => chip.click());
         await expect(chip).toHaveAttribute("aria-pressed", "true");
-        expect(shift.all, `${name} 누른 뒤 흔들림 (${shift.moved})`).toBe(0);
         // The side column keeps its own height: the kept board does not stretch its grid row (align-items: start).
         expect((await box(aside)).height, `${name}: 옆 칸 높이 그대로`).toBe(asideHeight);
+        return shift;
+      };
+
+      // The a7 sweep's order (전체 is pressed at first), then back: nothing moves at all. One block leaves and another
+      // comes in its place, and the kept board holds what is under it.
+      for (const name of ["공식", "내 일정"]) {
+        const shift = await press(name);
+        expect(shift.all, `${name} 누른 뒤 흔들림 (${shift.moved})`).toBe(0);
       }
 
       // 내 일정 with nothing saved: the no-entries line, and the kept room is the 내 일정 block's own (no gap under it).
@@ -59,6 +65,18 @@ for (const clock of ["10:00", "23:30"])
           return Math.abs((text.top + text.bottom) / 2 - (own.top + own.bottom) / 2);
         });
         expect(centred, "안내 문구가 지킨 자리 가운데").toBeLessThanOrEqual(2);
+      }
+      for (const name of ["공식", "전체"]) {
+        const shift = await press(name);
+        expect(shift.all, `${name} 누른 뒤 흔들림 (${shift.moved})`).toBe(0);
+      }
+
+      // 전체 ↔ 내 일정 directly: 내 일정 stays and the official groups above it go or come back, so the 내 일정 block
+      // itself moves up or down with them (the view asked for). Logged; what is under the board never moves.
+      for (const name of ["내 일정", "전체"]) {
+        const shift = await press(name);
+        console.log(`${clock} @${width}: 전체↔내 일정 ${name}: 흔들림 ${shift.all} (${shift.moved})`);
+        expect(shift.moved.join(" | "), `${name}: 옆 칸이 움직임`).not.toContain("aside");
       }
 
       // A width change lets go of the kept height (the page reflows for the new width anyway). Logged: what moves in
