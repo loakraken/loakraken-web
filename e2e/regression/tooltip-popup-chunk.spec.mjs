@@ -5,6 +5,7 @@ import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs"
 
 const tip = (page) => page.locator("[data-slot=tooltip-content]");
 const term = (page) => page.getByRole("button", { name: /^팔찌 효율/ });
+const tabs = (page) => page.getByRole("navigation", { name: "캐릭터 정보 탭" });
 
 // The panel's chunk is the only script that carries its data-slot name: delay it or fail it, pass every other one.
 const onPopupChunk = (page, handle) =>
@@ -43,6 +44,11 @@ test("패널 묶음이 300ms 늦게 와도 툴팁은 열리고 오류가 없다 
   expect(errors).toEqual([]);
 });
 
+// The browser logs each aborted load ("Failed to load resource"), which the shared console check would count: this
+// test reads its own list instead, which still fails on any page error or any other console error.
+test.describe("패널 묶음을 못 받을 때", () => {
+  test.use({ allowConsoleErrors: true });
+
 test("패널 묶음을 못 받아도 버튼은 그대로이고 페이지는 멀쩡하다 @regression", async ({ page }) => {
   let failed = 0;
   await onPopupChunk(page, (route) => {
@@ -63,5 +69,8 @@ test("패널 묶음을 못 받아도 버튼은 그대로이고 페이지는 멀�
   // Still a working page: the button is there and in place, the heading is drawn, and moving to another tab works.
   await expect(trigger).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await tabs(page).getByRole("link", { name: "스킬", exact: true }).click();
+  await expect(tabs(page).getByRole("link", { name: "스킬", exact: true })).toHaveAttribute("aria-current", "page");
   expect(errors).toEqual([]);
+});
 });
