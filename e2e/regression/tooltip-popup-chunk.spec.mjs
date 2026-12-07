@@ -49,28 +49,49 @@ test("패널 묶음이 300ms 늦게 와도 툴팁은 열리고 오류가 없다 
 test.describe("패널 묶음을 못 받을 때", () => {
   test.use({ allowConsoleErrors: true });
 
-test("패널 묶음을 못 받아도 버튼은 그대로이고 페이지는 멀쩡하다 @regression", async ({ page }) => {
-  let failed = 0;
-  await onPopupChunk(page, (route) => {
-    failed++;
-    return route.abort("failed");
+  test("패널 묶음을 못 받아도 버튼은 그대로이고 페이지는 멀쩡하다 @regression", async ({ page }) => {
+    let failed = 0;
+    await onPopupChunk(page, (route) => {
+      failed++;
+      return route.abort("failed");
+    });
+    const errors = watchErrors(page);
+    await gotoReady(page, characterPath("상세"));
+    const trigger = term(page);
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.hover();
+    await trigger.focus();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.waitForTimeout(500);
+    expect(failed, "the panel's chunk was asked for and failed").toBeGreaterThan(0);
+    await expect(tip(page)).toHaveCount(0);
+    // Still a working page: the button is there, the heading is drawn, and another tab opens in the page itself (no
+    // reload: a mark left on window survives), so the app around the tooltip runs.
+    await expect(trigger).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await page.evaluate(() => {
+      window.__samePage = true;
+    });
+    await tabs(page).getByRole("link", { name: "스킬", exact: true }).click();
+    await expect(tabs(page).getByRole("link", { name: "스킬", exact: true })).toHaveAttribute("aria-current", "page");
+    expect(await page.evaluate(() => window.__samePage === true), "the tab opened without a page reload").toBe(true);
+    expect(errors).toEqual([]);
   });
-  const errors = watchErrors(page);
-  await gotoReady(page, characterPath("상세"));
-  const trigger = term(page);
-  await trigger.scrollIntoViewIfNeeded();
-  await trigger.hover();
-  await trigger.focus();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await page.waitForTimeout(500);
-  expect(failed, "the panel's chunk was asked for and failed").toBeGreaterThan(0);
-  await expect(tip(page)).toHaveCount(0);
-  // Still a working page: the button is there and in place, the heading is drawn, and moving to another tab works.
-  await expect(trigger).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await tabs(page).getByRole("link", { name: "스킬", exact: true }).click();
-  await expect(tabs(page).getByRole("link", { name: "스킬", exact: true })).toHaveAttribute("aria-current", "page");
-  expect(errors).toEqual([]);
 });
+
+test("패널 코드는 페이지를 처음 받을 때 함께 오지 않는다 @regression", async ({ page }) => {
+  // Every script the server's HTML names (script tags and the client chunks listed for hydration) is first-load work;
+  // none of them may carry the panel.
+  const response = await page.request.get(characterPath("상세"));
+  expect(response.ok()).toBe(true);
+  const html = await response.text();
+  const scripts = [...new Set(html.match(/\/_next\/static\/chunks\/[^"'\\\s]+\.js/g) ?? [])];
+  expect(scripts.length, "the page names its scripts").toBeGreaterThan(0);
+  const carrying = [];
+  for (const src of scripts) {
+    const body = await (await page.request.get(src)).text();
+    if (body.includes("tooltip-content")) carrying.push(src);
+  }
+  expect(carrying, "first-load scripts that carry the tooltip panel").toEqual([]);
 });
