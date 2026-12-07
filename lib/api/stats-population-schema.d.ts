@@ -59,6 +59,12 @@ export interface components {
             servers: components["schemas"]["StatsPopulationCountResponse"][];
             classes: components["schemas"]["StatsPopulationCountResponse"][];
             levels: components["schemas"]["StatsPopulationLevelResponse"][];
+            /**
+             * Format: int32
+             * @description 이 응답의 데이터 시기(지금 시기, 1 개편 전, 2 2부부터)
+             * @example 1
+             */
+            era: number;
         };
         StatsPopulationCountResponse: {
             /** @description 서버명 또는 직업명 */

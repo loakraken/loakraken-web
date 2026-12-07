@@ -144,12 +144,18 @@
             "items": {
               "$ref": "#/components/schemas/TitleResponse"
             }
+          },
+          "era": {
+            "type": "integer",
+            "format": "int32",
+            "description": "이 응답의 데이터 시기(요청한 시기, 1 개편 전, 2 2부부터). 시기가 다른 관측은 섞지 않습니다."
           }
         },
         "required": [
           "characterName",
           "points",
-          "serverName"
+          "serverName",
+          "era"
         ]
       },
       "PointResponse": {

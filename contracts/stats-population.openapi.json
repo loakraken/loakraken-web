@@ -141,6 +141,12 @@
             "items": {
               "$ref": "#/components/schemas/StatsPopulationLevelResponse"
             }
+          },
+          "era": {
+            "type": "integer",
+            "format": "int32",
+            "description": "이 응답의 데이터 시기(지금 시기, 1 개편 전, 2 2부부터)",
+            "example": 1
           }
         },
         "required": [
@@ -149,7 +155,8 @@
           "total",
           "servers",
           "classes",
-          "levels"
+          "levels",
+          "era"
         ]
       },
       "StatsPopulationCountResponse": {

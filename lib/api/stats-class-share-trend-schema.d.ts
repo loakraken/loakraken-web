@@ -52,6 +52,12 @@ export interface components {
              */
             days: number;
             dates: components["schemas"]["StatsClassShareDayResponse"][];
+            /**
+             * Format: int32
+             * @description 이 응답의 데이터 시기(요청한 시기, 1 개편 전, 2 2부부터)
+             * @example 1
+             */
+            era: number;
         };
         StatsClassShareDayResponse: {
             /**
