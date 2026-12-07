@@ -372,7 +372,7 @@ export interface components {
              */
             candidateId: string;
             /**
-             * @description 단계 종류(문자열, 값이 늘 수 있음). 지금 값: GEM_LEVEL·EQUIPMENT_REFINE·EQUIPMENT_ADVANCED_REFINE·EQUIPMENT_QUALITY·ENGRAVING_LEVEL. KARMA_LEVEL(깨달음 카르마, spec-up.karma-cp.enabled, change는 ARK_PASSIVE_POINT 깨달음 karmaLevel). 예정: POLISH(장신구 연마 교체), EQUIPMENT_SUCCESSION(장비 계승, 나중에 추가), 같은 칸 연속 재련은 EQUIPMENT_REFINE 그대로. 모르는 값은 target·from·to로 일반 줄로 다룬다.
+             * @description 단계 종류(문자열, 값이 늘 수 있음). 지금 값: GEM_LEVEL·EQUIPMENT_REFINE·EQUIPMENT_ADVANCED_REFINE·EQUIPMENT_QUALITY·ENGRAVING_LEVEL. KARMA_LEVEL(깨달음 카르마, spec-up.karma-cp.enabled, change는 ARK_PASSIVE_POINT 깨달음 karmaLevel). ARK_GRID_CORE(아크 그리드 코어 젬 교체, spec-up.core-path.enabled: 추천 순서·목표 경로에 코어 칸마다 한 단계까지, 이어 올리지 않음. change null, changes [], coreGemSwap 있음, deltaKind EXPECTED). 예정: POLISH(장신구 연마 교체), EQUIPMENT_SUCCESSION(장비 계승, 나중에 추가), 같은 칸 연속 재련은 EQUIPMENT_REFINE 그대로. 모르는 값은 target·from·to로 일반 줄로 다룬다.
              * @example GEM_LEVEL
              */
             kind: string;
@@ -391,8 +391,7 @@ export interface components {
             icon: string | null;
             grade: string | null;
             skillName: string | null;
-            /** @description 전투력 시뮬레이터 요청의 changes[] 하나와 같은 모양 */
-            change: components["schemas"]["ChangeResponse"];
+            change: components["schemas"]["ChangeResponse"] | null;
             deltaCombatPower: number | null;
             combatPowerAfter: number | null;
             /** @description 이 단계 비용(골드). 보석 단계는 지금에서 그 레벨까지의 누적 비용(음수 없음) */
@@ -400,12 +399,18 @@ export interface components {
             cumulativeCost: number | null;
             combatPowerPer10kGold: number | null;
             extraCost?: number | null;
-            /** @description 이 단계의 시뮬레이터 변경 전부(전투력 시뮬레이터 요청의 changes[]와 같은 모양). 대부분 하나(= change)이고, 어빌리티 스톤은 각인 둘. 다시 잴 때는 단계마다 이 목록을 넣고 같은 칸(candidateId의 마지막 ':' 앞)은 마지막 단계의 목록만 남긴다. 장신구 연마(POLISH) 단계는 그 장신구의 처음 상태와 다른 줄마다 POLISH 하나(빠지는 줄은 option NONE, 이름 있는 옵션이 먼저)에, 같은 장신구의 앞 단계가 바꾼 줄 가운데 이 단계가 바꾸지 않는 줄을 처음 값으로 되돌리는 POLISH를 더한 목록이다. 그래서 칸마다 마지막 목록만 남기든, 모든 단계를 차례로 이어 줄마다 뒤의 변경이 이기게 하든 단계 전투력과 같다 */
+            /** @description 이 단계의 시뮬레이터 변경 전부(전투력 시뮬레이터 요청의 changes[]와 같은 모양). 대부분 하나(= change)이고, 어빌리티 스톤은 각인 둘. 다시 잴 때는 단계마다 이 목록을 넣고 같은 칸(candidateId의 마지막 ':' 앞)은 마지막 단계의 목록만 남긴다. 장신구 연마(POLISH) 단계는 그 장신구의 처음 상태와 다른 줄마다 POLISH 하나(빠지는 줄은 option NONE, 이름 있는 옵션이 먼저)에, 같은 장신구의 앞 단계가 바꾼 줄 가운데 이 단계가 바꾸지 않는 줄을 처음 값으로 되돌리는 POLISH를 더한 목록이다. 그래서 칸마다 마지막 목록만 남기든, 모든 단계를 차례로 이어 줄마다 뒤의 변경이 이기게 하든 단계 전투력과 같다. 아크 그리드 코어 단계(kind ARK_GRID_CORE)는 [](시뮬레이터에 넣을 변경이 없음) */
             changes?: components["schemas"]["ChangeResponse"][];
             deltaKrakenScore?: number | null;
             krakenScoreAfter?: number | null;
             krakenScorePer100kGold?: number | null;
             krakenScoreNote?: string | null;
+            coreGemSwap?: components["schemas"]["CoreGemSwapResponse"] | null;
+            /**
+             * @description 이 단계의 Δ가 무엇인지(문자열, 값이 늘 수 있음). EXPECTED: deltaCombatPower(sort=KRAKEN은 deltaKrakenScore도)가 시뮬레이터로 잰 값이 아니라 기대값(지금은 아크 그리드 코어 단계만). 다른 단계에는 없다(빠짐 = 시뮬레이터로 잰 값)
+             * @example EXPECTED
+             */
+            deltaKind?: string;
         };
         /** @description 공통 API 응답. 오류 응답의 data는 null입니다. */
         ApiResponseSpecUpDetailResponse: {

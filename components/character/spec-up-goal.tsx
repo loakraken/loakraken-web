@@ -19,7 +19,7 @@ import {
   targetError,
   type Goal,
 } from "@/lib/spec-up/goal";
-import { stepCandidate } from "@/lib/spec-up/path";
+import { EXPECTED_STEPS_NOTE, firstExpectedStep, isExpectedStep, stepCandidate } from "@/lib/spec-up/path";
 import { gearTypeOf, koreanGold, notCachedText, tryPathParam, type GearType } from "@/lib/spec-up/model";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { SpecUpExpired, useMarkExpired } from "./spec-up-expired";
@@ -310,6 +310,8 @@ function GoalAnswer({
   }, [shown]);
   const known = (PATH_STOPS as readonly string[]).includes(goal.stopReasonCode);
   const final = goal.finalCombatPower;
+  // From the first core step on, the combat power after it, the final and the reached line include an expected value.
+  const expected = firstExpectedStep(steps) >= 0;
   const cost = goal.totalCost != null ? `${koreanGold(goal.totalCost)}G` : null;
   const costLine =
     cost ?? (goal.unpricedSteps > 0 ? `미정(비용을 모르는 단계 ${goal.unpricedSteps}개)` : null);
@@ -329,11 +331,11 @@ function GoalAnswer({
       <p className={styles.summary}>
         {goal.reached ? (
           <>
-            <b>{steps.length}단계</b>면 전투력 <b>{two(final)}</b>(목표 {two(goal.targetCombatPower)})
+            <b>{steps.length}단계</b>면 전투력 <b>{two(final)}</b>{expected && " 기대값 포함"}(목표 {two(goal.targetCombatPower)})
           </>
         ) : (
           <>
-            {steps.length}단계까지 올려도 전투력 <b>{two(final)}</b>, 목표까지{" "}
+            {steps.length}단계까지 올려도 전투력 <b>{two(final)}</b>{expected && " 기대값 포함"}, 목표까지{" "}
             <b>{two(goal.targetCombatPower - final)}</b> 남아요
           </>
         )}
@@ -361,6 +363,12 @@ function GoalAnswer({
                   inline
                   step={{ goal: true, order: step.order, target: goal.targetCombatPower, fetchedAt: goal.fetchedAt ?? null, pricesAt: goal.pricesAt ?? null }}
                 />
+                {/* A core step: the gem swap its cost and gain assume (coreGemSwap.label) and that the gain is expected. */}
+                {isExpectedStep(step) && (
+                  <small className={styles.expected}>
+                    {[step.coreGemSwap?.label?.trim(), "전투력 증가는 기대값"].filter(Boolean).join(" · ")}
+                  </small>
+                )}
               </span>
               <span className={styles.change}>
                 {step.from} → {step.to}
@@ -400,6 +408,7 @@ function GoalAnswer({
       <p className={styles.note}>
         전투력은 단계를 차례로 시뮬레이터에 넣어 계산한 값이에요. 기대 비용은 단계별 기대 비용의 합이에요.
       </p>
+      {expected && <p className={styles.note}>{EXPECTED_STEPS_NOTE}</p>}
     </>
   );
 }

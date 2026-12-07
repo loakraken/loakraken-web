@@ -86,6 +86,38 @@ export function stepFigures(step: GoalStep, scored: boolean) {
     : { gain: step.deltaCombatPower, after: step.combatPowerAfter, perGold: step.combatPowerPer10kGold };
 }
 
+/**
+ * A step whose gain is an expected value, not a simulator measurement (the frozen core-step note: 백엔드 12-08 03:21 with
+ * the 03:22 deltaKind and the 03:27 addendum, PM 총괄 04:16). Today only an 아크 그리드 코어 step (kind ARK_GRID_CORE,
+ * change null, changes [], coreGemSwap): its gain is the list line's expected gain over the new gem's outcomes.
+ * deltaKind is a string whose values may grow; absent means measured, and any other value is not called expected.
+ */
+export const isExpectedStep = (step: Pick<GoalStep, "deltaKind">) => step.deltaKind === "EXPECTED";
+
+/**
+ * The first expected step's index, or -1. From that step on, every value after a step (combatPowerAfter, in sort=KRAKEN
+ * also krakenScoreAfter) and the answer's final figure and reached line include an expected value: later steps are
+ * measured without the swap and the chosen swaps' expected gains are added on top. The api adds no field for this.
+ */
+export const firstExpectedStep = (steps: readonly Pick<GoalStep, "deltaKind">[]) => steps.findIndex(isExpectedStep);
+
+/** The words under an answer with an expected step (PM 총괄 12-08 03:23: the web words it from deltaKind). */
+export const EXPECTED_STEPS_NOTE =
+  "아크 그리드 코어 단계의 증가는 새 젬 결과의 기대값이에요(시뮬레이터로 잰 값이 아니에요). 그 단계부터 뒤의 값과 합계에는 기대값이 들어 있어요.";
+
+/**
+ * A step's gain in its cell: '—' when the api gave none (a 점수 효율 step past combatPowerStopOrder, a supporter's combat
+ * power), else the signed number; an expected step's shown number says so ('기대 +154.45'). Never an expected word with
+ * no number (PM 총괄 12-08 04:16 (i): a dealer's core step past the stop order has deltaCombatPower null, deltaKind
+ * EXPECTED).
+ */
+export const stepGainText = (gain: number | null, expected: boolean, signed: (n: number) => string) =>
+  gain == null ? "—" : expected ? `기대 ${signed(gain)}` : signed(gain);
+
+/** The value after a step ('→ 3,812.25'), with '(기대값 포함)' from the first expected step on; null when not given. */
+export const stepAfterText = (after: number | null, includesExpected: boolean, fmt: (n: number) => string) =>
+  after == null ? null : `→ ${fmt(after)}${includesExpected ? " (기대값 포함)" : ""}`;
+
 /** Rows shown before "모두 보기". */
 export const PATH_FIRST_ROWS = 10;
 
@@ -116,6 +148,8 @@ export function stepCandidate(step: GoalStep): Candidate {
     reasonCode: null,
     reason: null,
     reasonDetail: null,
+    // A core step's swap (api core-path note): the same object as on the list line, shown under the target.
+    ...(step.coreGemSwap ? { coreGemSwap: step.coreGemSwap } : {}),
   };
 }
 

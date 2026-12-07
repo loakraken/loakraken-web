@@ -100,8 +100,10 @@ export function simulatorPath(
     // A step may change more than one thing (api #812: a stone step sets two
     // engravings, `changes`; `change` is only its first). The whole step goes
     // in or none of it: half a stone would be a stone that does not exist.
-    const all = (step.changes?.length ? step.changes : [step.change]) as SpecUpChange[];
-    if (!all.every(takes)) {
+    // An 아크 그리드 코어 step (the core-path note) has change null and changes []: its gain is an expected value no
+    // simulator change gives, so it is skipped like a kind the simulator does not take, and never read.
+    const all = (step.changes?.length ? step.changes : step.change ? [step.change] : []) as SpecUpChange[];
+    if (all.length === 0 || !all.every(takes)) {
       skipped += 1;
       continue;
     }

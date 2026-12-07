@@ -16,10 +16,13 @@ import type { Character } from "@/lib/character/model";
 import { SpecUpQueryError, fetchSpecUpPath, seatRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import { simulatorPath, stepKindLabel } from "@/lib/spec-up/goal";
 import {
+  EXPECTED_STEPS_NOTE,
   PATH_FIRST_ROWS,
   PATH_KRAKEN_SORT,
   PATH_SORTS,
   extraCosts,
+  firstExpectedStep,
+  isExpectedStep,
   isPathSort,
   pathCostNote,
   pathCpStopNote,
@@ -28,7 +31,9 @@ import {
   pathScopeNote,
   pathTotal,
   stepCandidate,
+  stepAfterText,
   stepFigures,
+  stepGainText,
   type PathSort,
   type SpecUpPath as Path,
 } from "@/lib/spec-up/path";
@@ -230,6 +235,8 @@ function PathAnswer({
   const { start, final } = figures;
   const total = pathTotal(path);
   const cpStop = pathCpStopNote(path);
+  // From the first core step on, the values after a step and the final figure include an expected value.
+  const expectedFrom = firstExpectedStep(steps);
   const removed = useContext(SimRemovedKinds);
   const scope = pathScopeNote(path, removed);
   // A removed kind's step (WEB_REMOVED_KINDS) is left out of the simulator link (PM-프론트 #2321).
@@ -264,6 +271,7 @@ function PathAnswer({
     <div data-stale={stale || undefined} className={styles.answer}>
       <p className={styles.summary}>
         <b>{steps.length}단계</b>를 차례로 올리면 {figures.name} {two(start)} → <b>{two(final)}</b>(+{two(final - start)})
+        {expectedFrom >= 0 && " 기대값 포함"}
         {" · "}
         합계 <b>{total.gold != null ? `${koreanGold(total.gold)}G` : "미정"}</b>
         {/* api #993: the known gold plus the steps with no cost, or only their count when no step has a cost
@@ -293,7 +301,7 @@ function PathAnswer({
           </caption>
           <Head name={figures.name} perGold={figures.perGold} />
           <tbody>
-            {shown.map(({ step, extra, candidate: c, prev }) => {
+            {shown.map(({ step, extra, candidate: c, prev }, i) => {
               const f = stepFigures(step, figures.scored);
               return (
                 <tr key={c.id}>
@@ -314,13 +322,20 @@ function PathAnswer({
                       // its own unrounded value, PM-프론트 #2172 P2): the step before's after, or the path's start.
                       score={figures.scored ? { name: figures.name, ...f, before: prev ? (prev.krakenScoreAfter ?? null) : start } : null}
                     />
+                    {/* Which gem swap a core step's cost and gain assume (coreGemSwap.label, the api's own sentence), as
+                        on the list row. Drawn with the row, so nothing moves. */}
+                    {c.coreGemSwap?.label?.trim() && <small className={detail.specUpRowNote}>{c.coreGemSwap.label.trim()}</small>}
                   </th>
                   <td data-cell="change">
                     {c.from} → {c.to}
                   </td>
                   <td data-cell="gain" data-label={figures.name} className={detail.specUpGain} data-figure="">
-                    {f.gain == null ? "—" : signedTwo(f.gain)}
-                    {f.after != null && <small className={detail.specUpCostTime}>→ {two(f.after)}</small>}
+                    {/* A core step's gain is an expected value (deltaKind), said on the number; from that step on the
+                        value after it includes one (the core-path note). '—' never carries the word. */}
+                    {stepGainText(f.gain, isExpectedStep(step), signedTwo)}
+                    {f.after != null && (
+                      <small className={detail.specUpCostTime}>{stepAfterText(f.after, expectedFrom >= 0 && i >= expectedFrom, two)}</small>
+                    )}
                   </td>
                   <td data-cell="cost" data-label="추가 비용" data-figure="">
                     {stepGold(extra)}
@@ -363,6 +378,8 @@ function PathAnswer({
         {/* How the costs were counted depends on the order (api #993, PM 총괄 11-20 P1): see pathCostNote. */}
         {`${figures.scored ? `${figures.name}는` : "전투력은"} 앞 단계를 모두 올린 상태에서 다시 계산한 값이에요. ${pathCostNote(path, removed)}`}
       </p>
+      {/* An answer with a core step: its gain is expected, and so is every value from it on (the core-path note). */}
+      {expectedFrom >= 0 && <p className={styles.note}>{EXPECTED_STEPS_NOTE}</p>}
       {/* Whether this answer takes 장신구 연마 · 깨달음 카르마 steps (api switches, both off on production). */}
       {scope && <p className={styles.note}>{scope}</p>}
       {/* Where combat power stops (api #1029): armor refine and arm guard steps in a dealer's 점수 효율 path. */}
