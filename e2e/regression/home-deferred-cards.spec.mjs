@@ -41,12 +41,16 @@ const step = (page, y) =>
 const bottom = (page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 const screen = (page) => page.evaluate(() => innerHeight);
 
+// A placeholder under its card's real height can only make the page grow, so the scroll position is only ever pushed
+// forward. Pulled back (the page got shorter, often cut at its bottom: clamped) means a placeholder over its card.
+const PULLED_BACK = -8;
+
 function check(steps, name) {
   const moved = steps.filter((s) => Math.abs(s.moved) > 1);
-  const jumps = steps.filter((s) => !s.clamped && Math.abs(s.jump) > MAX_JUMP);
+  const jumps = steps.filter((s) => s.jump > MAX_JUMP || s.jump < PULLED_BACK);
   console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(${s.clamped ? "clamped" : "jump"} ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ")}`);
   expect(moved, `${name}: 화면 가운데 요소가 움직인 걸음`).toEqual([]);
-  expect(jumps, `${name}: 스크롤 위치가 ${MAX_JUMP}px 넘게 고쳐진 걸음`).toEqual([]);
+  expect(jumps, `${name}: 스크롤 위치가 ${MAX_JUMP}px 넘게 밀리거나 ${-PULLED_BACK}px 넘게 당겨진 걸음`).toEqual([]);
 }
 
 for (const width of [320, 360, 768, 1440]) {

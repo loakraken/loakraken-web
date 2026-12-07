@@ -42,7 +42,7 @@ test("WebKit 폰: 스크롤 앵커링이 있을 때만 홈 카드를 미루고, 
   for (let y = stride; y < (await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)) + stride; y += stride)
     down.push(await step(page, y));
   const log = (steps) => steps.map((s) => `${s.y}${s.jump ? `(jump ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ");
-  console.log(`WebKit 맨 아래→위: ${log(up)}\nWebKit 위→아래: ${log(down)}`);
+  console.log(`WebKit 앵커링 ${anchoring}, 카드 ${cards.map((c) => `${c.id} ${c.cv}`).join(", ")}\nWebKit 맨 아래→위: ${log(up)}\nWebKit 위→아래: ${log(down)}`);
   expect([...up, ...down].filter((s) => Math.abs(s.moved) > 1), "화면 가운데 요소가 움직인 걸음").toEqual([]);
   // Without anchoring every card is drawn from the start: the scroll position is never corrected. With it, a card
   // drawn above the screen may correct it by the little its placeholder was short (the Chromium spec's bound).
