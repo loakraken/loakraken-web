@@ -1,5 +1,5 @@
-// The /market board rows' tests (#2494, A7), split over four files so the CI shards can share them out
-// (market-rows-face · -cut · -press · -long-name). What they share: the board, the widths, the site font drawn for
+// The /market board rows' tests (#2494, A7), split over five files so the CI shards can share them out
+// (market-rows-face · -cut-site · -cut-fallback · -press · -long-name). What they share: the board, the widths, the site font drawn for
 // sure, the font file blocked, and the rows' measure.
 import { expect, fixtureIgnoresConsole, gotoReady } from "./fixtures.mjs";
 import { cutEverywhere } from "./first-paint.mjs";
