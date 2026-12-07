@@ -370,9 +370,10 @@ function CharacterContent({
     // this press is the page's way to a newer rank. Only on a drawn character (its banner and panel show the rank),
     // beside the character ask, never waited on: a new answer replaces the shown one; a failed one leaves it, with no
     // error text (it never touches the query's own state).
+    // Under the character's own spelling, as the banner and the panel read it (the address may differ in case or form).
     if (data)
-      void fetchRank(name, AbortSignal.timeout(10_000)).then(
-        (rank) => client.setQueryData(["character-rank", name], rank),
+      void fetchRank(data.characterName, AbortSignal.timeout(10_000)).then(
+        (rank) => client.setQueryData(["character-rank", data.characterName], rank),
         () => undefined,
       );
     await query.refetch();

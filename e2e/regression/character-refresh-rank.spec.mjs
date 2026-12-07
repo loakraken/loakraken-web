@@ -35,9 +35,16 @@ test("갱신 한 번에 캐릭터와 순위를 한 번씩 묻고, 탭을 바꿀 
   await page.waitForTimeout(500);
   expect(asks, "탭 전환").toEqual({ character: 0, rank: 0 });
 
-  const rankAnswered = page.waitForResponse((r) => new URL(r.url()).pathname === RANK);
+  // The rank answer held 3 s: the refresh ends without waiting for it.
+  let rankIn = false;
+  await page.route((url) => url.pathname === RANK, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.continue();
+  });
+  const rankAnswered = page.waitForResponse((r) => new URL(r.url()).pathname === RANK).then(() => (rankIn = true));
   await refreshButton(page).click();
   await expect(done(page)).toBeAttached();
+  expect(rankIn, "갱신 완료가 순위 답을 기다림").toBe(false);
   await rankAnswered;
   await page.waitForTimeout(500);
   expect(asks, "갱신 한 번").toEqual({ character: 1, rank: 1 });
