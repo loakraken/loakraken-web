@@ -23,16 +23,23 @@ test.describe("캐릭터 탭 전환(서버 없이) @regression", () => {
       const url = r.url();
       if (url.includes("/api/characters/siblings?")) asks.siblings++;
       if (url.includes("/api/characters/card-collection?")) asks.cards++;
-      // A server render on the client: the router's payload request.
-      if (r.headers()["rsc"] === "1" || url.includes("_rsc=")) asks.rsc++;
+      // A server render on the client: the router's payload request. Not the router's prefetches (Next fetches the
+      // static part of every link in view, on develop as here; they never ask for the character).
+      const headers = r.headers();
+      if ((headers["rsc"] === "1" || url.includes("_rsc=")) && headers["next-router-prefetch"] !== "1") asks.rsc++;
     });
     await gotoReady(page, characterPath(name, "skills"));
     const before = await searches(request, name);
-    for (const label of ["원정대", "전투", "통계"]) {
+    // Each tab waits for its panel's own ask (none for 통계): a quick next click would otherwise leave the tab before
+    // its body's code is in, and the panel would never ask.
+    for (const [label, path] of [["원정대", "/api/characters/siblings?"], ["전투", "/api/characters/card-collection?"], ["통계", null]]) {
       const link = tabBar(page).getByRole("link", { name: label, exact: true });
+      // Bounded: on a build whose switch is a server render the panel never asks, and the counts below say so.
+      const asked = path ? page.waitForResponse((r) => r.url().includes(path), { timeout: 10_000 }).catch(() => null) : null;
       await link.click();
       await expect(link).toHaveAttribute("aria-current", "page");
       await expect(heading(page)).toHaveText(`${label} 탭`);
+      await asked;
     }
     await page.waitForLoadState("networkidle");
     console.log(`탭 전환 요청: 캐릭터 조회 ${(await searches(request, name)) - before}, ${JSON.stringify(asks)}`);
