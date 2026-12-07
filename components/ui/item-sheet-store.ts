@@ -52,11 +52,13 @@ export const openSheet = (request: SheetRequest) => {
   returnTo = request.trigger;
   set({ request, open: true });
 };
-/** Where focus goes when the sheet has closed: the item that opened it, while it is still on the page. Read once per
- * close: the item is not held after that. */
+/** Where focus goes when the sheet has closed: the item that opened it, while it is still on the page. Only a read
+ * after the close has finished (no request left) lets the item go. A read while the sheet still shows the item keeps
+ * it: in development StrictMode runs the focus manager's cleanup once as the sheet opens, and clearing then left the
+ * real close nothing to go back to (#2487). */
 export const sheetReturnFocus = () => {
   const trigger = state.request?.trigger ?? returnTo;
-  returnTo = null;
+  if (!state.request) returnTo = null;
   return trigger?.isConnected ? trigger : null;
 };
 /** Closes the sheet if it shows `id` (or whatever it shows, without an id). */
