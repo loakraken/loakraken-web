@@ -119,3 +119,11 @@ test("card record states: the placeholder keeps the filled shape, paused is one 
   assert.ok(with_({ state: "paused" }) < with_({ state: "failed" }));
   assert.ok(with_({ state: "failed" }) < with_({ state: "pending" }));
 });
+
+// Drawn at 360 on the mock 기록한도 (one card, its set line): the record's failure line or its two-line wait sentence
+// (e2e/regression/rate-limit-wait-sentence.spec.mjs, #2456).
+test("card record failed and rate-limited: within 1px of the drawn panel at 360", () => {
+  const with_ = (record: Parameters<typeof cardsHeight>[0]["record"]) => at(cardsHeight({ count: 1, effects: true, record }));
+  near(with_({ state: "failed" }), 560.9, "카드 기록 실패");
+  near(with_({ state: "limited" }), 579.5, "카드 기록 요청 한도");
+});
