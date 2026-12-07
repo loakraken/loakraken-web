@@ -51,6 +51,11 @@ export interface components {
             points: components["schemas"]["PointResponse"][];
             /** @description 검색 때 관측한 장착 칭호. 획득일이 아니라 LOAKraken이 처음·마지막으로 관측한 시각이며, 장착한 적 없는 보유 칭호는 알 수 없습니다. */
             titles?: components["schemas"]["TitleResponse"][];
+            /**
+             * Format: int32
+             * @description 이 응답의 데이터 시기(요청한 시기, 1 개편 전, 2 2부부터). 시기가 다른 관측은 섞지 않습니다.
+             */
+            era: number;
         };
         PointResponse: {
             /**
@@ -126,6 +131,15 @@ export interface operations {
             };
             /** @description 캐릭터명·서버명 누락, 형식 오류 또는 limit 범위 오류 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

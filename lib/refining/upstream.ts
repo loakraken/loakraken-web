@@ -4,9 +4,13 @@ import { isAdvancedEnvelope, isPlanEnvelope, isSpecialEnvelope } from "./validat
 import { parseAdvancedRequest, type AdvancedEnvelope } from "./advanced";
 import { parseSpecialRequest, type SpecialEnvelope } from "./special";
 
+// plans: breath=OPTIMAL waits for missing prices (409) or for a free solver seat (429 REFINING_SOLVE_BUSY, with its
+// Retry-After); the visitor rate limit is the shared wait.
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "REFINING_SUCCESS_RATE_MISMATCH", "REFINING_ARTISAN_ENERGY_MISMATCH"],
+  409: ["REFINING_PRICE_PENDING"],
   415: ["UNSUPPORTED_MEDIA_TYPE"],
+  429: ["REFINING_SOLVE_BUSY"],
 };
 
 export async function requestPlan(
@@ -31,6 +35,8 @@ const advancedErrorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "REFINING_ADVANCED_UNCONFIRMED"],
   409: ["REFINING_PRICE_PENDING"],
   415: ["UNSUPPORTED_MEDIA_TYPE"],
+  // The visitor rate limit only: the shared wait.
+  429: [],
 };
 
 export async function requestAdvancedPlan(
@@ -54,6 +60,7 @@ export async function requestAdvancedPlan(
 // the user-price seat is taken (kept apart from the visitor rate limit, with its Retry-After). A switched-off api is 404.
 const specialErrorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
+  404: [],
   409: ["REFINING_PRICE_PENDING"],
   415: ["UNSUPPORTED_MEDIA_TYPE"],
   429: ["REFINING_SOLVE_BUSY"],

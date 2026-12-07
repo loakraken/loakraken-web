@@ -9,7 +9,7 @@ const point = (date: string, rankAll: number, rankServer = 10, rankClass = 5): R
 const envelope = (points: RankHistoryPoint[], days = 35) => ({
   code: "CHARACTER_RANK_HISTORY_SUCCESS",
   message: "성공",
-  data: { metric: "COMBAT_POWER", days, points },
+  data: { metric: "COMBAT_POWER", days, points, era: 1 },
 });
 
 test("a day is its KST start, one series per scope in date order, a missing day leaves a gap over one day", () => {
