@@ -87,7 +87,8 @@ test("표본이 최소보다 적은 답: 표본 줄에는 부족 문장이 없�
   await page.route(/\/api\/stats\/summary\?.*activeDays=7/, async (route) => {
     const response = await route.fetch();
     const body = await response.json();
-    Object.assign(body.data.meta, { population: 12, sampleStatus: "COLLECTING" });
+    // The web's route answers { ok, envelope: the api's answer }.
+    Object.assign(body.envelope.data.meta, { population: 12, sampleStatus: "COLLECTING" });
     await route.fulfill({ response, json: body });
   });
   await page.setViewportSize({ width: 360, height: 900 });
