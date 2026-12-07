@@ -27,9 +27,17 @@ for (const face of ["site", "fallback"])
         await expect(shown).toContainText(/ · 표본 [\d,]+명 · /);
         const height = () => line.evaluate((el) => el.getBoundingClientRect().height);
         const first = await height();
-        // No blank room on a phone: the words shown fill the line's room (the widest twin is not taller).
+        // No blank room on a phone: the words shown fill the line's room (the widest twin is not taller). Counted in
+        // lines, not the words' box: an inline box is shorter than its lines (font box, not line height).
         if (width <= 360) {
-          const words = await shown.evaluate((el) => el.getBoundingClientRect().height);
+          const words = await shown.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const step = parseFloat(getComputedStyle(el.closest("p")).lineHeight);
+            const bottoms = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.bottom).sort((a, b) => a - b);
+            const lines = bottoms.filter((b, i) => i === 0 || b - bottoms[i - 1] > step / 2).length;
+            return lines * step;
+          });
           expect(Math.abs(words - first), `${width}px 표본 줄 빈 자리 (글 ${words}px, 줄 ${first}px)`).toBeLessThan(1);
         }
         const pressed = [];
