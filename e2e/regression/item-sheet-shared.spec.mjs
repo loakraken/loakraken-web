@@ -3,7 +3,7 @@
 // 모든 아이템이 하이드레이션 직후 각자의 시트로 바뀌며 다시 그려져 205-324ms 걸렸다). 터치는 누르는 순간에 읽는다.
 // 누르면 시트가 열리고 그 아이템이 펼침 상태, Escape로 닫히면 초점은 그 아이템으로 돌아온다.
 // 마우스는 지금처럼 아이템 옆의 팝오버다.
-import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
+import { test, expect, characterPath, fixtureIgnoresConsole, gotoReady } from "../support/fixtures.mjs";
 
 const triggers = (page) => page.locator("[data-slot=item-tooltip-trigger]:visible");
 const cardName = async (trigger) => (await trigger.getAttribute("aria-label")).replace(/ 상세 보기$/, "");
@@ -61,7 +61,7 @@ test.describe("터치 화면", () => {
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(item).toHaveAttribute("aria-expanded", "false");
-    expect(await item.evaluate((el) => el === document.activeElement), "닫은 뒤 초점").toBe(true);
+    await expect(item, "닫은 뒤 초점").toBeFocused();
     // Opens again on the next tap.
     await item.tap();
     await expect(page.getByRole("dialog", { name })).toBeVisible();
@@ -88,42 +88,56 @@ test.describe("터치 화면", () => {
 
   // The sheet's code comes on its own chunk at the first touch press. When it cannot come (offline, an old tab after a
   // deploy), the press shows the item's popover rather than an "open" item with nothing on screen, and a later press
-  // fetches the code again (#2480 review P2-2).
-  test("390: 시트 코드를 못 받으면 그 아이템 팝오버로 열고, 나중에 누르면 다시 받아 시트로 연다 @regression", async ({ page }) => {
-    await gotoReady(page, characterPath("상세", "combat"));
-    let offline = true;
-    let refused = 0;
-    // Every script asked for after the page is ready is the sheet's chunk (or comes with it).
-    await page.route("**/_next/static/chunks/**", (route) => {
-      if (!offline) return route.continue();
-      refused += 1;
-      return route.abort("internetdisconnected");
-    });
-    const item = triggers(page).nth(0);
-    await item.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 160));
-    const name = await cardName(item);
-    await item.tap();
-    const popover = page.locator("[data-slot=item-tooltip][data-open]");
-    await expect(popover).toHaveAttribute("aria-label", name);
-    await expect(popover.locator("[data-slot=item-detail]")).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(item).toHaveAttribute("aria-expanded", "true");
-    expect(refused, "막은 시트 코드 요청").toBeGreaterThan(0);
-    await page.keyboard.press("Escape");
-    await expect(popover).toHaveCount(0);
-    await expect(item).toHaveAttribute("aria-expanded", "false");
+  // fetches the code again (#2480 review P2-2). The blocked requests log 'Failed to load resource' on purpose: this
+  // test allows exactly those and fails on any other console error or page error.
+  test.describe(() => {
+    test.use({ allowConsoleErrors: true });
+    test("390: 시트 코드를 못 받으면 그 아이템 팝오버로 열고, 나중에 누르면 다시 받아 시트로 연다 @regression", async ({ page }) => {
+      const errors = [];
+      page.on("console", (m) => m.type() === "error" && !fixtureIgnoresConsole(m) && errors.push(m.text()));
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      await gotoReady(page, characterPath("상세", "combat"));
+      let offline = true;
+      let refused = 0;
+      // Every script asked for after the page is ready is the sheet's chunk (or comes with it).
+      await page.route("**/_next/static/chunks/**", (route) => {
+        if (!offline) return route.continue();
+        refused += 1;
+        return route.abort("internetdisconnected");
+      });
+      const item = triggers(page).nth(0);
+      await item.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 160));
+      const name = await cardName(item);
+      // The popover's card sits in a positioner (data-side); the sheet's card does not.
+      const popover = page.locator("[data-slot=item-tooltip][data-side]");
+      const sheet = page.locator("[data-slot=item-tooltip]:not([data-side])");
+      await item.tap();
+      await expect(popover).toHaveAttribute("aria-label", name);
+      await expect(popover.locator("[data-slot=item-detail]")).toBeVisible();
+      await expect(sheet).toHaveCount(0);
+      await expect(item).toHaveAttribute("aria-expanded", "true");
+      expect(refused, "막은 시트 코드 요청").toBeGreaterThan(0);
+      await page.keyboard.press("Escape");
+      await expect(popover).toHaveCount(0);
+      await expect(item).toHaveAttribute("aria-expanded", "false");
 
-    // Online again. The next press fetches the code; it may still be on its way at that press's click, which then
-    // shows the popover once more. The press after it has the sheet.
-    offline = false;
-    await item.tap();
-    const card = page.locator("[data-slot=item-tooltip]").filter({ has: page.locator("[data-slot=item-detail]") });
-    await expect(card).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("[data-slot=item-tooltip]")).toHaveCount(0);
-    await item.tap();
-    await expect(page.getByRole("dialog", { name })).toBeVisible();
-    await expect(item).toHaveAttribute("aria-expanded", "true");
+      // Online again. The next press fetches the code; it may still be on its way at that press's click, which then
+      // shows the popover once more. The press after it has the sheet.
+      offline = false;
+      await item.tap();
+      await expect(page.locator("[data-slot=item-tooltip] [data-slot=item-detail]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-slot=item-tooltip]")).toHaveCount(0);
+      await item.tap();
+      await expect(sheet).toHaveAttribute("aria-label", name);
+      await expect(sheet.locator("[data-slot=item-detail]")).toBeVisible();
+      await expect(popover).toHaveCount(0);
+      await expect(item).toHaveAttribute("aria-expanded", "true");
+      expect(
+        errors.filter((text) => !text.includes("ERR_INTERNET_DISCONNECTED")),
+        "막은 요청 말고 콘솔 오류 없음",
+      ).toEqual([]);
+    });
   });
 
   test("390: 브라우저가 탭 뒤에 보내는 mouseleave는 시트를 닫지 않는다 @regression", async ({ page }) => {
@@ -176,5 +190,5 @@ test("1440 마우스: 누르면 아이템 옆 팝오버, 시트 없음, Escape�
   await expect(item).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
-  expect(await item.evaluate((el) => el === document.activeElement), "닫은 뒤 초점").toBe(true);
+  await expect(item, "닫은 뒤 초점").toBeFocused();
 });
