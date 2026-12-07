@@ -212,9 +212,6 @@ button.orbStage:focus-visible { outline: 3px solid var(--ring); outline-offset: 
 .pipelineLine { position: absolute; top: 42px; left: 20px; width: 1px; height: 54px; background: var(--border); overflow: hidden; }
 .pipelineLine i { position: absolute; inset: 0; height: 19px; background: var(--link); animation: pipeline-flow 2.8s linear infinite; }
 .pipelineStep:nth-child(2) .pipelineLine i { animation-delay: 1.4s; }
-/* Moving on a loop, so never the element the browser keeps the place on screen by: a reload put the page back by its
-   place at that moment, up to ~60px short on phones (#2512, motion.tsx Reveal). */
-.pipelineLine, .exploreLink svg { overflow-anchor: none; }
 .pipelineStep > div:nth-child(2) { align-self: flex-start; padding-top: 9px; }
 .pipelineStep > div:nth-child(2) > span { font-size: 11px; color: var(--muted-foreground); }
 .pipelineStep h3 { font-size: 15px; font-weight: 500; margin-top: 3px; }

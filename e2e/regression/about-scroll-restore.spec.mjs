@@ -1,7 +1,7 @@
 // 소개(/about) 중간에서 새로고침하거나 다른 페이지에 다녀와 뒤로 가면 보던 자리로 돌아온다 (#2512).
 // 브라우저는 화면 안의 한 요소를 기준으로 자리를 지키고(스크롤 앵커), 새로고침 때는 그 요소의 저장된 자리로 페이지를
-// 되돌린다. 기준이 된 요소가 그때 움직이는 중이면(나타나며 20px 올라오는 중, 근거 그림의 흐르는 선) 그만큼 어긋난
-// 자리로 돌아왔다. 휴대폰 폭에서 스크롤 직후 새로고침(나타나는 중)과, 다 나타난 뒤 새로고침(흐르는 선) 둘 다 본다.
+// 되돌린다. 기준이 된 요소가 그때 나타나며 20px 올라오는 중이면 그만큼 어긋난 자리로 돌아왔다(320·360에서 13~21px
+// 위). 스크롤 직후 새로고침(나타나는 중)과, 다 나타난 뒤 새로고침, 다른 페이지에 다녀와 뒤로 가기를 본다.
 import { test, expect } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
 
@@ -83,16 +83,6 @@ for (const width of [320, 360, 768, 1440]) {
     await openAbout(page, width);
     const before = await toMiddle(page);
     await entrancesDone(page);
-    // The looping lines in the evidence picture held partway along their way (2s of 2.8s, 34px down), so the place
-    // they are at when the page is left does not depend on timing.
-    await page.evaluate(() =>
-      document.getAnimations().forEach((a) => {
-        if (a instanceof CSSAnimation && a.animationName === "pipeline-flow") {
-          a.pause();
-          a.currentTime = 2000;
-        }
-      }),
-    );
     await reloadBack(page, before);
   });
 
