@@ -56,9 +56,11 @@ const measure = (page) =>
 const heights = (rows) => rows.map((row) => Number(/ h (\d+) /.exec(row)[1]));
 
 // Every board width that now takes the narrow row: 421 and 480 (one column, its ends), 861 and 1020 (two columns, its
-// ends), 901 (CI), 960 and 980 (where the old row still wrapped by face). 1024: the row as before (price beside the
-// name), wide enough for every name and sub-line in either face.
-for (const width of [421, 480, 861, 901, 960, 980, 1020, 1024])
+// ends), 900 and 901 (CI), 960 and 980 (where the old row still wrapped by face). 360: the phone row (unchanged).
+// 600 and 1024: the row as before (price beside the name; the list is wider than 420px), wide enough for every name
+// and sub-line in either face.
+const WIDTHS = [360, 421, 480, 600, 861, 900, 901, 960, 980, 1020, 1024];
+for (const width of WIDTHS)
   test(`@A7 ${width} 시세: 사이트 글꼴이 늦게 와도 보드 줄의 높이와 아이콘 자리는 그대로 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let release;
@@ -83,23 +85,35 @@ for (const width of [421, 480, 861, 901, 960, 980, 1020, 1024])
     // Proof the two really are drawn in different faces: otherwise the same rows prove nothing.
     expect(Math.abs(after.text - before.text), `글자 폭이 바뀌어야 함 (전 ${before.text}, 후 ${after.text})`).toBeGreaterThan(1);
     expect(after.rows, "줄마다 위 · 높이 · 아이콘 자리").toEqual(before.rows);
-    // The narrow row: every row one height, at most 100px (the phone row here was 175px, mostly held blank lines).
-    if (width < 1024) {
+    // Above the phones: every row one height, at most 100px (the phone row at 421-1020 was 175px, mostly held blank lines).
+    if (width > 420) {
       expect(new Set(heights(after.rows)).size, `줄 높이가 모두 같음 (${heights(after.rows)})`).toBe(1);
-      expect(heights(after.rows)[0], "좁은 줄 높이").toBeLessThanOrEqual(100);
+      expect(heights(after.rows)[0], "줄 높이").toBeLessThanOrEqual(100);
     }
+    // Pressing a row (it becomes the chosen one) moves no row.
+    await page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).nth(1).click();
+    await expect(page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).nth(1)).toHaveAttribute("aria-pressed", "true");
+    expect((await measure(page)).rows, "줄을 누른 뒤 줄마다 위 · 높이 · 아이콘 자리").toEqual(after.rows);
   });
 
-// The narrow board's rows with the first HTML cut anywhere in the board: what came later does not move what was drawn
-// (each line held from its start tag). Before: the row's icon moved 9px when its
-// later sub-lines came (421, 901), and the tier tab's 'T' drawn before its number (421).
-for (const width of [421, 480, 861, 901, 980, 1020])
-  test(`@A7 ${width} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
-    test.slow();
-    await page.setViewportSize({ width, height: 900 });
-    await gotoReady(page, "/market");
-    await expect(page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).first()).toBeVisible();
-    const cut = await cutEverywhere(page, `${BOARD}|`);
-    expect(cut.probed, `잘라 본 곳(${cut.moved.join(" / ")})`).toBeGreaterThan(20);
-    expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
-  });
+// The board's rows with the first HTML cut anywhere in the board: what came later does not move what was drawn (each
+// line held from its start tag), in either face: the site font drawn, or the untuned fallback (the font file never
+// comes). Before: the row's icon moved 9px when its later sub-lines came (421, 901), and the tier tab's 'T' drawn
+// before its number (421).
+for (const face of ["site", "fallback"])
+  for (const width of WIDTHS.filter((w) => w !== 901 && w !== 1024))
+    test(`@A7 ${width} ${face} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
+      test.slow();
+      await page.setViewportSize({ width, height: 900 });
+      if (face === "fallback") {
+        await useUntunedSystemFace(page);
+        await page.route(/\.woff2(\?|$)/, (route) => route.abort());
+      }
+      await gotoReady(page, "/market");
+      await expect(page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).first()).toBeVisible();
+      if (face === "site") expect(await useSiteFont(page), "사이트 글꼴 준비").toBe(true);
+      else expect(await drawnFace(page), "맞추지 않은 시스템 글꼴").toBe("untuned");
+      const cut = await cutEverywhere(page, `${BOARD}|`);
+      expect(cut.probed, `잘라 본 곳(${cut.moved.join(" / ")})`).toBeGreaterThan(20);
+      expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
+    });
