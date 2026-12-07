@@ -4,6 +4,7 @@
 // 같은 404면 그대로, 그사이 순위가 생겼으면 순위를 보여 준다. 순위가 있는 캐릭터는 그대로다.
 // 브라우저의 순위 요청은 1.5초 늦춰, 답이 오기 전과 후를 모두 잰다.
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
+import { heldHtmlProxy } from "../support/held-html.mjs";
 
 const NOTE = "아직 순위 집계에 들어가지 않은 캐릭터예요.";
 
@@ -120,6 +121,32 @@ for (const width of [320, 360]) {
     await expect(panel.getByText(NOTE)).toHaveCount(0);
   });
 }
+
+// #2499: a loaded machine can pause the page's HTML anywhere, and the browser draws what it has. Held here right after
+// the rank panel's opening tag (300 ms), so a frame shows the panel's box with nothing in it yet.
+test("320px: 페이지 HTML이 순위 패널 안에서 잠깐 멈춰도 순위 패널은 첫 그림부터 순위 칸이고 높이가 같다 @regression", async ({ page }) => {
+  const proxy = await heldHtmlProxy(test.info().project.use.baseURL, {
+    holdAfter: 'aria-label="순위"',
+    ms: 300,
+    heldPaths: (path) => path.startsWith("/character/"),
+  });
+  try {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await sampleRankPanel(page);
+    const asks = await holdRankAsks(page);
+
+    await gotoReady(page, `${proxy.origin}${characterPath("상세")}`);
+    const panel = page.getByRole("region", { name: "순위", exact: true });
+    await expect(panel.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(2_000);
+
+    await expectSteadyHeight(page);
+    expect(await page.evaluate(() => window.__rankFirstText)).toMatch(/\d위/);
+    expect(asks.count).toBe(0);
+  } finally {
+    await proxy.close();
+  }
+});
 
 test("서버는 집계에 없다고 했지만 브라우저가 물었을 때 순위가 있으면 순위를 보여 준다 @regression", async ({ page }) => {
   // The fallback: the rank came in between the page's ask and the browser's (or the page's answer was wrong).
