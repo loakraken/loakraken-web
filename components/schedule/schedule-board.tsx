@@ -545,9 +545,15 @@ export function ScheduleBoard({
     window.addEventListener("resize", release);
     return () => window.removeEventListener("resize", release);
   }, [kept]);
+  // Only the part of the board on the screen at the press is kept (from its top, or the screen's top, to the screen's
+  // bottom): what is below the screen is not seen, so a tall view (many 내 일정 entries) does not leave a blank of
+  // its whole height under a short one. Nothing on the screen: nothing kept. Pressing the view already shown keeps
+  // nothing new (codex P2/P3 #2495).
   const switchView = (next: ScheduleShow) => {
-    const height = board.current?.offsetHeight;
-    if (height) setKept({ height, width: window.innerWidth });
+    if (next === show) return;
+    const el = board.current;
+    const height = el ? Math.min(el.offsetHeight, Math.floor(window.innerHeight - el.getBoundingClientRect().top)) : 0;
+    setKept(height > 0 ? { height, width: window.innerWidth } : null);
     onShow?.(next);
   };
   // The view rides along on the category links too, so a new tab or a copied link keeps it (codex P3-3).
