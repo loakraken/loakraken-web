@@ -41,3 +41,29 @@ test("@K35 10분마다 확인하는 품목은 그 주기를, 확인하지 않는
   await other.getByRole("group", { name: "기간" }).getByRole("button", { name: "1시간" }).click();
   await expect(other.getByText("이 품목은 분 단위로 확인하지 않아요. 일 단위 추이를 봐 주세요.")).toBeVisible();
 });
+
+test("1시간 시세가 요청 한도(429)면 다시 시도할 시간까지 1분 갱신도 기다린다 @regression", async ({ page }) => {
+  // The web route passes the visitor rate limit on with its wait (#2458); before, the minute refresh asked again each
+  // minute whatever the wait said.
+  await page.clock.install();
+  const asked = [];
+  await page.route(/\/api\/markets\/items\/\d+\/minutes/, async (route) => {
+    asked.push(Date.now());
+    const retryAt = await page.evaluate(() => Date.now() + 150_000);
+    await route.fulfill({
+      status: 429,
+      headers: { "Retry-After": "150" },
+      json: { ok: false, error: { code: "LOST_ARK_RATE_LIMITED", status: 429, retryAt, limit: "client" } },
+    });
+  });
+  await gotoReady(page, "/market");
+  const detail = page.getByRole("region", { name: "아비도스 융화 재료 시세" });
+  await detail.getByRole("group", { name: "기간" }).getByRole("button", { name: "1시간" }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  // A minute and more: still waiting (it would have asked at 60 s).
+  await page.clock.runFor(70_000);
+  expect(asked.length, "1분 뒤 다시 묻지 않음").toBe(1);
+  // Past the retry time: it asks again.
+  await page.clock.runFor(90_000);
+  await expect.poll(() => asked.length).toBe(2);
+});
