@@ -3,7 +3,9 @@
 // wrote '오전' on the server (Node) and 'AM' in one WebKit build, so the character page's first client render
 // differed from the server's HTML and React redrew it (hydration error #418, iPhone, web #2017 CI).
 
-const parts = new Intl.DateTimeFormat("en-US", {
+import { lazyDateFormat } from "./lazy-format";
+
+const parts = lazyDateFormat("en-US", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",
