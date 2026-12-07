@@ -148,3 +148,38 @@ for (const width of WIDTHS.filter((w) => w > 420 && w !== 901 && w !== 1024))
     }
     expect(moved, `${width}: 누른 뒤 흔들림 · 줄 높이`).toEqual([]);
   });
+
+// A name past two lines (PM 총괄 #2505 P2): cut at two (…) in the narrow row, so its row is as high as every other row
+// and as the loading row (20px + 54 lines' worth), in either face; the full name is still the row's name. The mock's
+// names all fit in two lines, so the first row's name is swapped for a long one in the page.
+const LONG = "아주 긴 이름의 시험용 품목 상급 아비도스 융화 재료 묶음 선택 상자";
+for (const face of ["site", "fallback"])
+  for (const width of [861, 1020])
+    test(`@A7 ${width} ${face} 시세: 두 줄을 넘는 이름은 두 줄에서 잘리고 줄 높이는 그대로 @regression`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      if (face === "fallback") {
+        await useUntunedSystemFace(page);
+        await page.route(/\.woff2(\?|$)/, (route) => route.abort());
+      }
+      await gotoReady(page, "/market");
+      const rows = page.locator(`${BOARD} ul:not([aria-busy]) > li > button`);
+      await expect(rows.first()).toBeVisible();
+      if (face === "site") expect(await useSiteFont(page), "사이트 글꼴 준비").toBe(true);
+      else expect(await drawnFace(page), "맞추지 않은 시스템 글꼴").toBe("untuned");
+      const seen = await rows.first().evaluate(async (button, long) => {
+        const strong = button.querySelector("strong");
+        const text = [...strong.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+        text.textContent = long;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const leading = Number(getComputedStyle(document.documentElement).getPropertyValue("--leading-body"));
+        return {
+          skeleton: Math.round(20 + 54 * leading),
+          cut: strong.scrollHeight > strong.clientHeight + 1,
+          heights: [...button.closest("ul").querySelectorAll(":scope > li > button")].map((b) => Math.round(b.getBoundingClientRect().height)),
+        };
+      }, LONG);
+      expect(seen.cut, "긴 이름은 두 줄에서 잘림").toBe(true);
+      expect(new Set(seen.heights).size, `줄 높이가 모두 같음 (${seen.heights})`).toBe(1);
+      expect(seen.heights[0], "불러오는 줄과 같은 높이").toBe(seen.skeleton);
+      await expect(rows.first(), "읽히는 이름은 전체").toHaveAccessibleName(new RegExp(LONG));
+    });

@@ -405,6 +405,18 @@
       word-break: keep-all;
       overflow-wrap: break-word;
     }
+    /* The name's two lines held, and a name past two cut at two (…), as on phones (PM 총괄 #2505 P2, revising the
+       no-cut rule for this row: a name taking three lines in one face grew its row past the others and its skeleton).
+       The full name is still the row's name to a screen reader and shows whole in the detail. */
+    .rows .rowName strong {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      height: calc(28px * var(--leading-body));
+      line-height: var(--leading-body);
+    }
     .rows .rowName strong[data-tiered] {
       padding-inline-end: 30px;
     }
