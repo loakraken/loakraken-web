@@ -1,0 +1,41 @@
+// 회귀(web #2502): /stats 필터 아래 표본 줄은 조건(역할·기간)을 눌러도 높이가 그대로다. 사이트 글꼴은 display:optional이라
+// 첫 그림까지 준비되지 않은 방문은 끝까지 대체 글꼴로 그리고, 그 글꼴에서 360의 표본 줄은 '딜러'가 붙으면 한 줄 늘어
+// 아래 탭 본문 전체가 18px 밀렸다(develop 10번 중 1번). 그래서 두 글꼴 모두에서, 누른 직후를 포함해 흔들림 0을 본다.
+import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
+
+const CONTROLS = "form [role=group] button, form [role=radiogroup] [role=radio]";
+
+for (const face of ["site", "fallback"])
+  test.describe(`표본 줄 (${face === "site" ? "사이트 글꼴" : "대체 글꼴"})`, () => {
+    // The blocked font files are logged by the browser; the page shows nothing about them.
+    test.use({ allowConsoleErrors: face === "fallback" });
+
+    for (const width of [320, 360])
+      test(`${width}px: 역할·기간을 눌러도 표본 줄 높이가 그대로이고 아래가 움직이지 않는다 @A7 @regression`, async ({ page }) => {
+        test.slow();
+        if (face === "fallback") await page.route(/\.woff2(\?|$)/, (route) => route.abort());
+        await page.setViewportSize({ width, height: 900 });
+        await watchShifts(page);
+        await gotoReady(page, "/stats");
+        await page.waitForTimeout(600);
+        const line = page.locator("form p[role=note]").first();
+        await expect(line).toContainText("표본");
+        const height = () => line.evaluate((el) => el.getBoundingClientRect().height);
+        const first = await height();
+        const pressed = [];
+        const moved = [];
+        // 딜러 → 서포터 → 전체, then each period: every press changes the conditions the line says.
+        for (const label of ["딜러", "서포터", "전체", "7일", "90일", "30일"]) {
+          const control = page.locator(CONTROLS).filter({ hasText: new RegExp(`^${label}$`) }).first();
+          if (!(await control.count()) || !(await control.isEnabled())) continue;
+          const shift = await shiftsDuring(page, () => control.click(), 1500);
+          pressed.push(`${label} ${await height()}px`);
+          if (shift.all > 0) moved.push(`${label}: ${shift.all} (${shift.moved})`);
+        }
+        console.log(`표본 줄 ${face} ${width}: 처음 ${first}px, ${pressed.join(", ")}`);
+        expect(pressed.length, "누른 조건").toBeGreaterThanOrEqual(3);
+        expect(moved, `${width}px ${face}: 누른 뒤 흔들림`).toEqual([]);
+        for (const entry of pressed) expect(entry, "표본 줄 높이").toMatch(new RegExp(` ${first}px$`));
+      });
+  });
