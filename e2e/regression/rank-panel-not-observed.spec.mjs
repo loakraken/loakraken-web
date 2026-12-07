@@ -34,7 +34,11 @@ async function sampleRankPanel(page) {
         if (r.height > 0) {
           window.__rankFrames.push(r.height);
           const text = panel.textContent ?? "";
-          if (window.__rankFirstText === null && !text.trim()) window.__rankEmptyFrames.push(r.height);
+          if (window.__rankFirstText === null && !text.trim()) {
+            window.__rankEmptyFrames.push(r.height);
+            // Told at once to a test that waits for it (a page.evaluate can wait on a page still loading).
+            if (window.__rankEmptyFrames.length === 1) window.rankEmptyDrawn?.(r.height);
+          }
           else if (window.__rankFirstText === null) {
             // What the first frame with text said, before any browser answer could land.
             window.__rankFirstText = text;
@@ -159,13 +163,18 @@ test("320px: 페이지 HTML이 순위 패널 안에서 잠깐 멈춰도 순위 �
     await sampleRankPanel(page);
     const asks = await holdRankAsks(page);
 
-    const going = gotoReady(page, `${proxy.origin}${characterPath("상세")}`);
     // The hold has drawn the panel's box before its contents (else this test proves nothing); then the rest comes.
-    await expect
-      .poll(() => page.evaluate(() => window.__rankEmptyFrames?.length ?? 0).catch(() => 0), { timeout: 15_000 })
-      .toBeGreaterThan(0);
+    let drawn;
+    const emptyDrawn = new Promise((done) => (drawn = done));
+    await page.exposeFunction("rankEmptyDrawn", (height) => drawn(height));
+    const going = gotoReady(page, `${proxy.origin}${characterPath("상세")}`);
+    const first = await Promise.race([emptyDrawn, new Promise((late) => setTimeout(() => late(null), 15_000))]);
     proxy.release();
     await going;
+    if (first === null) {
+      const state = await page.evaluate(() => ({ frames: window.__rankFrames.length, firstText: (window.__rankFirstText ?? "").slice(0, 20) }));
+      expect(first, `HTML이 멈춘 사이 빈 패널 프레임이 그려짐 (${JSON.stringify(state)})`).not.toBeNull();
+    }
     const panel = page.getByRole("region", { name: "순위", exact: true });
     await expect(panel.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(2_000);
