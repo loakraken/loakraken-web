@@ -34,17 +34,19 @@ for (const width of [320, 1280])
       const note = card.getByText(sentence, { exact: true });
       await expect(note).toBeVisible();
       await expect(card).not.toContainText(other);
-      // Wrapped inside the card, never cut (A37): no ellipsis, nothing scrolled away, inside the card's box.
-      const fit = await note.evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        const cardBox = el.closest('[role="dialog"]').getBoundingClientRect();
-        const style = getComputedStyle(el);
-        return {
-          cut: el.scrollWidth > el.clientWidth + 1 || style.textOverflow === "ellipsis" || style.whiteSpace === "nowrap",
-          inside: box.left >= cardBox.left - 0.5 && box.right <= cardBox.right + 0.5,
-        };
-      });
-      expect(fit, "문장은 카드 안에서 줄바꿈, 말줄임 없음").toEqual({ cut: false, inside: true });
+      // Wrapped inside the card, never cut (A37): no ellipsis, nothing scrolled away, inside the card's box. The card has
+      // just opened, so this is checked again until it holds (expect.poll), not read once.
+      const fit = () =>
+        note.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const cardBox = el.closest('[role="dialog"]').getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return {
+            cut: el.scrollWidth > el.clientWidth + 1 || style.textOverflow === "ellipsis" || style.whiteSpace === "nowrap",
+            inside: box.left >= cardBox.left - 0.5 && box.right <= cardBox.right + 0.5,
+          };
+        });
+      await expect.poll(fit, { message: "문장은 카드 안에서 줄바꿈, 말줄임 없음" }).toEqual({ cut: false, inside: true });
       // In the card from its first frame (it comes with the path row): nothing moves once it is open.
       const mark = await shiftMark(page);
       await page.waitForTimeout(400);
