@@ -1,15 +1,18 @@
 // 회귀(A7): /schedule의 '일정 보기'(전체 / 공식 / 내 일정)를 바꿔도 화면이 밀리지 않는다(누른 직후 포함).
-// 내 일정에 저장한 것이 없으면 내 일정 칸은 짧다. 밤늦게는 지난 회차가 숨겨져 공식 일정도 짧다. 그래서 공식 → 내 일정에서
-// 일정판이 줄면, 한 단 화면(900px 아래)에서는 그 아래 '이번 주 모험 섬'이 누른 사람 앞으로 끌려 올라왔다(a7-controls,
-// 23:36 실행에서만 빨강). 이제 일정판은 바꾸기 직전 높이를 지킨다(data-kept). 지킨 자리는 빈칸이 아니다: 마지막 칸이
-// 그 자리를 채우고, 저장한 것이 없으면 내 일정 안내 문구가 그 가운데에 온다. 폭이 바뀌면(창 크기, 폰 돌리기) 놓는다.
-// 시계는 고정한다(hide-past.spec와 같은 까닭): 실행 시각에 따라 공식 목록 길이가 달라 결과가 갈렸다. 누르기 전에
-// 버튼을 화면 위쪽으로 스크롤해, 일정판 아래가 화면 안에 있게 한다.
+// 내 일정에 저장한 것이 없으면 내 일정 칸은 짧다. 공식 일정이 짧은 날(목 데이터의 홀수 날: 필드 보스 하나)에는 공식 →
+// 내 일정에서 일정판이 줄면서, 한 단 화면(900px 아래)에서는 그 아래 '이번 주 모험 섬'이, 넓은 화면에서는 맨 아래 안내가
+// 누른 사람 앞으로 끌려 올라왔다(a7-controls가 그런 날 밤에만 빨강). 이제 일정판은 바꾸기 직전 높이를 지킨다(data-kept).
+// 지킨 자리는 빈칸이 아니다: 내 일정 칸이 그 자리를 채우고, 저장한 것이 없으면 안내 문구가 그 가운데에 온다. 폭이 바뀌면
+// (창 크기, 폰 돌리기) 놓는다. 날짜와 시계는 고정한다(긴 날 10:00, 짧은 날 23:30). 누르기 전에 버튼을 화면 위쪽으로
+// 스크롤해, 일정판 아래가 화면 안에 있게 한다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
+import { pinScheduleDay, pinScheduleOddDay } from "../support/schedule-day.mjs";
 
-const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
-const kstAt = (hhmm) => Date.parse(`${kstToday()}T${hhmm}:00+09:00`);
+const DAYS = [
+  ["긴 날 10:00", (page) => pinScheduleDay(page)],
+  ["짧은 날 23:30", (page) => pinScheduleOddDay(page, "23:30")],
+];
 
 const box = (locator) =>
   locator.evaluate((el) => {
@@ -17,13 +20,15 @@ const box = (locator) =>
     return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), height: Math.round(r.height) };
   });
 
-for (const clock of ["10:00", "23:30"])
+for (const [clock, pin] of DAYS)
   for (const width of [360, 768, 1440])
     test(`@A7 /schedule ${clock} 일정 보기를 바꿔도 흔들림 0, 지킨 자리는 빈칸이 아니고 폭이 바뀌면 놓는다 @${width} @regression`, async ({ page }) => {
-      await page.clock.setFixedTime(kstAt(clock));
+      const { answered } = await pin(page);
       await page.setViewportSize({ width, height: 900 });
       await watchShifts(page);
       await gotoReady(page, "/schedule");
+      // The pinned day's answer in (before it the board is the server's copy of the real day), then settled.
+      await answered;
       await page.waitForTimeout(500);
       const chips = page.getByRole("group", { name: "일정 보기" });
       // The board: the official groups' and 내 일정's common parent.
