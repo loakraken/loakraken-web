@@ -34,10 +34,11 @@ async function givenAndDrawn(page) {
             : null;
           // The refill note (11px) is the record's longest line: at 320 it takes three lines with Linux's text drawing
           // and two with Windows' (CI, #2457). It keeps three below 360 and two from 360 on every system (#2466), so the
-          // given height holds; its line count is read to show it never takes more.
+          // given height holds; its line count is read to show it never takes more. Panels without it (조회수) give null.
           const note = panel.querySelector('[id^="card-refill-note-"]');
-          const lineHeight = note ? parseFloat(getComputedStyle(note).lineHeight) : 0;
-          const noteLines = note ? Math.round(note.getBoundingClientRect().height / lineHeight) : 2;
+          const noteLines = note
+            ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight))
+            : null;
           return [
             name,
             {
@@ -63,8 +64,9 @@ async function checkHeights(page) {
     // Else this would check nothing.
     expect(deferred, `${name}: 미루는 패널`).toBe(true);
     expect(given, `${name}: 정해 둔 높이`).not.toBeNull();
-    // The note keeps two lines from 360 and three below, and never takes more.
-    expect(noteLines, `${name}: 기록 채우기 안내 ${noteLines}줄`).toBe(width < 360 ? 3 : 2);
+    // The card note keeps two lines from 360 and three below, and never takes more.
+    if (name === "카드") expect(noteLines, `${name}: 기록 채우기 안내`).not.toBeNull();
+    if (noteLines != null) expect(noteLines, `${name}: 기록 채우기 안내 ${noteLines}줄`).toBe(width < 360 ? 3 : 2);
     expect(
       Math.abs(drawn - given),
       `${name}: 잡아 둔 ${given}px, 그린 ${drawn}px (안내 ${noteLines}줄)`,
