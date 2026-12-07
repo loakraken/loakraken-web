@@ -7,7 +7,8 @@ import { useEffect, useId, useState, type CSSProperties, type MouseEvent } from 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronRight } from "@/components/ui/icons";
+import { ArrowRight } from "@/components/ui/icons/arrow-right";
+import { ChevronRight } from "@/components/ui/icons/chevron-right";
 import { safeGameImage } from "@/lib/character/model";
 import { fetchSchedule, homeScheduleKey } from "@/lib/home/client";
 import {

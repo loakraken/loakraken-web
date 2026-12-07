@@ -82,7 +82,7 @@ import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpParts, Sp
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expired";
-import { Warning } from "@/components/ui/icons";
+import { Warning } from "@/components/ui/icons/warning";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
 import { pheonText, rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format";

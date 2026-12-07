@@ -3,7 +3,8 @@
 import * as React from "react"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "cn"
-import { ChevronDown, TickCircle } from "@/components/ui/icons"
+import { ChevronDown } from "@/components/ui/icons/chevron-down"
+import { TickCircle } from "@/components/ui/icons/tick-circle"
 import { triggerClassName } from "@/components/ui/select-trigger"
 
 // The full select (Base UI Select): list, keyboard, typeahead. Loaded by

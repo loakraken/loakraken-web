@@ -6,7 +6,8 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "rea
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Setting } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Setting } from "@/components/ui/icons/setting";
 import { Select } from "@/components/ui/select";
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import {

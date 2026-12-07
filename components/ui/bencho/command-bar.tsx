@@ -17,7 +17,7 @@
 import "./command-bar.css";
 import { useEffect, useRef, useState } from "react";
 import { Liquid } from "liquid-gooey";
-import { Microphone } from "@/components/ui/icons";
+import { Microphone } from "@/components/ui/icons/microphone";
 
 /* the one helper this file wants from the shared kit */
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

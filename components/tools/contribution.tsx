@@ -15,7 +15,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useReducedMotion } from "@/components/landing/motion-context";
 import { intCodec, oneOfCodec, textCodec, useUrlState } from "@/lib/tools/url-state";
 import Link from "next/link";
-import { ArrowLeft, Flash } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Flash } from "@/components/ui/icons/flash";
 import { SiteHeader } from "@/components/site/site-header";
 import { Select } from "@/components/ui/select";
 import {

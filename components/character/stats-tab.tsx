@@ -2,7 +2,7 @@
 
 import { useContext, useId, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { InfoCircle } from "@/components/ui/icons";
+import { InfoCircle } from "@/components/ui/icons/info-circle";
 import { InlineOrb } from "@/components/landing/orb";
 import { type Character } from "@/lib/character/model";
 import { fetchHistory, fetchRankHistory, fetchTitles } from "@/lib/character/client";

@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useIsMutating, useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { RefreshArrow } from "@/components/ui/icons";
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
 import { InlineOrb } from "@/components/landing/orb";
 import { failureOf } from "@/lib/api/rate-limit";
 import { remainingText } from "@/lib/time/remaining";

@@ -1,17 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import {
-  Coin,
-  Gift,
-  HierarchySquare,
-  Judge,
-  Layer,
-  Notification,
-  SearchNormal,
-  Setting,
-  TaskSquare,
-  TrendUp,
-} from "@/components/ui/icons";
+import { Coin } from "@/components/ui/icons/coin";
+import { Gift } from "@/components/ui/icons/gift";
+import { HierarchySquare } from "@/components/ui/icons/hierarchy-square";
+import { Judge } from "@/components/ui/icons/judge";
+import { Layer } from "@/components/ui/icons/layer";
+import { Notification } from "@/components/ui/icons/notification";
+import { SearchNormal } from "@/components/ui/icons/search-normal";
+import { Setting } from "@/components/ui/icons/setting";
+import { TaskSquare } from "@/components/ui/icons/task-square";
+import { TrendUp } from "@/components/ui/icons/trend-up";
 import styles from "./home.module.css";
 
 // Quick menu (L46): the screens people open most, one press from home. Only

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
-import { Diamonds } from "@/components/ui/icons";
+import { Diamonds } from "@/components/ui/icons/diamonds";
 import { PendingText } from "@/components/ui/pending-text";
 import { Select } from "@/components/ui/select";
 import { failureOf, retryLabel, waitSentence } from "@/lib/api/rate-limit";

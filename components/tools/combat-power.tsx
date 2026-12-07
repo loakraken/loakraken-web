@@ -18,7 +18,10 @@ import {
 } from "react";
 import Link from "next/link";
 import { keepPreviousData, useIsFetching, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FlashCircle, RotateLeft, UndoArrow } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { FlashCircle } from "@/components/ui/icons/flash-circle";
+import { RotateLeft } from "@/components/ui/icons/rotate-left";
+import { UndoArrow } from "@/components/ui/icons/undo-arrow";
 import { Select as ChoiceSelect } from "@/components/ui/select";
 import {
   characterNameError,

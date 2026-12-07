@@ -10,7 +10,8 @@
 import "./like.css";
 import { useState } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "motion/react";
-import { Heart, HeartBold } from "@/components/ui/icons";
+import { Heart } from "@/components/ui/icons/heart";
+import { HeartBold } from "@/components/ui/icons/heart-bold";
 
 /* ══ Like ═════════════════════════════════════════════════
    A heart and a count. Press it and the heart vanishes, a disc

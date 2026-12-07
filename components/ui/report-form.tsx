@@ -4,7 +4,9 @@ import * as React from "react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
-import { TickCircle, Warning, InfoCircle } from "@/components/ui/icons"
+import { TickCircle } from "@/components/ui/icons/tick-circle"
+import { Warning } from "@/components/ui/icons/warning"
+import { InfoCircle } from "@/components/ui/icons/info-circle"
 
 // An anonymous report in two steps (PM 총괄 10-12 04:58 ④ — the wandering
 // merchant K38: server · region · item). Step 1 picks, step 2 shows what will

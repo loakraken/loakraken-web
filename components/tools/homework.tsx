@@ -3,7 +3,11 @@
 import { memo, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRemaining } from "@/components/home/clock";
 import { useMutation } from "@tanstack/react-query";
-import { Add, ArrowDown, ArrowLeft, CloseCircle, TaskSquare } from "@/components/ui/icons";
+import { Add } from "@/components/ui/icons/add";
+import { ArrowDown } from "@/components/ui/icons/arrow-down";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
+import { TaskSquare } from "@/components/ui/icons/task-square";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";

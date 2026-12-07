@@ -7,7 +7,7 @@
 // answer; opening a row asks for nothing. Several rows may be open at once.
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
 import { ItemDetail, ItemDetailSection, ItemLine, ItemQuality, ItemStat } from "@/components/ui/item-tooltip";
 import { GradedLine, itemGrade } from "@/components/character/item-tooltip";
 import { MINUTE, useClock } from "@/components/home/clock";

@@ -6,7 +6,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { CardRecord } from "@/lib/character/defer-estimates";
 import { appliedStage, elementLabel, orderedSlots, sortCards } from "@/lib/character/card-collection";
 import { CharacterQueryError, fetchCardCollection } from "@/lib/character/client";
-import { ChevronDown } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
 import { CardArt } from "./imagery";
 import { CardRefresh } from "./card-refresh";
 import styles from "./card-collection.module.css";

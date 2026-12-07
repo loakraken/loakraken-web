@@ -9,7 +9,7 @@ import { AccessoryViews } from "@/components/market/accessory-views";
 // and nothing names a source (사용자 결정 10-12).
 import { useEffect, useId, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Diamonds } from "@/components/ui/icons";
+import { Diamonds } from "@/components/ui/icons/diamonds";
 import { SiteHeader } from "@/components/site/site-header";
 import { Select } from "@/components/ui/select";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";

@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft2, ArrowRight2 } from "@/components/ui/icons"
+import { ArrowLeft2 } from "@/components/ui/icons/arrow-left2"
+import { ArrowRight2 } from "@/components/ui/icons/arrow-right2"
 import { clearOfFade } from "@/components/ui/focus-clear-of-fade"
 import { useNonce } from "@/components/site/nonce"
 

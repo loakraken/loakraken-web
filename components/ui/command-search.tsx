@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
-import { SearchNormal } from "@/components/ui/icons"
+import { SearchNormal } from "@/components/ui/icons/search-normal"
 
 // Global character search: a header button, or Ctrl K / ⌘K, opens Bencho's
 // command bar in a dialog. Only the button and the listener ship with every

@@ -8,7 +8,8 @@ import { useTallest } from "@/components/ui/use-tallest";
 import { countdownText, retryLabel } from "@/lib/api/rate-limit";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
-import { CloseCircle, TickCircle } from "@/components/ui/icons";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
+import { TickCircle } from "@/components/ui/icons/tick-circle";
 import { DataTable } from "@/components/ui/data-table";
 import {
   BUILD_DAYS,

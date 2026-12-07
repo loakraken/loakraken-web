@@ -3,7 +3,8 @@
 import { HubTabs } from "@/components/site/hub-tabs";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { ArrowLeft, Coin } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Coin } from "@/components/ui/icons/coin";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
 import { FpEnd } from "@/components/ui/fp-end";

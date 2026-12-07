@@ -7,7 +7,9 @@
 import "./inline-confirm.css"
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from "motion/react"
-import { TickCircle, TrashSquare, UndoArrow } from "@/components/ui/icons"
+import { TickCircle } from "@/components/ui/icons/tick-circle"
+import { TrashSquare } from "@/components/ui/icons/trash-square"
+import { UndoArrow } from "@/components/ui/icons/undo-arrow"
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const hold = (e: React.PointerEvent) => e.stopPropagation()
