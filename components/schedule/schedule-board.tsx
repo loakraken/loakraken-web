@@ -3,7 +3,7 @@
 // The weekly schedule board: the home card and the dedicated /schedule page
 // share it (the page adds category routes and shows every official category).
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useId, useState, type CSSProperties, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
@@ -528,34 +528,6 @@ export function ScheduleBoard({
   const holdMine = mineShown && (heldMine || !!savedMine);
   if (holdMine !== heldMine) setHeldMine(holdMine);
   const myDate = picked ?? data?.date ?? today;
-  // A view switch keeps the board at least as tall as it was just before the press (data-kept, schedule.module.css): a
-  // shorter view (내 일정 with nothing saved, or late in the day when the past rounds are hidden) would otherwise pull
-  // what is under the board up under the user: the side column, on one column (A7). A taller view grows past it; the
-  // next switch keeps the height at its own press. Let go only on a width change (a resize or a turned phone, when the
-  // page reflows anyway); kept through day and category picks and a new day, since letting go then would pull the
-  // side column up with nothing pressed.
-  const board = useRef<HTMLDivElement>(null);
-  const [kept, setKept] = useState<{ height: number; width: number } | null>(null);
-  const keptHeight = kept?.height ?? null;
-  useEffect(() => {
-    if (!kept) return;
-    const release = () => {
-      if (window.innerWidth !== kept.width) setKept(null);
-    };
-    window.addEventListener("resize", release);
-    return () => window.removeEventListener("resize", release);
-  }, [kept]);
-  // Only the part of the board on the screen at the press is kept (from its top, or the screen's top, to the screen's
-  // bottom): what is below the screen is not seen, so a tall view (many 내 일정 entries) does not leave a blank of
-  // its whole height under a short one. Nothing on the screen: nothing kept. Pressing the view already shown keeps
-  // nothing new (codex P2/P3 #2495).
-  const switchView = (next: ScheduleShow) => {
-    if (next === show) return;
-    const el = board.current;
-    const height = el ? Math.min(el.offsetHeight, Math.floor(window.innerHeight - el.getBoundingClientRect().top)) : 0;
-    setKept(height > 0 ? { height, width: window.innerWidth } : null);
-    onShow?.(next);
-  };
   // The view rides along on the category links too, so a new tab or a copied link keeps it (codex P3-3).
   const showQuery = show === "all" ? "" : `?show=${show}`;
   const official = query.isPending ? (
@@ -738,7 +710,7 @@ export function ScheduleBoard({
         // Which calendar (N29): kept in the address (?show), so the first HTML is already the view asked for.
         <div className={own.chips} role="group" aria-label="일정 보기" data-fp-whole="">
           {SHOWS.map((item) => (
-            <button key={item.value} type="button" aria-pressed={show === item.value} onClick={() => switchView(item.value)}>
+            <button key={item.value} type="button" aria-pressed={show === item.value} onClick={() => onShow(item.value)}>
               {item.label}
             </button>
           ))}
@@ -772,14 +744,7 @@ export function ScheduleBoard({
         // The board and 내 일정 (last, after the official groups). With anything saved, the script holds a screen of
         // room before the first paint (data-mine), so the entries coming after the page wakes only move what is
         // below the fold; with nothing saved no room is held (codex P3-5 on #2385).
-        <div
-          ref={board}
-          className={own.board}
-          data-mine={holdMine ? "" : undefined}
-          data-kept={keptHeight ? "" : undefined}
-          style={keptHeight ? ({ "--kept": `${keptHeight}px` } as CSSProperties) : undefined}
-          suppressHydrationWarning
-        >
+        <div className={own.board} data-mine={holdMine ? "" : undefined} suppressHydrationWarning>
           {mineShown && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: MY_ROOM_SCRIPT }} suppressHydrationWarning />}
           {show !== "mine" && official}
           {mineShown && <MySchedule date={myDate} today={today} alone={show === "mine"} />}

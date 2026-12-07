@@ -2,7 +2,6 @@
 
 import { Component, createContext, lazy, memo, Suspense, type ComponentType, type ErrorInfo, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { Bookmark } from "@/components/ui/icons/bookmark";
 import { BookmarkBold } from "@/components/ui/icons/bookmark-bold";
 import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
@@ -14,6 +13,7 @@ import { useFavorite } from "./favorite";
 import { type Character, type CharacterEnvelope } from "@/lib/character/model";
 import { useTabPill } from "./tab-pill";
 import { AnalysisMenu } from "./analysis-menu";
+import { TabLink } from "./tab-link";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
 import { OverflowRow } from "@/components/ui/overflow-row";
@@ -439,16 +439,15 @@ export function TabBar({
             onPointerDown={pillPointer}
           >
             {tabs.map((item) => (
-              <Link
+              <TabLink
                 key={item.id}
-                href={item.id === "combat" ? "?" : `?tab=${item.id}`}
-                replace
+                tab={item.id}
                 aria-current={tab === item.id ? "page" : undefined}
                 onPointerEnter={() => fetchTabCode(item.id)}
                 onFocus={() => fetchTabCode(item.id)}
               >
                 <TabLabel id={item.id} label={item.label} />
-              </Link>
+              </TabLink>
             ))}
             {/* The selected style, clipped to the current tab (tab-pill.ts). */}
             <span ref={pillLayer} className={styles.pillLayer} aria-hidden="true">
