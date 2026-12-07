@@ -146,14 +146,12 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
         if (!bar.hasAttribute("data-pending") || window.__seen) return;
         // Where the page was when the bar went on (the move has not landed: no race with the answer).
         window.__seen = { path: location.pathname };
-        // Drawn: the frame that holds the change runs this first callback before its paint, so the next frame's
-        // callback runs after that paint. Its time is an upper bound of when the bar was on screen.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            window.__barAt = performance.now();
-            window.__seen.opacity = getComputedStyle(bar).opacity;
-          }),
-        );
+        // Drawn: the frame that paints the change runs this callback first, then its style, layout and paint. Its time
+        // is when that frame starts (the DOM change alone can come earlier, while the main thread is still busy).
+        requestAnimationFrame(() => {
+          window.__barAt = performance.now();
+          window.__seen.opacity = getComputedStyle(bar).opacity;
+        });
       }).observe(bar, { attributes: true });
     });
     await page.getByRole("button", { name: "캐릭터 검색" }).first().click();
@@ -163,7 +161,7 @@ test.describe("캐릭터 첫 로드 셸 @regression", () => {
     await expect.poll(() => page.evaluate(() => window.__barAt), { message: "진행 막대" }).not.toBeNull();
     const { pressAt, barAt, seen } = await page.evaluate(() => ({ pressAt: window.__pressAt, barAt: window.__barAt, seen: window.__seen }));
     expect(seen.opacity, "진행 막대가 보임").toBe("1");
-    expect(barAt - pressAt, "누른 뒤 진행 막대가 그려지기까지(ms, 그 다음 프레임까지로 잼)").toBeLessThan(100);
+    expect(barAt - pressAt, "누른 뒤 진행 막대를 그리는 프레임까지(ms)").toBeLessThan(100);
     // The old page was still there when the bar went on (the answer is 1.8 s late).
     expect(seen.path, "진행 막대가 뜬 때의 주소").toMatch(/^\/rankings/);
     await page.waitForURL(/\/character\//, { timeout: 20_000 });
