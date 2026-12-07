@@ -50,7 +50,7 @@ const NO_REMOVED: readonly SimRemovable[] = [];
 import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpParts, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { RankMissing } from "./rank-missing";
-import { HandedProvider, handedOnce, type HandedParts } from "./handed-parts";
+import { HandedProvider, takeFor, type HandedParts } from "./handed-parts";
 import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
@@ -561,7 +561,11 @@ export function CharacterView({
   /** Parts the server asked for that were not in when the page went out; their answers follow (handed-parts.tsx). */
   handed?: HandedParts;
 }) {
-  const [take] = useState(() => handedOnce(handed));
+  // Kept per load: a refresh or same-name navigation (same key) brings new parts and gets a new take (takeFor).
+  const [held, setHeld] = useState(() => takeFor(undefined, handed));
+  const current = takeFor(held, handed);
+  if (current !== held) setHeld(current);
+  const take = current.take;
   return (
     <ReceiptEnabled.Provider value={receipt}>
       <SettingCheckEnabled.Provider value={settingCheck}>

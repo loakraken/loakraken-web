@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handedOnce, handedOr } from "../lib/character/handed";
+import { handedOnce, handedOr, takeFor } from "../lib/character/handed";
 import type { CardCollectionEnvelope } from "../lib/character/card-collection";
 
 const envelope = { data: { characterName: "가" } } as unknown as CardCollectionEnvelope;
@@ -59,6 +59,27 @@ test("브라우저의 React 약속 모양(then이 아무것도 돌려주지 않�
   const { calls, fetchOwn } = own();
   const take = handedOnce({ cards: reactThenable(envelope) });
   assert.equal(await handedOr(take("cards"), fetchOwn), envelope);
+  assert.equal(calls.n, 0);
+});
+
+test("같은 로드(같은 handed)에서는 같은 take를 지켜 한 번만 쓴다", () => {
+  const handed = { cards: Promise.resolve(envelope) };
+  const held = takeFor(undefined, handed);
+  assert.equal(takeFor(held, handed), held);
+  assert.ok(held.take("cards"));
+  assert.equal(takeFor(held, handed).take("cards"), undefined);
+});
+
+test("같은 이름으로 다시 온 로드(새 handed)는 새 답을 이어받는다(#2472 리뷰)", async () => {
+  const { calls, fetchOwn } = own();
+  const first = takeFor(undefined, { siblings: Promise.resolve(null), cards: Promise.resolve(null) });
+  first.take("cards");
+  const later = { data: { characterName: "나중" } } as unknown as CardCollectionEnvelope;
+  const second = takeFor(first, { cards: Promise.resolve(later) });
+  assert.notEqual(second, first);
+  assert.equal(await handedOr(second.take("cards"), fetchOwn), later);
+  // The first load's untaken part is not carried over to the second.
+  assert.equal(second.take("siblings"), undefined);
   assert.equal(calls.n, 0);
 });
 

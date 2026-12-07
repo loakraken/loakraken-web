@@ -24,6 +24,18 @@ export function handedOnce(parts: HandedParts = {}): Take {
   };
 }
 
+/** A load's handed parts and the take made for them. */
+export type HeldTake = { handed: HandedParts | undefined; take: Take };
+
+/**
+ * The take for `handed`: the held one while `handed` is the same object (so each part is still taken once), a new one
+ * when a later load hands its own. CharacterView is keyed by name, so a refresh or a same-name navigation keeps it
+ * mounted with the new load's parts; without this a panel would take the first load's answer (web #2472 review).
+ */
+export function takeFor(held: HeldTake | undefined, handed: HandedParts | undefined): HeldTake {
+  return held && held.handed === handed ? held : { handed, take: handedOnce(handed) };
+}
+
 /**
  * The server's answer when it handed one that came through, else a fetch of the panel's own. A handed part arrives as
  * React's own thenable, whose `then` registers callbacks but returns nothing (so `part.catch(...)` is undefined, and
