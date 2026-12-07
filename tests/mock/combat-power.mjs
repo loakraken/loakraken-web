@@ -155,8 +155,11 @@ export async function combatPower({ req, url, send }) {
     // An api with the avatar switch off (everyone but '아바타등급'): AVATAR_GRADE is never expected here. Counted, so a
     // switch-off spec can say the web sent none.
     counts.avatarGrade = (counts.avatarGrade || 0) + request.changes.filter((change) => change.kind === "AVATAR_GRADE").length;
-    // 서포터(backend #332): every change comes back unsupported with the role reason.
-    const supporter = request.characterName === "상세서포터";
+    // 서포터(backend #332): every change comes back unsupported with the role reason. '역할판정불가' (ROLE_UNKNOWN): the
+    // same path with its own reason and sentence. Both answer as the api does before #1434 (after = before, delta 0.00);
+    // a spec rewrites the answer for the null shape.
+    const unknownRole = request.characterName === "역할판정불가";
+    const supporter = request.characterName === "상세서포터" || unknownRole;
     // The same gear the character answer has, so each change's "from" is the worn step.
     if (KARMA_NAMES.includes(request.characterName)) withKarma(search);
     else if (request.characterName === "전투력코어도약") withArkSimulator(search);
@@ -176,14 +179,16 @@ export async function combatPower({ req, url, send }) {
       to: powerTo(change),
       delta: computed ? (armourQuality(search, change) ? 0 : (specUpDelta(change) ?? r2(10 + i))) : null,
       status: computed ? "OK" : "UNSUPPORTED",
-      basis: supporter
+      basis: unknownRole
+        ? "딜러·서포터를 판정하지 못해 계산하지 않았어요."
+        : supporter
         ? "서포터 전투력 계산식은 아직 적용하지 않았어요."
         : computed
           ? armourQuality(search, change)
             ? "방어구 품질은 체력에만 붙어 전투력이 바뀌지 않아요."
             : "합성 값(목 서버)"
           : d.contributions[0].basis,
-      reasonCode: supporter ? "SUPPORTER_MODEL_PENDING" : computed ? null : "MODEL_UNCONFIRMED",
+      reasonCode: unknownRole ? "ROLE_UNKNOWN" : supporter ? "SUPPORTER_MODEL_PENDING" : computed ? null : "MODEL_UNCONFIRMED",
       // api #1129: a guarded row reads no raw — target is the request kind, from / to null.
       ...(request.characterName === GUARDED ? { target: change.kind, from: null, to: null, reasonCode: GUARD_CODE, basis: GUARD_TEXT } : {}),
     }));
