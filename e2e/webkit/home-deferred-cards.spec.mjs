@@ -24,11 +24,17 @@ test("WebKit 폰: 스크롤 앵커링이 있을 때만 홈 카드를 미루고, 
   await page.waitForFunction(() => window.__lkHydrated);
   const { anchoring, cards } = await page.evaluate(() => ({
     anchoring: CSS.supports("overflow-anchor", "auto"),
-    cards: [...document.querySelectorAll("main [class*='deferred'] > [class*='column'] > *")].map((card) => getComputedStyle(card).contentVisibility || "visible"),
+    cards: [...document.querySelectorAll("main [class*='deferred'] > [class*='column'] > *")].map((card) => ({
+      id: card.getAttribute("aria-labelledby"),
+      cv: getComputedStyle(card).contentVisibility || "visible",
+    })),
   }));
   test.info().annotations.push({ type: "anchoring", description: String(anchoring) });
   expect(cards.length, "홈 카드").toBeGreaterThan(0);
-  expect(new Set(cards), `앵커링 ${anchoring ? "있음: 미룬다" : "없음: 미루지 않는다"}`).toEqual(new Set([anchoring ? "auto" : "visible"]));
+  // The last cards (on screen at the very bottom) are always drawn; the others wait only where anchoring exists.
+  const tail = ["notice-heading", "event-heading", "updates-heading", "server-heading"];
+  const want = cards.map(({ id }) => ({ id, cv: anchoring && !tail.includes(id) ? "auto" : "visible" }));
+  expect(cards, `앵커링 ${anchoring ? "있음: 미룬다" : "없음: 미루지 않는다"}`).toEqual(want);
   const stride = await page.evaluate(() => Math.round(innerHeight * 0.7));
   const up = [await step(page, await page.evaluate(() => document.documentElement.scrollHeight - innerHeight))];
   for (let y = up[0].y - stride; y > -stride; y -= stride) up.push(await step(page, Math.max(0, y)));
@@ -38,4 +44,8 @@ test("WebKit 폰: 스크롤 앵커링이 있을 때만 홈 카드를 미루고, 
   const log = (steps) => steps.map((s) => `${s.y}${s.jump ? `(jump ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ");
   console.log(`WebKit 맨 아래→위: ${log(up)}\nWebKit 위→아래: ${log(down)}`);
   expect([...up, ...down].filter((s) => Math.abs(s.moved) > 1), "화면 가운데 요소가 움직인 걸음").toEqual([]);
+  // Without anchoring every card is drawn from the start: the scroll position is never corrected. With it, a card
+  // drawn above the screen may correct it by the little its placeholder was short (the Chromium spec's bound).
+  const bound = anchoring ? 200 : 0;
+  expect([...up, ...down].filter((s) => Math.abs(s.jump) > bound), `스크롤 위치가 ${bound}px 넘게 고쳐진 걸음`).toEqual([]);
 });

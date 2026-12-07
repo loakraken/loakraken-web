@@ -131,57 +131,55 @@
   min-width: 0;
 }
 /* Home only (/news and /schedule share .grid and .column): every dashboard card starts below the first screen on all
-   widths, so the browser may skip laying them out until they come near the screen. The first load then lays out about
-   a third fewer boxes before the first paint. Each card keeps its text, links and focus. A card not yet drawn holds the
-   height below; `auto` keeps the drawn height once it has been drawn. The heights are about 90% of each card's smallest
-   real height at 320-1440 (mock data, measured 12-07): a card drawn taller than its placeholder grows the page under
-   what is on screen, which the browser keeps still (scroll anchoring), while one drawn shorter would shorten the page
-   and, at its bottom, pull what is on screen down. */
+   widths, so the browser may skip laying them out until they come near the screen. The first load then lays out
+   fewer boxes before the first paint. Each card keeps its text, links and focus. A card not yet drawn holds the height
+   below; `auto` keeps the drawn height once it has been drawn. The height is the card's inside: its padding (32px on
+   phones, 40px wider) comes on top. With it, each card holds about 90% of its smallest real height at 320-1440 (mock
+   data, measured 12-07): a card drawn taller than its placeholder grows the page under what is on screen, which the
+   browser keeps still (scroll anchoring), while one drawn shorter would shorten the page and, at its bottom, pull what
+   is on screen down. */
 /* Only where the browser keeps what is on screen still while the page above it changes height (scroll anchoring,
    overflow-anchor; not Safari): elsewhere every card is drawn at once, as before (#2439 does the same). */
 @supports (overflow-anchor: auto) {
   .deferred > .column > * {
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 180px;
-}
-.deferred > .column > [aria-labelledby="schedule-heading"] {
-  contain-intrinsic-block-size: auto 560px;
-}
-.deferred > .column > [aria-labelledby="market-heading"] {
-  contain-intrinsic-block-size: auto 240px;
-}
-.deferred > .column > [aria-labelledby="recent-heading"] {
-  contain-intrinsic-block-size: auto 150px;
-}
-.deferred > .column > [aria-labelledby="popular-heading"] {
-  contain-intrinsic-block-size: auto 290px;
-}
-.deferred > .column > [aria-labelledby="popular-guilds-heading"] {
-  contain-intrinsic-block-size: auto 590px;
-}
-.deferred > .column > [aria-labelledby="notice-heading"] {
-  contain-intrinsic-block-size: auto 270px;
-}
-.deferred > .column > [aria-labelledby="event-heading"] {
-  contain-intrinsic-block-size: auto 195px;
-}
-.deferred > .column > [aria-labelledby="updates-heading"] {
-  contain-intrinsic-block-size: auto 185px;
-}
-.deferred > .column > [aria-labelledby="server-heading"] {
-  contain-intrinsic-block-size: auto 360px;
-}
-@media (max-width: 600px) {
-  /* The schedule's rows wrap on phones (below): 860-918px at 320-360. */
-  .deferred > .column > [aria-labelledby="schedule-heading"] {
-    contain-intrinsic-block-size: auto 780px;
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 140px;
   }
-}
-/* A load that puts the page back at a place further down (reload, back/forward, an address with #): the browser
-   restores that place while the page is still coming in, so every card is drawn at once, as before (app/page.tsx). */
-:root[data-home-defer="off"] .deferred > .column > * {
-  content-visibility: visible;
-}
+  .deferred > .column > [aria-labelledby="schedule-heading"] {
+    contain-intrinsic-block-size: auto 520px;
+  }
+  .deferred > .column > [aria-labelledby="market-heading"] {
+    contain-intrinsic-block-size: auto 200px;
+  }
+  .deferred > .column > [aria-labelledby="recent-heading"] {
+    contain-intrinsic-block-size: auto 112px;
+  }
+  .deferred > .column > [aria-labelledby="popular-heading"] {
+    contain-intrinsic-block-size: auto 250px;
+  }
+  .deferred > .column > [aria-labelledby="popular-guilds-heading"] {
+    contain-intrinsic-block-size: auto 550px;
+  }
+  @media (max-width: 600px) {
+    /* The schedule's rows wrap on phones (below): 860-918px at 320-360. */
+    .deferred > .column > [aria-labelledby="schedule-heading"] {
+      contain-intrinsic-block-size: auto 740px;
+    }
+  }
+  /* The last cards are what is on screen at the very bottom (End, a scrollbar dragged down): drawn from the start, so
+     nothing there grows under the reader when the page jumps to its end. About 1,200px of cards with the footer
+     below them: a screen up to about 1,400px tall sees only these. */
+  .deferred > .column > [aria-labelledby="notice-heading"],
+  .deferred > .column > [aria-labelledby="event-heading"],
+  .deferred > .column > [aria-labelledby="updates-heading"],
+  .deferred > .column > [aria-labelledby="server-heading"] {
+    content-visibility: visible;
+  }
+  /* A load that puts the page back at a place further down (reload, back/forward, an address with #): the browser
+     restores that place while the page is still coming in, so every card is drawn at once, as before (app/page.tsx). */
+  :root[data-home-defer="off"] .deferred > .column > * {
+    content-visibility: visible;
+  }
 }
 .panel {
   min-width: 0;
