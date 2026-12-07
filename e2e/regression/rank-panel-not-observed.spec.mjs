@@ -145,11 +145,12 @@ for (const width of [320, 360]) {
 }
 
 // #2499: a loaded machine can pause the page's HTML anywhere, and the browser draws what it has. Held here right after
-// the rank panel's opening tag (300 ms), so a frame shows the panel's box with nothing in it yet.
+// the rank panel's opening tag for 1 s, so a frame shows the panel's box with nothing in it yet (300 ms was not always
+// long enough for the page's style sheets to come in and a frame to be drawn: 1 run of 5 drew none).
 test("320px: 페이지 HTML이 순위 패널 안에서 잠깐 멈춰도 순위 패널은 첫 그림부터 순위 칸이고 높이가 같다 @regression", async ({ page }) => {
   const proxy = await heldHtmlProxy(test.info().project.use.baseURL, {
     holdAfter: 'aria-label="순위"',
-    ms: 300,
+    ms: 1_000,
     heldPaths: (path) => path.startsWith("/character/"),
   });
   try {
