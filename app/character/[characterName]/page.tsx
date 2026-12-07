@@ -90,17 +90,10 @@ export default async function CharacterPage({
   const character = getCharacter(name);
   const parts = load(name, tab, cardsPaused);
   const quick = await before(Promise.all([character, parts[0]]), wait.done);
-  // Both ways give the page one shape (the boundary, then the character): a tab switch is a server render too, and
-  // it can go the other way than the render before it (web #2498). Shapes that differ made React build the whole
-  // character view anew on that switch: the tabs already shown were forgotten (a chart drew again) and its state reset.
   if (quick) {
     const ready = await arrived(parts, wait.done);
     wait.cancel();
-    return (
-      <Suspense fallback={<CharacterLoading />}>
-        <Character name={name} result={quick.value[0]} parts={ready} asked={parts} />
-      </Suspense>
-    );
+    return <Character name={name} result={quick.value[0]} parts={ready} asked={parts} />;
   }
   return (
     <Suspense fallback={<CharacterLoading />}>
