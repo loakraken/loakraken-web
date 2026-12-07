@@ -14,11 +14,17 @@ for (const [name, label, line] of REASONS)
     for (const width of [360, 1440])
       test(`${label}, ${shape} @${width}: 값을 바꾸면 '공식 전투력'과 날짜, 변화는 '—', 고정 없음, 이유 한 줄 @regression`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
+        // The api after #1434: the same answer with after · delta · deltaPercent emptied (only answers that carry data).
+        const emptied = [];
         if (shape.includes("null"))
-          await page.route("**/api/**/combat-power/simulate", async (route) => {
+          await page.route("**/api/combat-power/simulate", async (route) => {
             const response = await route.fetch();
-            const body = await response.json();
-            Object.assign(body.data, { after: null, delta: null, deltaPercent: null });
+            const body = await response.json().catch(() => null);
+            // The web's route answers { envelope: the api's answer }.
+            const data = body?.envelope?.data;
+            if (!data) return route.fulfill({ response });
+            emptied.push(data.contributions?.[0]?.reasonCode ?? null);
+            Object.assign(data, { after: null, delta: null, deltaPercent: null });
             await route.fulfill({ response, json: body });
           });
         await gotoReady(page, `/tools/combat-power?character=${encodeURIComponent(name)}`);
@@ -42,7 +48,8 @@ for (const [name, label, line] of REASONS)
         // Nothing of ours to pin.
         const pin = band.getByRole("button", { name: "이 상태 고정" });
         await expect(pin).toHaveAttribute("aria-disabled", "true");
-        await pin.click();
+        // aria-disabled keeps it focusable and pressable; a press does nothing (force: Playwright waits on it otherwise).
+        await pin.click({ force: true });
         await expect(band).not.toContainText("고정한 상태보다");
         await expect(band.getByText(line, { exact: true })).toBeVisible();
         // A role not read is never called a supporter anywhere on the page.
@@ -50,5 +57,7 @@ for (const [name, label, line] of REASONS)
         // The label holds one line at a phone's width (it says more than '예상 전투력').
         const lines = await head.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
         expect(lines, "라벨 줄 수").toBe(1);
+        // The null shape was really what the page read.
+        if (shape.includes("null")) expect(emptied.length, "after·delta를 비운 답").toBeGreaterThan(0);
         console.log(`역할 막힘 ${label} ${shape.slice(0, 9)} @${width}: ${(await band.innerText()).replace(/\s+/g, " ").slice(0, 160)}`);
       });
