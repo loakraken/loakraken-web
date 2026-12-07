@@ -67,6 +67,65 @@ test.describe("터치 화면", () => {
     await expect(page.getByRole("dialog", { name })).toBeVisible();
   });
 
+  // iOS Safari does not focus a tapped button, so nothing tells Base UI which item to go back to but the sheet itself
+  // (#2480 review P2-1: the item was forgotten when the close finished, just before focus went back). Here the tap
+  // does not focus the item either: its mousedown is cancelled, as a press that must not take focus.
+  test("390: 탭이 아이템에 초점을 주지 않아도(아이폰) 시트를 닫으면 초점은 그 아이템 @regression", async ({ page }) => {
+    await gotoReady(page, characterPath("상세", "combat"));
+    const item = triggers(page).nth(0);
+    await item.evaluate((el) => {
+      window.scrollBy(0, el.getBoundingClientRect().top - 160);
+      el.addEventListener("mousedown", (event) => event.preventDefault());
+    });
+    const name = await cardName(item);
+    await item.tap();
+    const sheet = page.getByRole("dialog", { name });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(item).toBeFocused();
+  });
+
+  // The sheet's code comes on its own chunk at the first touch press. When it cannot come (offline, an old tab after a
+  // deploy), the press shows the item's popover rather than an "open" item with nothing on screen, and a later press
+  // fetches the code again (#2480 review P2-2).
+  test("390: 시트 코드를 못 받으면 그 아이템 팝오버로 열고, 나중에 누르면 다시 받아 시트로 연다 @regression", async ({ page }) => {
+    await gotoReady(page, characterPath("상세", "combat"));
+    let offline = true;
+    let refused = 0;
+    // Every script asked for after the page is ready is the sheet's chunk (or comes with it).
+    await page.route("**/_next/static/chunks/**", (route) => {
+      if (!offline) return route.continue();
+      refused += 1;
+      return route.abort("internetdisconnected");
+    });
+    const item = triggers(page).nth(0);
+    await item.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 160));
+    const name = await cardName(item);
+    await item.tap();
+    const popover = page.locator("[data-slot=item-tooltip][data-open]");
+    await expect(popover).toHaveAttribute("aria-label", name);
+    await expect(popover.locator("[data-slot=item-detail]")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(item).toHaveAttribute("aria-expanded", "true");
+    expect(refused, "막은 시트 코드 요청").toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+    await expect(item).toHaveAttribute("aria-expanded", "false");
+
+    // Online again. The next press fetches the code; it may still be on its way at that press's click, which then
+    // shows the popover once more. The press after it has the sheet.
+    offline = false;
+    await item.tap();
+    const card = page.locator("[data-slot=item-tooltip]").filter({ has: page.locator("[data-slot=item-detail]") });
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-slot=item-tooltip]")).toHaveCount(0);
+    await item.tap();
+    await expect(page.getByRole("dialog", { name })).toBeVisible();
+    await expect(item).toHaveAttribute("aria-expanded", "true");
+  });
+
   test("390: 브라우저가 탭 뒤에 보내는 mouseleave는 시트를 닫지 않는다 @regression", async ({ page }) => {
     await gotoReady(page, characterPath("상세", "combat"));
     const item = triggers(page).nth(0);

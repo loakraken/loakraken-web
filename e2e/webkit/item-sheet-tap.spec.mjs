@@ -27,6 +27,8 @@ test("아이템 시트: 누르면 그 카드가 시트에 열리고 그대로, �
   await page.touchscreen.tap(195, 24);
   await expect(sheet).toHaveCount(0);
   await expect(item(page)).toHaveAttribute("aria-expanded", "false");
+  // Focus goes back to the item, though a tap does not focus a button on iOS (#2480 review P2-1).
+  await expect(item(page)).toBeFocused();
 
   await item(page).tap();
   await expect(page.getByRole("dialog", { name })).toBeVisible();

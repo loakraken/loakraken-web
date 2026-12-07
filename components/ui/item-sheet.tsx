@@ -3,7 +3,15 @@
 import * as React from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { cn } from "cn"
-import { clearSheet, closeSheet, serverSheetState, setSheetSlot, sheetState, subscribeSheet } from "./item-sheet-store"
+import {
+  clearSheet,
+  closeSheet,
+  serverSheetState,
+  setSheetSlot,
+  sheetReturnFocus,
+  sheetState,
+  subscribeSheet,
+} from "./item-sheet-store"
 import { ITEM_TIP_FACE, ITEM_TIP_SCROLL } from "./item-tooltip-face"
 
 /** Phones: a tap on another item behind the sheet's backdrop opens that item
@@ -64,7 +72,7 @@ export default function ItemSheet() {
           <DrawerPrimitive.Popup
             data-slot="item-tooltip"
             aria-label={sheet.request?.label}
-            finalFocus={() => sheetState().request?.trigger ?? true}
+            finalFocus={() => sheetReturnFocus() ?? true}
             className={cn(
               "fixed inset-x-[7px] bottom-[7px] z-50 mx-auto flex flex-col min-[640px]:max-w-[512px]",
               "rounded-t-[24.5px] rounded-b-[10.5px]",

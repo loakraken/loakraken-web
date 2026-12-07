@@ -20,9 +20,14 @@ export type SheetState = {
   open: boolean;
   /** The element inside the sheet the item's card is portalled into. */
   slot: HTMLElement | null;
+  /**
+   * The sheet's code failed to come (offline, an old tab whose chunk is gone after a deploy): touch presses open the
+   * item's popover until a later fetch succeeds (#2480 review).
+   */
+  unavailable: boolean;
 };
 
-const EMPTY: SheetState = { request: null, open: false, slot: null };
+const EMPTY: SheetState = { request: null, open: false, slot: null, unavailable: false };
 let state = EMPTY;
 const listeners = new Set<() => void>();
 const set = (next: Partial<SheetState>) => {
@@ -39,7 +44,19 @@ export const subscribeSheet = (listener: () => void) => {
 export const sheetState = () => state;
 export const serverSheetState = () => EMPTY;
 
-export const openSheet = (request: SheetRequest) => set({ request, open: true });
+// The item focus goes back to, kept past clearSheet: Base UI calls onOpenChangeComplete(false) (clearSheet) before its
+// focus manager asks the popup's finalFocus, so reading the request then found nothing, and focus went to the element
+// focused before the sheet opened, which is not the item where a tap does not focus a button (iOS Safari).
+let returnTo: HTMLElement | null = null;
+export const openSheet = (request: SheetRequest) => {
+  returnTo = request.trigger;
+  set({ request, open: true });
+};
+/** Where focus goes when the sheet has closed: the item that opened it, while it is still on the page. */
+export const sheetReturnFocus = () => {
+  const trigger = state.request?.trigger ?? returnTo;
+  return trigger?.isConnected ? trigger : null;
+};
 /** Closes the sheet if it shows `id` (or whatever it shows, without an id). */
 export const closeSheet = (id?: string) => {
   if (state.open && (id === undefined || state.request?.id === id)) set({ open: false });
@@ -47,6 +64,12 @@ export const closeSheet = (id?: string) => {
 /** The sheet finished closing: no item shows in it any more (unless another one asked meanwhile). */
 export const clearSheet = () => {
   if (!state.open && state.request) set({ request: null });
+};
+/** The sheet's code did not come: closed, and nothing asks for it until it comes. */
+export const sheetUnavailable = () => set({ open: false, request: null, unavailable: true });
+/** The sheet's code came (a later touch press fetched it again). */
+export const sheetAvailable = () => {
+  if (state.unavailable) set({ unavailable: false });
 };
 export const setSheetSlot = (slot: HTMLElement | null) => {
   if (state.slot !== slot) set({ slot });

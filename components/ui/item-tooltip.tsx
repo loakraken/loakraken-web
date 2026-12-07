@@ -155,6 +155,8 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
     () => sheetState().request?.id === id && sheetState().open,
     () => false
   )
+  // The sheet's code did not come: touch presses open the popover until a later fetch brings it.
+  const unavailable = React.useSyncExternalStore(subscribeSheet, () => sheetState().unavailable, () => false)
   // Closed because another item's card took over: focus must not go back to
   // this item, or that focus claims again and closes the card the pointer is
   // on (user 11-01: a pinned card, then hovering another item, showed the
@@ -170,7 +172,8 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
       // one, else the press noted on the trigger; a key press goes by the device.
       const { reason, event } = (details ?? {}) as { reason?: string; event?: Event }
       const own = event && "pointerType" in event ? (event as PointerEvent).pointerType || null : null
-      setSheet(reason === "trigger-press" && touchPress(own ?? pointer.current))
+      // The sheet's code failed to come last time: the popover (this press fetches it again for the next one).
+      setSheet(reason === "trigger-press" && touchPress(own ?? pointer.current) && !unavailable)
     }
     if (open === undefined) setInnerOpen(next)
     onOpenChange?.(next, details)
@@ -210,7 +213,10 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
       wasOpen.current = false
       asked.current = false
       setSheet(false)
-      close()
+      // The sheet's code did not come: this item stays open, as its popover. Otherwise the user closed the sheet.
+      // Following the page's sheet (an external store) is what this effect is for.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the sheet store, once per sheet close
+      if (!unavailable) close()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the sheet opening and closing only
   }, [sheetOpen])

@@ -1,11 +1,9 @@
 "use client";
 
-import { Component, lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { closeSheet, sheetState, subscribeSheet } from "./item-sheet-store";
 import { loadItemSheet } from "./item-sheet-load";
-
-const ItemSheet = lazy(loadItemSheet);
 
 /**
  * The page's one item sheet, placed once in the root layout. Nothing (no code, no DOM) until a touch press on an item
@@ -13,24 +11,37 @@ const ItemSheet = lazy(loadItemSheet);
  * is not handled yet).
  */
 export function ItemSheetHost() {
-  const asked = useSyncExternalStore(subscribeSheet, () => sheetState().request !== null, () => false);
-  const [used, setUsed] = useState(false);
-  if (asked && !used) setUsed(true);
+  const request = useSyncExternalStore(subscribeSheet, () => sheetState().request, () => null);
+  const [Sheet, setSheet] = useState<ComponentType | null>(null);
   const path = usePathname();
   useEffect(() => {
     closeSheet();
   }, [path]);
-  if (!used) return null;
+  // Each request fetches the code until it has come (the fetch is shared while it runs). Not React.lazy: a lazy
+  // component keeps a failed load for good. When the code does not come, the loader closes the sheet and the asking
+  // item shows its popover instead (item-tooltip.tsx); a later touch press fetches again.
+  useEffect(() => {
+    if (!request || Sheet) return;
+    let live = true;
+    loadItemSheet().then(
+      (module) => {
+        if (live) setSheet(() => module.default);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [request, Sheet]);
+  if (!Sheet) return null;
   return (
     <SheetBoundary>
-      <Suspense fallback={null}>
-        <ItemSheet />
-      </Suspense>
+      <Sheet />
     </SheetBoundary>
   );
 }
 
-/** The sheet's code did not come (offline, an old page after a deploy): no sheet, never the page's error screen. */
+/** The sheet failed while drawing: no sheet, never the page's error screen. */
 class SheetBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
