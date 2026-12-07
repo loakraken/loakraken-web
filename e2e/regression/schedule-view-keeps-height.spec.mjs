@@ -145,12 +145,12 @@ for (const width of [360, 1440])
       page,
       async (p) => {
         const pinned = await pinScheduleOddDay(p, "23:30");
-        // 30 entries on the pinned day (one script: it runs before the page's own).
+        // 48 entries on the pinned day (one script: it runs before the page's own).
         await p.addInitScript(
           ({ key, date }) => {
             if (localStorage.getItem(key)) return;
             const pad = (n) => String(n).padStart(2, "0");
-            const entries = Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, title: `긴 내 일정 ${i + 1}`, date, time: `${pad(8 + (i % 15))}:${pad((i * 7) % 60)}`, weekly: false }));
+            const entries = Array.from({ length: 48 }, (_, i) => ({ id: `t${i}`, title: `긴 내 일정 ${i + 1}`, date, time: `${pad(8 + (i % 15))}:${pad((i * 7) % 60)}`, weekly: false }));
             localStorage.setItem(key, JSON.stringify({ version: 1, entries }));
           },
           { key: "loakraken-my-schedule", date: pinned.date },
@@ -161,16 +161,18 @@ for (const width of [360, 1440])
     );
     await chips.getByRole("button", { name: "내 일정", exact: true }).click();
     await expect(chips.getByRole("button", { name: "내 일정", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(mine.getByText("긴 내 일정 30", { exact: true })).toBeVisible();
+    await expect(mine.getByText("긴 내 일정 48", { exact: true })).toBeVisible();
     // The case is real: 내 일정 alone is taller than the screen.
     const tall = (await box(mine)).height;
     console.log(`${label}: 내 일정 높이 ${tall}`);
     expect(tall, "내 일정이 화면보다 길다").toBeGreaterThan(SCREEN * 1.5);
     await toTop();
 
+    // The board itself, held across the switch: in 공식 the 내 일정 block (the locator's anchor) is gone.
+    const held = await board.elementHandle();
     const shift = await press("공식", label);
     expect(shift.all, `공식 누른 뒤 흔들림 (${shift.moved})`).toBe(0);
-    const room = await board.evaluate((el) => {
+    const room = await held.evaluate((el) => {
       const b = el.getBoundingClientRect();
       const last = [...el.children].filter((c) => c instanceof HTMLElement && c.offsetHeight > 0).at(-1);
       const end = last.getBoundingClientRect().bottom + parseFloat(getComputedStyle(last).marginBottom);
