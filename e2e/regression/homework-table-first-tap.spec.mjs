@@ -114,3 +114,24 @@ for (const highlight of [false, true])
     expect(await box.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
     await expect.poll(() => covered(box), "키보드로 온 칸은 이름 칸에 가려지지 않음").toBeLessThanOrEqual(0);
   });
+
+// #2467: the name column's width follows its text, so how far it covers the box often has a fraction. The browser snaps
+// the scroll position to whole pixels, and a scroll by the exact covered width could stop just short (0.3px still
+// covered, now and then on CI). Here the pinned column is made a fraction wider on purpose, for several fractions.
+test("390 표 보기: 이름 칸 폭에 소수점이 있어도 키보드로 온 칸은 전혀 가려지지 않는다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const table = await openTable(page);
+  const row = table.locator("tbody tr").first();
+  const box = row.getByRole("checkbox").first();
+  const pin = row.locator("th");
+  const base = await pin.evaluate((th) => parseFloat(getComputedStyle(th).paddingRight));
+  for (const fraction of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    await pin.evaluate((th, px) => (th.style.paddingRight = `${px}px`), base + fraction);
+    await table.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    expect(await covered(box), `${fraction}: 끝까지 넘기면 첫 칸이 이름 칸 밑`).toBeGreaterThan(0);
+    await row.locator("th").getByRole("button").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(box).toBeFocused();
+    await expect.poll(() => covered(box), `${fraction}: 키보드로 온 칸은 이름 칸에 가려지지 않음`).toBeLessThanOrEqual(0);
+  }
+});

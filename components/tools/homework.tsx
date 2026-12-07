@@ -823,7 +823,9 @@ function CellCheck({
           const pin = cell?.parentElement?.querySelector("th");
           if (!cell || !box || !pin) return;
           const covered = pin.getBoundingClientRect().right - cell.getBoundingClientRect().left;
-          if (covered > 0) box.scrollLeft -= covered;
+          // The browser snaps the scroll position to whole pixels, so a covered width with a fraction (the name
+          // column's width follows its text) could stop up to a pixel short: round the new position down instead.
+          if (covered > 0) box.scrollLeft = Math.floor(box.scrollLeft - covered);
         }}
         onBlur={() => {
           pressed.current = false;
