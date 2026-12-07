@@ -26,7 +26,7 @@ for (const clock of ["10:00", "23:30"])
       await page.waitForTimeout(500);
       const chips = page.getByRole("group", { name: "일정 보기" });
       // The board: the official groups' and 내 일정's common parent.
-      const mine = page.locator("section", { has: page.locator("#my-schedule-heading") });
+      const mine = page.locator("section[aria-labelledby='my-schedule-heading']");
       const board = mine.locator("xpath=..");
       const aside = page.getByRole("complementary", { name: "이번 주 모험 섬" });
       await expect(aside.getByRole("heading", { name: "이번 주 모험 섬" })).toBeVisible();
