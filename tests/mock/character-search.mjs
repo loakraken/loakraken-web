@@ -240,6 +240,8 @@ export async function search({ url, send }) {
     const now = Date.now();
     d.fetchedAt = new Date(now - 90_000).toISOString();
     d.refreshAvailableAt = new Date(now + 210_000).toISOString();
+    // Specs that press 갱신 at once to get the rank again (web #2501: 갱신 asks for the rank too): no wait.
+    if (/^(순위바뀜|순위줄어듦|갱신순위)/.test(name)) d.refreshAvailableAt = new Date(now - 1_000).toISOString();
     if (process.env.MOCK_PORTRAIT_URL) d.imageUrl = process.env.MOCK_PORTRAIT_URL;
     // A character with a render for the banner and avatar tab (portrait specs): an official-CDN-shaped
     // address that belongs to no real character; the e2e network answers it with a 1x1 PNG.
