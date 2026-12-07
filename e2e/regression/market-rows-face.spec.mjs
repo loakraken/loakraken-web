@@ -4,7 +4,7 @@
 // 한 줄 또는 두 줄이 되어, 줄 높이가 74→111px로 바뀌었다. 이제 보드 칸이 420px 이하이면 줄마다 높이를 미리 잡은 좁은 줄
 // (폰: 부분마다 한 줄, 421 이상: 이름과 가격이 두 줄을 같이 쓰고 보조 줄은 줄 전체 폭에 한 줄씩)이라, 줄의 높이와 아이콘
 // 자리는 글꼴과 상관없다. 421 이상의 좁은 줄은 100px 이하로 모두 같은 높이다(폰 줄 175px의 빈 줄, #2494 후속).
-import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { test, expect, gotoReady, fixtureIgnoresConsole } from "../support/fixtures.mjs";
 import { cutEverywhere } from "../support/first-paint.mjs";
 import { drawnFace, useUntunedSystemFace } from "../support/fonts.mjs";
 import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
@@ -28,6 +28,23 @@ const useSiteFont = (page) =>
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     return document.fonts.check('600 14px "kraken-drawn"');
   });
+
+// The untuned fallback, the font file never coming. Its aborted requests are the only console errors let through: the
+// fixture's own check is off for these tests (allowConsoleErrors), so every other error is collected here, by the
+// fixture's same rule, and the test asserts none came.
+const useBlockedFont = (page) => {
+  const errors = [];
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    if (/\.woff2(\?|$)/.test(message.location().url ?? "") && message.text().includes("net::ERR_FAILED")) return;
+    if (fixtureIgnoresConsole(message)) return;
+    errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  return useUntunedSystemFace(page)
+    .then(() => page.route(/\.woff2(\?|$)/, (route) => route.abort()))
+    .then(() => errors);
+};
 
 // Every row's top and height in the list and its icon's top, and the names' drawn text width (the glyphs as rendered).
 const measure = (page) =>
@@ -102,22 +119,23 @@ for (const width of WIDTHS)
 // comes). Before: the row's icon moved 9px when its later sub-lines came (421, 901), and the tier tab's 'T' drawn
 // before its number (421).
 for (const face of ["site", "fallback"])
-  for (const width of WIDTHS.filter((w) => w !== 901 && w !== 1024))
-    test(`@A7 ${width} ${face} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
-      test.slow();
-      await page.setViewportSize({ width, height: 900 });
-      if (face === "fallback") {
-        await useUntunedSystemFace(page);
-        await page.route(/\.woff2(\?|$)/, (route) => route.abort());
-      }
-      await gotoReady(page, "/market");
-      await expect(page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).first()).toBeVisible();
-      if (face === "site") expect(await useSiteFont(page), "사이트 글꼴 준비").toBe(true);
-      else expect(await drawnFace(page), "맞추지 않은 시스템 글꼴").toBe("untuned");
-      const cut = await cutEverywhere(page, `${BOARD}|`);
-      expect(cut.probed, `잘라 본 곳(${cut.moved.join(" / ")})`).toBeGreaterThan(20);
-      expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
-    });
+  test.describe(`${face} 글꼴`, () => {
+    test.use({ allowConsoleErrors: face === "fallback" });
+    for (const width of WIDTHS.filter((w) => w !== 901 && w !== 1024))
+      test(`@A7 ${width} ${face} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
+        test.slow();
+        await page.setViewportSize({ width, height: 900 });
+        const errors = face === "fallback" ? await useBlockedFont(page) : [];
+        await gotoReady(page, "/market");
+        await expect(page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).first()).toBeVisible();
+        if (face === "site") expect(await useSiteFont(page), "사이트 글꼴 준비").toBe(true);
+        else expect(await drawnFace(page), "맞추지 않은 시스템 글꼴").toBe("untuned");
+        const cut = await cutEverywhere(page, `${BOARD}|`);
+        expect(cut.probed, `잘라 본 곳(${cut.moved.join(" / ")})`).toBeGreaterThan(20);
+        expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
+        expect(errors, "글꼴 파일 말고 콘솔 오류 없음").toEqual([]);
+      });
+  });
 
 // The board's own controls that swap the row set, pressed at the widths a7-controls does not open /market at (it
 // covers 1280 and 360): each sort chip and tier tab moves nothing on the page, and the rows that come keep one height
@@ -154,32 +172,33 @@ for (const width of WIDTHS.filter((w) => w > 420 && w !== 901 && w !== 1024))
 // names all fit in two lines, so the first row's name is swapped for a long one in the page.
 const LONG = "아주 긴 이름의 시험용 품목 상급 아비도스 융화 재료 묶음 선택 상자";
 for (const face of ["site", "fallback"])
-  for (const width of [861, 1020])
-    test(`@A7 ${width} ${face} 시세: 두 줄을 넘는 이름은 두 줄에서 잘리고 줄 높이는 그대로 @regression`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      if (face === "fallback") {
-        await useUntunedSystemFace(page);
-        await page.route(/\.woff2(\?|$)/, (route) => route.abort());
-      }
-      await gotoReady(page, "/market");
-      const rows = page.locator(`${BOARD} ul:not([aria-busy]) > li > button`);
-      await expect(rows.first()).toBeVisible();
-      if (face === "site") expect(await useSiteFont(page), "사이트 글꼴 준비").toBe(true);
-      else expect(await drawnFace(page), "맞추지 않은 시스템 글꼴").toBe("untuned");
-      const seen = await rows.first().evaluate(async (button, long) => {
-        const strong = button.querySelector("strong");
-        const text = [...strong.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-        text.textContent = long;
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-        const leading = Number(getComputedStyle(document.documentElement).getPropertyValue("--leading-body"));
-        return {
-          skeleton: Math.round(20 + 54 * leading),
-          cut: strong.scrollHeight > strong.clientHeight + 1,
-          heights: [...button.closest("ul").querySelectorAll(":scope > li > button")].map((b) => Math.round(b.getBoundingClientRect().height)),
-        };
-      }, LONG);
-      expect(seen.cut, "긴 이름은 두 줄에서 잘림").toBe(true);
-      expect(new Set(seen.heights).size, `줄 높이가 모두 같음 (${seen.heights})`).toBe(1);
-      expect(seen.heights[0], "불러오는 줄과 같은 높이").toBe(seen.skeleton);
-      await expect(rows.first(), "읽히는 이름은 전체").toHaveAccessibleName(new RegExp(LONG));
-    });
+  test.describe(`${face} 글꼴 긴 이름`, () => {
+    test.use({ allowConsoleErrors: face === "fallback" });
+    for (const width of [861, 1020])
+      test(`@A7 ${width} ${face} 시세: 두 줄을 넘는 이름은 두 줄에서 잘리고 줄 높이는 그대로 @regression`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        const errors = face === "fallback" ? await useBlockedFont(page) : [];
+        await gotoReady(page, "/market");
+        const rows = page.locator(`${BOARD} ul:not([aria-busy]) > li > button`);
+        await expect(rows.first()).toBeVisible();
+        if (face === "site") expect(await useSiteFont(page), "사이트 글꼴 준비").toBe(true);
+        else expect(await drawnFace(page), "맞추지 않은 시스템 글꼴").toBe("untuned");
+        const seen = await rows.first().evaluate(async (button, long) => {
+          const strong = button.querySelector("strong");
+          const text = [...strong.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+          text.textContent = long;
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const leading = Number(getComputedStyle(document.documentElement).getPropertyValue("--leading-body"));
+          return {
+            skeleton: Math.round(20 + 54 * leading),
+            cut: strong.scrollHeight > strong.clientHeight + 1,
+            heights: [...button.closest("ul").querySelectorAll(":scope > li > button")].map((b) => Math.round(b.getBoundingClientRect().height)),
+          };
+        }, LONG);
+        expect(seen.cut, "긴 이름은 두 줄에서 잘림").toBe(true);
+        expect(new Set(seen.heights).size, `줄 높이가 모두 같음 (${seen.heights})`).toBe(1);
+        expect(seen.heights[0], "불러오는 줄과 같은 높이").toBe(seen.skeleton);
+        await expect(rows.first(), "읽히는 이름은 전체").toHaveAccessibleName(new RegExp(LONG));
+        expect(errors, "글꼴 파일 말고 콘솔 오류 없음").toEqual([]);
+      });
+  });
