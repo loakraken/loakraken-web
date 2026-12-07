@@ -16,7 +16,10 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, RefreshArrow, SearchNormal } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { ArrowRight } from "@/components/ui/icons/arrow-right";
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
+import { SearchNormal } from "@/components/ui/icons/search-normal";
 import { LandingMotion } from "@/components/landing/motion";
 import { InlineOrb } from "@/components/landing/orb";
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";

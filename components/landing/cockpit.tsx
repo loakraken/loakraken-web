@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { PillTab, PillTabs, PillTabsPanel } from "@/components/ui/pill-tabs";
 import { AnimatePresence, m } from "motion/react";
-import { ChevronRight, Diamonds, ExportCircle, FlashCircle, MessageQuestion, TickCircle } from "@/components/ui/icons";
+import { ChevronRight } from "@/components/ui/icons/chevron-right";
+import { Diamonds } from "@/components/ui/icons/diamonds";
+import { ExportCircle } from "@/components/ui/icons/export-circle";
+import { FlashCircle } from "@/components/ui/icons/flash-circle";
+import { MessageQuestion } from "@/components/ui/icons/message-question";
+import { TickCircle } from "@/components/ui/icons/tick-circle";
 import { GameIcon } from "@/components/character/imagery";
 import { InlineOrb } from "./orb";
 import { useLandingMotion } from "./motion";

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Copy, TickCircle } from "@/components/ui/icons";
+import { Copy } from "@/components/ui/icons/copy";
+import { TickCircle } from "@/components/ui/icons/tick-circle";
 import {
   emptyObservation,
   evidenceAt,

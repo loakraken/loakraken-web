@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CloseCircle } from "@/components/ui/icons";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
 import { COMBAT_STATS } from "@/lib/character/detail";
 import type { Character } from "@/lib/character/model";
 import { number, numeric } from "./parts";

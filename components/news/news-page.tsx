@@ -8,7 +8,7 @@
 import type { CSSProperties } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { ExportCircle } from "@/components/ui/icons";
+import { ExportCircle } from "@/components/ui/icons/export-circle";
 import { useTallest } from "@/components/ui/use-tallest";
 import { SiteHeader } from "@/components/site/site-header";
 import { useNow } from "@/components/home/clock";

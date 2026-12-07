@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDown } from "@/components/ui/icons"
+import { ChevronDown } from "@/components/ui/icons/chevron-down"
 import { cn } from "cn"
 
 // Show/hide block on native <details>: works without JavaScript, announces

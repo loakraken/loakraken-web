@@ -5,7 +5,8 @@ import { HubTabs } from "@/components/site/hub-tabs";
 // what happens and how to answer it. Static data (lib/tools/raid-cheatsheet.ts);
 // sources stay in the data file and are never shown (사용자 결정 10-12).
 import Link from "next/link";
-import { ArrowLeft, BookSquare } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { BookSquare } from "@/components/ui/icons/book-square";
 import { SiteHeader } from "@/components/site/site-header";
 import { Select } from "@/components/ui/select";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";

@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
-import { Notification } from "@/components/ui/icons";
+import { Notification } from "@/components/ui/icons/notification";
 import { Select } from "@/components/ui/select";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import { useTallest } from "@/components/ui/use-tallest";

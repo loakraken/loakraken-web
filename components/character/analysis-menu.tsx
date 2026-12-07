@@ -3,7 +3,8 @@
 import { useContext, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
-import { ChevronDown, Share } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
+import { Share } from "@/components/ui/icons/share";
 import { chromeBottom } from "@/components/ui/chrome-bottom";
 import { CritSpeedEnabled } from "./flags";
 import { analysisLinks } from "@/lib/character/analysis";

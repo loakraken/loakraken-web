@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "@/components/ui/icons";
+import { ChevronRight } from "@/components/ui/icons/chevron-right";
 import { countdownText } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { fetchStats } from "@/lib/stats/client";

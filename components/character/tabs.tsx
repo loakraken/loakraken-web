@@ -3,7 +3,10 @@
 import { Component, createContext, lazy, memo, Suspense, type ComponentType, type ErrorInfo, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Bookmark, BookmarkBold, RefreshArrow, Share } from "@/components/ui/icons";
+import { Bookmark } from "@/components/ui/icons/bookmark";
+import { BookmarkBold } from "@/components/ui/icons/bookmark-bold";
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
+import { Share } from "@/components/ui/icons/share";
 import { InlineOrb } from "@/components/landing/orb";
 import { Reveal } from "@/components/landing/motion";
 import { refreshWindow, relativeAgo, remainingLabel } from "@/lib/character/detail";

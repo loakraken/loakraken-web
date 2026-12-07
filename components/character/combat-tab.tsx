@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { COMBAT_STATS, GRADE_LABEL, SLOT_LABEL, averageQuality, gemBaseAttack, gemKind, isCooldownGem, groupEquipment, isGrade, qualityTier, gemCounts, statNumber, positionOf, splitEffect, type Equipment } from "@/lib/character/detail";
 import { accessoryLineCounts, gridOptionCounts } from "@/lib/character/role-lines";

@@ -3,7 +3,7 @@
 import { useRef, useState, useContext } from "react";
 import { ReceiptEnabled } from "./flags";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshArrow } from "@/components/ui/icons";
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
 import { InlineOrb } from "@/components/landing/orb";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import expand from "@/components/site/expand.module.css";

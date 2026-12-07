@@ -5,7 +5,8 @@ import { HubTabs } from "@/components/site/hub-tabs";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Speedometer } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Speedometer } from "@/components/ui/icons/speedometer";
 import {
   characterNameError,
   normalizeCharacterName,

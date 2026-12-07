@@ -2,7 +2,7 @@
 // NEW on the ones from the last 7 days. The list and the time come from the server render, so the card is whole in
 // the first HTML and nothing in it changes after hydration (no shift).
 import Link from "next/link";
-import { ChevronRight } from "@/components/ui/icons";
+import { ChevronRight } from "@/components/ui/icons/chevron-right";
 import { updateDay, type HomeUpdate } from "@/lib/home/updates";
 import styles from "./home.module.css";
 

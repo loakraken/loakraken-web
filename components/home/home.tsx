@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Warning } from "@/components/ui/icons";
+import { ChevronRight } from "@/components/ui/icons/chevron-right";
+import { Warning } from "@/components/ui/icons/warning";
 import { SiteHeader } from "@/components/site/site-header";
 import { Hero } from "@/components/landing/hero";
 import { MotionScope } from "@/components/landing/motion-context";

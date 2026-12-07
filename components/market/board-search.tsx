@@ -6,7 +6,8 @@
 // also while a Hangul syllable is still being composed (no wait for the end
 // of composition); text the server would refuse is never sent.
 import { useEffect, useId, useRef, useState } from "react";
-import { CloseCircle, SearchNormal } from "@/components/ui/icons";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
+import { SearchNormal } from "@/components/ui/icons/search-normal";
 import { readSearch } from "@/lib/market/board";
 import styles from "./market.module.css";
 

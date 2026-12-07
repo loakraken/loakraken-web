@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { cn } from "cn"
-import { ArrowDown, ArrowUp } from "@/components/ui/icons"
+import { ArrowDown } from "@/components/ui/icons/arrow-down"
+import { ArrowUp } from "@/components/ui/icons/arrow-up"
 
 // Data tables (swiftness table, refining plan, character detail, market).
 // The wrapper scrolls sideways on narrow screens; it is a named region and

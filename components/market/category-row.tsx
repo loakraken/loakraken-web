@@ -14,18 +14,16 @@
 import { type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AddSquare,
-  BookSquare,
-  Box,
-  Coffee,
-  Diamonds,
-  Flash,
-  Heart,
-  HierarchySquare,
-  MagicStar,
-  Tree,
-} from "@/components/ui/icons";
+import { AddSquare } from "@/components/ui/icons/add-square";
+import { BookSquare } from "@/components/ui/icons/book-square";
+import { Box } from "@/components/ui/icons/box";
+import { Coffee } from "@/components/ui/icons/coffee";
+import { Diamonds } from "@/components/ui/icons/diamonds";
+import { Flash } from "@/components/ui/icons/flash";
+import { Heart } from "@/components/ui/icons/heart";
+import { HierarchySquare } from "@/components/ui/icons/hierarchy-square";
+import { MagicStar } from "@/components/ui/icons/magic-star";
+import { Tree } from "@/components/ui/icons/tree";
 import { OverflowRow } from "@/components/ui/overflow-row";
 import { cn } from "cn";
 import { TAB_FALLBACK, isTabId, type TabId } from "@/lib/market/board";

@@ -4,7 +4,11 @@ import { FpEnd } from "@/components/ui/fp-end";
 import { HubTabs } from "@/components/site/hub-tabs";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, Copy, InfoCircle, Judge, TickCircle } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Copy } from "@/components/ui/icons/copy";
+import { InfoCircle } from "@/components/ui/icons/info-circle";
+import { Judge } from "@/components/ui/icons/judge";
+import { TickCircle } from "@/components/ui/icons/tick-circle";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";

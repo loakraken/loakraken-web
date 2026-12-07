@@ -11,7 +11,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BorderBeam } from "border-beam";
-import { ArrowDown, ArrowRight, Command, SearchNormal } from "@/components/ui/icons";
+import { ArrowDown } from "@/components/ui/icons/arrow-down";
+import { ArrowRight } from "@/components/ui/icons/arrow-right";
+import { Command } from "@/components/ui/icons/command";
+import { SearchNormal } from "@/components/ui/icons/search-normal";
 import { useTheme } from "@/components/ui/theme-toggle";
 import { InlineOrb } from "./orb";
 import { BotMascot } from "@/components/bot/bot-mascot";

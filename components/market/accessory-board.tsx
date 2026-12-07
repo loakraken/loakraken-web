@@ -11,7 +11,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
 import { Select } from "@/components/ui/select";
-import { Diamonds } from "@/components/ui/icons";
+import { Diamonds } from "@/components/ui/icons/diamonds";
 import { PendingText } from "@/components/ui/pending-text";
 import { useTallest } from "@/components/ui/use-tallest";
 import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
