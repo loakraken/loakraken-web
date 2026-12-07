@@ -3,7 +3,8 @@
 // 일정판이 줄면, 한 단 화면(900px 아래)에서는 그 아래 '이번 주 모험 섬'이 누른 사람 앞으로 끌려 올라왔다(a7-controls,
 // 23:36 실행에서만 빨강). 이제 일정판은 바꾸기 직전 높이를 지킨다(data-kept). 지킨 자리는 빈칸이 아니다: 마지막 칸이
 // 그 자리를 채우고, 저장한 것이 없으면 내 일정 안내 문구가 그 가운데에 온다. 폭이 바뀌면(창 크기, 폰 돌리기) 놓는다.
-// 시계는 고정한다(hide-past.spec와 같은 까닭): 실행 시각에 따라 공식 목록 길이가 달라 결과가 갈렸다.
+// 시계는 고정한다(hide-past.spec와 같은 까닭): 실행 시각에 따라 공식 목록 길이가 달라 결과가 갈렸다. 누르기 전에
+// 버튼을 화면 위쪽으로 스크롤해, 일정판 아래가 화면 안에 있게 한다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 
@@ -31,6 +32,10 @@ for (const clock of ["10:00", "23:30"])
       const aside = page.getByRole("complementary", { name: "이번 주 모험 섬" });
       await expect(aside.getByRole("heading", { name: "이번 주 모험 섬" })).toBeVisible();
       const asideHeight = (await box(aside)).height;
+      // Read from the chips (scrolled near the top, as after reading the day's list): what is under the board is then
+      // on the screen. The a7 sweep got here by its earlier presses, which is why it went red only some nights.
+      await chips.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: "instant" }));
+      await expect.poll(() => chips.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(120);
 
       const press = async (name) => {
         const chip = chips.getByRole("button", { name, exact: true });
@@ -76,7 +81,7 @@ for (const clock of ["10:00", "23:30"])
       for (const name of ["내 일정", "전체"]) {
         const shift = await press(name);
         console.log(`${clock} @${width}: 전체↔내 일정 ${name}: 흔들림 ${shift.all} (${shift.moved})`);
-        expect(shift.moved.join(" | "), `${name}: 옆 칸이 움직임`).not.toContain("aside");
+        expect(shift.moved, `${name}: 옆 칸이 움직임`).not.toContain("aside");
       }
 
       // A width change lets go of the kept height (the page reflows for the new width anyway). Logged: what moves in
