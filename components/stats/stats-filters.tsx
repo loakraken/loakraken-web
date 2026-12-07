@@ -11,11 +11,12 @@ import { controlApplies } from "@/lib/stats/applied-filters";
 import { sampleConditions, statsKey, whole, type StatsQuery } from "@/lib/stats/model";
 import { HelpInfo } from "./basis-note";
 import styles from "./stats.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 export const STATS_SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
 /** 1,640 is the backend default (sent as nothing); the rest are the usual cuts. */
 const LEVELS = [1640, 1660, 1680, 1700, 1710, 1720, 1730, 1740, 1750];
-const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const kst = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** The level choices, with a level from a shared link that is not one of them. */
 function levelItems(level?: number) {

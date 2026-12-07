@@ -48,11 +48,12 @@ import { FpEnd } from "@/components/ui/fp-end";
 import { OverflowRow } from "@/components/ui/overflow-row";
 import { Select } from "@/components/ui/select";
 import type { WebRemovable } from "@/lib/removed-kinds";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly WebRemovable[] = [];
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "long",
   day: "numeric",
@@ -606,7 +607,7 @@ function FixBar({ fixing, onClear, population }: { fixing: Fixing; onClear: () =
   );
 }
 
-const day = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" });
+const day = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" });
 /** "10.15": the short date the 확인 column has room for whole ("10. 15." was cut, A37). */
 const shortDay = (at: string) => {
   const parts = day.formatToParts(new Date(at));

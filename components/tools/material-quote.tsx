@@ -61,8 +61,9 @@ import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-contr
 import styles from "./material-quote.module.css";
 import restoreStyles from "./material-quote-restore.module.css";
 import { OverflowRow } from "@/components/ui/overflow-row";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "2-digit",
   day: "2-digit",

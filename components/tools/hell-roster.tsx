@@ -12,8 +12,9 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { keyLevelFor, rosterOf, rosterServers, useHellRoster, type RosterMember } from "@/lib/tools/hell-roster";
 import { FpEnd } from "@/components/ui/fp-end";
 import styles from "./hell-roster.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
-const TIME = new Intl.DateTimeFormat("ko-KR", {
+const TIME = lazyDateFormat("ko-KR", {
   month: "numeric",
   day: "numeric",
   hour: "2-digit",
