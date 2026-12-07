@@ -51,9 +51,10 @@ const measure = (page) =>
     };
   });
 
-// 421 and 901: where the board is narrowest in one and two columns; 960: two columns, still narrow; 1024: the row as
-// before (price beside the name), wide enough for every name and sub-line in either face.
-for (const width of [421, 901, 960, 1024])
+// Every board width that now takes the phone row: 421 and 480 (one column, its ends), 861 and 1020 (two columns, its
+// ends), 901 (CI), 960 and 980 (where the old row still wrapped by face). 1024: the row as before (price beside the
+// name), wide enough for every name and sub-line in either face.
+for (const width of [421, 480, 861, 901, 960, 980, 1020, 1024])
   test(`@A7 ${width} 시세: 사이트 글꼴이 늦게 와도 보드 줄의 높이와 아이콘 자리는 그대로 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let release;
@@ -83,7 +84,7 @@ for (const width of [421, 901, 960, 1024])
 // The narrow board's rows (the phone row) with the first HTML cut anywhere in the board: what came later does not
 // move what was drawn (each line held from its start tag, as on phones). Before: the row's icon moved 9px when its
 // later sub-lines came (421, 901), and the tier tab's 'T' drawn before its number (421).
-for (const width of [421, 901])
+for (const width of [421, 480, 861, 901, 980, 1020])
   test(`@A7 ${width} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
     test.slow();
     await page.setViewportSize({ width, height: 900 });
