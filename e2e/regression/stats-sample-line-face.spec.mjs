@@ -4,6 +4,25 @@
 // 누른 직후를 포함해 흔들림 0과 높이 그대로를 본다. 사용자가 정한 두 말('LOAKraken이 확인한 캐릭터 기준' 강조, '표본 N명')도 본다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
+import { drawnFace } from "../support/fonts.mjs";
+
+// The site font, drawn for sure (as market-rows-face.spec; code review P3-3 on #2507): display: optional may keep the
+// matched fallback for this visit, so the same file is loaded as a face that is ready before it is used.
+const useSiteFont = (page) =>
+  page.evaluate(async () => {
+    const rule = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .find((r) => r instanceof CSSFontFaceRule && r.style.getPropertyValue("font-family").replace(/["']/g, "") === "kraken");
+    if (!rule) return false;
+    const [, file] = /url\(["']?([^"')]+)["']?\)/.exec(rule.style.getPropertyValue("src")) ?? [];
+    if (!file) return false;
+    const href = new URL(file, rule.parentStyleSheet?.href ?? location.href).href;
+    const face = new FontFace("kraken-drawn", `url("${href}")`, { weight: "400 700" });
+    document.fonts.add(await face.load());
+    document.documentElement.style.setProperty("--font-kraken", "kraken-drawn");
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return document.fonts.check('600 12px "kraken-drawn"');
+  });
 
 const CONTROLS = "form [role=group] button, form [role=radiogroup] [role=radio]";
 
@@ -19,7 +38,10 @@ for (const face of ["site", "fallback"])
         await page.setViewportSize({ width, height: 900 });
         await watchShifts(page);
         await gotoReady(page, "/stats");
+        if (face === "site") expect(await useSiteFont(page), "사이트 글꼴을 불러 그림").toBe(true);
         await page.waitForTimeout(600);
+        const drawn = await drawnFace(page);
+        if (face === "site") expect(drawn, "그리는 글꼴").toBe("site");
         const line = page.locator("form p[role=note]").first();
         // The user's words (10-10): the base in bold, then the sample count, in the words shown (not the unseen twin).
         const shown = line.locator(":scope > span:not([aria-hidden])").first();
@@ -39,7 +61,7 @@ for (const face of ["site", "fallback"])
             const lines = bottoms.filter((b, i) => i === 0 || b - bottoms[i - 1] > step / 2).length;
             return lines * step;
           });
-          console.log(`표본 줄 ${face} ${width}: 글 ${words}px, 줄 ${first}px`);
+          console.log(`표본 줄 ${face} ${width}: 글 ${words}px, 줄 ${first}px (그린 글꼴 ${drawn})`);
           if (width === 360) expect(Math.abs(words - first), `360px 표본 줄 빈 자리 (글 ${words}px, 줄 ${first}px)`).toBeLessThan(1);
         }
         const pressed = [];

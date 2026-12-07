@@ -231,8 +231,11 @@ function SampleLine({ query, inverted }: { query: StatsQuery; inverted: boolean 
       ) : (
         <span> </span>
       )}
+      {/* The real widest values (PM 총괄 12-08): a sample of 7 digits (near 100,000 in 10-2026: room for ten times
+          that and more), the widest date this prints, and the minimum sample of 2 digits (StatsRules.MIN_SAMPLE = 30). The
+          digits are tabular, so any 7 are as wide as these. */}
       <span className={styles.sampleSizer} aria-hidden="true">
-        {words("8,888,888", "12월 28일 20:00", "888")}
+        {words("8,888,888", "12월 28일 20:00", "88")}
       </span>
     </p>
   );
