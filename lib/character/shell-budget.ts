@@ -7,18 +7,29 @@
  */
 export const CHARACTER_SHELL_BUDGET_MS = 150;
 
-/**
- * `{ value }` when `promise` settles within `ms`, else `undefined`; the promise keeps running, to be awaited again.
- * A rejection within `ms` rejects here too (the page fails as it did when it awaited the promise itself).
- */
-export async function within<T>(promise: Promise<T>, ms: number): Promise<{ value: T } | undefined> {
+/** A wait that ends after `ms` (`done`), which `cancel` clears early so no timer is left behind. */
+export function deadline(ms: number): { done: Promise<void>; cancel: () => void } {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<undefined>((resolve) => {
-    timer = setTimeout(resolve, ms, undefined);
+  const done = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
   });
+  return { done, cancel: () => clearTimeout(timer) };
+}
+
+/**
+ * `{ value }` when `promise` settles before `done`, else `undefined`; the promise keeps running, to be awaited again.
+ * A rejection before `done` rejects here too (the page fails as it did when it awaited the promise itself).
+ */
+export function before<T>(promise: Promise<T>, done: Promise<unknown>): Promise<{ value: T } | undefined> {
+  return Promise.race([promise.then((value) => ({ value })), done.then(() => undefined)]);
+}
+
+/** `before` a wait of `ms` of its own, its timer cleared on every path. */
+export async function within<T>(promise: Promise<T>, ms: number): Promise<{ value: T } | undefined> {
+  const wait = deadline(ms);
   try {
-    return await Promise.race([promise.then((value) => ({ value })), late]);
+    return await before(promise, wait.done);
   } finally {
-    clearTimeout(timer);
+    wait.cancel();
   }
 }

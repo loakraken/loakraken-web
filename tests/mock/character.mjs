@@ -223,6 +223,8 @@ export async function characterRoster({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/card-collection") {
     // Backend F-6 samples; card art swapped for official legend card icons.
     const who = url.searchParams.get("characterName");
+    // 기록한도: this visitor's share is used up for the card record (contract 429 CLIENT_RATE_LIMITED).
+    if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     // 카드늦음: slower than the page's 1s wait, so the records arrive after the first paint.
     if (who === "카드늦음") await new Promise((resolve) => setTimeout(resolve, 1500));
     const kind = who === "기록없음" || who === "희소" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
@@ -242,7 +244,11 @@ export async function characterRank({ url, send }) {
     const who = url.searchParams.get("characterName") ?? "";
     // 순위늦음: slower than the page's 1s wait, so the rank arrives after the first paint.
     if (["순위늦음", "순위긴범위", "순위큰수늦음", "순위일곱자리늦음"].includes(who)) await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (who === "미관측" || who === "비공개" || who === "희소") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
+    // 미관측늦음: not observed, answered after the page's 150ms wait but inside its 1s rank wait (web #2455 review).
+    if (who === "미관측늦음") await new Promise((resolve) => setTimeout(resolve, 500));
+    // 순위조금늦음: ranked, 0.4s late (inside the page's 1s rank wait): the A/B row for a slow rank.
+    if (who === "순위조금늦음") await new Promise((resolve) => setTimeout(resolve, 400));
+    if (who === "미관측" || who === "미관측늦음" || who === "비공개" || who === "희소") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
     // 순위한도: this visitor's rank share is used up (contract 429 CLIENT_RATE_LIMITED, #2446).
     if (who === "순위한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     const excluded = who === "조건밖";
