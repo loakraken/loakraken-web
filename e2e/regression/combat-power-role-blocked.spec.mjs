@@ -44,6 +44,8 @@ for (const [name, label, line] of REASONS)
         await expect(band.locator("p").nth(1)).toHaveText(official);
         await expect(band).toContainText("지금 캐릭터보다 —");
         await expect(page.getByText(line, { exact: true })).toHaveCount(1);
+        // Read out when it comes (a live region, as the note above the band was).
+        await expect(band.getByRole("status")).toHaveText(line);
         await expect(band).not.toContainText(/0\.00|▲|▼/);
         // Nothing of ours to pin.
         const pin = band.getByRole("button", { name: "이 상태 고정" });

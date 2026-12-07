@@ -1308,11 +1308,14 @@ function ResultBand({
         {pin ? "고정 풀기" : "이 상태 고정"}
       </button>
       <p className={styles.bandNote}>
+        {/* The role's reason is read out when it comes (as the note above the band was, role=status): its own live
+            region, there (empty) from the start so the first reason is announced; the other notes stay quiet. First,
+            offline or read again too: nothing of ours would be worked out for this character anyway. */}
+        <span role="status">{changed > 0 && blocked && role ? roleLine(role) : null}</span>
         {changed === 0
           ? "아래에서 값을 바꾸면 바로 다시 계산해요."
-          : // First: offline or read again, nothing of ours would be worked out for this character anyway.
-            blocked && role
-            ? roleLine(role)
+          : blocked
+            ? null
           : offline
             ? "인터넷 연결이 없어 바꾼 값을 아직 계산하지 못했어요. 연결되면 다시 계산해요."
           : rereading
