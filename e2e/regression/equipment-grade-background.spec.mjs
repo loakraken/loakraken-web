@@ -84,8 +84,11 @@ test("툴팁 카드의 그림 칸은 그 아이템 등급의 공식 색 @regress
   await expect(card).toBeVisible();
   const grade = await card.getAttribute("data-grade");
   expect(grade in OFFICIAL, grade).toBe(true);
-  const box = await card.locator("img").first().evaluate((img) => getComputedStyle(img.parentElement).backgroundImage);
-  for (const colour of OFFICIAL[grade]) expect(box, grade).toContain(colour);
+  // The card has just opened: a retrying check, not one read (a full run once read "none" here). One value must hold
+  // both official colours, in order, at the same time.
+  const box = card.locator("img").first().locator("xpath=..");
+  const both = new RegExp(OFFICIAL[grade].map((colour) => colour.replace(/[()]/g, "\\$&")).join(".*"));
+  await expect.poll(() => box.evaluate((el) => getComputedStyle(el).backgroundImage), { message: grade }).toMatch(both);
 });
 
 // Every grade's tokens (most grades have no item with an image in the mock).

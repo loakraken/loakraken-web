@@ -31,9 +31,18 @@ for (const width of [320, 1280])
       await open(page, i);
       const card = page.getByRole("dialog");
       await expect(card).toBeVisible();
+      // Shifts count from the card's first frame (the note comes with the path row): nothing may move once it is open.
+      const mark = await shiftMark(page);
       const note = card.getByText(sentence, { exact: true });
       await expect(note).toBeVisible();
       await expect(card).not.toContainText(other);
+      // Read once, after the opening has settled (no starting style, then two frames), so a note that is cut or out of
+      // place while it opens is not passed by a retry that waits for it to settle. Waits on state, not on animations
+      // finishing: a CSS transition can stall in the test browser and never finish.
+      await expect(card).not.toHaveAttribute("data-starting-style");
+      await card.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+      );
       // Wrapped inside the card, never cut (A37): no ellipsis, nothing scrolled away, inside the card's box.
       const fit = await note.evaluate((el) => {
         const box = el.getBoundingClientRect();
@@ -45,8 +54,6 @@ for (const width of [320, 1280])
         };
       });
       expect(fit, "문장은 카드 안에서 줄바꿈, 말줄임 없음").toEqual({ cut: false, inside: true });
-      // In the card from its first frame (it comes with the path row): nothing moves once it is open.
-      const mark = await shiftMark(page);
       await page.waitForTimeout(400);
       const shift = await shiftsSince(page, mark);
       expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
