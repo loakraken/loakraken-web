@@ -241,6 +241,10 @@ export function HomeDashboard({
   /** POPULAR_GUILDS on this deployment: the 인기 길드 card under the popular characters. */
   popularGuilds?: boolean;
 }) {
+  // Cards are laid out when they come near the screen only on the page as first served (the server's HTML, before the
+  // page woke). On a move inside the site, Back included, the router puts the scroll position back while the cards
+  // mount, and a card still at its placeholder height would move what is on screen.
+  const [deferred] = useState(() => typeof window === "undefined" || !(window as { __lkHydrated?: boolean }).__lkHydrated);
   return (
     <div className={styles.page}>
       <a className={styles.skip} href="#home-main">
@@ -258,7 +262,7 @@ export function HomeDashboard({
         <QuickMenu />
         <MaintenanceBanner renderedAt={renderedAt} />
         {/* deferred: the cards below the first screen are laid out when they come near it (home.module.css). */}
-        <div className={`${styles.grid} ${styles.deferred}`}>
+        <div className={deferred ? `${styles.grid} ${styles.deferred}` : styles.grid}>
           <div className={styles.column}>
             <ScheduleBoard renderedAt={renderedAt} />
             <MarketSummary />

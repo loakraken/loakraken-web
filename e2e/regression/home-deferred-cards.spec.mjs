@@ -17,17 +17,24 @@ async function openHome(page, width, hash = "") {
   await page.waitForTimeout(500);
 }
 
-// One step: scroll to y at once, note the element in the middle of the screen, let the page draw two frames and a
-// moment, then read how far the scroll position was corrected (jump) and how far that element moved on screen.
+// One step: scroll to y at once and let the first frame after it be drawn (cards near the screen are laid out in it).
+// Then note the element in the middle of the screen, wait two more frames and a moment, and read how far that element
+// moved on screen (what a reader sees) and how far the scroll position was corrected since the scroll (jump). A
+// position cut back because the page got shorter at its bottom (clamped) is logged apart from a correction.
 const step = (page, y) =>
   page.evaluate(async (target) => {
+    const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     window.scrollTo({ top: target, behavior: "instant" });
     const asked = scrollY;
+    await frames();
     const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
     const before = el?.getBoundingClientRect().top ?? 0;
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150))));
+    await frames();
+    await new Promise((done) => setTimeout(done, 150));
     const after = el?.isConnected ? el.getBoundingClientRect().top : before;
-    return { y: Math.round(asked), jump: Math.round(scrollY - asked), moved: Math.round(after - before) };
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const clamped = scrollY < asked && Math.abs(scrollY - max) < 1;
+    return { y: Math.round(asked), jump: Math.round(scrollY - asked), clamped, moved: Math.round(after - before) };
   }, y);
 
 const bottom = (page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
@@ -35,8 +42,8 @@ const screen = (page) => page.evaluate(() => innerHeight);
 
 function check(steps, name) {
   const moved = steps.filter((s) => Math.abs(s.moved) > 1);
-  const jumps = steps.filter((s) => Math.abs(s.jump) > MAX_JUMP);
-  console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(jump ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ")}`);
+  const jumps = steps.filter((s) => !s.clamped && Math.abs(s.jump) > MAX_JUMP);
+  console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(${s.clamped ? "clamped" : "jump"} ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ")}`);
   expect(moved, `${name}: 화면 가운데 요소가 움직인 걸음`).toEqual([]);
   expect(jumps, `${name}: 스크롤 위치가 ${MAX_JUMP}px 넘게 고쳐진 걸음`).toEqual([]);
 }
