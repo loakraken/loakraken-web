@@ -5,6 +5,7 @@ import type { components } from "../api/refining-schema";
 import type { Character } from "../character/model";
 import type { MaterialPrice } from "../market/model";
 import { rateLimitCopy } from "../api/rate-limit";
+import { GAME_UPDATE_COPY, GAME_UPDATE_UNSUPPORTED, isGameUpdate } from "../api/game-update";
 
 type Schemas = components["schemas"];
 // openapi-typescript makes a field with a default required; the failure count
@@ -377,6 +378,9 @@ export function formatCount(value: number, digits = 0) {
   });
 }
 
+/** Whether asking again can bring another answer: not while the api runs on the 2부 rules (422). */
+export const refiningRetryable = (error: { code: string }) => !isGameUpdate(error.code);
+
 export function refiningFailureCopy(error: { code: string }) {
   switch (error.code) {
     case "INVALID_REQUEST":
@@ -407,6 +411,9 @@ export function refiningFailureCopy(error: { code: string }) {
         title: "응답이 늦어지고 있어요",
         text: "계산 시간이 초과됐어요. 잠시 후 다시 시도해 주세요.",
       };
+    // The api on the 2부 rules (422): 상급 and 돌파석 fall through to here too.
+    case GAME_UPDATE_UNSUPPORTED:
+      return GAME_UPDATE_COPY.refining;
     default:
       return {
         title: "재련 비용을 계산하지 못했어요",

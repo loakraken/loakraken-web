@@ -656,6 +656,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description GAME_UPDATE_UNSUPPORTED: 게임 업데이트로 재련 규칙이 바뀌어 계산하지 않음(2부 대비 스위치가 켜졌을 때만, 기본 꺼짐). 숫자를 내지 않는다 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description REFINING_SOLVE_BUSY: breath=OPTIMAL인데 서버의 최적 풀이 자리가 모두 차 있음(기다리지 않음, Retry-After 초 뒤 다시) / CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
             429: {
                 headers: {
@@ -734,6 +743,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description GAME_UPDATE_UNSUPPORTED: 게임 업데이트로 재련 규칙이 바뀌어 계산하지 않음(2부 대비 스위치가 켜졌을 때만, 기본 꺼짐). 숫자를 내지 않는다 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description CLIENT_RATE_LIMITED: 이 클라이언트의 분당 요청·공식 호출 한도 초과. Retry-After(초) 뒤 다시 시도 */
             429: {
                 headers: {
@@ -796,6 +814,15 @@ export interface operations {
             };
             /** @description REFINING_PRICE_PENDING: 재련 재료 시세 캐시가 아직 없음(Retry-After 초) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GAME_UPDATE_UNSUPPORTED: 게임 업데이트로 재련 규칙이 바뀌어 계산하지 않음(2부 대비 스위치가 켜졌을 때만, 기본 꺼짐). 숫자를 내지 않는다 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

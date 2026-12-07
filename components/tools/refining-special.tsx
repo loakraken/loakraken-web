@@ -14,7 +14,7 @@ import { useUrlState } from "@/lib/tools/url-state";
 import { retryLabel } from "@/lib/api/rate-limit";
 import { priceBases, type PriceBasis } from "@/lib/market/model";
 import { RefiningQueryError } from "@/lib/refining/client";
-import { formatCount, type PartId, type PartState } from "@/lib/refining/model";
+import { formatCount, refiningRetryable, type PartId, type PartState } from "@/lib/refining/model";
 import {
   gradeLabel,
   observedLine,
@@ -172,14 +172,17 @@ export function RefiningSpecial({ parts, basis }: { parts: Record<PartId, PartSt
             <strong>{failureText.title}</strong>
             <p>{failureText.text}</p>
           </div>
-          <button
-            type="button"
-            className={quote.outlinePill}
-            aria-disabled={limit.seconds > 0 || undefined}
-            onClick={() => limit.seconds === 0 && failedQuery?.refetch()}
-          >
-            {retryLabel(limit.seconds, "다시 계산")}
-          </button>
+          {/* None on the 2부 rules (422): asking again brings the same answer. */}
+          {failure && refiningRetryable(failure) && (
+            <button
+              type="button"
+              className={quote.outlinePill}
+              aria-disabled={limit.seconds > 0 || undefined}
+              onClick={() => limit.seconds === 0 && failedQuery?.refetch()}
+            >
+              {retryLabel(limit.seconds, "다시 계산")}
+            </button>
+          )}
         </div>
       )}
 

@@ -46,6 +46,7 @@ import {
   formatLevel,
   partsFromCharacter,
   refiningFailureCopy,
+  refiningRetryable,
   requestKey,
   stageGold,
   summarize,
@@ -1230,18 +1231,21 @@ function RefiningContent({
                 <strong>{failureText?.title}</strong>
                 <p>{failureText?.text}</p>
               </div>
-              <button
-                type="button"
-                className={quote.outlinePill}
-                aria-disabled={planLimit.seconds > 0 || undefined}
-                // A 상급-only failure: every errored 상급 part asked again (web #1961); a 일반 one as before.
-                onClick={() =>
-                  planLimit.seconds === 0 &&
-                  (queries.some((q) => q.isError) ? failed?.refetch() : advanced.retry())
-                }
-              >
-                {retryLabel(planLimit.seconds, "다시 계산")}
-              </button>
+              {/* None on the 2부 rules (422): asking again brings the same answer. */}
+              {refiningRetryable(failure) && (
+                <button
+                  type="button"
+                  className={quote.outlinePill}
+                  aria-disabled={planLimit.seconds > 0 || undefined}
+                  // A 상급-only failure: every errored 상급 part asked again (web #1961); a 일반 one as before.
+                  onClick={() =>
+                    planLimit.seconds === 0 &&
+                    (queries.some((q) => q.isError) ? failed?.refetch() : advanced.retry())
+                  }
+                >
+                  {retryLabel(planLimit.seconds, "다시 계산")}
+                </button>
+              )}
             </div>
           ) : !asked ? (
             <p className={quote.empty}>
