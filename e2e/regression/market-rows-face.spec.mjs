@@ -1,0 +1,96 @@
+// 회귀(#2494, A7; #2491 CI의 header-late-part 901 시세): 첫 로드에서 시세 보드 줄의 아이콘이 내려갔다(644→662, 첫 그림 뒤
+// 193ms). 사이트 글꼴(display: optional)이 오기 전에는 대체 글꼴로 배치하고, 글꼴이 오면 다시 배치한다. 보드 칸이 좁은
+// 폭(두 칸 861~1000쯤, 한 칸 421~470쯤: 이름 칸 140~200px)에서는 이름과 '전일 평균 · 거래량' 줄이 글꼴의 글자 폭에 따라
+// 한 줄 또는 두 줄이 되어, 줄 높이가 74→111px로 바뀌었다. 이제 보드 칸이 420px 이하이면 폰과 같은 줄(이름 두 줄과 부분마다
+// 한 줄을 미리 잡음)이라, 줄의 높이와 아이콘 자리는 글꼴과 상관없다.
+import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { cutEverywhere } from "../support/first-paint.mjs";
+import { drawnFace, useUntunedSystemFace } from "../support/fonts.mjs";
+
+const BOARD = "section[aria-labelledby='board-heading']";
+
+// The site font, drawn for sure (as market-ranges-width.spec): display: optional may keep the system face for this
+// visit, so the same file (from the page's own @font-face) is loaded as a face that is ready before it is used.
+const useSiteFont = (page) =>
+  page.evaluate(async () => {
+    const rule = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .find((r) => r instanceof CSSFontFaceRule && r.style.getPropertyValue("font-family").replace(/["']/g, "") === "kraken");
+    if (!rule) return false;
+    const [, file] = /url\(["']?([^"')]+)["']?\)/.exec(rule.style.getPropertyValue("src")) ?? [];
+    if (!file) return false;
+    const href = new URL(file, rule.parentStyleSheet?.href ?? location.href).href;
+    const face = new FontFace("kraken-drawn", `url("${href}")`, { weight: "400 700" });
+    document.fonts.add(await face.load());
+    document.documentElement.style.setProperty("--font-kraken", "kraken-drawn");
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return document.fonts.check('600 14px "kraken-drawn"');
+  });
+
+// Every row's top and height in the list and its icon's top, and the names' drawn text width (the glyphs as rendered).
+const measure = (page) =>
+  page.locator(`${BOARD} ul:not([aria-busy])`).evaluate((list) => {
+    const at = list.getBoundingClientRect().top;
+    const buttons = [...list.querySelectorAll(":scope > li > button")];
+    return {
+      rows: buttons.map((b) => {
+        const r = b.getBoundingClientRect();
+        const icon = b.firstElementChild.getBoundingClientRect();
+        return `${b.querySelector("strong")?.textContent.trim()}: top ${Math.round(r.top - at)} h ${Math.round(r.height)} icon ${Math.round(icon.top - at)}`;
+      }),
+      // Each name's own text nodes, glyph boxes summed: the name's box (star and badge slots) is as wide in either face.
+      text: buttons.reduce((sum, b) => {
+        for (const node of b.querySelector("strong").childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) sum += rect.width;
+        }
+        return sum;
+      }, 0),
+    };
+  });
+
+// Every board width that now takes the phone row: 421 and 480 (one column, its ends), 861 and 1020 (two columns, its
+// ends), 901 (CI), 960 and 980 (where the old row still wrapped by face). 1024: the row as before (price beside the
+// name), wide enough for every name and sub-line in either face.
+for (const width of [421, 480, 861, 901, 960, 980, 1020, 1024])
+  test(`@A7 ${width} 시세: 사이트 글꼴이 늦게 와도 보드 줄의 높이와 아이콘 자리는 그대로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    // A face of other widths first (the untuned system stack: the matched fallbacks draw near the site font's widths
+    // on purpose, and CI's Linux face cannot be drawn here), the site font file held back until the rows are measured.
+    await useUntunedSystemFace(page);
+    await page.route(/\.woff2(\?|$)/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    // Not gotoReady: its network wait would sit on the held font.
+    await page.goto("/market", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).first()).toBeVisible();
+    await page.waitForFunction(() => Object.keys(document.body).some((key) => key.startsWith("__reactFiber$")));
+    expect(await drawnFace(page), "글꼴이 오기 전: 맞추지 않은 시스템 글꼴").toBe("untuned");
+    const before = await measure(page);
+    expect(before.rows.length, "보드 줄").toBeGreaterThan(5);
+    release();
+    expect(await useSiteFont(page), "사이트 글꼴 준비").toBe(true);
+    const after = await measure(page);
+    // Proof the two really are drawn in different faces: otherwise the same rows prove nothing.
+    expect(Math.abs(after.text - before.text), `글자 폭이 바뀌어야 함 (전 ${before.text}, 후 ${after.text})`).toBeGreaterThan(1);
+    expect(after.rows, "줄마다 위 · 높이 · 아이콘 자리").toEqual(before.rows);
+  });
+
+// The narrow board's rows (the phone row) with the first HTML cut anywhere in the board: what came later does not
+// move what was drawn (each line held from its start tag, as on phones). Before: the row's icon moved 9px when its
+// later sub-lines came (421, 901), and the tier tab's 'T' drawn before its number (421).
+for (const width of [421, 480, 861, 901, 980, 1020])
+  test(`@A7 ${width} 시세: 첫 HTML이 보드 어디서 끊겨도 먼저 그려진 줄이 움직이지 않는다 @regression`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width, height: 900 });
+    await gotoReady(page, "/market");
+    await expect(page.locator(`${BOARD} ul:not([aria-busy]) > li > button`).first()).toBeVisible();
+    const cut = await cutEverywhere(page, `${BOARD}|`);
+    expect(cut.probed, `잘라 본 곳(${cut.moved.join(" / ")})`).toBeGreaterThan(20);
+    expect(cut.value, `늦게 온 부분이 민 것:\n${cut.moved.slice(0, 8).join("\n")}`).toBe(0);
+  });
