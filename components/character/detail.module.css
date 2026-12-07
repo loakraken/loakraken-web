@@ -3681,11 +3681,22 @@
       contain-intrinsic-block-size: auto calc(var(--defer-now) - 44px);
     }
   }
-  /* Where the layout changes on wider phones (DEFER_STEPS in lib/character/defer-estimates): 384 / 468 / 552 / 636,
-     where 4..7 gems fit a row (.gemGrid: 72px tracks, 12px gaps; 60px around the content); 481, where the card
-     record's slots go three a row and the rank boxes leave their narrow type; 512, where the short skill cards go two
-     a row; 521, where the card record's count joins its title line. A panel gives its height from each step where it
-     differs (and from every later one), the others one height. */
+  /* Where the layout changes on phones (DEFER_STEPS in lib/character/defer-estimates): 353, where four rank boxes
+     have room for their scope in two lines; 360, the end of the small-phone range (lines kept for 320 below it);
+     384 / 468 / 552 / 636, where 4..7 gems fit a row (.gemGrid: 72px tracks, 12px gaps; 60px around the content);
+     481, where the card record's slots go three a row and the rank boxes leave their narrow type; 512, where the
+     short skill cards go two a row; 521, where the card record's count joins its title line. A panel gives its height
+     from each step where it differs (and from every later one), the others one height. */
+  @media (min-width: 353px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h353, var(--defer-h));
+    }
+  }
+  @media (min-width: 360px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h360, var(--defer-h));
+    }
+  }
   @media (min-width: 384px) and (max-width: 699px) {
     .panel[data-defer] {
       --defer-now: var(--defer-h384, var(--defer-h));
@@ -3725,13 +3736,20 @@
 
 /* Text in a late-drawn panel that wraps to fewer lines on a wider phone keeps its most lines on phones (#2466): where
    it wraps depends on the system's text drawing, so the panel's given height (lib/character/defer-estimates) holds
-   only if the line count does not change. Only these lines, never the whole panel. The ark grid's efficiency line
-   when ready: three lines (76.3px, ARK_READY_HEAD). The skills title: its meta's second line (46px). */
+   only if the line count does not change. Only these lines, never the whole panel. The lines are counted in two
+   ranges: below 360 (small phones) and 360 to 699. The ark grid's efficiency line when ready: three lines (76.3px,
+   ARK_READY_HEAD). A title whose meta goes under it: its meta's second line (46px), the skills title on every phone,
+   the ark grid's below 360. */
 @media (max-width: 699px) {
   .panel[data-defer] .braceletEffHead[data-ready] {
     min-height: 76.3px;
   }
-  .panel[data-defer] > .panelHead[data-meta-line] {
+  .panel[data-defer] > .panelHead[data-meta-line="phones"] {
+    min-height: 46px;
+  }
+}
+@media (max-width: 359px) {
+  .panel[data-defer] > .panelHead[data-meta-line="small"] {
     min-height: 46px;
   }
 }

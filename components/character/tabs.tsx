@@ -1397,6 +1397,7 @@ function ArkGridPanel({ data }: { data: Character }) {
         slots: grid.slots.length,
         detail: hasDetail,
       })}
+      metaLine="small"
       meta={
         <span className={styles.gridMeta}>
           {summary?.orderPoints != null && <span>질서 <b>{summary.orderPoints}</b>P</span>}
@@ -2154,7 +2155,7 @@ function SkillOverview({
       title="스킬"
       wide
       defer={skillsHeight(list.map((skill) => ({ tripods: skill.tripods.length > 0 })))}
-      metaLine
+      metaLine="phones"
       meta={
         <>
           {data.skillPoints &&

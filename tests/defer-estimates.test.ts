@@ -92,9 +92,10 @@ test("wider phones: more gems a row, larger card art and heatmap", () => {
   near(at(gems, 390), 360.9, "보석 at 390 (4 a row)");
   assert.ok(at(gems, 640) <= at(gems, 390), "never taller with more columns");
   const cards = cardsHeight({ count: 1, effects: true, record: { state: "data", observed: 3, cards: 12, sets: 2 } });
-  // 320 and 390: the card art only (the record's text keeps its lines on phones).
+  // 390: the card art only (the record's text keeps its lines on phones). 320: the art, and the record's last note and
+  // refill note keep a third line below 360 (+17.2, +16.5).
   near(at(cards, 390) - at(cards, 360), 208.9 - 194.3, "카드 art 360 → 390");
-  near(at(cards, 320) - at(cards, 360), 174.8 - 194.3, "카드 art 360 → 320");
+  near(at(cards, 320) - at(cards, 360), 174.8 - 194.3 + 17.2 + 16.5, "카드 360 → 320");
   near(at(viewsHeight("data"), 320), 331, "조회수 at 320");
   near(at(viewsHeight("data"), 390), 359.8, "조회수 at 390");
   // The skills title keeps its two lines on every phone (#2466): 390 as 360.
@@ -117,8 +118,8 @@ test("the layout steps: card record slots and rank boxes at 481, short skill car
   near(stepOff(rankHeight({ metrics: [{ shown: 3, waiting: true }], legend: true }), 480, 481), 6.8, "순위 한 줄 481");
   // Skills: three cards (two with tripods), one a row up to 511, two a row from 512: one 75.2 row and one 12 gap less.
   near(stepOff(skillsHeight([{ tripods: true }, { tripods: true }, { tripods: false }]), 511, 512), -(75.2 + 12), "스킬 512");
-  // The ark grid has no step: its ready head keeps its three lines on phones.
-  assert.equal(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true }).steps, undefined);
+  // The ark grid's only step is 360 (its title's second line below it): its ready head keeps its three lines on phones.
+  assert.deepEqual(Object.keys(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true }).steps ?? {}), ["360"]);
 });
 
 /** The given height's change from one width to the next, the card art (vw) taken at the same width on both sides. */
@@ -131,6 +132,19 @@ function pick(height: DeferHeight, width: number): string {
   const step = [...DEFER_STEPS].reverse().find((s) => s <= width);
   return (step && vars[`--defer-h${step}`]) || vars["--defer-h"];
 }
+
+// #2466, small phones (CI Ubuntu and Windows alike, develop): at 320 the four rank boxes keep three scope lines and the
+// next-tier line three (175.5 a box), at 359 only the next-tier line (159.8); the ark grid's points go under its title.
+test("small phones (below 360): the rank boxes' rows, the ark grid title, the card record's notes", () => {
+  near(at(rankHeight(FULL_RANK), 320), 944.6, "순위 320");
+  near(at(rankHeight(FULL_RANK), 359), 817.7 + 63.7, "순위 359");
+  near(at(rankHeight(FULL_RANK), 353) - at(rankHeight(FULL_RANK), 352), -4 * (175.5 - 159.8), "순위 352 → 353");
+  near(at(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true }), 320), 750.3, "아크 그리드 320");
+  // No grid: no points beside the title (희소 at 320: 175.5).
+  near(at(arkGridHeight({ present: false, head: "line", effects: 0, slots: 0, detail: false }), 320), 175.5, "아크 그리드 (없음) 320");
+  // Ubuntu drew 1003.9 at 320 (both notes on three lines); the third line is kept on every system now.
+  near(at(cardsHeight({ count: 1, effects: true, record: { state: "data", observed: 3, cards: 12, sets: 2 } }), 320), 1003.9, "카드 320");
+});
 
 test("deferVars: each step whose height is not --defer-h's carries it (a step's CSS falls back to --defer-h)", () => {
   assert.deepEqual(deferVars({ at: "10px" }), { "--defer-h": "10px" });

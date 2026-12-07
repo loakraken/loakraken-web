@@ -43,10 +43,10 @@ export function Panel({
   /** Its height on phones, from its data, when the tab draws it late (DeferredPanels). */
   defer?: DeferHeight;
   /**
-   * A meta that wraps under the title on narrow phones (스킬): when drawn late on phones, the head keeps that line
-   * on every phone width, so its given height holds wherever the meta wraps (#2466).
+   * A meta that wraps under the title on narrow phones: when drawn late, the head keeps that line on every phone
+   * width ("phones": 스킬) or below 360 ("small": 아크 그리드), so its given height holds wherever the meta wraps (#2466).
    */
-  metaLine?: boolean;
+  metaLine?: "phones" | "small";
 }) {
   const deferred = useContext(DeferredPanels) && defer ? defer : null;
   return (
@@ -60,7 +60,7 @@ export function Panel({
       aria-label={title}
     >
       {/* Drawn once whole (A7 character sweep 2): the meta beside the title made the head taller when it came. */}
-      <header className={styles.panelHead} data-fp-whole="" data-meta-line={metaLine || undefined}>
+      <header className={styles.panelHead} data-fp-whole="" data-meta-line={metaLine}>
         <h2>{title}</h2>
         {meta && <span className={styles.panelMeta}>{meta}</span>}
         {action}

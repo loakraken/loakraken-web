@@ -7,19 +7,23 @@
  * Border-box heights in px, taken from the panels' parts as drawn (e2e on the mock characters; the parts' CSS in
  * detail.module.css and the panels' own modules). The layout changes at a few widths up to 699 (DEFER_STEPS); each
  * panel gives its height for every step. Parts that grow with the screen (card art, the views heatmap) are CSS
- * lengths in vw. Text that would wrap to fewer lines on a wider phone keeps its most lines on phones instead (a
- * min-height in lines on the note or head itself, #2466): where it wraps depends on the system's text drawing, so a
- * step at a measured wrap width would hold on one system only. Below 360 (a long panel meta at 320) text that wraps
- * to more lines is not followed: what is left is a few lines, which anchoring absorbs.
+ * lengths in vw. Text that would wrap to fewer lines on a wider phone keeps its most lines instead (a min-height in
+ * lines on the note or head itself, #2466): where it wraps depends on the system's text drawing, so a step at a
+ * measured wrap width would hold on one system only. The lines kept are counted in two ranges: below 360 (small
+ * phones, 320 up) and from 360 to 699, so a 360 phone does not keep the lines a 320 one needs.
  */
 
 /**
- * Widths (px) from which a panel's layout changes on phones (detail.module.css gives each its own height):
- * 384 / 468 / 552 / 636 where 4..7 gems fit a row; 481, where the card record's element slots go three a row and the
- * rank boxes leave their narrow type (both max-width 480); 512, where the short skill cards go two a row (220 px
- * tracks); 521, where the card record's count joins its title line (max-width 520).
+ * Widths (px) from which a panel's layout changes on phones (detail.module.css gives each its own height): 353, where
+ * the four rank boxes are wide enough for their scope in two lines (rank.module.css: 127 px container); 360, the
+ * small-phone range's end (rank.module.css max-width 359, the lines kept below 360); 384 / 468 / 552 / 636 where 4..7
+ * gems fit a row; 481, where the card record's element slots go three a row and the rank boxes leave their narrow type
+ * (both max-width 480); 512, where the short skill cards go two a row (220 px tracks); 521, where the card record's
+ * count joins its title line (max-width 520).
  */
-export const DEFER_STEPS = [384, 468, 481, 512, 521, 552, 636] as const;
+export const DEFER_STEPS = [353, 360, 384, 468, 481, 512, 521, 552, 636] as const;
+/** Below 360: small phones, where text keeps the lines it takes at 320. */
+const small = (width: number) => width < 360;
 export type DeferStep = (typeof DEFER_STEPS)[number];
 
 /** A panel's height on phones: below the first step (px, or a CSS length), and from each step where it changes. */
@@ -66,8 +70,8 @@ export function deferVars(height: DeferHeight): Record<string, string> {
 /** Panel padding (22 top and bottom), title row, the 16 under it. */
 const HEAD = 44 + 22.9 + 16;
 /**
- * The skills title row: its meta (SP, 부위 파괴, 카운터, 자세히) wraps under the title on narrow phones, and the head
- * keeps that second line on every phone (detail.module.css .panelHead[data-meta-line]).
+ * A title row whose meta wraps under the title, its second line kept (detail.module.css .panelHead[data-meta-line]):
+ * the skills title (SP, 부위 파괴, 카운터, 자세히) on every phone, the ark grid's (질서, 혼돈, 의지력) below 360.
  */
 const HEAD_TWO_LINES = 44 + 46 + 16;
 /** <Empty>: its 22 above (over the title's 16), two lines held on phones (character.module.css), 12 under. */
@@ -124,12 +128,15 @@ export function arkGridHeight(grid: {
   // The head's 6 under it and the empty line's 22 above it are one margin (as the title's 16 is, with no head).
   const head = ARK_HEAD[grid.head];
   if (!grid.present) return fixed(HEAD + (head ? head - 6 + 16 : 0) + EMPTY);
-  return fixed(
-    HEAD +
-      head +
-      (grid.effects ? rows(grid.effects, 20.2, 6) + 14 : 0) +
-      (grid.slots ? grid.slots * 59 : EMPTY) +
-      (grid.detail && grid.slots ? 8 + 44 : 0),
+  // A grid has its points and willpower beside the title: under it below 360, where that line is kept.
+  return byWidth((width) =>
+    px(
+      (small(width) ? HEAD_TWO_LINES : HEAD) +
+        head +
+        (grid.effects ? rows(grid.effects, 20.2, 6) + 14 : 0) +
+        (grid.slots ? grid.slots * 59 : EMPTY) +
+        (grid.detail && grid.slots ? 8 + 44 : 0),
+    ),
   );
 }
 
@@ -150,22 +157,27 @@ export type CardRecord =
 const recordHead = (width: number) => (width >= 521 ? 32 : 55.2);
 /** The six element slots (.elements): two a row up to 480 px wide, three from 481. */
 const recordSlots = (width: number) => (width >= 481 ? 216 : 327);
+/** A note of the record (12 px): two lines kept from 360, three below (card-collection.module.css). */
+const recordNote = (width: number) => (small(width) ? 51.5 : 34.3);
+/** The refill line: its button and its note (11 px, line-height 1.5) under it, two lines kept from 360, three below. */
+const recordRefill = (width: number) => (small(width) ? 67 + 16.5 : 67);
 /**
- * Its head, the refill line (its note kept at two lines on phones), the six element slots and the note (two lines
- * kept); a fold each for the album and the sets. 530.5 drawn below 481 px.
+ * Its head, the refill line, the six element slots and the note; a fold each for the album and the sets. 530.5 drawn
+ * from 360 to 480 px.
  */
-const recordBase = (width: number) => 530.5 - (55.2 - recordHead(width)) - (327 - recordSlots(width));
+const recordBase = (width: number) =>
+  530.5 - (55.2 - recordHead(width)) - (327 - recordSlots(width)) + (recordRefill(width) - 67) + (recordNote(width) - 34.3);
 /**
  * The record's top when it has no records to show: its border line and the 14 under it, the head and its 10, the
  * refill line and its 12 (card-collection.module.css .collection, .head, .refill).
  */
-const recordTop = (width: number) => 1 + 14 + recordHead(width) + 10 + 67 + 12;
+const recordTop = (width: number) => 1 + 14 + recordHead(width) + 10 + recordRefill(width) + 12;
 const RECORD_FOLD = 12 + 45;
 
 function recordHeight(record: CardRecord, width: number) {
   switch (record.state) {
     case "paused":
-      return 20 + 10 + 34.3;
+      return 20 + 10 + recordNote(width);
     case "failed":
       return recordTop(width) + MUTED_LINE + RETRY;
     case "limited":
@@ -177,8 +189,8 @@ function recordHeight(record: CardRecord, width: number) {
     case "data":
       return (
         recordBase(width) +
-        // The note on a roster with nothing recorded yet: two lines kept on phones.
-        (record.observed === 0 ? 10 + 34.3 : 0) +
+        // The note on a roster with nothing recorded yet.
+        (record.observed === 0 ? 10 + recordNote(width) : 0) +
         (record.cards > 0 ? RECORD_FOLD : 0) +
         (record.sets > 0 ? RECORD_FOLD : 0)
       );
@@ -219,14 +231,16 @@ export type RankShown =
   | { readonly metrics: readonly RankMetricShape[]; readonly legend: boolean };
 
 /**
- * A row of boxes (scope 2 lines, rank, total, share, the next-tier 2 lines), 6 between rows: up to 480 px wide the
- * boxes' narrow type (8 px padding, 15 px rank; rank.module.css), from 481 the full one (10 px, 17 px).
+ * A row of boxes (scope 2 lines, rank, total, share, the next-tier 2 lines), 6 between rows (rank.module.css): from
+ * 481 the full type (10 px padding, 17 px rank); up to 480 the narrow one (8 px, 15 px); below 360 the next-tier line
+ * keeps three lines (+16); and four boxes below 353, under 127 px of text room each, keep three scope lines too.
  */
-const rankRow = (width: number) => (width >= 481 ? 150.6 : 143.8);
+const rankRow = (width: number, shown: number) =>
+  width >= 481 ? 150.6 : width >= 360 ? 143.8 : shown === 4 && width < 353 ? 175.5 : 159.8;
 /** The metric title, then its boxes and its waiting line (6 apart, the line's own 6 above it; two lines kept). */
 const rankMetric = ({ shown, waiting }: RankMetricShape, width: number) => {
   const columns = shown === 1 ? 1 : shown === 3 ? 3 : 2;
-  const boxes = shown ? 6 + rows(Math.ceil(shown / columns), rankRow(width), 6) : 0;
+  const boxes = shown ? 6 + rows(Math.ceil(shown / columns), rankRow(width, shown), 6) : 0;
   return 17.2 + boxes + (waiting ? 6 + 6 + 34.3 : 0);
 };
 /** The conditions note, 10 above it: its line and the basis button's line under it, kept on phones. */
