@@ -254,6 +254,14 @@ export async function characterRank({ url, send }) {
     if (who === "미관측늦음") await new Promise((resolve) => setTimeout(resolve, 500));
     // 순위조금늦음: ranked, 0.4s late (inside the page's 1s rank wait): the A/B row for a slow rank.
     if (who === "순위조금늦음") await new Promise((resolve) => setTimeout(resolve, 400));
+    // 순위둘째늦음… (#2506): the page's first ask answers at once (the quick path), every later ask of the same name
+    // (a tab move renders the page again) 0.4s late: past the page's 150ms wait, so that move takes the slow path.
+    // Counted per name (specs use their own, e.g. a suffix per run).
+    if (who.startsWith("순위둘째늦음")) {
+      const asked = (rankAsks.get(who) ?? 0) + 1;
+      rankAsks.set(who, asked);
+      if (asked > 1) await new Promise((resolve) => setTimeout(resolve, 400));
+    }
     if (who === "미관측" || who === "미관측늦음" || who === "비공개" || who === "희소") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
     // 순위한도: this visitor's rank share is used up (contract 429 CLIENT_RATE_LIMITED, #2446).
     if (who === "순위한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
