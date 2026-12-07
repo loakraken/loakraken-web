@@ -88,21 +88,24 @@ test.describe("터치 화면", () => {
 
   // The sheet's code comes on its own chunk at the first touch press. When it cannot come (offline, an old tab after a
   // deploy), the press shows the item's popover rather than an "open" item with nothing on screen, and a later press
-  // fetches the code again (#2480 review P2-2). The blocked requests log 'Failed to load resource' on purpose: this
-  // test allows exactly those and fails on any other console error or page error.
+  // fetches the code again (#2480 review P2-2). The blocked requests log a console error each on purpose: this test
+  // allows exactly the errors whose source is a blocked URL and fails on any other console error or page error.
   test.describe(() => {
     test.use({ allowConsoleErrors: true });
     test("390: 시트 코드를 못 받으면 그 아이템 팝오버로 열고, 나중에 누르면 다시 받아 시트로 연다 @regression", async ({ page }) => {
+      const blocked = new Set();
       const errors = [];
-      page.on("console", (m) => m.type() === "error" && !fixtureIgnoresConsole(m) && errors.push(m.text()));
+      page.on("console", (m) => {
+        if (m.type() !== "error" || fixtureIgnoresConsole(m) || blocked.has(m.location().url)) return;
+        errors.push(`${m.text()} (${m.location().url})`);
+      });
       page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
       await gotoReady(page, characterPath("상세", "combat"));
       let offline = true;
-      let refused = 0;
       // Every script asked for after the page is ready is the sheet's chunk (or comes with it).
       await page.route("**/_next/static/chunks/**", (route) => {
         if (!offline) return route.continue();
-        refused += 1;
+        blocked.add(route.request().url());
         return route.abort("internetdisconnected");
       });
       const item = triggers(page).nth(0);
@@ -116,16 +119,22 @@ test.describe("터치 화면", () => {
       await expect(popover.locator("[data-slot=item-detail]")).toBeVisible();
       await expect(sheet).toHaveCount(0);
       await expect(item).toHaveAttribute("aria-expanded", "true");
-      expect(refused, "막은 시트 코드 요청").toBeGreaterThan(0);
+      expect(blocked.size, "막은 시트 코드 요청").toBeGreaterThan(0);
       await page.keyboard.press("Escape");
       await expect(popover).toHaveCount(0);
       await expect(item).toHaveAttribute("aria-expanded", "false");
 
       // Online again. The next press fetches the code; it may still be on its way at that press's click, which then
-      // shows the popover once more. The press after it has the sheet.
+      // shows the popover once more. The press after it, once every blocked script has come and run, has the sheet.
       offline = false;
+      const fetched = Promise.all(
+        [...blocked].map((url) => page.waitForResponse((r) => r.url() === url && r.ok())),
+      );
       await item.tap();
       await expect(page.locator("[data-slot=item-tooltip] [data-slot=item-detail]")).toBeVisible();
+      await fetched;
+      // The scripts run on load, then the import settles: two frames after the last response.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-slot=item-tooltip]")).toHaveCount(0);
       await item.tap();
@@ -133,10 +142,7 @@ test.describe("터치 화면", () => {
       await expect(sheet.locator("[data-slot=item-detail]")).toBeVisible();
       await expect(popover).toHaveCount(0);
       await expect(item).toHaveAttribute("aria-expanded", "true");
-      expect(
-        errors.filter((text) => !text.includes("ERR_INTERNET_DISCONNECTED")),
-        "막은 요청 말고 콘솔 오류 없음",
-      ).toEqual([]);
+      expect(errors, "막은 요청 말고 콘솔 오류 없음").toEqual([]);
     });
   });
 

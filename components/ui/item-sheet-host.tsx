@@ -2,7 +2,7 @@
 
 import { Component, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { closeSheet, sheetState, subscribeSheet } from "./item-sheet-store";
+import { closeSheet, sheetState, sheetUnavailable, subscribeSheet } from "./item-sheet-store";
 import { loadItemSheet } from "./item-sheet-load";
 
 /**
@@ -41,14 +41,15 @@ export function ItemSheetHost() {
   );
 }
 
-/** The sheet failed while drawing: no sheet, never the page's error screen. */
+/** The sheet failed while drawing: no sheet, never the page's error screen, and touch presses open the item's popover
+ * from then on (the item waiting for the sheet shows its popover), as when its code does not come. */
 class SheetBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   componentDidCatch() {
-    closeSheet();
+    sheetUnavailable();
   }
   render() {
     return this.state.failed ? null : this.props.children;

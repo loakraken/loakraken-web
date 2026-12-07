@@ -22,7 +22,7 @@ export type SheetState = {
   slot: HTMLElement | null;
   /**
    * The sheet's code failed to come (offline, an old tab whose chunk is gone after a deploy): touch presses open the
-   * item's popover until a later fetch succeeds (#2480 review).
+   * item's popover until a later fetch succeeds (#2480 review). Also set for good when the sheet fails while drawing.
    */
   unavailable: boolean;
 };
@@ -52,9 +52,11 @@ export const openSheet = (request: SheetRequest) => {
   returnTo = request.trigger;
   set({ request, open: true });
 };
-/** Where focus goes when the sheet has closed: the item that opened it, while it is still on the page. */
+/** Where focus goes when the sheet has closed: the item that opened it, while it is still on the page. Read once per
+ * close: the item is not held after that. */
 export const sheetReturnFocus = () => {
   const trigger = state.request?.trigger ?? returnTo;
+  returnTo = null;
   return trigger?.isConnected ? trigger : null;
 };
 /** Closes the sheet if it shows `id` (or whatever it shows, without an id). */
