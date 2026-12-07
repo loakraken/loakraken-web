@@ -249,6 +249,7 @@ test.describe("탭이 오지 않거나 그려지지 않을 때", () => {
     const check = onlyExpectedErrors(page, /e2e: 그리기 오류|\[캐릭터 탭\] 탭을 그리지 못했어요/);
     // From now on a new ResizeObserver throws: the 내실 tab makes one as it is drawn (its list keeps its tallest height).
     await page.evaluate(() => {
+      window.__realResizeObserver = window.ResizeObserver;
       window.ResizeObserver = class {
         constructor() {
           throw new Error("e2e: 그리기 오류");
@@ -260,7 +261,13 @@ test.describe("탭이 오지 않거나 그려지지 않을 때", () => {
     await expect(broken(page).getByRole("button")).toHaveText(["새로고침"]);
     await expect(failed(page)).toHaveCount(0);
     expect(logged.some((line) => line.includes("[캐릭터 탭] 탭을 그리지 못했어요"))).toBe(true);
+    // The bug was the 내실 tab's alone: put the browser back, so the next tab is drawn as usual (every tab body is its
+    // own chunk behind the same boundary, and 전투 makes a ResizeObserver too).
+    await page.evaluate(() => {
+      window.ResizeObserver = window.__realResizeObserver;
+    });
     await tabs(page).getByRole("link", { name: "전투", exact: true }).click();
+    await expect(page.locator("#character-tab-heading")).toHaveText("전투 탭");
     await expect(broken(page)).toHaveCount(0);
     check();
   });
