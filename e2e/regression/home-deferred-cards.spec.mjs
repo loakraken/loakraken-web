@@ -2,13 +2,14 @@
 // 미리 잡아 둔 높이가 실제와 많이 다르면 그릴 때 높이가 바뀐다. 화면 위쪽 카드가 바뀌면 브라우저가 스크롤 위치를
 // 고쳐(점프) 스크롤바가 튀고, 고치지 못하면 보이는 내용이 밀린다. CLS는 화면 밖 변화를 보지 못하므로, 스크롤할 때마다
 // 스크롤 위치가 그대로인지와 화면 가운데 요소가 제자리인지를 직접 본다. 위→아래, 맨 아래→위, #news 바로 가기,
-// 다른 페이지에 다녀온 뒤 뒤로 가기.
+// 다른 페이지에 다녀온 뒤 뒤로 가기, 중간에서 새로고침.
 import { test, expect } from "../support/fixtures.mjs";
 import { watchShifts, shiftMark, shiftsSince } from "../support/shifts.mjs";
 
-// A drawn card corrects the scroll position by its height minus its placeholder (only when it is above the screen).
-// The placeholders are each card's height on the mock data; live data moves a card by a row or two.
-const MAX_JUMP = 64;
+// The placeholders are a little under each card's real height (home.module.css): a card drawn above the screen grows
+// the page there and the browser corrects the scroll position by the difference, keeping what is on screen still. A
+// correction past this is a placeholder far from its card (the visible element must not move at all).
+const MAX_JUMP = 200;
 
 async function openHome(page, width, hash = "") {
   await page.setViewportSize({ width, height: 900 });
@@ -57,6 +58,8 @@ for (const width of [320, 360, 768, 1440]) {
     const down = [];
     for (let y = stride; y < (await bottom(page)) + stride; y += stride) down.push(await step(page, y));
     check(down, "위→아래");
+    // Every card has been drawn now: their real heights on this data, beside the placeholders.
+    console.log(`카드 높이: ${await page.evaluate(() => [...document.querySelectorAll("main aside > section, main [class*='column'] > section")].map((s) => `${s.getAttribute("aria-labelledby")} ${Math.round(s.getBoundingClientRect().height)}`).join(", "))}`);
     let shift = await shiftsSince(page, mark);
     expect(shift.all, `위→아래 흔들림 (${shift.moved})`).toBe(0);
     // From the very bottom at once (the cards on the way were never near the screen), then back up.
@@ -86,6 +89,7 @@ for (const width of [320, 360, 768, 1440]) {
   });
 
   test(`${width}: 홈 중간에서 다른 페이지에 다녀와 뒤로 가면 같은 자리로 돌아온다 @regression`, async ({ page }) => {
+    await watchShifts(page);
     await openHome(page, width);
     const stride = Math.round((await screen(page)) * 0.7);
     const middle = Math.round((await bottom(page)) / 2);
@@ -97,14 +101,39 @@ for (const width of [320, 360, 768, 1440]) {
         return { y: Math.round(scrollY), text: el?.textContent?.trim().slice(0, 30) ?? "", top: Math.round(el?.getBoundingClientRect().top ?? 0) };
       });
     const before = await here();
-    await page.getByRole("contentinfo").getByRole("link", { name: "LOAKraken 소개" }).click();
+    // Pressed where it is (a click through the locator would first scroll to the footer, and the page would be left
+    // from there).
+    await page.evaluate(() => document.querySelector('footer a[href="/about"]').click());
     await expect(page).toHaveURL(/\/about$/);
     await page.goBack();
     await expect(page.locator("#home-main")).toBeVisible();
+    const mark = await shiftMark(page);
     await page.waitForTimeout(800);
     const after = await here();
     console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
-    expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(MAX_JUMP);
+    expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(8);
     expect(after.text, "화면 가운데 내용").toBe(before.text);
+    const shift = await shiftsSince(page, mark);
+    expect(shift.all, `돌아온 뒤 흔들림 (${shift.moved})`).toBe(0);
+  });
+
+  test(`${width}: 홈 중간에서 새로고침하면 그 자리가 흔들림 없이 다시 그려진다 @regression`, async ({ page }) => {
+    await watchShifts(page);
+    await openHome(page, width);
+    const stride = Math.round((await screen(page)) * 0.7);
+    const middle = Math.round((await bottom(page)) / 2);
+    for (let y = stride; y < middle; y += stride) await step(page, y);
+    await step(page, middle);
+    const before = await page.evaluate(() => Math.round(scrollY));
+    await page.reload();
+    await page.waitForFunction(() => window.__lkHydrated);
+    await page.waitForTimeout(800);
+    // A reload draws every card at once (app/page.tsx), as before this change.
+    await expect(page.locator("html")).toHaveAttribute("data-home-defer", "off");
+    const after = await page.evaluate(() => Math.round(scrollY));
+    console.log(`새로고침: ${before} -> ${after}`);
+    expect(Math.abs(after - before), "스크롤 위치").toBeLessThanOrEqual(8);
+    const shift = await shiftsSince(page);
+    expect(shift.all, `새로고침 첫 로드 흔들림 (${shift.moved})`).toBe(0);
   });
 }
