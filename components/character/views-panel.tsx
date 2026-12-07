@@ -7,7 +7,7 @@ import { monthLabels, viewDateLabel, viewWeeks } from "@/lib/character/views";
 import { Panel } from "./panel";
 import { viewsHeight } from "@/lib/character/defer-estimates";
 import styles from "./views.module.css";
-import { countdownText, retryLabel } from "@/lib/api/rate-limit";
+import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
 
@@ -54,15 +54,15 @@ export function ViewsPanel({ name }: { name: string }) {
     <Panel
       title="조회수"
       meta={meta}
-      defer={viewsHeight(query.isPending ? "pending" : query.isError || !data ? "failed" : "data")}
+      defer={viewsHeight(query.isPending ? "pending" : query.isError || !data ? (limit.limited ? "limited" : "failed") : "data")}
     >
       {query.isPending ? (
         <p className={styles.muted}>조회수를 불러오고 있어요…</p>
       ) : query.isError || !data ? (
         <div className={styles.muted}>
-          <p>
+          <p className={limit.limited ? styles.waitLines : undefined}>
             {limit.limited
-              ? countdownText(limit.seconds)
+              ? waitSentence(limit.failure, limit.seconds)
               : query.error instanceof CharacterQueryError &&
                   query.error.info.code === "CHARACTER_VIEWS_DISABLED"
                 ? "조회수 기록이 꺼져 있어요."

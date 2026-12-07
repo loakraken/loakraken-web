@@ -21,6 +21,7 @@ export const isBestCombatPowerEnvelope = (value: unknown): value is BestCombatPo
 
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "STATS_INVALID_RANGE", "STATS_TOO_MANY_BINS"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 

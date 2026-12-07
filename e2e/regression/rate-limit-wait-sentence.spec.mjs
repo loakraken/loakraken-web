@@ -3,10 +3,11 @@
 // 폰에서 카드 패널은 화면 가까이 올 때까지 그리기를 미루고 정해 둔 높이로 자리를 잡는다(#2439). 대기 문장은 좁은 폭에서
 // 두 줄이라, 폰에서는 늘 두 줄 자리를 갖고 정해 둔 높이도 그만큼이다(#2451과 같은 규칙). 기록을 불러오지 못한 상태의
 // 정해 둔 높이도 함께 본다: 두 상태 모두 기록 칸의 윗줄과 여백을 빠뜨려 좁은 폰에서 36px쯤 모자랐다.
+// 조회수(#2458): 웹의 계약 사본에 429가 없어 502로 바뀌던 것이 이제 그대로 와서, 조회수 패널도 같은 대기 문장과 높이를 본다.
 import { test, expect, characterPath } from "../support/fixtures.mjs";
 
 const WAIT = "짧은 시간에 검색이 많아 잠깐 쉬어 가요. 잠시 뒤 다시 시도해 주세요.";
-const PANELS = ["카드"];
+const PANELS = ["카드", "조회수"];
 
 /** The site font asked for once before the page under test (as banner-rank-length): the face the reader gets. */
 const warmSiteFont = async (page) => {
@@ -75,10 +76,10 @@ async function checkHeights(page) {
 
 /** 기록한도 at this width: one count on screen per panel, the given and drawn heights agree, two lines at most. */
 async function checkLimited(page) {
-  // 기록한도: the card record gets a 429 (the app does not retry a rate limit).
+  // 기록한도: the card record and the views get a 429 (the app does not retry a rate limit).
   await page.goto(characterPath("기록한도"));
   const main = page.locator("#character-main");
-  await expect(main.getByText(WAIT, { exact: true })).toHaveCount(1);
+  await expect(main.getByText(WAIT, { exact: true })).toHaveCount(PANELS.length);
   await checkHeights(page);
   for (const name of PANELS) {
     const panel = page.getByRole("region", { name, exact: true });

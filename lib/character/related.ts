@@ -30,10 +30,12 @@ const siblingsErrors: Record<number, readonly string[]> = {
 };
 const historyErrors: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["CHARACTER_HISTORY_DISABLED", "CHARACTER_HISTORY_UNAVAILABLE"],
 };
 const viewsErrors: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["CHARACTER_VIEWS_DISABLED", "CHARACTER_VIEWS_UNAVAILABLE"],
 };
 const cardCollectionErrors: Record<number, readonly string[]> = {

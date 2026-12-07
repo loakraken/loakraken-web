@@ -20,6 +20,7 @@ export const isPopularGuildsEnvelope = (value: unknown): value is PopularGuildsE
 
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["CHARACTER_POPULAR_DISABLED", "CHARACTER_POPULAR_UNAVAILABLE"],
 };
 

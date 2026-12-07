@@ -261,6 +261,9 @@ test("our words: stage, rate, stone, row notes, source without a site name, the 
   assert.equal(observedLine("not a date"), null);
   assert.equal(specialFailureCopy({ code: "REFINING_SOLVE_BUSY" }).title, "계산이 몰려 있어요");
   assert.equal(specialFailureCopy({ code: "REFINING_PRICE_PENDING" }).title, "재료 시세를 모으고 있어요");
+  // A switched-off api: 404 passed on by the route with the generic code (#2458).
+  assert.equal(specialFailureCopy({ code: "LOST_ARK_API_ERROR", status: 404 }).title, "돌파석 가치를 아직 열지 않았어요");
+  assert.equal(specialFailureCopy({ code: "LOST_ARK_API_ERROR", status: 502 }).title, "재련 비용을 계산하지 못했어요");
 });
 
 test("SPECIAL_STONE is off unless set on", () => {
