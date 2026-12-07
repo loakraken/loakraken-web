@@ -17,6 +17,7 @@ import { isClassShareTrendEnvelope, requestClassShareTrend } from "../lib/stats/
 const cls = (className: string, share: number | null) => ({ className, characters: share == null ? null : 10, dealers: null, supports: null, share });
 const trend: ClassShareTrend = {
   days: 30,
+  era: 1,
   dates: [
     { date: "2026-12-02", population: 100, classes: [cls("바드", 12), cls("블레이드", null), cls("기상술사", 7)] },
     { date: "2026-12-01", population: 100, classes: [cls("바드", 11), cls("블레이드", 9), cls("기상술사", 7)] },
@@ -37,7 +38,7 @@ test("'latest' skips the gaps; the first classes drawn are the largest latest sh
   assert.equal(latestShare(series.find((s) => s.className === "블레이드")!), 9);
   assert.deepEqual(defaultTrendClasses(series, 2), ["바드", "블레이드"]);
   // A class with no share at all is never drawn first.
-  const none = trendSeries({ days: 30, dates: [{ date: "2026-12-01", population: 1, classes: [cls("홀리나이트", null)] }] });
+  const none = trendSeries({ days: 30, era: 1, dates: [{ date: "2026-12-01", population: 1, classes: [cls("홀리나이트", null)] }] });
   assert.deepEqual(defaultTrendClasses(none), []);
 });
 
