@@ -7,10 +7,35 @@ import { NEXT } from "./next.mjs";
 /**
  * 아크 그리드 코어 단계 in 추천 순서 and 목표 경로 (the core-path note, behind the api's spec-up.core-path.enabled): put at
  * `at` in `steps`, after the step before it. change null, changes [], coreGemSwap, deltaKind EXPECTED; its gain is the
- * list line's expected gain, and every later step carries it on top (combatPowerAfter, in sort=KRAKEN krakenScoreAfter),
- * as do the cumulative costs. `cp` null: no combat power (a supporter's, or a dealer's KRAKEN step past the stop order).
+ * list line's expected gain; every later step's combat power is scaled by the core's expected factor (api #1436), a later
+ * krakenScoreAfter carries the expected Δ score on top, and so do the cumulative costs carry its gold. `cp` null: no combat power (a supporter's, or a dealer's KRAKEN step past the stop order).
  * '코어단계' (any sort, goal), '코어단계점수' (a dealer's KRAKEN, past the CP stop), '코어단계서폿' (a supporter's KRAKEN).
  */
+// '코어단계' path and goal answers as last sent (by sort / target), so a step's detail is counted on that answer's own
+// steps, as the api's step detail is (from the core step on, its before and after include the expected gain).
+const coreAnswers = new Map();
+/** A step detail of a '코어단계' answer: that step's figures, and no market, stats or refine for the core step itself. */
+function coreStepDetail(own, order, envelope, who) {
+  const i = own ? own.steps.findIndex((s) => s.order === order) : -1;
+  if (i < 0) return null;
+  const step = own.steps[i];
+  const d = envelope.data;
+  Object.assign(d, {
+    characterName: who,
+    fetchedAt: own.fetchedAt,
+    pricesAt: own.pricesAt,
+    combatPowerBefore: i > 0 ? own.steps[i - 1].combatPowerAfter : own.combatPower,
+    combatPowerAfter: step.combatPowerAfter,
+  });
+  Object.assign(d.candidate, { id: step.candidateId, kind: step.kind, target: step.target, from: step.from, to: step.to, deltaCombatPower: step.deltaCombatPower });
+  const level = (text) => String(text).replace(/\D/g, "");
+  if (step.kind === "ARK_GRID_CORE") Object.assign(d, { market: null, stats: [], refine: null, materials: null, goldFee: null });
+  else if (d.market?.length >= 2) {
+    d.market[0].itemName = `${level(step.to)}레벨 겁화의 보석`;
+    d.market[1].itemName = `${level(step.from)}레벨 겁화의 보석`;
+  }
+  return envelope;
+}
 const CORE_SWAP = { gemIndex: 1, type: "안정", grade: "RARE", label: "2번 젬을 희귀 안정 젬으로 바꿀 때" };
 function withCoreStep(steps, at, { cp = 154.45, score = null, support = false } = {}) {
   const prev = steps[at - 1];
@@ -40,9 +65,18 @@ function withCoreStep(steps, at, { cp = 154.45, score = null, support = false } 
     coreGemSwap: CORE_SWAP,
     deltaKind: "EXPECTED",
   };
+  // api #1436: a later step's combat power is its measure without the swap × the core's expected factor (1 + g), g the
+  // core gain over the combat power where it is picked; a score after it still adds the expected Δ score.
+  const factor = cp == null || prev.combatPowerAfter == null ? null : 1 + cp / prev.combatPowerAfter;
+  let before = step.combatPowerAfter;
   for (const later of steps.slice(at)) {
     later.order += 1;
-    if (cp != null && later.combatPowerAfter != null) later.combatPowerAfter = Math.round((later.combatPowerAfter + cp) * 100) / 100;
+    if (factor != null && later.combatPowerAfter != null) {
+      later.combatPowerAfter = Math.round(later.combatPowerAfter * factor * 100) / 100;
+      // Δ = after − previous, so previous + Δ = after still holds (rounded to 2 decimals).
+      if (later.deltaCombatPower != null && before != null) later.deltaCombatPower = Math.round((later.combatPowerAfter - before) * 100) / 100;
+      before = later.combatPowerAfter;
+    }
     if (score != null && later.krakenScoreAfter != null) later.krakenScoreAfter = Math.round((later.krakenScoreAfter + score) * 100) / 100;
     if (later.cumulativeCost != null) later.cumulativeCost += amount;
   }
@@ -316,6 +350,7 @@ export async function specUp({ req, url, send }) {
       withCoreStep(d.steps, 1);
       d.finalCombatPower = d.steps.at(-1).combatPowerAfter;
       if (d.totalCost != null) d.totalCost += 44632;
+      coreAnswers.set(`path|${sort}`, structuredClone(d));
     }
     // A dealer's KRAKEN path with the CP stop at step 2 (api #1029): the core step there has no combat power (PM 총괄 04:16 (i)).
     if (who === "코어단계점수" && sort === "KRAKEN") {
@@ -453,6 +488,7 @@ export async function specUp({ req, url, send }) {
     d.unpricedSteps = d.steps.filter((step) => step.cost.status !== "OK").length;
     d.totalCost = d.unpricedSteps ? null : d.steps.reduce((sum, step) => sum + step.cost.amount, 0);
     if (!d.reached) Object.assign(d, { stopReasonCode: "NO_CANDIDATE", stopReason: "더 올릴 수 있는 후보가 없습니다." });
+    if (who === "코어단계") coreAnswers.set(`goal|${target}`, structuredClone(d));
     return send(envelope);
   }
   // 추천 순서 단계 상세 (api #1208): 백엔드's own answer (step 2 = 9→10 after 8→9 on one slot) for the path's steps, with the
@@ -469,6 +505,11 @@ export async function specUp({ req, url, send }) {
     const who = url.searchParams.get("characterName");
     if (who === "스펙목표단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
     const fixture = (name) => JSON.parse(readFileSync(new URL(`../spec-up-fixtures/${name}`, import.meta.url), "utf8"));
+    if (who === "코어단계") {
+      const own = coreAnswers.get(`goal|${Number(url.searchParams.get("targetCombatPower"))}`);
+      const envelope = coreStepDetail(own, Number(goalStepPath[1]), fixture("character-spec-up-goal-step.json"), who);
+      return envelope ? send(envelope) : send(fixture("character-spec-up-goal-step-not-found.json"), 404);
+    }
     const goal = fixture("character-spec-up-goal.json").data;
     const step = goal.steps.find((s) => s.order === Number(goalStepPath[1]));
     if (!step) return send(fixture("character-spec-up-goal-step-not-found.json"), 404);
@@ -491,6 +532,11 @@ export async function specUp({ req, url, send }) {
     if (who === "스펙단계옛") return send({ code: "NOT_FOUND", message: "", data: null }, 404);
     const fixture = (name) => JSON.parse(readFileSync(new URL(`../spec-up-fixtures/${name}`, import.meta.url), "utf8"));
     const order = Number(stepPath[1]);
+    if (who === "코어단계") {
+      const own = coreAnswers.get(`path|${url.searchParams.get("sort") ?? "EFFICIENCY"}`);
+      const envelope = coreStepDetail(own, order, fixture("character-spec-up-path-step.json"), who);
+      return envelope ? send(envelope) : send(fixture("character-spec-up-path-step-not-found.json"), 404);
+    }
     // '점수순서서폿' (KRAKEN, krakenScoreRole SUPPORT): the step of its own path answer, with no combat power anywhere
     // (combatPowerBefore/After and the candidate's ΔCP null), as the api sends a supporter's step (W-SO walk 12-01).
     if (who === "점수순서서폿") {

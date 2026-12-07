@@ -14,7 +14,7 @@ import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { positionOf } from "@/lib/character/detail";
 import type { Character } from "@/lib/character/model";
 import { SpecUpQueryError, fetchSpecUpPath, seatRetry, seatRetryDelay } from "@/lib/spec-up/client";
-import { simulatorPath, stepKindLabel } from "@/lib/spec-up/goal";
+import { coreSwapSteps, simulatorLeftOut, simulatorPath, stepKindLabel } from "@/lib/spec-up/goal";
 import {
   EXPECTED_STEPS_NOTE,
   PATH_FIRST_ROWS,
@@ -321,6 +321,8 @@ function PathAnswer({
                       // The score before this step is the api's own value, never after − gain (each is rounded from
                       // its own unrounded value, PM-프론트 #2172 P2): the step before's after, or the path's start.
                       score={figures.scored ? { name: figures.name, ...f, before: prev ? (prev.krakenScoreAfter ?? null) : start } : null}
+                      // The card marks its gain and its before → after as this row does (code review P2 on #2509).
+                      expected={{ gain: isExpectedStep(step), after: expectedFrom >= 0 && i >= expectedFrom }}
                     />
                     {/* Which gem swap a core step's cost and gain assume (coreGemSwap.label, the api's own sentence), as
                         on the list row. Drawn with the row, so nothing moves. */}
@@ -369,9 +371,9 @@ function PathAnswer({
               이 순서를 시뮬레이터에서 열기
             </Link>
           ) : (
-            <span>이 순서의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
+            sim.skipped > 0 && <span>이 순서의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
           )}
-          {sim.changes.length > 0 && sim.skipped > 0 && ` · ${sim.skipped}개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`}
+          {simulatorLeftOut(sim, coreSwapSteps(steps))}
         </p>
       )}
       <p className={styles.note}>

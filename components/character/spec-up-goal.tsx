@@ -13,6 +13,8 @@ import { SpecUpQueryError, fetchSpecUpGoal, seatRetry, seatRetryDelay } from "@/
 import {
   PATH_STOPS,
   parseTarget,
+  coreSwapSteps,
+  simulatorLeftOut,
   simulatorPath,
   stepCost,
   stepKindLabel,
@@ -311,7 +313,8 @@ function GoalAnswer({
   const known = (PATH_STOPS as readonly string[]).includes(goal.stopReasonCode);
   const final = goal.finalCombatPower;
   // From the first core step on, the combat power after it, the final and the reached line include an expected value.
-  const expected = firstExpectedStep(steps) >= 0;
+  const expectedFrom = firstExpectedStep(steps);
+  const expected = expectedFrom >= 0;
   const cost = goal.totalCost != null ? `${koreanGold(goal.totalCost)}G` : null;
   const costLine =
     cost ?? (goal.unpricedSteps > 0 ? `미정(비용을 모르는 단계 ${goal.unpricedSteps}개)` : null);
@@ -331,7 +334,7 @@ function GoalAnswer({
       <p className={styles.summary}>
         {goal.reached ? (
           <>
-            <b>{steps.length}단계</b>면 전투력 <b>{two(final)}</b>{expected && " 기대값 포함"}(목표 {two(goal.targetCombatPower)})
+            <b>{steps.length}단계</b>면 전투력 <b>{two(final)}</b>{expected && " 기대값 포함 "}(목표 {two(goal.targetCombatPower)})
           </>
         ) : (
           <>
@@ -349,7 +352,7 @@ function GoalAnswer({
       {!goal.reached && <p className={styles.note}>{goal.stopReason}</p>}
       {steps.length > 0 && (
         <ol ref={listRef} className={styles.steps} aria-label="효율 순으로 고른 경로">
-          {visible.map((step) => (
+          {visible.map((step, i) => (
             <li key={`${step.order}-${step.candidateId}`}>
               <span className={styles.kind}>{stepKindLabel(step.kind)}</span>
               {/* The target opens this step's own detail, counted after the earlier steps with this goal's target and
@@ -362,6 +365,9 @@ function GoalAnswer({
                   free={free}
                   inline
                   step={{ goal: true, order: step.order, target: goal.targetCombatPower, fetchedAt: goal.fetchedAt ?? null, pricesAt: goal.pricesAt ?? null }}
+                  // The card marks its gain and its before → after as the path does (code review P2 on #2509); visible is a
+                  // head of steps, so its index is the step's.
+                  expected={{ gain: isExpectedStep(step), after: expected && i >= expectedFrom }}
                 />
                 {/* A core step: the gem swap its cost and gain assume (coreGemSwap.label) and that the gain is expected. */}
                 {isExpectedStep(step) && (
@@ -400,9 +406,9 @@ function GoalAnswer({
               이 경로를 시뮬레이터에서 열기
             </Link>
           ) : (
-            <span>이 경로의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
+            path.skipped > 0 && <span>이 경로의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
           )}
-          {path.changes.length > 0 && path.skipped > 0 && ` · ${path.skipped}개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`}
+          {simulatorLeftOut(path, coreSwapSteps(steps))}
         </p>
       )}
       <p className={styles.note}>

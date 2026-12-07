@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { simulatorPath, stepKindLabel, type GoalStep } from "../lib/spec-up/goal";
+import { coreSwapSteps, simulatorLeftOut, simulatorPath, stepKindLabel, type GoalStep } from "../lib/spec-up/goal";
 import {
   EXPECTED_STEPS_NOTE,
   extraCosts,
@@ -14,6 +14,7 @@ import {
   stepCandidate,
   stepFigures,
   stepGainText,
+  stepSpanText,
 } from "../lib/spec-up/path";
 import { signedTwo } from "../lib/spec-up/format";
 import { requestSpecUpGoal } from "../lib/spec-up/upstream";
@@ -64,15 +65,38 @@ const supporter = core({
   krakenScorePer100kGold: 12.32,
 });
 
-test("a core step is skipped by 시뮬레이터에서 열기 (change null, changes []), never read; the other steps still go in", () => {
+test("a core step is left out of 시뮬레이터에서 열기 (change null, changes []), never read; the other steps still go in", () => {
   const steps = sample.data.steps as GoalStep[];
   // Before: [step.change] put null in, and isKarmaChange(null) threw, so the path and goal views failed.
   const withCore = simulatorPath([steps[0], core({ order: 2 }), ...steps.slice(1)]);
   const without = simulatorPath(steps);
   assert.deepEqual(withCore.changes, without.changes);
-  assert.equal(withCore.skipped, without.skipped + 1);
-  // A step with only change null (changes absent, an older field set) is skipped the same way.
-  assert.equal(simulatorPath([core({ changes: undefined })]).skipped, 1);
+  // Not counted with the kinds the simulator does not take yet: it is counted on its own (coreSwapSteps).
+  assert.equal(withCore.skipped, without.skipped);
+  assert.equal(coreSwapSteps([steps[0], core({ order: 2 }), ...steps.slice(1)]), 1);
+  assert.equal(coreSwapSteps(steps), 0);
+  // A step with only change null (changes absent, an older field set) is left out the same way.
+  assert.deepEqual(simulatorPath([core({ changes: undefined })]), { changes: [], skipped: 0 });
+  assert.equal(coreSwapSteps([core({ changes: undefined })]), 1);
+});
+
+test("the simulator line says a core gem swap is an expected value it does not apply, never '아직 바꿀 수 없어'", () => {
+  const opened = { changes: [{}], skipped: 0 };
+  assert.equal(simulatorLeftOut(opened, 0), "");
+  assert.equal(simulatorLeftOut(opened, 1), " · 아크 그리드 코어 젬 교체 1개는 기대값이라 시뮬레이터에 넣지 않고 열어요.");
+  assert.equal(
+    simulatorLeftOut({ changes: [{}], skipped: 2 }, 1),
+    " · 2개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요. · 아크 그리드 코어 젬 교체 1개는 기대값이라 시뮬레이터에 넣지 않고 열어요.",
+  );
+  // Nothing opens: after the line saying no step goes in, or alone when only core steps are left out.
+  assert.equal(simulatorLeftOut({ changes: [], skipped: 1 }, 1), " · 아크 그리드 코어 젬 교체는 기대값이라 시뮬레이터에 넣지 않아요.");
+  assert.equal(simulatorLeftOut({ changes: [], skipped: 0 }, 1), "아크 그리드 코어 젬 교체는 기대값이라 시뮬레이터에 넣지 않아요.");
+  assert.equal(simulatorLeftOut({ changes: [], skipped: 3 }, 0), "");
+});
+
+test("a step's detail card marks its before → after as its row's after does", () => {
+  assert.equal(stepSpanText(12369.67, 12524.12, true, two), "12,369.67 → 12,524.12 (기대값 포함)");
+  assert.equal(stepSpanText(12345.67, 12369.67, false, two), "12,345.67 → 12,369.67");
 });
 
 test("a core step reads 아크 그리드, carries its swap to the row and costs its extraCost", () => {

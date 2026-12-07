@@ -31,7 +31,7 @@ import {
   seatRetryDelay,
 } from "@/lib/spec-up/client";
 import { freeParam } from "@/lib/spec-up/free-currencies";
-import type { PathSort } from "@/lib/spec-up/path";
+import { stepGainText, stepSpanText, type PathSort, type StepExpected } from "@/lib/spec-up/path";
 import {
   breathLabel,
   materialsTotal,
@@ -48,6 +48,9 @@ import { useMarkExpired } from "./spec-up-expired";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
 import { signedTwo } from "@/lib/spec-up/format";
+
+/** A list row, or a step with no expected value. */
+const NOT_EXPECTED: StepExpected = { gain: false, after: false };
 
 /** Prices refresh by the minute, like every market screen. */
 const DETAIL_STALE_MS = 60_000;
@@ -80,7 +83,17 @@ function failureText(error: unknown) {
  */
 export type StepScore = { name: string; gain: number | null; before: number | null; after: number | null; perGold: number | null };
 
-function DetailBody({ detail, characterName, score }: { detail: SpecUpDetail; characterName: string; score: StepScore | null }) {
+function DetailBody({
+  detail,
+  characterName,
+  score,
+  expected,
+}: {
+  detail: SpecUpDetail;
+  characterName: string;
+  score: StepScore | null;
+  expected: StepExpected;
+}) {
   const c = detail.candidate;
   const total = materialsTotal(detail);
   const link = refiningLink(characterName, detail.refine);
@@ -97,18 +110,30 @@ function DetailBody({ detail, characterName, score }: { detail: SpecUpDetail; ch
         // row ranked it by, from the row itself (no other answer to wait for).
         <ItemDetailSection label={score.name}>
           {score.gain != null && score.before != null && score.after != null ? (
-            <ItemStat label={`${two(score.before)} → ${two(score.after)}`} value={signedTwo(score.gain)} tone="up" emphasis />
+            <ItemStat
+              label={stepSpanText(score.before, score.after, expected.after, two)}
+              value={stepGainText(score.gain, expected.gain, signedTwo)}
+              tone="up"
+              emphasis
+            />
           ) : (
-            <ItemStat label={`오르는 ${score.name}`} value={score.gain == null ? "—" : signedTwo(score.gain)} tone="up" emphasis />
+            <ItemStat label={`오르는 ${score.name}`} value={stepGainText(score.gain, expected.gain, signedTwo)} tone="up" emphasis />
           )}
           {score.perGold != null && <ItemStat label="10만 골드당 점수" value={two(score.perGold)} />}
         </ItemDetailSection>
       ) : (
+        // A core step's gain is an expected value, and every value from it on includes one (the core-path note): the
+        // card says so as its row does, on a shown number only.
         <ItemDetailSection label="전투력">
           {before != null && after != null ? (
-            <ItemStat label={`${two(before)} → ${two(after)}`} value={signedTwo(after - before)} tone="up" emphasis />
+            <ItemStat
+              label={stepSpanText(before, after, expected.after, two)}
+              value={stepGainText(after - before, expected.gain, signedTwo)}
+              tone="up"
+              emphasis
+            />
           ) : (
-            <ItemStat label="오르는 전투력" value={c.deltaCombatPower == null ? "—" : signedTwo(c.deltaCombatPower)} tone="up" emphasis />
+            <ItemStat label="오르는 전투력" value={stepGainText(c.deltaCombatPower, expected.gain, signedTwo)} tone="up" emphasis />
           )}
         </ItemDetailSection>
       )}
@@ -237,6 +262,7 @@ export function SpecUpRowDetail({
   inline = false,
   krakenScoreNote = null,
   score = null,
+  expected = NOT_EXPECTED,
 }: {
   characterName: string;
   fetchedAt: string | null | undefined;
@@ -249,6 +275,8 @@ export function SpecUpRowDetail({
   krakenScoreNote?: string | null;
   /** A KRAKEN 추천 순서 step's score figures (its row's): the card shows them where the step has no combat power. */
   score?: StepScore | null;
+  /** A 추천 순서 or 목표 경로 step's expected state, from its row (deltaKind): the card marks its figures as the row does. */
+  expected?: StepExpected;
   /** The list's applied cooldown-gem choice, sent with the detail (api #588). */
   cooldownGemsIncluded?: boolean | null;
   /** The list's own 재화 가치 (its echo, api #1162), sent with the detail so its cost matches the row's. */
@@ -359,7 +387,7 @@ export function SpecUpRowDetail({
           {/* An api before #1208: the candidate as it is now, and the card says so. */}
           {data && fallback && <ItemLine tone="muted">앞 단계를 올리기 전, 지금 장비 기준이에요.</ItemLine>}
           {data ? (
-            <DetailBody detail={data} characterName={characterName} score={score} />
+            <DetailBody detail={data} characterName={characterName} score={score} expected={expected} />
           ) : (
             // Loading and failure are announced; the loaded card is read on its own.
             <div role="status">

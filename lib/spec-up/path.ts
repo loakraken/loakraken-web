@@ -96,8 +96,9 @@ export const isExpectedStep = (step: Pick<GoalStep, "deltaKind">) => step.deltaK
 
 /**
  * The first expected step's index, or -1. From that step on, every value after a step (combatPowerAfter, in sort=KRAKEN
- * also krakenScoreAfter) and the answer's final figure and reached line include an expected value: later steps are
- * measured without the swap and the chosen swaps' expected gains are added on top. The api adds no field for this.
+ * also krakenScoreAfter) and the answer's final figure and reached line include an expected value: a later step's combat
+ * power is its measure without the swap × the chosen cores' expected factor, and a later score adds the expected Δ score
+ * (api #1436). The api adds no field for this.
  */
 export const firstExpectedStep = (steps: readonly Pick<GoalStep, "deltaKind">[]) => steps.findIndex(isExpectedStep);
 
@@ -118,6 +119,13 @@ export const stepGainText = (gain: number | null, expected: boolean, signed: (n:
 /** The value after a step ('→ 3,812.25'), with '(기대값 포함)' from the first expected step on; null when not given. */
 export const stepAfterText = (after: number | null, includesExpected: boolean, fmt: (n: number) => string) =>
   after == null ? null : `→ ${fmt(after)}${includesExpected ? " (기대값 포함)" : ""}`;
+
+/** A step's expected state, from its row: its gain is expected (deltaKind), its value after includes one (first on). */
+export type StepExpected = { gain: boolean; after: boolean };
+
+/** A step's before and after in its detail card ('12,369.67 → 12,524.12'), with '(기대값 포함)' as its row's after. */
+export const stepSpanText = (before: number, after: number, includesExpected: boolean, fmt: (n: number) => string) =>
+  `${fmt(before)} → ${fmt(after)}${includesExpected ? " (기대값 포함)" : ""}`;
 
 /** Rows shown before "모두 보기". */
 export const PATH_FIRST_ROWS = 10;
