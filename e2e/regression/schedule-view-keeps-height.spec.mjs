@@ -128,12 +128,43 @@ for (const [clock, pin] of DAYS)
         expect(shift.moved, `${name}: 옆 칸이 움직임`).not.toContain("aside");
       }
 
-      // A width change lets go of the kept height (the page reflows for the new width anyway). Logged: what moves in
-      // a resize is the browser's own reflow, the same on a board that kept nothing.
+      // A width change lets go of the kept height (the page reflows for the new width anyway). What moves in a resize
+      // is the browser's own reflow, so it is measured against a board that kept nothing (PM-프론트 #2495): the same
+      // pin, width and presses on a second page, whose kept height is let go by a 1px width round trip before the
+      // same resize from the same scroll position. The branch moves no more than that, and never 내 일정.
+      const scroll = await page.evaluate(() => Math.round(scrollY));
+      const mineClass = await mine.evaluate((el) => `section.${el.className.split(" ")[0]}`);
       const resized = await shiftsDuring(page, () => page.setViewportSize({ width: width + 30, height: SCREEN }));
-      console.log(`${label}: 폭 바꿈 흔들림 ${resized.all} (${resized.moved})`);
       await expect(board).not.toHaveAttribute("data-kept");
+      const baseline = await resizedWithoutKept(page, pin, width, scroll);
+      console.log(`${label}: 폭 바꿈 흔들림 이 브랜치 ${resized.all} (${resized.moved}) / 지킨 자리 없음 ${baseline.all} (${baseline.moved})`);
+      expect(resized.all, `${label}: 폭 바꿈 흔들림이 지킨 자리 없는 일정판보다 큼`).toBeLessThanOrEqual(baseline.all);
+      expect(resized.moved, `${label}: 폭 바꿈에 내 일정이 움직임`).not.toContain(mineClass);
     });
+
+/**
+ * The resize on a board that kept nothing: a second page with the same pin, width and presses as the test, the kept
+ * height let go (a 1px width round trip, the release the page itself has), then scrolled to `scroll` and resized to
+ * width + 30 as the test was.
+ */
+async function resizedWithoutKept(page, pin, width, scroll) {
+  const other = await page.context().newPage();
+  try {
+    const { chips, board, press } = await open(other, pin, width);
+    await chips.getByRole("button", { name: "전체", exact: true }).click();
+    for (const name of ["공식", "내 일정", "공식", "전체", "내 일정", "전체"]) await press(name, "지킨 자리 없음");
+    await other.setViewportSize({ width: width + 1, height: SCREEN });
+    await expect(board).not.toHaveAttribute("data-kept");
+    await other.setViewportSize({ width, height: SCREEN });
+    await other.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
+    await expect.poll(() => other.evaluate(() => Math.round(scrollY))).toBe(scroll);
+    await other.waitForTimeout(500);
+    await expect(board).not.toHaveAttribute("data-kept");
+    return await shiftsDuring(other, () => other.setViewportSize({ width: width + 30, height: SCREEN }));
+  } finally {
+    await other.close();
+  }
+}
 
 // A long 내 일정 (many entries on the day) → 공식 on the short day: the board keeps only what was on the screen at the
 // press, so the room left under the short official list ends on the screen, never a blank taller than it that the
