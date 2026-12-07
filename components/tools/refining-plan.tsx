@@ -86,6 +86,7 @@ import {
   joinAdvanced,
   type AdvancedPartId,
 } from "@/lib/refining/advanced";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -435,7 +436,7 @@ function Progress({
 }
 
 /** "18:32" in KST, for the "시세 HH:mm 기준" line. */
-const hhmm = new Intl.DateTimeFormat("ko-KR", {
+const hhmm = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   hour: "2-digit",
   minute: "2-digit",
@@ -445,7 +446,7 @@ const NO_PRICES: MaterialPrice[] = [];
 /** Prices refresh every minute (사용자 10-16: every screen with market prices). */
 const PRICE_REFRESH_MS = 60_000;
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",

@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_KEY_LENGTH, REMEMBER_DAYS, normalizeUserKey, type UserKeyStatus } from "@/lib/byok/key";
 import styles from "./api-key-panel.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
-const until = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const until = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * Register or clear the user's own official API key (BYOK). The key goes to

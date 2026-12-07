@@ -7,6 +7,7 @@
 import type { components } from "../api/refining-schema";
 import { RefiningQueryError, postSpecialStoneValues } from "./client";
 import { PARTS, refiningFailureCopy, type PartId, type PartState } from "./model";
+import { lazyDateFormat } from "../time/lazy-format";
 
 type Schemas = components["schemas"];
 export type SpecialRequest = Schemas["SpecialStoneValuesRequest"];
@@ -260,7 +261,7 @@ export function sourceLine(source: SpecialValues["perTrySource"]) {
   return `1회 소모량: ${source.name}, ${source.capturedOn.replaceAll("-", ".")} 확인${source.singleSource ? "(한 곳 자료)" : ""}`;
 }
 
-const hhmm = new Intl.DateTimeFormat("ko-KR", {
+const hhmm = lazyDateFormat("ko-KR", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
