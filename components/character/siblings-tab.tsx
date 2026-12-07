@@ -23,6 +23,7 @@ import { equipShare, titleEquipQuery, type EquippedTitle } from "@/lib/stats/tit
 import { RosterPower, rosterPowerKey, useRosterPowerRefreshing } from "./roster-power";
 import { byObservedOrder, groupByDay } from "@/lib/character/titles";
 import { CardCollection } from "./card-collection-panel";
+import { handedQueryFn, useHanded } from "./handed-parts";
 import { Empty, kstTime, number } from "./parts";
 import styles from "./detail.module.css";
 import { useTallest } from "@/components/ui/use-tallest";
@@ -516,14 +517,18 @@ export function SiblingsTab({ data }: { data: Character }) {
   );
 }
 
+const ROSTER_FRESH = 60_000;
+
 function RosterCharacters({ data }: { data: Character }) {
   const embedded = data.siblings;
+  const take = useHanded();
   const query = useQuery({
     queryKey: ["siblings", data.characterName],
-    queryFn: ({ signal }) => fetchSiblings(data.characterName, signal),
+    // The first fetch takes the server's own answer when it handed one on this load (handed-parts.tsx); else the network.
+    queryFn: handedQueryFn(take, "siblings", ROSTER_FRESH, (signal) => fetchSiblings(data.characterName, signal)),
     enabled: embedded == null,
     retry: false,
-    staleTime: 60_000,
+    staleTime: ROSTER_FRESH,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });

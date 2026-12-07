@@ -21,7 +21,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blockedPattern, internalRecordHits, kindOf, loadBlockedTerms, mask, shownPath } from "./blocked-terms.mjs";
-import { DAY_PERIOD_HOME, twelveHourClocks } from "./day-period-guard.mjs";
+import { DAY_PERIOD_HOME, PASS_THROUGH_HOME, twelveHourClocks } from "./day-period-guard.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SCAN = ["app", "components", "lib"];
@@ -201,7 +201,7 @@ for (const top of SCAN) {
       continue;
     }
     // #418 (web #2017 CI): an hour on the engine's own 12-hour cycle lets its locale data write the day period.
-    if (!DAY_PERIOD_HOME.test(path)) {
+    if (!DAY_PERIOD_HOME.test(path) && !PASS_THROUGH_HOME.test(path)) {
       for (const hit of twelveHourClocks(src)) {
         errors.push(
           `${path}:${lineOf(src, hit.offset)}  [H1] 시각의 오전 · 오후를 엔진에 맡김(${hit.why}) — hourCycle "h23"(hour12: false) 또는 lib/time/kst-clock의 kstClockText\n    ${hit.text}`,

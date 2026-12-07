@@ -3,6 +3,7 @@
 // equipped titles are recorded, so this is never the acquisition order.
 
 import type { components } from "../api/titles-schema";
+import { lazyDateFormat } from "../time/lazy-format";
 
 type Schemas = components["schemas"];
 export type TitlesEnvelope = Schemas["ApiResponseRosterTitlesResponse"];
@@ -17,7 +18,7 @@ export type RosterTitle = Omit<Schemas["RosterTitleResponse"], "firstObservedDat
 export const byObservedOrder = (titles: RosterTitle[]) =>
   [...titles].sort((a, b) => a.observedOrder - b.observedOrder);
 
-const day = new Intl.DateTimeFormat("ko-KR", {
+const day = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   year: "numeric",
   month: "2-digit",

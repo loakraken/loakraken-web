@@ -9,6 +9,7 @@ import { CharacterQueryError, fetchCardCollection } from "@/lib/character/client
 import { ChevronDown } from "@/components/ui/icons/chevron-down";
 import { CardArt } from "./imagery";
 import { CardRefresh } from "./card-refresh";
+import { handedQueryFn, useHanded } from "./handed-parts";
 import styles from "./card-collection.module.css";
 import expand from "@/components/site/expand.module.css";
 import { failureOf, isRateLimitCode, retryLabel, waitSentence } from "@/lib/api/rate-limit";
@@ -87,11 +88,14 @@ export function CardCollection({ name }: { name: string }) {
   return <LiveCardCollection name={name} />;
 }
 
-const cardRecordQuery = (name: string) =>
+const CARD_RECORD_FRESH = 5 * 60_000;
+
+/** The first fetch takes the server's own answer when it handed one on this load (handed-parts.tsx); else the network. */
+const cardRecordQuery = (name: string, take: ReturnType<typeof useHanded>) =>
   queryOptions({
     queryKey: ["card-collection", name],
-    queryFn: ({ signal }) => fetchCardCollection(name, signal),
-    staleTime: 5 * 60_000,
+    queryFn: handedQueryFn(take, "cards", CARD_RECORD_FRESH, (signal) => fetchCardCollection(name, signal)),
+    staleTime: CARD_RECORD_FRESH,
   });
 
 /**
@@ -100,7 +104,7 @@ const cardRecordQuery = (name: string) =>
  */
 export function useCardRecord(name: string): CardRecord {
   const paused = useContext(CardsPaused);
-  const query = useQuery({ ...cardRecordQuery(name), enabled: !paused });
+  const query = useQuery({ ...cardRecordQuery(name, useHanded()), enabled: !paused });
   if (paused) return { state: "paused" };
   if (query.isPending) return { state: "pending" };
   const data = query.data?.data;
@@ -109,7 +113,7 @@ export function useCardRecord(name: string): CardRecord {
 }
 
 function LiveCardCollection({ name }: { name: string }) {
-  const query = useQuery(cardRecordQuery(name));
+  const query = useQuery(cardRecordQuery(name, useHanded()));
   const fade = useCrossfade(query.isPending);
   const data = query.data?.data;
   // Default to the character's role; either set list can be viewed.

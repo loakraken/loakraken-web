@@ -1,6 +1,6 @@
 // Local synthetic backend only. This process never accesses Lost Ark.
 import { createServer } from "node:http";
-import { counts, failures, userKeys } from "./mock/state.mjs";
+import { counts, failures, release, userKeys } from "./mock/state.mjs";
 import { alerts } from "./mock/alerts.mjs";
 import { marketsAuction } from "./mock/markets.mjs";
 import { refining } from "./mock/refining.mjs";
@@ -63,6 +63,11 @@ createServer(async (req, res) => {
   // the latest request carried (null without one). Synthetic keys only: a
   // middle part "invalid" answers 401 USER_KEY_INVALID, "limited" 429.
   if (url.pathname === "/__userkeys") return send(userKeys);
+  // Held late parts (tests/mock/state.mjs held): POST /__release?key=cards:<name> lets them answer.
+  if (url.pathname === "/__release") {
+    if (req.method !== "POST") return send({ code: "INVALID_REQUEST", message: "POST" }, 405);
+    return send({ ok: true, released: release(url.searchParams.get("key") ?? "") });
+  }
   if (url.pathname === "/api/v1/characters/search" || url.pathname === "/api/v1/characters/siblings") {
     const key = req.headers["x-lk-user-key"];
     userKeys[`${url.pathname.split("/").pop()}:${url.searchParams.get("characterName")}`] =

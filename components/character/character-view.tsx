@@ -53,6 +53,7 @@ const NO_REMOVED: readonly SimRemovable[] = [];
 import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpParts, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
 import { RankMissing } from "./rank-missing";
+import { HandedProvider, takeFor, type HandedParts } from "./handed-parts";
 import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
@@ -512,6 +513,7 @@ export function CharacterView({
   rankHistory = false,
   characterEfficiency = true,
   simRemovedKinds = NO_REMOVED,
+  handed,
   ...props
 }: {
   name: string;
@@ -559,7 +561,14 @@ export function CharacterView({
   byok?: boolean;
   /** WEB_REMOVED_KINDS on this deployment (server flag, 2부 day): the simulator kinds hidden in its tab. */
   simRemovedKinds?: readonly SimRemovable[];
+  /** Parts the server asked for that were not in when the page went out; their answers follow (handed-parts.tsx). */
+  handed?: HandedParts;
 }) {
+  // Kept per load: a refresh or same-name navigation (same key) brings new parts and gets a new take (takeFor).
+  const [held, setHeld] = useState(() => takeFor(undefined, handed));
+  const current = takeFor(held, handed);
+  if (current !== held) setHeld(current);
+  const take = current.take;
   return (
     <ReceiptEnabled.Provider value={receipt}>
       <SettingCheckEnabled.Provider value={settingCheck}>
@@ -581,9 +590,11 @@ export function CharacterView({
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
                       <CardsPaused.Provider value={cardsPaused}>
                       <RankMissing.Provider value={rankMissing}>
+                      <HandedProvider value={take}>
                         <LandingMotion>
                           <CharacterContent {...props} />
                         </LandingMotion>
+                      </HandedProvider>
                       </RankMissing.Provider>
                       </CardsPaused.Provider>
                     </CharacterEfficiencyEnabled.Provider>

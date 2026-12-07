@@ -11,6 +11,7 @@ import {
 import { niceTicks, valueAt, type Step } from "@/lib/character/history";
 import { RANK_DAY, rankText, rankTicks } from "@/lib/character/rank-history";
 import { kstClockText } from "@/lib/time/kst-clock";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 import styles from "./history-chart.module.css";
 
 const DEFAULT_W = 560;
@@ -18,7 +19,7 @@ const H = 180;
 const PAD = { top: 12, right: 16, bottom: 26, left: 52 };
 const fmt = (v: number) =>
   v.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
-const day = new Intl.DateTimeFormat("ko-KR", {
+const day = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",
