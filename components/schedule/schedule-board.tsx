@@ -3,7 +3,7 @@
 // The weekly schedule board: the home card and the dedicated /schedule page
 // share it (the page adds category routes and shows every official category).
 
-import { useEffect, useId, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
@@ -528,110 +528,132 @@ export function ScheduleBoard({
   const holdMine = mineShown && (heldMine || !!savedMine);
   if (holdMine !== heldMine) setHeldMine(holdMine);
   const myDate = picked ?? data?.date ?? today;
+  // A view switch keeps the board at least as tall as it was just before the press (data-kept, schedule.module.css): a
+  // shorter view (내 일정 with nothing saved, or late in the day when the past rounds are hidden) would otherwise pull
+  // what is under the board up under the user: the side column, on one column (A7). A taller view grows past it; the
+  // next switch keeps the height at its own press. Let go only on a width change (a resize or a turned phone, when the
+  // page reflows anyway); kept through day and category picks and a new day, since letting go then would pull the
+  // side column up with nothing pressed.
+  const board = useRef<HTMLDivElement>(null);
+  const [kept, setKept] = useState<{ height: number; width: number } | null>(null);
+  const keptHeight = kept?.height ?? null;
+  useEffect(() => {
+    if (!kept) return;
+    const release = () => {
+      if (window.innerWidth !== kept.width) setKept(null);
+    };
+    window.addEventListener("resize", release);
+    return () => window.removeEventListener("resize", release);
+  }, [kept]);
+  const switchView = (next: ScheduleShow) => {
+    const height = board.current?.offsetHeight;
+    if (height) setKept({ height, width: window.innerWidth });
+    onShow?.(next);
+  };
   // The view rides along on the category links too, so a new tab or a copied link keeps it (codex P3-3).
   const showQuery = show === "all" ? "" : `?show=${show}`;
-  const official = query.isPending ? (
-    <p className={styles.muted}>일정을 불러오고 있어요…</p>
-  ) : !data ? (
-    <div className={styles.muted}>
-      <p>{limit.limited ? countdownText(limit.seconds) : "일정을 불러오지 못했어요."}</p>
-      <button
-        type="button"
-        className={`${styles.textButton} hit-44`}
-        onClick={() => query.refetch()}
-        disabled={limit.seconds > 0}
-      >
-        {retryLabel(limit.seconds)}
-      </button>
-    </div>
-  ) : page ? (
-    <div
-      // Drawn anew for another day: rows rewritten in place count as
-      // moving when their text starts elsewhere, new rows do not (A7).
-      key={data.date}
-      className={styles.sections}
-      {...pendingProps(query)}
-    >
-      {show !== "mine" && shownGroups.map((group) => (
-        <Section
-          key={group.key}
-          title={group.label}
-          hidePast={hidePast}
-          onShowTomorrow={showTomorrow}
-          withPlaces={group.key === "chaos-gate" || group.key === "field-boss"}
-          gold={group.key === "chaos-gate"}
-          items={group.items}
-          live={live}
-          clock={now}
-        />
-      ))}
-      {show !== "mine" && !shownGroups.some((group) => group.items.length > 0) && (
-        <p className={styles.muted}>
-          {shownCategory
-            ? `이 날은 ${categoryLabel(shownCategory)} 일정이 없어요.`
-            : "이 날은 일정이 없어요."}
-        </p>
-      )}
-    </div>
-  ) : (
-    <div
-      // Drawn anew for another day: rows rewritten in place count as
-      // moving when their text starts elsewhere, new rows do not (A7).
-      key={data.date}
-      className={styles.sections}
-      {...pendingProps(query)}
-    >
-      <Section
-        title="모험 섬"
-        hidePast={hidePast}
-        onShowTomorrow={showTomorrow}
-        items={data.adventureIslands}
-        live={live}
-        clock={now}
-      />
-      <Section
-        title="카오스게이트"
-        hidePast={hidePast}
-        onShowTomorrow={showTomorrow}
-        withPlaces
-        gold
-        items={mergeSameRounds(running(data.chaosGates), "카오스게이트")}
-        live={live}
-        clock={now}
-      />
-      <Section
-        title="필드 보스"
-        hidePast={hidePast}
-        onShowTomorrow={showTomorrow}
-        withPlaces
-        items={mergeSameRounds(running(data.fieldBosses), "필드 보스")}
-        live={live}
-        clock={now}
-      />
-      {data.others.length > 0 && (
-        <details className={`${styles.others} ${expand.expand}`}>
-          <summary>
-            기타 일정 <span>{data.others.length}개</span>
-            <ChevronRight size={14} aria-hidden="true" />
-          </summary>
-          <Section
-            title="기타 일정"
-            hidePast={hidePast}
-            items={data.others}
-            live={live}
-            clock={now}
-          />
-        </details>
-      )}
-      {!data.adventureIslands.length &&
-        !running(data.chaosGates).length &&
-        !running(data.fieldBosses).length && (
-          <p className={styles.muted}>
-            이 날은 모험 섬·카오스게이트·필드 보스 일정이 없어요.
-          </p>
-        )}
-    </div>
-  );
+  const official = query.isPending ? (
+    <p className={styles.muted}>일정을 불러오고 있어요…</p>
+  ) : !data ? (
+    <div className={styles.muted}>
+      <p>{limit.limited ? countdownText(limit.seconds) : "일정을 불러오지 못했어요."}</p>
+      <button
+        type="button"
+        className={`${styles.textButton} hit-44`}
+        onClick={() => query.refetch()}
+        disabled={limit.seconds > 0}
+      >
+        {retryLabel(limit.seconds)}
+      </button>
+    </div>
+  ) : page ? (
+    <div
+      // Drawn anew for another day: rows rewritten in place count as
+      // moving when their text starts elsewhere, new rows do not (A7).
+      key={data.date}
+      className={styles.sections}
+      {...pendingProps(query)}
+    >
+      {show !== "mine" && shownGroups.map((group) => (
+        <Section
+          key={group.key}
+          title={group.label}
+          hidePast={hidePast}
+          onShowTomorrow={showTomorrow}
+          withPlaces={group.key === "chaos-gate" || group.key === "field-boss"}
+          gold={group.key === "chaos-gate"}
+          items={group.items}
+          live={live}
+          clock={now}
+        />
+      ))}
+      {show !== "mine" && !shownGroups.some((group) => group.items.length > 0) && (
+        <p className={styles.muted}>
+          {shownCategory
+            ? `이 날은 ${categoryLabel(shownCategory)} 일정이 없어요.`
+            : "이 날은 일정이 없어요."}
+        </p>
+      )}
+    </div>
+  ) : (
+    <div
+      // Drawn anew for another day: rows rewritten in place count as
+      // moving when their text starts elsewhere, new rows do not (A7).
+      key={data.date}
+      className={styles.sections}
+      {...pendingProps(query)}
+    >
+      <Section
+        title="모험 섬"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        items={data.adventureIslands}
+        live={live}
+        clock={now}
+      />
+      <Section
+        title="카오스게이트"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        withPlaces
+        gold
+        items={mergeSameRounds(running(data.chaosGates), "카오스게이트")}
+        live={live}
+        clock={now}
+      />
+      <Section
+        title="필드 보스"
+        hidePast={hidePast}
+        onShowTomorrow={showTomorrow}
+        withPlaces
+        items={mergeSameRounds(running(data.fieldBosses), "필드 보스")}
+        live={live}
+        clock={now}
+      />
+      {data.others.length > 0 && (
+        <details className={`${styles.others} ${expand.expand}`}>
+          <summary>
+            기타 일정 <span>{data.others.length}개</span>
+            <ChevronRight size={14} aria-hidden="true" />
+          </summary>
+          <Section
+            title="기타 일정"
+            hidePast={hidePast}
+            items={data.others}
+            live={live}
+            clock={now}
+          />
+        </details>
+      )}
+      {!data.adventureIslands.length &&
+        !running(data.chaosGates).length &&
+        !running(data.fieldBosses).length && (
+          <p className={styles.muted}>
+            이 날은 모험 섬·카오스게이트·필드 보스 일정이 없어요.
+          </p>
+        )}
+    </div>
+  );
 
   return (
     <section
@@ -710,7 +732,7 @@ export function ScheduleBoard({
         // Which calendar (N29): kept in the address (?show), so the first HTML is already the view asked for.
         <div className={own.chips} role="group" aria-label="일정 보기" data-fp-whole="">
           {SHOWS.map((item) => (
-            <button key={item.value} type="button" aria-pressed={show === item.value} onClick={() => onShow(item.value)}>
+            <button key={item.value} type="button" aria-pressed={show === item.value} onClick={() => switchView(item.value)}>
               {item.label}
             </button>
           ))}
@@ -744,7 +766,14 @@ export function ScheduleBoard({
         // The board and 내 일정 (last, after the official groups). With anything saved, the script holds a screen of
         // room before the first paint (data-mine), so the entries coming after the page wakes only move what is
         // below the fold; with nothing saved no room is held (codex P3-5 on #2385).
-        <div className={own.board} data-mine={holdMine ? "" : undefined} suppressHydrationWarning>
+        <div
+          ref={board}
+          className={own.board}
+          data-mine={holdMine ? "" : undefined}
+          data-kept={keptHeight ? "" : undefined}
+          style={keptHeight ? ({ "--kept": `${keptHeight}px` } as CSSProperties) : undefined}
+          suppressHydrationWarning
+        >
           {mineShown && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: MY_ROOM_SCRIPT }} suppressHydrationWarning />}
           {show !== "mine" && official}
           {mineShown && <MySchedule date={myDate} today={today} alone={show === "mine"} />}

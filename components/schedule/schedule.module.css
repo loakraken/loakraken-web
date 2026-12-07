@@ -456,6 +456,31 @@ li:has(> img) > .placeLine {
 .board[data-mine] .myEmpty[data-pending] {
   display: none;
 }
+/* After a view switch (전체 / 공식 / 내 일정) the board keeps at least its height from just before the press (data-kept,
+   --kept): a shorter view would pull the side column up under the user on one column (A7). The last block takes the
+   kept room, so it is never an empty gap: with nothing on the day, 내 일정's no-entries line sits in its middle. A
+   column of flex items lays out its blocks as the grid did (same gap, item margins kept, full width). */
+.board[data-kept] {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--kept);
+}
+.board[data-mine][data-kept] {
+  min-height: max(100svh, var(--kept));
+}
+.board[data-kept] > :last-child {
+  flex-grow: 1;
+}
+.board[data-kept] > .mine:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.board[data-kept] > .mine:last-child > .myEmpty {
+  flex-grow: 1;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
 .myForm {
   display: grid;
   gap: 10px;

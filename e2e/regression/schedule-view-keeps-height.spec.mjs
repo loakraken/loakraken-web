@@ -1,0 +1,69 @@
+// 회귀(A7): /schedule의 '일정 보기'(전체 / 공식 / 내 일정)를 바꿔도 화면이 밀리지 않는다(누른 직후 포함).
+// 내 일정에 저장한 것이 없으면 내 일정 칸은 짧다. 밤늦게는 지난 회차가 숨겨져 공식 일정도 짧다. 그래서 공식 → 내 일정에서
+// 일정판이 줄면, 한 단 화면(900px 아래)에서는 그 아래 '이번 주 모험 섬'이 누른 사람 앞으로 끌려 올라왔다(a7-controls,
+// 23:36 실행에서만 빨강). 이제 일정판은 바꾸기 직전 높이를 지킨다(data-kept). 지킨 자리는 빈칸이 아니다: 마지막 칸이
+// 그 자리를 채우고, 저장한 것이 없으면 내 일정 안내 문구가 그 가운데에 온다. 폭이 바뀌면(창 크기, 폰 돌리기) 놓는다.
+// 시계는 고정한다(hide-past.spec와 같은 까닭): 실행 시각에 따라 공식 목록 길이가 달라 결과가 갈렸다.
+import { test, expect, gotoReady } from "../support/fixtures.mjs";
+import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
+
+const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+const kstAt = (hhmm) => Date.parse(`${kstToday()}T${hhmm}:00+09:00`);
+
+const box = (locator) =>
+  locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), height: Math.round(r.height) };
+  });
+
+for (const clock of ["10:00", "23:30"])
+  for (const width of [360, 768, 1440])
+    test(`@A7 /schedule ${clock} 일정 보기를 바꿔도 흔들림 0, 지킨 자리는 빈칸이 아니고 폭이 바뀌면 놓는다 @${width} @regression`, async ({ page }) => {
+      await page.clock.setFixedTime(kstAt(clock));
+      await page.setViewportSize({ width, height: 900 });
+      await watchShifts(page);
+      await gotoReady(page, "/schedule");
+      await page.waitForTimeout(500);
+      const chips = page.getByRole("group", { name: "일정 보기" });
+      // The board: the official groups' and 내 일정's common parent.
+      const mine = page.locator("section", { has: page.locator("#my-schedule-heading") });
+      const board = mine.locator("xpath=..");
+      const aside = page.getByRole("complementary", { name: "이번 주 모험 섬" });
+      await expect(aside.getByRole("heading", { name: "이번 주 모험 섬" })).toBeVisible();
+      const asideHeight = (await box(aside)).height;
+
+      // The order the a7 sweep presses them in (전체 is pressed at first), then back and the direct 전체 → 내 일정.
+      for (const name of ["공식", "내 일정", "전체", "내 일정"]) {
+        const chip = chips.getByRole("button", { name, exact: true });
+        const shift = await shiftsDuring(page, () => chip.click());
+        await expect(chip).toHaveAttribute("aria-pressed", "true");
+        expect(shift.all, `${name} 누른 뒤 흔들림 (${shift.moved})`).toBe(0);
+        // The side column keeps its own height: the kept board does not stretch its grid row (align-items: start).
+        expect((await box(aside)).height, `${name}: 옆 칸 높이 그대로`).toBe(asideHeight);
+      }
+
+      // 내 일정 with nothing saved: the no-entries line, and the kept room is the 내 일정 block's own (no gap under it).
+      const empty = mine.getByText("아직 내 일정이 없어요.", { exact: false });
+      await expect(empty).toBeVisible();
+      const kept = await board.getAttribute("data-kept");
+      console.log(`${clock} @${width}: 일정판 data-kept ${kept === null ? "없음(줄지 않음)" : "있음"}`);
+      if (kept !== null) {
+        const [b, m] = [await box(board), await box(mine)];
+        expect(m.bottom, "내 일정 칸이 지킨 자리 끝까지").toBe(b.bottom);
+        // The line in the middle of the room under the note (its text box, not the stretched paragraph).
+        const centred = await empty.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const text = range.getBoundingClientRect();
+          const own = el.getBoundingClientRect();
+          return Math.abs((text.top + text.bottom) / 2 - (own.top + own.bottom) / 2);
+        });
+        expect(centred, "안내 문구가 지킨 자리 가운데").toBeLessThanOrEqual(2);
+      }
+
+      // A width change lets go of the kept height (the page reflows for the new width anyway). Logged: what moves in
+      // a resize is the browser's own reflow, the same on a board that kept nothing.
+      const resized = await shiftsDuring(page, () => page.setViewportSize({ width: width + 30, height: 900 }));
+      console.log(`${clock} @${width}: 폭 바꿈 흔들림 ${resized.all} (${resized.moved})`);
+      await expect(board).not.toHaveAttribute("data-kept", "");
+    });
