@@ -8,6 +8,7 @@ import { Panel } from "./panel";
 import { arkPassiveHeight, engravingsHeight, skillsHeight } from "@/lib/character/defer-estimates";
 import { DetailTooltip, EngravingCard, GemCard, PassiveNodeCard, RuneCard, SkillDetailCard, TripodCard, tripodPlace } from "./item-tooltip";
 import { awakeningLabel } from "@/lib/character/skill-type";
+import { skillBreakLine } from "@/lib/character/skill-line";
 import { sourcePlainText } from "@/lib/character/source-text";
 import { useItemTooltips } from "./use-item-tooltips";
 import { tripodLevel, type ArmoryPage } from "@/lib/character/armory-page";
@@ -284,6 +285,7 @@ function SkillCard({
   levelOf?: (tier: number | null, slot: number | null) => number | null;
 }) {
   const stagger = staggerOf(lines?.infoLines);
+  const breakLine = skillBreakLine(skill);
   // The cooldown line already says "보석 n% 감소": the cooldown gem's own
   // effect row would say it again (PM-프론트 #650 P2), so it stays in the gem
   // chip's card only. Damage rows and rows without the line stay.
@@ -315,9 +317,13 @@ function SkillCard({
           <small>
             {level(skill.level)}
             {skill.rune && ` · ${text(skill.rune.name)}`}
-            {compact && skill.partBreakLevel != null &&
-              ` · 부위 파괴 Lv.${skill.partBreakLevel}`}
-            {compact && skill.counter && " · 카운터"}
+            {/* 부위 파괴 · 카운터: on the same line on wide screens, a line of its own on phones (#2466). */}
+            {compact && breakLine && (
+              <span className={styles.skillBreak}>
+                <span className={styles.skillBreakDot}> · </span>
+                {breakLine}
+              </span>
+            )}
           </small>
         </div>
         {gems.length > 0 && (
@@ -462,7 +468,8 @@ export function SkillOverview({
     <Panel
       title="스킬"
       wide
-      defer={skillsHeight(list.map((skill) => ({ tripods: skill.tripods.length > 0 })))}
+      defer={skillsHeight(list.map((skill) => ({ tripods: skill.tripods.length > 0, breakLine: skillBreakLine(skill) != null })))}
+      metaLine="narrow"
       meta={
         <>
           {data.skillPoints &&

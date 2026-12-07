@@ -438,7 +438,7 @@ function ArkRealHead({ view, supporter = false }: { view: ArkGridRealView; suppo
   const meaning = arkEfficiencyMeaning(supporter);
   return (
     <>
-      <p className={styles.braceletEffHead}>
+      <p className={styles.braceletEffHead} data-ready={view.state === "ready" || undefined}>
         <Tooltip>
           <TooltipTrigger className={styles.braceletEffTerm} aria-label={`아크 그리드 효율: ${meaning}`}>
             아크 그리드 효율
@@ -673,6 +673,7 @@ function ArkGridPanel({ data }: { data: Character }) {
         slots: grid.slots.length,
         detail: hasDetail,
       })}
+      metaLine="small"
       meta={
         <span className={styles.gridMeta}>
           {summary?.orderPoints != null && <span>질서 <b>{summary.orderPoints}</b>P</span>}

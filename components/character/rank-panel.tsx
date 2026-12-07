@@ -148,11 +148,11 @@ function RankPlaceholder() {
       ))}
       {/* The conditions line takes the basis button on a line of its own: its
           room is held under the words. */}
-      <p className={styles.note} role="status">
+      <p className={`${styles.note} ${styles.conditions}`} role="status">
         순위를 불러오고 있어요…
         <span className={styles.holdButton} aria-hidden="true" />
       </p>
-      <p className={styles.note} aria-hidden="true">
+      <p className={`${styles.note} ${styles.legend}`} aria-hidden="true">
         티어(그 칸 순위에서 상위 몇 %인지): {TIER_LEGEND}
       </p>
     </>
@@ -253,7 +253,7 @@ export function RankPanel({ name }: { name: string }) {
               )}
             </section>
           ))}
-          <p className={styles.note}>
+          <p className={`${styles.note} ${styles.conditions}`}>
             {state === "excluded"
               ? `순위 집계 조건에 들지 않아요(${conditionsText(data)}).`
               : `${conditionsText(data)}이에요.`}
@@ -267,7 +267,7 @@ export function RankPanel({ name }: { name: string }) {
             />
           </p>
           {state === "ranked" && (
-            <p className={styles.note}>티어(그 칸 순위에서 상위 몇 %인지): {TIER_LEGEND}</p>
+            <p className={`${styles.note} ${styles.legend}`}>티어(그 칸 순위에서 상위 몇 %인지): {TIER_LEGEND}</p>
           )}
         </>
       )}

@@ -1180,6 +1180,20 @@
 .skillGrid[data-compact] {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
+/* 부위 파괴 · 카운터 in a short card's grey line (skillBreakLine): beside the level and rune on wide screens. */
+@media (max-width: 699px) {
+  /* Phones: on a line of its own, so the card's lines come from its data, not from where the text wraps; and no card
+     narrower than a 320 phone's (260px), where each line fits (#2466: the late-drawn panel's height counts them). */
+  .skillBreak {
+    display: block;
+  }
+  .skillBreakDot {
+    display: none;
+  }
+  .skillGrid[data-compact] {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  }
+}
 .skill {
   min-width: 0;
   padding: 14px 16px;
@@ -3682,26 +3696,82 @@
       contain-intrinsic-block-size: auto calc(var(--defer-now) - 44px);
     }
   }
-  /* More gems a row on wider phones (.gemGrid: 72px tracks, 12px gaps; 60px around the content): the gem panel gives
-     its height for each column count, the other panels one height. */
+  /* Where the layout changes on phones (DEFER_STEPS in lib/character/defer-estimates): 353, where four rank boxes
+     have room for their scope in two lines; 360, the end of the small-phone range (lines kept for 320 below it);
+     384 / 468 / 552 / 636, where 4..7 gems fit a row (.gemGrid: 72px tracks, 12px gaps; 60px around the content);
+     481, where the card record's slots go three a row and the rank boxes leave their narrow type; 521, where the card
+     record's count joins its title line; 592, where the short skill cards go two a row. A panel gives its height from
+     each step where it differs (and from every later one), the others one height. */
+  @media (min-width: 353px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h353, var(--defer-h));
+    }
+  }
+  @media (min-width: 360px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h360, var(--defer-h));
+    }
+  }
   @media (min-width: 384px) and (max-width: 699px) {
     .panel[data-defer] {
-      --defer-now: var(--defer-h4, var(--defer-h));
+      --defer-now: var(--defer-h384, var(--defer-h));
     }
   }
   @media (min-width: 468px) and (max-width: 699px) {
     .panel[data-defer] {
-      --defer-now: var(--defer-h5, var(--defer-h));
+      --defer-now: var(--defer-h468, var(--defer-h));
+    }
+  }
+  @media (min-width: 481px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h481, var(--defer-h));
+    }
+  }
+
+  @media (min-width: 521px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h521, var(--defer-h));
     }
   }
   @media (min-width: 552px) and (max-width: 699px) {
     .panel[data-defer] {
-      --defer-now: var(--defer-h6, var(--defer-h));
+      --defer-now: var(--defer-h552, var(--defer-h));
+    }
+  }
+  @media (min-width: 592px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h592, var(--defer-h));
     }
   }
   @media (min-width: 636px) and (max-width: 699px) {
     .panel[data-defer] {
-      --defer-now: var(--defer-h7, var(--defer-h));
+      --defer-now: var(--defer-h636, var(--defer-h));
+    }
+  }
+}
+
+/* Text in a late-drawn panel that wraps to fewer lines on a wider phone keeps its most lines on phones (#2466): where
+   it wraps depends on the system's text drawing, so the panel's given height (lib/character/defer-estimates) holds
+   only if the line count does not change. Only these lines, never the whole panel. The lines are counted in two
+   ranges: below 360 (small phones) and 360 to 699. The ark grid's efficiency line when ready: three lines (76.3px,
+   ARK_READY_HEAD). A title whose meta goes under it: its meta's second line (46px), the skills title below 384 (from
+   384 its longest meta fits beside it with 21px to spare, so wider phones show no blank line), the ark grid's below
+   360. Only where the panels are drawn late (the @supports above): elsewhere (Safari) they draw at once, and the held
+   lines would be blank for nothing. */
+@supports (overflow-anchor: auto) {
+  @media (max-width: 699px) {
+    .panel[data-defer] .braceletEffHead[data-ready] {
+      min-height: 76.3px;
+    }
+  }
+  @media (max-width: 383px) {
+    .panel[data-defer] > .panelHead[data-meta-line="narrow"] {
+      min-height: 46px;
+    }
+  }
+  @media (max-width: 359px) {
+    .panel[data-defer] > .panelHead[data-meta-line="small"] {
+      min-height: 46px;
     }
   }
 }
