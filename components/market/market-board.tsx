@@ -88,6 +88,7 @@ import { PendingText } from "@/components/ui/pending-text";
 import { BotNote } from "@/components/bot/bot-note";
 import { FpEnd } from "@/components/ui/fp-end";
 import { OverflowRow } from "@/components/ui/overflow-row";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 const TIERS = [4, 3] as const;
 
@@ -110,7 +111,7 @@ const failureOf = (error: unknown): MarketFailure | null =>
     : error
       ? { code: "LOST_ARK_API_ERROR", status: 502 }
       : null;
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",
@@ -1163,7 +1164,8 @@ function MarketContent({
                       aria-pressed={tier === t}
                       onClick={() => update({ tier: t, page: 1 })}
                     >
-                      T{t}
+                      {/* One text node: 'T' and the number as two, a first HTML cut between them drew 'T' alone (A7). */}
+                      {`T${t}`}
                     </button>
                   ))}
                 </div>
