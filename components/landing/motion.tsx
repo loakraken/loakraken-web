@@ -62,6 +62,10 @@ export function Reveal({ children, className, delay = 0 }: {
   const ref = useRef<HTMLDivElement>(null);
   // "unknown" until the observer reports: drawn as shown (the server's state, and the fallback if it never does).
   const [entered, setEntered] = useState<"unknown" | "out" | "in">(() => (afterHydration ? "out" : "unknown"));
+  // Hidden or still rising: its box is up to 20px off where it will rest. The browser keeps the place on screen by an
+  // element in view (scroll anchoring) and, on a reload, puts the page back by that element's saved place; one that was
+  // still moving put the page back up to 20px short (#2512). Until it rests it is not that element.
+  const [resting, setResting] = useState(() => !afterHydration);
   // Near the screen (80px): the page's looping animations inside pause off screen (landing.module.css).
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -79,7 +83,10 @@ export function Reveal({ children, className, delay = 0 }: {
       if (record.isIntersecting) {
         setEntered("in");
         stopEnter();
-      } else setEntered((now) => (now === "unknown" ? "out" : now));
+      } else {
+        setEntered((now) => (now === "unknown" ? "out" : now));
+        setResting(false);
+      }
     });
     const stopNear = watch(element, NEAR, (record) => setNear(record.isIntersecting));
     return () => {
@@ -98,9 +105,19 @@ export function Reveal({ children, className, delay = 0 }: {
           transition: enabled
             ? `opacity 0.55s ${EASE} ${delay}s, transform 0.55s ${EASE} ${delay}s`
             : "none",
+          // Nothing moves without motion, so it rests at once then.
+          overflowAnchor: enabled && !resting ? "none" : undefined,
         };
   return (
-    <div ref={ref} className={className} style={style} data-in-view={near}>
+    <div
+      ref={ref}
+      className={className}
+      style={style}
+      data-in-view={near}
+      onTransitionEnd={(event) => {
+        if (event.target === event.currentTarget && event.propertyName === "transform" && entered === "in") setResting(true);
+      }}
+    >
       {children}
     </div>
   );
