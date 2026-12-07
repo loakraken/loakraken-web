@@ -10,8 +10,15 @@ import { cn } from "cn"
 type TouchToggle = { mark: (event: Event) => void; pointer: (type: string) => void; tapped: () => void }
 const TouchToggleContext = createContext<TouchToggle | null>(null)
 
+// No provider in the root layout: it brought the whole tooltip (popup, positioning) into the code every page loads,
+// for the 7 components that show one. An area with several tooltips (the character page, a tool) wraps itself in
+// TooltipProvider, so moving between its tooltips stays one group; a tooltip outside any area gets its own provider,
+// so every tooltip still opens at once (Base UI waits 600 ms without one).
+const InArea = createContext(false)
+
 function TooltipProvider({
   delay = 0,
+  children,
   ...props
 }: TooltipPrimitive.Provider.Props) {
   return (
@@ -19,11 +26,24 @@ function TooltipProvider({
       data-slot="tooltip-provider"
       delay={delay}
       {...props}
-    />
+    >
+      <InArea.Provider value={true}>{children}</InArea.Provider>
+    </TooltipPrimitive.Provider>
   )
 }
 
-function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive.Root.Props) {
+function Tooltip(props: TooltipPrimitive.Root.Props) {
+  const inArea = useContext(InArea)
+  return inArea ? (
+    <TooltipRoot {...props} />
+  ) : (
+    <TooltipProvider>
+      <TooltipRoot {...props} />
+    </TooltipProvider>
+  )
+}
+
+function TooltipRoot({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive.Root.Props) {
   const [own, setOwn] = useState(defaultOpen ?? false)
   const controlled = open !== undefined
   const shown = controlled ? open : own

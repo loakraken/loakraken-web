@@ -19,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, RefreshArrow, SearchNormal } from "@/components/ui/icons";
 import { LandingMotion } from "@/components/landing/motion";
 import { InlineOrb } from "@/components/landing/orb";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import { positionOf } from "@/lib/character/detail";
 import {
@@ -579,7 +580,10 @@ export function CharacterView({
                       <CardsPaused.Provider value={cardsPaused}>
                       <RankMissing.Provider value={rankMissing}>
                         <LandingMotion>
-                          <CharacterContent {...props} />
+                          {/* One tooltip group for the page (banner, tabs, rank cells), as the root's was. */}
+                          <TooltipProvider>
+                            <CharacterContent {...props} />
+                          </TooltipProvider>
                         </LandingMotion>
                       </RankMissing.Provider>
                       </CardsPaused.Provider>
