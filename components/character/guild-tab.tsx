@@ -15,9 +15,10 @@ import stats from "@/components/stats/stats.module.css";
 import { Panel } from "./panel";
 import styles from "./detail.module.css";
 import own from "./guild-tab.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
-const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
-const kstTime = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+const kstTime = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "long",
   day: "numeric",
