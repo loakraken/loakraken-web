@@ -76,6 +76,8 @@ import {
   notComputedHere,
   bandLabel,
   ROLE_REASONS,
+  roleLine,
+  roleReasonOf,
   GEAR_TYPES,
   NO_ADVANCED_REFINE,
   hasNoAdvancedRefine,
@@ -1229,11 +1231,16 @@ function ResultBand({
   const guarded = !!data && data.contributions.length > 0 && data.contributions.every((item) => isGameUpdate(item.reasonCode));
   const counts = (pending: number) =>
     `${pending > 0 ? ` · 계산 준비 중 ${pending}개` : ""}${held > 0 ? ` · 계산하지 않음 ${held}개` : ""}`;
+  // A supporter, or a role not read (backend #332): nothing of ours is worked out, so the value is today's official one
+  // with its date, the changes are '—' (never '+0.00', which reads as 'no change') and nothing can be pinned; the line
+  // under it says why, by reason (PM 총괄 12-08). The same for after = before with delta 0.00 or after / delta null.
+  const role = data && !waiting ? roleReasonOf(data) : null;
+  const blocked = !!role && changed > 0;
   return (
     <section className={styles.band} aria-labelledby="cp-result" data-stale={stale || undefined}>
       <p id="cp-result" className={styles.bandLabel}>
         {/* Today's value under the guard is not an estimate (2부-day guard walk, PM 총괄 12-04). */}
-        {bandLabel(changed, guarded)}
+        {bandLabel(changed, guarded, blocked && data ? savedTime(data.fetchedAt) : null)}
       </p>
       <p className={styles.bandValue}>
         {before == null || waiting ? "—" : power(computed && data.after != null ? data.after : before)}
@@ -1241,12 +1248,12 @@ function ResultBand({
       {/* Its own line, held from the start: beside the value it wrapped under
           it on the first change and pushed everything below 24px (A7). */}
       <p className={styles.bandDelta}>
-        {waiting && (
+        {(waiting || blocked) && (
           <>
             <span className={styles.bandDeltaLabel}>지금 캐릭터보다 </span>—
           </>
         )}
-        {computed && data.delta != null && (
+        {!blocked && computed && data.delta != null && (
           <>
             {/* Named once a pin can be beside it (N36): which start each line is from. */}
             <span className={styles.bandDeltaLabel}>지금 캐릭터보다 </span>
@@ -1269,7 +1276,7 @@ function ResultBand({
       {pin && (
         <p className={styles.bandDelta}>
           <span className={styles.bandDeltaLabel}>고정한 상태보다 </span>
-          {pin.delta == null ? (
+          {pin.delta == null || blocked ? (
             "—"
           ) : (
             <span className={pin.delta > 0 ? styles.gain : pin.delta < 0 ? styles.loss : undefined}>
@@ -1284,8 +1291,8 @@ function ResultBand({
       <button
         type="button"
         className={`${styles.pinButton} hit-44`}
-        aria-disabled={(!pin && !canPin) || undefined}
-        onClick={() => (pin ? onUnpin() : canPin && onPin())}
+        aria-disabled={(!pin && (!canPin || blocked)) || undefined}
+        onClick={() => (pin ? onUnpin() : canPin && !blocked && onPin())}
       >
         {pin ? "고정 풀기" : "이 상태 고정"}
       </button>
@@ -1298,6 +1305,8 @@ function ResultBand({
             ? "다시 받은 캐릭터 정보로 계산하고 있어요."
           : guarded
             ? GAME_UPDATE_COPY.simulator(changed)
+          : role
+            ? roleLine(role)
           : computed && data.delta === 0 && !data.partial
             ? "바꾼 항목은 전투력에 영향이 없어요. 이유는 아래 ‘바꾼 것’에 있어요."
             : computed
@@ -1359,7 +1368,7 @@ function polishText(text: string | null, from: string | null, values: PolishValu
 
 function ChangeList({ data, values }: { data: Simulation; values?: PolishValues }) {
   if (data.contributions.length === 0) return null;
-  // Rows held back by the role are said once, above the result.
+  // Rows held back by the role are said once, in the result band (roleLine).
   const role = (item: Simulation["contributions"][number]) => !!item.reasonCode && ROLE_REASONS.has(item.reasonCode);
   return (
     <section className={styles.changes} aria-labelledby="cp-changes">
@@ -1617,9 +1626,6 @@ export function CombatPowerSimulator({
       ? null
       : pinDelta(settled ? result : null, changes.length > 0, pinned.data?.data ?? null, data?.fetchedAt ?? null)
     : undefined;
-  // 서포터·판정 불가(backend #332): every change comes back with this reason.
-  const roleReason =
-    result?.contributions.find((item) => item.reasonCode && ROLE_REASONS.has(item.reasonCode))?.basis ?? null;
   // The backend read a newer cache than the screen: reload the character first.
   // Only this key's own answer can say so (a kept placeholder is from another key).
   const outdated = !!result && !!data && !simulation.isPlaceholderData && result.fetchedAt !== data.fetchedAt;
@@ -1718,11 +1724,6 @@ export function CombatPowerSimulator({
               itself with the result held at its top. */}
           <div className={styles.rail}>
           {head && <div className={styles.railHead}>{head}</div>}
-          {roleReason && (
-            <p className={styles.roleNote} role="status">
-              {roleReason}
-            </p>
-          )}
           <ResultBand
             base={data.combatPower}
             itemLevel={data.itemLevel ?? null}
