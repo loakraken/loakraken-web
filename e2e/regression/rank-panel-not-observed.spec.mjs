@@ -9,18 +9,39 @@ import { heldHtmlProxy } from "../support/held-html.mjs";
 const NOTE = "아직 순위 집계에 들어가지 않은 캐릭터예요.";
 
 /** Every frame from the first paint: the rank panel's height, so a change below the fold (which layout-shift
- *  entries do not report) is still seen. Only this panel: other panels may still fill in below it. */
+ *  entries do not report) is still seen. Only this panel: other panels may still fill in below it.
+ *  The first text is the first frame where the panel says anything (#2499): the page's HTML can pause anywhere on a
+ *  loaded machine, and a frame drawn then has the panel's box open with nothing in it yet. Those frames are kept apart
+ *  (their heights), and whether the browser had asked for the rank by the first text is noted. */
 async function sampleRankPanel(page) {
   await page.addInitScript(() => {
     window.__rankFrames = [];
     window.__rankFirstText = null;
+    window.__rankEmptyFrames = [];
+    window.__rankFirstTextHeight = null;
+    window.__rankAskedByFirstText = null;
+    // A rank ask counts from the moment it is sent (a resource timing entry only comes once it is answered).
+    window.__rankAsked = false;
+    const send = window.fetch;
+    window.fetch = function (input, init) {
+      if (String(input instanceof Request ? input.url : input).includes("/api/characters/rank?")) window.__rankAsked = true;
+      return send.call(this, input, init);
+    };
     const sample = () => {
       const panel = document.querySelector('section[aria-label="순위"]');
       if (panel) {
         const r = panel.getBoundingClientRect();
-        if (r.height > 0) window.__rankFrames.push(r.height);
-        // What the first drawn frame said, before any browser answer could land.
-        if (r.height > 0 && window.__rankFirstText === null) window.__rankFirstText = panel.textContent;
+        if (r.height > 0) {
+          window.__rankFrames.push(r.height);
+          const text = panel.textContent ?? "";
+          if (window.__rankFirstText === null && !text.trim()) window.__rankEmptyFrames.push(r.height);
+          else if (window.__rankFirstText === null) {
+            // What the first frame with text said, before any browser answer could land.
+            window.__rankFirstText = text;
+            window.__rankFirstTextHeight = r.height;
+            window.__rankAskedByFirstText = window.__rankAsked;
+          }
+        }
       }
       requestAnimationFrame(sample);
     };
@@ -117,6 +138,7 @@ for (const width of [320, 360]) {
     await expectSteadyHeight(page);
     // The first frame already had the ranks (the server's answer is in the page); the browser does not ask.
     expect(await page.evaluate(() => window.__rankFirstText)).toMatch(/\d위/);
+    expect(await page.evaluate(() => window.__rankAskedByFirstText)).toBe(false);
     expect(asks.count).toBe(0);
     await expect(panel.getByText(NOTE)).toHaveCount(0);
   });
@@ -140,9 +162,23 @@ test("320px: 페이지 HTML이 순위 패널 안에서 잠깐 멈춰도 순위 �
     await expect(panel.getByText(/\d위$/).first()).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(2_000);
 
-    await expectSteadyHeight(page);
-    expect(await page.evaluate(() => window.__rankFirstText)).toMatch(/\d위/);
+    const seen = await page.evaluate(() => ({
+      empty: window.__rankEmptyFrames,
+      first: window.__rankFirstText,
+      firstHeight: window.__rankFirstTextHeight,
+      asked: window.__rankAskedByFirstText,
+    }));
+    console.log(`순위 패널(HTML 멈춤): 빈 프레임 ${seen.empty.length}개 ${JSON.stringify([...new Set(seen.empty.map(Math.round))])}px, 글자 첫 프레임 ${Math.round(seen.firstHeight)}px`);
+    // The hold did draw the panel's box before its contents (else this test proves nothing).
+    expect(seen.empty.length, "HTML이 멈춘 사이 그려진 빈 패널 프레임").toBeGreaterThan(0);
+    // (b) The first frame that says anything already has the ranks: from the server's HTML, not a placeholder.
+    expect(seen.first).toMatch(/\d위/);
+    // (a) And the browser had not asked for the rank by then (nor after: the server's answer stands).
+    expect(seen.asked, "글자 첫 프레임 전에 브라우저가 순위를 물음").toBe(false);
     expect(asks.count).toBe(0);
+    // (c) The box held mid-parse is the size of the full panel: nothing under it moves when the rest arrives.
+    for (const height of seen.empty) expect(Math.abs(height - seen.firstHeight), `빈 패널 ${height}px, 다 그린 패널 ${seen.firstHeight}px`).toBeLessThan(1);
+    await expectSteadyHeight(page);
   } finally {
     await proxy.close();
   }
