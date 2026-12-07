@@ -48,22 +48,26 @@ test("1시간 시세가 요청 한도(429)면 다시 시도할 시간까지 1분
   await page.clock.install();
   const asked = [];
   await page.route(/\/api\/markets\/items\/\d+\/minutes/, async (route) => {
-    asked.push(Date.now());
-    const retryAt = await page.evaluate(() => Date.now() + 150_000);
+    // The page's own clock (the test moves it), for both the ask time and the wait it is told.
+    const now = await page.evaluate(() => Date.now());
+    asked.push(now);
     await route.fulfill({
       status: 429,
       headers: { "Retry-After": "150" },
-      json: { ok: false, error: { code: "LOST_ARK_RATE_LIMITED", status: 429, retryAt, limit: "client" } },
+      json: { ok: false, error: { code: "LOST_ARK_RATE_LIMITED", status: 429, retryAt: now + 150_000, limit: "client" } },
     });
   });
   await gotoReady(page, "/market");
   const detail = page.getByRole("region", { name: "아비도스 융화 재료 시세" });
   await detail.getByRole("group", { name: "기간" }).getByRole("button", { name: "1시간" }).click();
   await expect.poll(() => asked.length).toBe(1);
-  // A minute and more: still waiting (it would have asked at 60 s).
-  await page.clock.runFor(70_000);
-  expect(asked.length, "1분 뒤 다시 묻지 않음").toBe(1);
-  // Past the retry time: it asks again.
-  await page.clock.runFor(90_000);
-  await expect.poll(() => asked.length).toBe(2);
+  // In 5 s steps, so the page draws between them as it would: it asks again once the wait is over, not at 60 s.
+  for (let step = 0; step < 40 && asked.length < 2; step++) {
+    await page.clock.runFor(5_000);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+  }
+  expect(asked.length, "기다린 뒤 다시 물음").toBe(2);
+  const waited = asked[1] - asked[0];
+  expect(waited, `다시 물을 때까지 ${waited}ms`).toBeGreaterThanOrEqual(150_000 - 1_000);
+  expect(waited).toBeLessThan(150_000 + 60_000);
 });
