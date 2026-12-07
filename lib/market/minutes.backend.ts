@@ -25,5 +25,5 @@ export function requestItemMinutes(
 ): Promise<BackendResult<MinuteChartEnvelope>> {
   const url = backendUrl(origin, `/api/v1/markets/items/${itemId}/minutes`);
   url?.searchParams.set("minutes", String(MINUTE_WINDOW));
-  return requestBackend(url, { ...options, isValid: isMinuteChartEnvelope, errorCodes: { 400: ["INVALID_REQUEST"] } });
+  return requestBackend(url, { ...options, isValid: isMinuteChartEnvelope, errorCodes: { 400: ["INVALID_REQUEST"], 429: ["CLIENT_RATE_LIMITED"] } });
 }

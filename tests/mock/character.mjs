@@ -485,6 +485,8 @@ export async function characterCards({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/views") {
     const who = url.searchParams.get("characterName");
     if (who === "기록끔") return send({ code: "CHARACTER_VIEWS_DISABLED" }, 503);
+    // 기록한도: the views too (contract 429 CLIENT_RATE_LIMITED since the web's copy caught up with the api, #2458).
+    if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     const length = Number(url.searchParams.get("days") || 112);
     const today = new Date(Date.now() + 9 * 3_600_000);
     const days = Array.from({ length }, (_, i) => {

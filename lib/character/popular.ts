@@ -31,6 +31,7 @@ export const isPopularPeriod = (value: unknown): value is PopularPeriod =>
 
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["CHARACTER_POPULAR_DISABLED", "CHARACTER_POPULAR_UNAVAILABLE"],
 };
 const invalid = { ok: false as const, error: { code: "INVALID_REQUEST", status: 400 } };

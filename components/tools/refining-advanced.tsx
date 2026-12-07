@@ -7,6 +7,8 @@
 import { useId, useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Select } from "@/components/ui/select";
+import { retryLabel } from "@/lib/api/rate-limit";
+import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { RefiningQueryError, postAdvancedPlan } from "@/lib/refining/client";
 import {
   ADVANCED_MAX,
@@ -201,8 +203,12 @@ export function AdvancedModeLine({ advanced, mode }: { advanced: Advanced; mode:
  * only. The total above is the 일반 part alone, said in the notice.
  */
 export function AdvancedFailureNotice({ advanced }: { advanced: Advanced }) {
+  // A 429 (the visitor rate limit, #2458) waits for its retry time: the sentence stays fixed and the seconds left are
+  // on the button only, which stays closed until then (as the page's own retry and #2457).
+  const limit = useRateLimit(advanced.failed?.error);
   if (!advanced.failure || !advanced.failed) return null;
   const copy = advancedFailureCopy(advanced.failure);
+  const closed = advanced.retrying || limit.seconds > 0;
   return (
     <div className={styles.failure}>
       <div role="alert">
@@ -212,11 +218,11 @@ export function AdvancedFailureNotice({ advanced }: { advanced: Advanced }) {
       <button
         type="button"
         className={`${styles.retry} hit-44`}
-        aria-disabled={advanced.retrying || undefined}
+        aria-disabled={closed || undefined}
         aria-busy={advanced.retrying || undefined}
-        onClick={() => !advanced.retrying && advanced.retry()}
+        onClick={() => !closed && advanced.retry()}
       >
-        상급 재련 다시 계산
+        {retryLabel(limit.seconds, "상급 재련 다시 계산")}
       </button>
     </div>
   );

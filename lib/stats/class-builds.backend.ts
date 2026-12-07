@@ -41,6 +41,7 @@ export const isClassBuildCellsEnvelope = (value: unknown): value is ClassBuildCe
 /** STATS_UNKNOWN_FIX: an engraving or card set fixed (an old link) that this class's statistics do not have. */
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "STATS_INVALID_RANGE", "STATS_UNKNOWN_FIX"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 
@@ -80,6 +81,7 @@ export function requestClassBuildTop(
 const cellsErrorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
   404: ["CHARACTER_NOT_CACHED"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["CHARACTER_STORAGE_UNAVAILABLE"],
 };
 
