@@ -27,8 +27,9 @@ for (const face of ["site", "fallback"])
         await expect(shown).toContainText(/ · 표본 [\d,]+명 · /);
         const height = () => line.evaluate((el) => el.getBoundingClientRect().height);
         const first = await height();
-        // No blank room on a phone: the words shown fill the line's room (the widest twin is not taller). Counted in
-        // lines, not the words' box: an inline box is shorter than its lines (font box, not line height).
+        // No blank room at 360: the words shown fill the line's room (the widest twin is not taller). Counted in lines,
+        // not the words' box: an inline box is shorter than its lines, and a grid item stretches to the row. At 320 the
+        // room keeps one more line for the below-minimum sentence (the same height for every answer comes first).
         if (width <= 360) {
           const words = await shown.evaluate((el) => {
             const range = document.createRange();
@@ -38,7 +39,8 @@ for (const face of ["site", "fallback"])
             const lines = bottoms.filter((b, i) => i === 0 || b - bottoms[i - 1] > step / 2).length;
             return lines * step;
           });
-          expect(Math.abs(words - first), `${width}px 표본 줄 빈 자리 (글 ${words}px, 줄 ${first}px)`).toBeLessThan(1);
+          console.log(`표본 줄 ${face} ${width}: 글 ${words}px, 줄 ${first}px`);
+          if (width === 360) expect(Math.abs(words - first), `360px 표본 줄 빈 자리 (글 ${words}px, 줄 ${first}px)`).toBeLessThan(1);
         }
         const pressed = [];
         const moved = [];
