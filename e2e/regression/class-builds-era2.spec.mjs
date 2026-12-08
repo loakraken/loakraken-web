@@ -17,15 +17,21 @@ for (const width of [360, 1280])
   test(`${width}: 2부 응답이면 없어진 특성 고정은 빼고 다시 세며 그 까닭을 말한다 @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const urls = asked(page);
-    await gotoReady(page, `${ERA2}?fixEngraving=${encodeURIComponent("원한")}&fixTopStat=${encodeURIComponent("제압")}`);
+    const link = `${ERA2}?fixEngraving=${encodeURIComponent("원한")}&fixTopStat=${encodeURIComponent("제압")}`;
+    // The first HTML already counts without it and says so: no 제압 chip with empty sections that fill in later (A7).
+    const html = await (await page.request.get(link)).text();
+    expect(html).toContain("게임 업데이트로 없어진 제압 고정은 뺐어요");
+    expect(html).toContain("원한 고정 풀기");
+    expect(html).not.toContain("주력 제압 고정 풀기");
+    await gotoReady(page, link);
     await expect(page).not.toHaveURL(/fixTopStat=/);
     await expect(page).toHaveURL(/fixEngraving=/);
     await expect(bar(page)).toContainText("게임 업데이트로 없어진 제압 고정은 뺐어요");
     // Read out too: it comes after the answer, and the bar is not a live region.
     await expect(page.getByRole("status").filter({ hasText: "게임 업데이트로 없어진 제압 고정은 뺐어요" })).toHaveCount(1);
     await expect(bar(page).getByRole("button", { name: "원한 고정 풀기" })).toBeVisible();
-    // Asked again without it, and the sections are counted (not an empty sample).
-    await expect.poll(() => urls.some((url) => url.searchParams.has("fixEngraving") && !url.searchParams.has("fixTopStat"))).toBe(true);
+    // The browser never asks with it (the server did the asking again).
+    expect(urls.filter((url) => url.searchParams.has("fixTopStat"))).toEqual([]);
     const tops = section(page, "주력 전투 특성");
     await expect(tops).toContainText("치명→특화→신속 순으로 골랐어요");
     await expect(tops).not.toContainText("제압");

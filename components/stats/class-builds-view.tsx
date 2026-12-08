@@ -54,6 +54,7 @@ import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly WebRemovable[] = [];
+const NO_GONE: readonly string[] = [];
 
 const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -786,8 +787,11 @@ export function ClassBuildsView({
   compareMissing = false,
   removed = NO_REMOVED,
   initialSkill,
+  initialGone = NO_GONE,
 }: {
   initial: ClassBuildsQuery;
+  /** 2부: stat fixes the server already took out of an old link (the answer no longer lists them); said from the first HTML. */
+  initialGone?: readonly string[];
   /** The skill the address names (`?skill=`) for the tripods · runes card; not part of the api request. */
   initialSkill?: string;
   /** WEB_REMOVED_KINDS (2부 day): EVOLUTION / LEAP drop those trees' sections; 깨달음 stays. */
@@ -853,7 +857,12 @@ export function ClassBuildsView({
   // 2부: a stat fix the answer no longer counts (an old link's 제압) is taken out, asked again without it, and said in the
   // fix bar until the fixes are changed. An older api sends no list: nothing changes.
   const inPlay = data?.combatStats;
-  const [goneStats, setGoneStats] = useState<string[]>([]);
+  const [goneStats, setGoneStats] = useState<readonly string[]>(initialGone);
+  // The server counted without them; the address still names them until it is written here (no refetch: same query).
+  useEffect(() => {
+    if (initialGone.length) apply({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const { fix, gone } = dropGoneStats(latest.current.fix, inPlay);
     if (!gone.length) return;
