@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useId, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
@@ -13,8 +13,10 @@ import { TickCircle } from "@/components/ui/icons/tick-circle";
 import { DataTable } from "@/components/ui/data-table";
 import {
   BUILD_DAYS,
-  COMBAT_STATS,
   MAX_FIXES,
+  dropGoneStats,
+  goneStatsText,
+  statsInPlay,
   classBuildTopKey,
   classBuildsKey,
   classBuildsSearch,
@@ -168,7 +170,6 @@ const values = (
   fix?: (value: number) => FixItem | undefined,
 ): Row[] =>
   (cells ?? []).map((cell) => ({ label: label(cell.value), count: cell.count, share: cell.share ?? null, fix: fix?.(cell.value) }));
-const isStat = (name: string) => (COMBAT_STATS as readonly string[]).includes(name);
 
 /** From the whole class sample whatever the filter, so it stands even when the filter's sample is short. */
 function ClassEngravings({ data }: { data: ClassBuilds }) {
@@ -263,6 +264,9 @@ function Sections({
   // 2부 day: a removed tree's section is not drawn; the points' definition goes with the first tree shown.
   const gone = goneTrees(removed);
   const point = (kind: FixPoint) => (value: number) => ({ kind, value }) as FixItem;
+  // The stats this answer counts (2부: three), which is also the order a tie is broken in.
+  const stats = statsInPlay(data);
+  const isStat = (name: string) => stats.includes(name);
   return (
     <div className={own.grid}>
       <ClassEngravings data={data} />
@@ -294,7 +298,7 @@ function Sections({
         fixing={fixing}
         hidden={data.topStats?.hidden}
         people
-        note={data.topStats && data.topStats.ties > 0 ? `가장 큰 특성이 둘 이상인 ${whole(data.topStats.ties)}명은 치명→특화→신속→제압→인내→숙련 순으로 골랐어요` : null}
+        note={data.topStats && data.topStats.ties > 0 ? `가장 큰 특성이 둘 이상인 ${whole(data.topStats.ties)}명은 ${stats.join("→")} 순으로 골랐어요` : null}
       />
       {!gone.evolution && (
         <Section
@@ -561,7 +565,18 @@ const CORE_SLOTS = ["질서", "혼돈"].flatMap((kind) => ["해", "달", "별"].
  * first paint (a hint when nothing is fixed) and scrolled sideways rather than
  * wrapped, so fixing or freeing never moves the sections under it (A7).
  */
-function FixBar({ fixing, onClear, population }: { fixing: Fixing; onClear: () => void; population: number | null }) {
+function FixBar({
+  fixing,
+  onClear,
+  population,
+  gone,
+}: {
+  fixing: Fixing;
+  onClear: () => void;
+  population: number | null;
+  /** Stat fixes the game update took away (2부), said in the bar's one line, never a silent empty count. */
+  gone: readonly string[];
+}) {
   const items = fixItems(fixing.fix);
   const bar = useRef<HTMLDivElement>(null);
   // The pressed chip goes away: keep the focus in the bar rather than losing it.
@@ -575,7 +590,7 @@ function FixBar({ fixing, onClear, population }: { fixing: Fixing; onClear: () =
       <div ref={bar} className={own.fixBar} role="group" aria-label="고정한 세팅" tabIndex={-1}>
         {/* Drawn anew for each set of fixes: chips sliding over to fill a freed
             one's place counted as moving (A7); new chips are just drawn. */}
-        <span key={items.map((item) => `${item.kind}-${item.value}`).join("|")} className={own.fixItems}>
+        <span key={[...items.map((item) => `${item.kind}-${item.value}`), ...gone].join("|")} className={own.fixItems}>
           {items.length ? (
             <>
               {items.map((item) => (
@@ -596,8 +611,11 @@ function FixBar({ fixing, onClear, population }: { fixing: Fixing; onClear: () =
               <span className={own.fixNote}>
                 {population != null ? `이 세팅을 쓰는 ${whole(population)}명으로 다시 셌어요` : "이 세팅을 쓰는 캐릭터로 다시 세요"}
                 {items.length >= MAX_FIXES ? " · 고정은 3개까지" : ""}
+                {gone.length ? ` · ${goneStatsText(gone)}` : ""}
               </span>
             </>
+          ) : gone.length ? (
+            <span className={own.fixHint}>{goneStatsText(gone)}</span>
           ) : (
             <span className={own.fixHint}>세팅을 누르면 그 세팅을 쓰는 캐릭터만 남겨 다시 세요(3개까지)</span>
           )}
@@ -825,11 +843,24 @@ export function ClassBuildsView({
   }
   // The class engravings come from the whole class sample, the same under any filter.
   const engravings = (data?.classEngravings?.cells ?? []).map((cell) => cell.name);
+  // 2부: a stat fix the answer no longer counts (an old link's 제압) is taken out, asked again without it, and said in the
+  // fix bar until the fixes are changed. An older api sends no list: nothing changes.
+  const inPlay = data?.combatStats;
+  const [goneStats, setGoneStats] = useState<string[]>([]);
+  useEffect(() => {
+    const { fix, gone } = dropGoneStats(latest.current.fix, inPlay);
+    if (!gone.length) return;
+    setGoneStats(gone);
+    apply({ fix });
+    // apply reads the latest query from its ref; only a new answer's stats decide.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inPlay]);
   // 고정: kept in the address like the filters; no fix left reads as none.
   const fixing: Fixing = {
     fix: query.fix,
     onFix: (item) => {
       const next = toggleFix(latest.current.fix, item);
+      setGoneStats([]);
       apply({ fix: fixCount(next) ? next : undefined });
     },
   };
@@ -908,7 +939,15 @@ export function ClassBuildsView({
           </div>
         )}
 
-        <FixBar fixing={fixing} onClear={() => apply({ fix: undefined })} population={fixCount(query.fix) && meta ? (meta.population ?? null) : null} />
+        <FixBar
+          fixing={fixing}
+          onClear={() => {
+            setGoneStats([]);
+            apply({ fix: undefined });
+          }}
+          population={fixCount(query.fix) && meta ? (meta.population ?? null) : null}
+          gone={goneStats}
+        />
 
         {/* Opened on a short sample: a screen's height from the first HTML on,
             so the sections another filter brings do not push the visible note
