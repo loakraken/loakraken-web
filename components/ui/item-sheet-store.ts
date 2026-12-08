@@ -75,11 +75,13 @@ let leaving = false;
 let entryWaits = false;
 /** Entries left under another page (see above), by their key. */
 const stale = new Set<number>();
-/** The page's path as last seen, to tell where a popstate came from. */
+/** The page's address (path and query) as last seen, to tell where a popstate came from. The query counts: a page
+ * moved to may have the same path as the entry left under it, with another query (#2543). */
 let seenPath = "";
-/** The path seen before that, and when `seenPath` was noted by the host (0: by the popstate listener itself). */
+/** The address seen before that, and when `seenPath` was noted by the host (0: by the popstate listener itself). */
 let pathBefore = "";
 let seenAt = 0;
+const here = () => window.location.pathname + window.location.search;
 const pushEntry = () =>
   // The current state is kept (the router's own entry data), so the router sees the same page.
   window.history.pushState(
@@ -92,13 +94,14 @@ let listening = false;
 const listen = () => {
   if (listening) return;
   listening = true;
-  seenPath = window.location.pathname;
+  seenPath = here();
   window.addEventListener("popstate", (event) => {
     // The router's listener was added first and runs first: it draws the page it comes to at once, and the host's path
-    // effect notes that new path before this runs (the skip went the wrong way). A path noted after this popstate
-    // began is the one it comes to; it came from the path before.
-    const from = seenAt > event.timeStamp ? pathBefore : seenPath;
-    seenPath = window.location.pathname;
+    // effect notes that new address before this runs (the skip went the wrong way). An address noted after this
+    // popstate began is the one it comes to; it came from the one before. Both times are coarsened, so a note in the
+    // same tick as the popstate counts as after it (#2543).
+    const from = seenAt >= event.timeStamp ? pathBefore : seenPath;
+    seenPath = here();
     seenAt = 0;
     const key = window.history.state?.[HISTORY_KEY];
     if (leaving) {
@@ -152,7 +155,7 @@ export const sheetPathSeen = () => {
     return;
   }
   pathBefore = seenPath;
-  seenPath = window.location.pathname;
+  seenPath = here();
   seenAt = performance.now();
 };
 /** A tap through the backdrop on another item: this close keeps the history entry for that item's sheet. */

@@ -174,6 +174,37 @@ test.describe("터치 화면", () => {
   // Back on a phone closes only the sheet (#2479): the sheet adds one history entry for the same address, Back from it
   // closes the sheet, and any other close takes that entry away again. The page before is a real one (/privacy).
   const back = (page) => page.evaluate(() => history.back());
+  /**
+   * A finger drags the open sheet down from its handle area, once the sheet is in place: the same top two frames
+   * running. Read sooner, its box is where its slide starts (below the screen), and the finger misses it (#2544).
+   */
+  const dragDown = async (page, sheet) => {
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          let last = null;
+          const check = () => {
+            const top = document.querySelector('[role="dialog"]').getBoundingClientRect().top;
+            if (top === last) done();
+            else {
+              last = top;
+              requestAnimationFrame(check);
+            }
+          };
+          requestAnimationFrame(check);
+        }),
+    );
+    const box = await sheet.boundingBox();
+    expect(box.y + box.height, "화면 안의 시트").toBeLessThanOrEqual(page.viewportSize().height);
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + 12);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at == null ? [] : [{ x, y: at }] });
+    await touch("touchStart", y);
+    for (let step = 1; step <= 12; step++) await touch("touchMove", y + step * 30);
+    await touch("touchEnd");
+    await cdp.detach();
+  };
   const fromPrivacy = async (page) => {
     await gotoReady(page, "/privacy");
     await gotoReady(page, characterPath("상세", "combat"));
@@ -249,18 +280,26 @@ test.describe("터치 화면", () => {
   });
 
   // #2528: closing steps back off the sheet's entry, and that move comes a task or more later (later still on a busy
-  // phone). Here it is held 1.5 s, so the next item is surely opened before it comes: its sheet must stay open, with
-  // one entry, and Back then closes it as usual.
+  // phone). Here the test holds it until the next item's sheet is open (#2543: a held time did not show the order), so
+  // it surely comes after: that sheet must stay open, with one entry, and Back then closes it as usual.
   test("390: 닫자마자 다른 아이템을 열어도(뒤로 가기가 늦게 와도) 그 시트는 열린 채, 기록 항목은 하나 @regression", async ({ page }) => {
     await page.addInitScript(() => {
       const back = history.back.bind(history);
+      const held = [];
+      window.__holding = true;
       window.__heldBacks = 0;
       window.__popsAfterHeld = 0;
-      history.back = () =>
-        setTimeout(() => {
-          window.__heldBacks += 1;
-          back();
-        }, 1500);
+      history.back = () => {
+        if (!window.__holding) return back();
+        held.push(back);
+      };
+      // Lets the held steps go (and the later ones through at once); how many were held.
+      window.__releaseBacks = () => {
+        window.__holding = false;
+        window.__heldBacks = held.length;
+        for (const step of held.splice(0)) step();
+        return window.__heldBacks;
+      };
       // Capture, added before the page's own listeners: counts the popstate of a held step back once it comes.
       addEventListener("popstate", () => {
         if (window.__heldBacks) window.__popsAfterHeld += 1;
@@ -277,6 +316,8 @@ test.describe("터치 화면", () => {
     await next.tap();
     const sheet = page.getByRole("dialog", { name: await cardName(next) });
     await expect(sheet).toBeVisible();
+    // The new sheet opened while the close's step back was still held; it comes now.
+    expect(await page.evaluate(() => window.__releaseBacks()), "붙잡아 둔 뒤로 가기").toBe(1);
     // The held step back has come (its popstate has been handled).
     await expect.poll(() => page.evaluate(() => window.__popsAfterHeld), "늦게 온 뒤로 가기").toBe(1);
     await expect(sheet, "늦게 온 뒤로 가기 뒤에도 열린 시트").toBeVisible();
@@ -295,21 +336,26 @@ test.describe("터치 화면", () => {
     await item.tap();
     const sheet = page.getByRole("dialog", { name });
     await expect(sheet).toBeVisible();
-    // Past the slide up, then a finger drags the sheet down from its handle area. A time, not a state: transitions do
-    // not finish in the test browser, so there is no end to wait for; and with reduced motion the drag did not always
-    // close the sheet (2 of 5 runs), unlike a real slide.
-    await page.waitForTimeout(600);
-    const box = await sheet.boundingBox();
-    const x = Math.round(box.x + box.width / 2);
-    const y = Math.round(box.y + 12);
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at == null ? [] : [{ x, y: at }] });
-    await touch("touchStart", y);
-    for (let step = 1; step <= 12; step++) await touch("touchMove", y + step * 30);
-    await touch("touchEnd");
+    await dragDown(page, sheet);
     await expect(sheet).toHaveCount(0);
     await back(page);
     await expect(page).toHaveURL(/\/privacy$/);
+  });
+
+  // #2544: with reduced motion the sheet is in place one frame after it opens, and a drag down from there closes it
+  // every time (the misses seen before started below the screen: the sheet's box was read in its first frame).
+  test("390: 움직임 줄이기에서도 아래로 끌면 시트가 닫힘(세 번) @regression", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await gotoReady(page, characterPath("상세", "combat"));
+    for (let run = 0; run < 3; run++) {
+      const item = triggers(page).nth(run);
+      await item.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 160));
+      await item.tap();
+      const sheet = page.getByRole("dialog", { name: await cardName(item) });
+      await expect(sheet).toBeVisible();
+      await dragDown(page, sheet);
+      await expect(page.getByRole("dialog"), `${run + 1}번째 끌기`).toHaveCount(0);
+    }
   });
 
   // #2528: moving to another page with the sheet open leaves its entry under the new page. Back from that page comes
