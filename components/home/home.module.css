@@ -167,7 +167,7 @@
   }
   /* One line in place of the list (data-short: loading, failed, still counting, nothing to show): the heights above
      would be far over the card, which then shortens the page when drawn and pulls the scroll position back (#2493).
-     Inside heights then, at 360 and 1440 alike (mock, 12-08): 인기 길드 142, 인기 검색 126, 시세 87; about 90% here. */
+     Inside heights then, at 360 and 1440 alike (mock, 12-08): 인기 길드 142, 인기 검색 126, 시세 86; about 90% here. */
   .deferred > .column > [aria-labelledby="popular-guilds-heading"][data-short] {
     contain-intrinsic-block-size: auto 128px;
   }
