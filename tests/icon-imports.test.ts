@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { escapeRegExp } from "../scripts/regex-escape.mjs";
 
 // One icon per file (components/ui/icons/icon.tsx says why): the build keeps a module whole, so one file of every icon
 // sent all 62 to each page that showed one, the site nav and theme toggle included (13.0 KB gz in the code every page
@@ -64,7 +65,7 @@ const isFunction = (init: string) => /^(?:async\s+)?(?:function\b|\([^)]*\)\s*(?
 // Uses one of the names as a value (JSX tags such as <Add /> are rendering, not values).
 const usesAsValue = (code: string, names: Set<string>) => {
   const values = code.replace(/<\/?[\w$.]+/g, "<");
-  return [...names].some((name) => new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(values));
+  return [...names].some((name) => new RegExp(`(?<![\\w$.])${escapeRegExp(name)}(?![\\w$])`).test(values));
 };
 
 // Outside the icons folder, a file that imports two or more icon files must not export them in any form: the names

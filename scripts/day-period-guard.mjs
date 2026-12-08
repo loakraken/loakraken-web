@@ -7,9 +7,11 @@
 // calls are read the same way: the options are checked where they are written. Either one under another name in the
 // file (#2477: imported as, kept in a variable, taken out of Intl) is read the same way too (formatterAliases).
 
+import { escapeRegExp } from "./regex-escape.mjs";
+
 const NAME = "[A-Za-z_$][\\w$]*";
 const GLOBAL = "(?:(?:globalThis|window|self)\\s*\\.\\s*)?";
-const escape = (name) => name.replace(/\$/g, "\\$");
+const escape = escapeRegExp;
 
 /**
  * The names a file gives Intl.DateTimeFormat and lazyDateFormat other than their own (#2477): `import { lazyDateFormat
