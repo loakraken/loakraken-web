@@ -7,6 +7,8 @@ import { isChunkError } from "@/lib/character/tab-errors";
 // device is set.
 const page: CSSProperties = {
   margin: 0,
+  // With no site CSS the box is content-box: the padding would push the page past the screen and add a scrollbar.
+  boxSizing: "border-box",
   minHeight: "100vh",
   display: "grid",
   placeContent: "center",
@@ -14,7 +16,6 @@ const page: CSSProperties = {
   gap: 20,
   padding: "64px 24px",
   textAlign: "center",
-  colorScheme: "light dark",
   background: "Canvas",
   color: "CanvasText",
   fontFamily: "system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
@@ -42,7 +43,8 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
     if (!chunk) console.error("[사이트] 그리지 못했어요", error);
   }, [error, chunk]);
   return (
-    <html lang="ko">
+    // color-scheme on the root, so the page's scrollbar follows the device's light or dark setting too.
+    <html lang="ko" style={{ colorScheme: "light dark" }}>
       <body style={page}>
         <title>{chunk ? "페이지를 불러오지 못했어요" : "페이지를 보여 주지 못했어요"}</title>
         <div role="alert">
