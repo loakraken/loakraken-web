@@ -1,13 +1,32 @@
 "use client"
 
-import { createContext, useContext, useRef, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
+import type { ComponentProps, CSSProperties } from "react"
+import { flushSync } from "react-dom"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 import { cn } from "cn"
 
 // Touch (web #1984): Base UI's tooltip opens on hover and keyboard focus only, and a tap cancels a pending open, so a
 // term's explanation could not be read on a phone. Here a tap on the trigger toggles it; a tap outside or Escape closes
-// it. Mouse and keyboard behave as before. No trigger in the app has an action of its own (checked when this landed).
-type TouchToggle = { mark: (event: Event) => void; pointer: (type: string) => void; tapped: () => void }
+// it. Mouse and keyboard behave as before. The refresh button's tooltip is the one trigger with an action of its own
+// (its click runs once, as any button's).
+//
+// Mounted on first use (character page study, step 4): a Base UI Root for every term, set up while the page hydrates,
+// was part of the work that holds the page after it wakes. Until the first intent a trigger is a plain button with the
+// trigger's own closed markup (element and attributes; Base UI's id comes with it), and its content draws nothing. The
+// intent mounts the Root at once and is handed on: a mouse or pen coming onto the term opens it as a hover does,
+// keyboard focus opens it as focus does, and a tap opens it as the tap's toggle does. Focus on the button is put back on
+// the one that takes over.
+type Arm = { hover: { x: number; y: number } | null; tap: boolean }
+type TouchToggle = {
+  mark: (event: Event) => void
+  pointer: (type: string) => void
+  tapped: () => void
+  /** False until the first intent: the trigger is then a plain button and the content draws nothing. */
+  armed: boolean
+  arm: (how: Arm) => void
+  setElement: (element: HTMLElement | null) => void
+}
 const TouchToggleContext = createContext<TouchToggle | null>(null)
 
 function TooltipProvider({
@@ -27,6 +46,45 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
   const [own, setOwn] = useState(defaultOpen ?? false)
   const controlled = open !== undefined
   const shown = controlled ? open : own
+  // Mounted from the start when it is shown already, or when the Root's children are a render function or it is
+  // driven from a handle (no plain stand-in for those).
+  const [armed, setArmed] = useState(Boolean(shown) || typeof props.children === "function" || props.handle !== undefined)
+  if (shown && !armed) setArmed(true)
+  const element = useRef<HTMLElement | null>(null)
+  const setElement = useCallback((node: HTMLElement | null) => {
+    element.current = node
+  }, [])
+  const pending = useRef<Arm | null>(null)
+  // Whether the plain button had focus when it armed, and shown as such (null: it did not). Read before the swap: the
+  // removed node takes focus with it, and nothing fires blur for that.
+  const focusedAtArm = useRef<boolean | null>(null)
+  const arm = useCallback(
+    (how: Arm) => {
+      pending.current = how
+      const node = element.current
+      focusedAtArm.current = node && node === document.activeElement ? node.matches(":focus-visible") : null
+      // Now, inside the event: what the user does next reaches Base UI's trigger.
+      flushSync(() => {
+        setArmed(true)
+        if (how.tap && !controlled) setOwn(true)
+      })
+    },
+    [controlled]
+  )
+  // After the Root and its trigger have set up (their effects run before this one).
+  useEffect(() => {
+    const how = pending.current
+    pending.current = null
+    const keep = focusedAtArm.current
+    focusedAtArm.current = null
+    const node = element.current
+    if (!armed || !how || !node?.isConnected) return
+    // Focused before: the trigger that took its place has it, shown as it was. Keyboard focus opens it from here.
+    const active = document.activeElement
+    if (keep !== null && (!active || active === document.body)) node.focus({ preventScroll: true, focusVisible: keep } as FocusOptions)
+    // Base UI's hover starts from its own mouseenter (a provider delay of 0 opens it then).
+    if (how.hover) node.dispatchEvent(new MouseEvent("mouseenter", { clientX: how.hover.x, clientY: how.hover.y }))
+  }, [armed])
   // The touch taps' own pointerdown and click, marked by the trigger before Base UI sees them: Base UI's press-close for
   // one of them is left to the tap's toggle. Known by the event itself, not by time (web #2001).
   const tapEvents = useRef<WeakSet<Event>>(null)
@@ -59,13 +117,23 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
     tapped: () => {
       if (!controlled) setOwn((was) => !was)
     },
+    armed,
+    arm,
+    setElement,
   }
   return (
     <TouchToggleContext.Provider value={toggle}>
-      <TooltipPrimitive.Root data-slot="tooltip" open={shown} onOpenChange={change} {...props} />
+      {armed ? (
+        <TooltipPrimitive.Root data-slot="tooltip" open={shown} onOpenChange={change} {...props} />
+      ) : typeof props.children === "function" ? null : (
+        props.children
+      )}
     </TouchToggleContext.Provider>
   )
 }
+
+// Base UI's trigger props that it keeps to itself (never on the element).
+const TRIGGER_ONLY = ["render", "handle", "payload", "delay", "closeOnClick", "closeDelay"] as const
 
 function TooltipTrigger({
   onPointerDownCapture,
@@ -80,9 +148,62 @@ function TooltipTrigger({
   // a mouse or pen press after a touch that never ended in a click (a scroll) clears it, so that click closes the
   // tooltip as usual on a touch-and-mouse device.
   const touched = useRef(false)
+  const setElement = touch?.setElement
+  if (touch && !touch.armed) {
+    const { disabled, id, className, style, ...rest } = props
+    const element: Record<string, unknown> = { ...rest }
+    for (const key of TRIGGER_ONLY) delete element[key]
+    const closed = { open: false } as TooltipPrimitive.Trigger.State
+    // The trigger as Base UI draws it while closed: a button with its trigger mark, nothing else of its own.
+    return (
+      <button
+        data-slot="tooltip-trigger"
+        id={id}
+        data-trigger-disabled={disabled ? "" : undefined}
+        data-base-ui-tooltip-trigger={disabled ? undefined : ""}
+        className={typeof className === "function" ? className(closed) : className}
+        style={(typeof style === "function" ? style(closed) : style) as CSSProperties | undefined}
+        {...(element as ComponentProps<"button">)}
+        ref={setElement}
+        // The handlers given are Base UI's; the events here are the button's own (nothing calls its extra method).
+        onPointerDownCapture={(event) => {
+          touched.current = event.pointerType === "touch"
+          touch.pointer(event.pointerType)
+          onPointerDownCapture?.(event as never)
+        }}
+        onPointerOverCapture={(event) => {
+          touch.pointer(event.pointerType)
+          onPointerOverCapture?.(event as never)
+        }}
+        onPointerEnter={(event) => {
+          rest.onPointerEnter?.(event as never)
+          if (disabled || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return
+          touch.arm({ hover: { x: event.clientX, y: event.clientY }, tap: false })
+        }}
+        onFocus={(event) => {
+          rest.onFocus?.(event as never)
+          // Keyboard focus opens a tooltip; focus from a press or a script does not.
+          if (!disabled && event.currentTarget.matches(":focus-visible")) touch.arm({ hover: null, tap: false })
+        }}
+        onClickCapture={(event) => onClickCapture?.(event as never)}
+        onPointerCancel={(event) => {
+          touched.current = false
+          onPointerCancel?.(event as never)
+        }}
+        onClick={(event) => {
+          // The click is this button's own (a trigger with an action runs it once, here).
+          onClick?.(event as never)
+          const tap = touched.current
+          touched.current = false
+          if (!disabled) touch.arm({ hover: null, tap })
+        }}
+      />
+    )
+  }
   return (
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"
+      ref={setElement}
       // Capture phase: marked before Base UI's own handlers on this button react to the same event.
       onPointerDownCapture={(event) => {
         touched.current = event.pointerType === "touch"
@@ -128,6 +249,8 @@ function TooltipContent({
     TooltipPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
+  // Nothing until the first intent mounts the Root.
+  if (useContext(TouchToggleContext)?.armed === false) return null
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner
