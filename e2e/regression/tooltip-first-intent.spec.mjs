@@ -39,6 +39,7 @@ test("1280: 툴팁은 처음 올린 용어에만 붙고, 한 번 올린 것만�
   await gotoReady(page, characterPath("상세"));
   await expect(term(page)).toBeVisible();
   await expect(mounted(page), "깨어난 뒤 붙은 툴팁").toHaveCount(0);
+  await term(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
   const before = await snapshot(term(page));
 
   const box = await term(page).boundingBox();
@@ -57,7 +58,9 @@ test("1280: 처음 온 키보드 초점으로 열리고 초점 · 초점 표시�
   await page.setViewportSize({ width: 1280, height: 900 });
   await gotoReady(page, characterPath("상세"));
   await expect(mounted(page)).toHaveCount(0);
+  // A key press mounts the waiting tooltips before focus moves, so focus lands on the real trigger.
   await page.keyboard.press("Shift");
+  await expect(mounted(page).first()).toBeAttached();
   expect(await term(page).evaluate((el) => (el.focus(), el.matches(":focus-visible"))), "키보드 초점").toBe(true);
   await expectStaysOpen(page);
   // The trigger that took over has focus, shown as keyboard focus.
@@ -78,7 +81,7 @@ test.describe("터치", () => {
       await expect(mounted(page)).toHaveCount(0);
       const before = await snapshot(term(page));
       const shifts = await shiftsDuring(page, () => term(page).tap(), 600);
-      expect(shifts.all, `탭하는 동안 흔들림: ${shifts.moved.join(" | ")}`).toBe(0);
+      expect(shifts.all, `탭하는 동안 흔들림: ${shifts.moved}`).toBe(0);
       await expectStaysOpen(page);
       await term(page).tap();
       await expectStaysClosed(page);
@@ -97,13 +100,13 @@ test("1280 시세 갱신: 처음 클릭 한 번에 한 번 다시 받음 @regres
   await refreshOnce(page, (button) => button.click());
 });
 
-/** The gem board, past the 30 s rest after its data came; `press` the refresh button once: exactly one more request. */
+/** The market board, past the 30 s rest after its data came; `press` the refresh button once: exactly one more request. */
 async function refreshOnce(page, press) {
-  const api = /\/api\/markets\/auctions\/gems$/;
+  const api = /\/api\/markets\/board$/;
   await page.clock.install();
   const asked = [];
   page.on("request", (r) => api.test(new URL(r.url()).pathname) && asked.push(r.url()));
-  await gotoReady(page, "/market/gems");
+  await gotoReady(page, "/market");
   const button = page.getByRole("button", { name: "시세 갱신" });
   await expect(button).toBeVisible();
   await expect(mounted(page)).toHaveCount(0);
