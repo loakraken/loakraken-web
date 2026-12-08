@@ -44,12 +44,62 @@ export const subscribeSheet = (listener: () => void) => {
 export const sheetState = () => state;
 export const serverSheetState = () => EMPTY;
 
+// Back (a phone's back button or gesture) closes only the sheet (#2479): opening adds one history entry for the same
+// address, marked with `historyKey`; going back from it closes the sheet. Any other close (Esc, drag down, a tap
+// outside, the item leaving) steps back off that entry, but only while it is still the current one, so no empty
+// entry is left and a page the user has meanwhile moved to is never left. A tap on another item through the backdrop
+// keeps the entry for that item's sheet (no second one).
+const HISTORY_KEY = "itemSheet";
+let historyKey = 0;
+/** The entry this sheet added is in history (not yet stepped off). */
+let owned = false;
+/** A tap on another item is closing this sheet to open that one. */
+let switching = false;
+const onSheetEntry = () => owned && window.history.state?.[HISTORY_KEY] === historyKey;
+let listening = false;
+const listen = () => {
+  if (listening) return;
+  listening = true;
+  window.addEventListener("popstate", () => {
+    if (!owned || window.history.state?.[HISTORY_KEY] === historyKey) return;
+    // Gone back from the sheet's entry: the sheet closes; the page stays (the entry below has the same address).
+    owned = false;
+    switching = false;
+    if (state.open) set({ open: false });
+  });
+};
+const addEntry = () => {
+  if (owned || typeof window === "undefined") return;
+  listen();
+  historyKey += 1;
+  owned = true;
+  // The current state is kept (the router's own entry data), so the router sees the same page.
+  window.history.pushState({ ...window.history.state, [HISTORY_KEY]: historyKey }, "", window.location.href);
+};
+const leaveEntry = () => {
+  if (!owned || switching) return;
+  const current = onSheetEntry();
+  owned = false;
+  if (current) window.history.back();
+};
+/** A tap through the backdrop on another item: this close keeps the history entry for that item's sheet. */
+export const sheetSwitching = () => {
+  switching = true;
+};
+/** That tap has been passed to the item: if it did not open the sheet, the entry goes as on any close. */
+export const sheetSwitchDone = () => {
+  switching = false;
+  if (!state.open) leaveEntry();
+};
+
 // The item focus goes back to, kept past clearSheet: Base UI calls onOpenChangeComplete(false) (clearSheet) before its
 // focus manager asks the popup's finalFocus, so reading the request then found nothing, and focus went to the element
 // focused before the sheet opened, which is not the item where a tap does not focus a button (iOS Safari).
 let returnTo: HTMLElement | null = null;
 export const openSheet = (request: SheetRequest) => {
   returnTo = request.trigger;
+  switching = false;
+  addEntry();
   set({ request, open: true });
 };
 /** Where focus goes when the sheet has closed: the item that opened it, while it is still on the page. Only a read
@@ -63,14 +113,21 @@ export const sheetReturnFocus = () => {
 };
 /** Closes the sheet if it shows `id` (or whatever it shows, without an id). */
 export const closeSheet = (id?: string) => {
-  if (state.open && (id === undefined || state.request?.id === id)) set({ open: false });
+  if (state.open && (id === undefined || state.request?.id === id)) {
+    set({ open: false });
+    leaveEntry();
+  }
 };
 /** The sheet finished closing: no item shows in it any more (unless another one asked meanwhile). */
 export const clearSheet = () => {
   if (!state.open && state.request) set({ request: null });
 };
 /** The sheet's code did not come: closed, and nothing asks for it until it comes. */
-export const sheetUnavailable = () => set({ open: false, request: null, unavailable: true });
+export const sheetUnavailable = () => {
+  set({ open: false, request: null, unavailable: true });
+  switching = false;
+  leaveEntry();
+};
 /** The sheet's code came (a later touch press fetched it again). */
 export const sheetAvailable = () => {
   if (state.unavailable) set({ unavailable: false });
