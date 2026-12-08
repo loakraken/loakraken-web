@@ -58,6 +58,9 @@ jobs:
         run: npm run api:generate && git diff --exit-code -- lib/api/schema.d.ts
       - name: Production build and TypeScript validation
         run: npm run build
+      # 응답 검증기(ajv · 계약 JSON)는 서버 전용: 브라우저 코드에 들어오면 실패(#1251).
+      - name: No server-only validators in browser code
+        run: npm run check:client-bundle
 
   # 검사 통과 뒤에만 이미지를 올린다. 저장소 변수 PUBLISH_IMAGES가 'true'일 때만(기본 꺼짐).
   publish:
