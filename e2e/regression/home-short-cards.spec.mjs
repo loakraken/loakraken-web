@@ -1,0 +1,72 @@
+// 회귀(#2493 2): 홈 아래 카드(인기 길드 · 인기 검색 캐릭터 · 재련 재료 시세)는 화면 가까이 올 때 그리고, 그 전에는 미리 잡은
+// 높이를 쓴다(home.module.css, contain-intrinsic-block-size). 그 높이는 카드의 실제 높이보다 조금 작아야 한다: 크면 카드를
+// 그릴 때 페이지가 줄어 스크롤 위치가 당겨진다. 목록이 있을 때의 높이(길드 550, 인기 250, 시세 200)는 맞지만, 목록 대신
+// 한 줄만 보이는 짧은 상태(불러오는 중 · 실패 · 아직 집계 중)에서는 실제가 그보다 훨씬 작았다. 세 상태를 만들고, 카드를
+// 그리기 전의 미리 잡은 높이와 그린 뒤의 실제 높이를 견준다.
+// 서버의 첫 조회는 목 실패 장치(POST /__fail)로 실패시킨다: 그래야 브라우저가 다시 묻고, 그 답을 이 시험이 정한다. 실패
+// 예약은 목 전체가 공유하므로 이 파일은 isolated 프로젝트(워커 하나)에서 차례로 돌고, 끝날 때마다 예약을 지운다.
+import { test, expect } from "../support/fixtures.mjs";
+
+const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
+
+const CARDS = [
+  { name: "인기 길드", heading: "popular-guilds-heading", backend: "/api/v1/guilds/popular", browser: "**/api/guilds/popular?*" },
+  { name: "인기 검색 캐릭터", heading: "popular-heading", backend: "/api/v1/characters/popular", browser: "**/api/characters/popular?*" },
+  { name: "재련 재료 시세", heading: "market-heading", backend: "/api/v1/markets/board", browser: "**/api/markets/board?*" },
+];
+
+// How the browser's ask is answered, and the line the card then shows.
+const STATES = [
+  { name: "실패", line: /불러오지 못했어요/, answer: (route) => route.fulfill({ status: 502, json: { code: "LOST_ARK_API_ERROR", message: "planned failure" } }) },
+  // Never answered: the card stays on its loading line.
+  { name: "불러오는 중", line: /불러오고 있어요/, answer: () => new Promise(() => {}) },
+  // An answer with no rows (still counting, nothing to show) draws the same one muted line in the card, so these two
+  // stand for it.
+];
+
+test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
+  // One after another (the isolated project: one worker, not parallel), and a failure does not stop the rest: each
+  // case is measured.
+  test.afterEach(async ({ page, request }) => {
+    // The loading state's ask is never answered: drop the route without waiting on it.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await request.delete(`${MOCK}/__fail`);
+  });
+
+  for (const width of [360, 1440])
+    for (const card of CARDS)
+      for (const state of STATES)
+        test(`${width} ${card.name} ${state.name}: 미리 잡은 높이가 그린 안쪽 높이보다 크지 않다`, async ({ page, request }) => {
+          // The server's own ask fails once (its first HTML then has no list); the browser's ask is this state's.
+          expect((await request.post(`${MOCK}/__fail`, { data: { path: card.backend, status: 502, times: 1 } })).ok()).toBe(true);
+          await page.route(card.browser, (route) => (route.request().method() === "GET" ? state.answer(route) : route.continue()));
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto("/");
+          await page.waitForFunction(() => window.__lkHydrated);
+          const section = page.locator(`section[aria-labelledby='${card.heading}']`);
+          await expect(section.getByText(state.line).first()).toBeAttached();
+          // Before it is drawn: the height the page holds for it while it is far below the screen.
+          const held = await section.evaluate((el) => {
+            const value = getComputedStyle(el).containIntrinsicBlockSize;
+            const px = /(\d+(?:\.\d+)?)px/.exec(value);
+            return { value, px: px ? Number(px[1]) : null, visibility: getComputedStyle(el).contentVisibility };
+          });
+          // Drawn: brought to the screen, then its own height.
+          await section.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+          // The held height stands for the inside of the card (its padding and border are drawn around it either way), so
+          // it is compared with the inside height.
+          const drawn = await section.evaluate((el) => {
+            const s = getComputedStyle(el);
+            const edges = ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((sum, k) => sum + parseFloat(s[k]), 0);
+            return Math.floor(el.getBoundingClientRect().height - edges);
+          });
+          const label = `${width} ${card.name} ${state.name}`;
+          console.log(`${label}: 미리 잡은 높이 ${held.value} (${held.visibility}) / 그린 안쪽 높이 ${drawn}`);
+          // A first load of the home waits to draw every one of these cards (content-visibility auto, whatever its place),
+          // so a card drawn at once means the deferral itself is gone, not a case to skip.
+          expect(held.visibility, `${label}: 카드를 화면 가까이 올 때 그린다`).toBe("auto");
+          expect(held.px, `${label}: 미리 잡은 높이`).not.toBeNull();
+          expect(held.px, `${label}: 미리 잡은 높이가 그린 안쪽 높이(${drawn})보다 큼`).toBeLessThanOrEqual(drawn);
+        });
+});

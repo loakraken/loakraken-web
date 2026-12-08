@@ -14,6 +14,8 @@ export function proxy(request: NextRequest) {
   headers.delete("x-lk-user-key");
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);
+  // The page's path, for the layout's page-specific head of <body> (app/layout.tsx; one sent by a browser is replaced).
+  headers.set("x-lk-path", request.nextUrl.pathname);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   return response;
