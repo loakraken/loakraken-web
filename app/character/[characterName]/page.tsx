@@ -160,7 +160,7 @@ type CharacterResult = Awaited<ReturnType<typeof getCharacter>>;
  *  roster and card record that had answered by the moment both were in; the rest are handed to their panels. */
 async function LateCharacter({ name, character, parts }: { name: string; character: Promise<CharacterResult>; parts: Parts }) {
   const [result, rank] = await Promise.all([character, parts[0]]);
-  return <Character name={name} result={result} parts={[rank, answeredNow(parts[1]), answeredNow(parts[2])]} asked={parts} />;
+  return <Character name={name} result={result} parts={[rank, answeredNow(parts[1]), answeredNow(parts[2])]} asked={parts} late />;
 }
 
 /**
@@ -178,11 +178,14 @@ function Character({
   result,
   parts: [rank, siblings, cards],
   asked,
+  late = false,
 }: {
   name: string;
   result: CharacterResult;
   parts: Arrived;
   asked: Parts;
+  /** Streamed in after the loading screen: the view wakes on its own, after the page (#2576). */
+  late?: boolean;
 }) {
   const cardsPaused = isToolPaused("card-collection");
   // Request-time snapshot in a dynamic Server Component, shared with hydration.
@@ -231,6 +234,7 @@ function Character({
         byok={byokEnabled()}
         simRemovedKinds={simRemovedKinds()}
         handed={result.ok ? { siblings: handed(asked[1], siblings), cards: handed(asked[2], cards) } : undefined}
+        late={late}
       />
     </HydrationBoundary>
   );
