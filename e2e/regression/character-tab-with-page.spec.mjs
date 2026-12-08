@@ -75,42 +75,40 @@ for (const width of [320, 360, 390])
   });
 
 const CHUNK = /\/_next\/static\/chunks\/[^?]+\.js(\?|$)/;
+// How a chunk names another chunk it may load (the chunk lists in the bundler's loaders).
+const CHUNK_REF = /static\/chunks\/[\w~.-]+\.js/g;
 
 /**
- * The paths of the chunks that carry the 스펙업 tab's code (its text). The tab's module is in more than one chunk: the
- * page loads one, and asks for another only when that one fails. So a page of its own opens the tab's address with the
- * ones found so far blocked, until no new chunk with the text is asked for. The bodies are read with the context's own
- * requests, outside any route; the scout's route only blocks.
+ * The paths of the chunks that carry the 스펙업 tab's code (its text). The tab's module is in more than one chunk (the
+ * one named in the server HTML, and others asked for only when a try fails or when the tab is opened later), so waiting
+ * for what a page asks for misses some on a busy runner. Instead: the chunks a page opened by the tab's address asks
+ * for, then every chunk they name, and so on; each one read once with the context's own requests, outside any route.
  */
 async function specUpChunks(page) {
+  const scout = await page.context().newPage();
+  const asked = new Set();
+  scout.on("request", (request) => CHUNK.test(request.url()) && asked.add(new URL(request.url()).pathname));
+  await scout.goto(characterPath(NAME, "specup"));
+  await expect(pathTable(scout)).toBeVisible();
+  await scout.close();
+  const queue = [...asked];
+  const seen = new Set(queue);
   const blocked = new Set();
-  const seen = new Set();
-  for (let round = 0; round < 4; round++) {
-    const scout = await page.context().newPage();
-    const asked = new Set();
-    scout.on("request", (request) => CHUNK.test(request.url()) && asked.add(request.url()));
-    await scout.route(
-      (url) => blocked.has(url.pathname),
-      (route) => route.abort("failed"),
-    );
-    await scout.goto(characterPath(NAME, "specup"));
-    await scout.waitForLoadState("networkidle");
-    await scout.unrouteAll({ behavior: "ignoreErrors" });
-    await scout.close();
-    let found = false;
-    for (const url of asked) {
-      const path = new URL(url).pathname;
-      if (seen.has(path)) continue;
-      seen.add(path);
-      const response = await page.request.get(url);
-      if ((await response.text()).includes("스펙업 가이드를 준비하고 있어요")) found = blocked.add(path) && true;
+  while (queue.length) {
+    const path = queue.shift();
+    const body = await (await page.request.get(path)).text();
+    if (body.includes("스펙업 가이드를 준비하고 있어요")) blocked.add(path);
+    for (const [ref] of body.matchAll(CHUNK_REF)) {
+      const next = `/_next/${ref}`;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(next);
     }
-    if (!found) break;
   }
-  expect(blocked.size, `스펙업 탭 코드가 든 청크 (살펴본 청크 ${seen.size}개 중)`).toBeGreaterThan(0);
+  // At least the chunk named in the server HTML and the one the tab's own import asks for.
+  expect(blocked.size, `스펙업 탭 코드가 든 청크 (살펴본 청크 ${seen.size}개 중)`).toBeGreaterThan(1);
   return blocked;
 }
-
 /**
  * Runs `open` with the 스펙업 tab's chunks failing, checks the tab's own line, then lets them come and retries. Only those
  * chunks are routed: found first on pages of their own (specUpChunks), so the route holds no other request and reads no
