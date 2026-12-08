@@ -163,6 +163,7 @@ const PlainContext = React.createContext<{
   notePointer: (pointerType: string | null) => void
   claim: (source: Element | null) => void
   setElement: (element: HTMLElement | null) => void
+  noteFocus: (focusVisible: boolean | null) => void
 } | null>(null)
 
 function ItemTooltip({
@@ -185,9 +186,20 @@ function ItemTooltip({
     element.current = node
   }, [])
   const claim = React.useCallback((source: Element | null) => claimCard({ id, source }), [id])
+  // Whether the plain button has focus, and shown as such (null: not focused). Kept from its own focus and blur, so a
+  // swap from any cause (a pointer resting where a list grew, an `open` from outside) can tell: a removed node takes
+  // focus with it, and nothing fires blur for that.
+  const focused = React.useRef<boolean | null>(null)
+  const noteFocus = React.useCallback((focusVisible: boolean | null) => {
+    focused.current = focusVisible
+  }, [])
+  // The same, read when an intent arms it (before the swap, so no blur from the removal can clear it).
+  const focusedAtArm = React.useRef<boolean | null>(null)
   const replay = React.useRef<Replay | null>(null)
   const arm = React.useCallback((next: Replay | null) => {
     replay.current = next
+    const node = element.current
+    focusedAtArm.current = node && node === document.activeElement ? node.matches(":focus-visible") : null
     // Now, inside the event: whatever the user does next reaches the Popover's trigger.
     flushSync(() => setArmed(true))
   }, [])
@@ -195,8 +207,16 @@ function ItemTooltip({
   React.useEffect(() => {
     const next = replay.current
     replay.current = null
+    const keep = focusedAtArm.current ?? focused.current
+    focusedAtArm.current = null
+    focused.current = null
     const node = element.current
-    if (!armed || !next || !node?.isConnected) return
+    if (!armed || !node?.isConnected) return
+    // The plain button had focus: the trigger that took its place has it now, shown as it was (spec-up goal list:
+    // focus put on a new step's item, then the resting pointer armed it and focus fell to the page).
+    const active = document.activeElement
+    if (keep !== null && (!active || active === document.body)) node.focus({ preventScroll: true, focusVisible: keep } as FocusOptions)
+    if (!next) return
     if (next.hover) {
       node.dispatchEvent(new MouseEvent("mouseenter", { clientX: next.x, clientY: next.y }))
       next.from.addEventListener(
@@ -216,8 +236,8 @@ function ItemTooltip({
     node.dispatchEvent(typeof PointerEvent === "function" ? new PointerEvent("click", init) : new MouseEvent("click", init))
   }, [armed])
   const plain = React.useMemo(
-    () => (armed ? null : { arm, notePointer, claim, setElement }),
-    [armed, arm, notePointer, claim, setElement]
+    () => (armed ? null : { arm, notePointer, claim, setElement, noteFocus }),
+    [armed, arm, notePointer, claim, setElement, noteFocus]
   )
   return (
     <PlainContext.Provider value={plain}>
@@ -401,7 +421,12 @@ function ItemTooltipTrigger({
         }}
         onFocus={(event) => {
           plain.claim(event.currentTarget)
+          plain.noteFocus(event.currentTarget.matches(":focus-visible"))
           props.onFocus?.(event)
+        }}
+        onBlur={(event) => {
+          plain.noteFocus(null)
+          props.onBlur?.(event)
         }}
         onClick={(event) => {
           // This click reaches the page once: as the same click on the trigger that takes over (the caller's

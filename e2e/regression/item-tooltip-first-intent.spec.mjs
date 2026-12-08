@@ -77,6 +77,26 @@ test("1280: 팝오버는 처음 올린 아이템에만 붙고, 한 번 움직여
   expect(after).toEqual(before);
 });
 
+// Focus put on a plain item (by the page, as the spec-up goal list does for its first new step), then the pointer
+// arms it: the trigger that takes its place keeps the focus, shown as it was, and the hover opens the card as usual.
+test("1280: 초점이 있는 보통 버튼에 팝오버가 붙어도 초점은 새 버튼에, 초점 표시도 그대로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoReady(page, characterPath("상세", "combat"));
+  const trigger = triggers(page).nth(5);
+  const label = await trigger.getAttribute("aria-label");
+  await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await trigger.evaluate((el) => el.focus());
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("[data-slot=item-tooltip-trigger][id]")).toHaveCount(0);
+  const shown = await trigger.evaluate((el) => el.matches(":focus-visible"));
+
+  await pointAt(page, trigger);
+  await expect(page.locator("[data-slot=item-tooltip-trigger][id]")).toHaveCount(1);
+  await expect(byName(page, label), "팝오버가 붙은 뒤 초점").toBeFocused();
+  expect(await byName(page, label).evaluate((el) => el.matches(":focus-visible")), "초점 표시").toBe(shown);
+  await expect(cards(page)).toHaveCount(1);
+});
+
 for (const key of ["Enter", "Space"]) {
   test(`1280: 처음 누른 ${key}로 카드가 열리고 초점이 카드로, Esc로 아이템에 돌아옴 @regression`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
