@@ -13,6 +13,12 @@ test("a contract bundled as a JSON string is caught", () => {
   assert.deepEqual(serverOnlyMarks(chunk), ["계약 JSON"]);
 });
 
+test("a contract bundled as a JSON string in double quotes (its quotes escaped) is caught", () => {
+  const chunk = `42:e=>{e.exports=JSON.parse(${JSON.stringify(JSON.stringify(contract))})}`;
+  assert.ok(chunk.includes('\\"openapi\\":\\"3.'));
+  assert.deepEqual(serverOnlyMarks(chunk), ["계약 JSON"]);
+});
+
 test("a contract bundled as an object literal is caught", () => {
   const chunk = `42:e=>{e.exports={openapi:"${contract.openapi}",info:{title:"x"}}}`;
   assert.deepEqual(serverOnlyMarks(chunk), ["계약 JSON"]);
@@ -40,7 +46,10 @@ test("a hit names the pages that load the file and the project's modules that ne
       },
     },
     "/about/page": { clientModules: { "[project]/components/site/nav.tsx": { chunks: [chunk("shared")] } } },
-    "/market/page": { clientModules: { "[project]/components/market/board.tsx": { chunks: [chunk("hit")] } } },
+    // Served under an asset prefix: the same file.
+    "/market/page": {
+      clientModules: { "[project]/components/market/board.tsx": { chunks: [`https://cdn.example${chunk("hit")}`] } },
+    },
   };
   assert.deepEqual(whereLoaded(manifests, ".next/static/chunks/hit.js"), {
     routes: ["/", "/market"],

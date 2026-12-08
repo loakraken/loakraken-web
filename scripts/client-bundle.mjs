@@ -4,10 +4,11 @@
 // instead (scripts/check-client-bundle.mjs).
 //
 // Each mark is something the minifier keeps: a string ajv's runtime builds its messages from, and a contract's
-// version field as it appears in either form a bundler writes a JSON import (an object literal, or a JSON string).
+// version field as it appears in any form a bundler writes a JSON import (an object literal, or a JSON string in
+// single quotes or, its quotes escaped, in double quotes).
 export const SERVER_ONLY_MARKS = [
   { name: "ajv (응답 검증기)", pattern: /must have required property/ },
-  { name: "계약 JSON", pattern: /["']?openapi["']?\s*:\s*["']3\.\d/ },
+  { name: "계약 JSON", pattern: /(\\?["'])?openapi(\\?["'])?\s*:\s*\\?["']3\.\d/ },
 ];
 
 /** The names of the marks found in one built file's text (empty when it is clean). */
@@ -24,12 +25,13 @@ const moduleOf = (id) => id.replace(/^\[project\]\//, "").replace(/ .*$/, "");
  * Each list is sorted and without repeats; modules under node_modules are left out.
  */
 export function whereLoaded(manifests, file) {
-  const served = `/_next/${file.replace(/^\.next\//, "")}`;
+  // Matched by the end of the path, so a base path or an asset prefix before "/static/..." changes nothing.
+  const served = `/${file.replace(/^\.next\//, "")}`;
   const routes = new Set();
   const modules = new Set();
   for (const [key, manifest] of Object.entries(manifests)) {
     for (const [id, entry] of Object.entries(manifest.clientModules ?? {})) {
-      if (!entry.chunks?.includes(served)) continue;
+      if (!entry.chunks?.some((chunk) => chunk.endsWith(served))) continue;
       routes.add(routeOf(key));
       if (!id.includes("node_modules")) modules.add(moduleOf(id));
     }
