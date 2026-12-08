@@ -8,7 +8,7 @@ import { test, expect, gotoReady, fixtureIgnoresConsole } from "../support/fixtu
 const CHUNK = /\/_next\/static\/chunks\/[^?]+\.js(\?|$)/;
 const ERROR_SCREEN = /This page couldn.t load|Application error/;
 
-test.skip(({}, info) => info.project.name !== "desktop-1440", "한 번이면 된다(코드 받기, 너비와 무관)");
+test.beforeEach(() => test.skip(test.info().project.name !== "desktop-1440", "한 번이면 된다(코드 받기, 너비와 무관)"));
 // The fixture's blanket console check is off here; onlyExpectedErrors keeps every other error failing.
 test.use({ allowConsoleErrors: true });
 
