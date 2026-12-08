@@ -4,6 +4,7 @@
 // 체크리스트 · 순서 목록은 그 자리에 한 줄과 '다시 불러오기'가 나온다. 다시 쓰면(다시 초점, 다시 누름, 다시 불러오기) 코드를
 // 다시 받아 그린다.
 import { test, expect, gotoReady, fixtureIgnoresConsole } from "../support/fixtures.mjs";
+import { shiftMark, shiftsSince, watchShifts } from "../support/shifts.mjs";
 
 const CHUNK = /\/_next\/static\/chunks\/[^?]+\.js(\?|$)/;
 const ERROR_SCREEN = /This page couldn.t load|Application error/;
@@ -48,9 +49,15 @@ async function scoutChunks(page, { open, trigger, until }) {
   return part;
 }
 
-/** Fails every ask for these scripts until `release()` (asks after that go through). */
-async function failChunks(page, chunks) {
-  const handler = (route) => route.abort("failed");
+/**
+ * Fails every ask for these scripts until `release()` (asks after that go through). `late`: each failure comes that
+ * many ms late, past the 500 ms after a click or key that layout shifts are forgiven in, so a line it brings counts.
+ */
+async function failChunks(page, chunks, late = 0) {
+  const handler = async (route) => {
+    if (late) await new Promise((resolve) => setTimeout(resolve, late));
+    await route.abort("failed").catch(() => {});
+  };
   const match = (url) => chunks.has(url.pathname);
   await page.route(match, handler);
   return () => page.unroute(match, handler);
@@ -98,7 +105,7 @@ test("캐릭터 화면 검색 목록의 코드가 오지 않으면 목록만 빠
 
 const headerSearch = (page) => page.getByRole("banner").getByRole("button", { name: "캐릭터 검색" });
 const searchDialog = (page) => page.getByRole("dialog", { name: "캐릭터 검색" });
-const searchFailed = (page) => page.getByRole("alert").filter({ hasText: "검색 창을 열지 못했어요. 다시 누르면 다시 불러와요." });
+const searchFailed = (page) => page.getByRole("status").filter({ hasText: "검색 창을 열지 못했어요. 다시 눌러 주세요." });
 
 /**
  * The scripts the dialog asks for (its own and the liquid surface's, which it asks for once it is up and the page
@@ -162,7 +169,7 @@ test("검색 창 물방울 바탕의 코드가 오지 않아도 검색 창은 �
   await page.waitForTimeout(500);
   await expect(searchDialog(page)).toBeVisible();
   await expect(searchDialog(page).getByRole("combobox")).toHaveValue("가");
-  await expect(page.getByRole("alert").filter({ hasText: /불러오지 못했어요/ })).toHaveCount(0);
+  await expect(page.locator('[data-slot="part-failed"], [data-slot="command-search-failed"]')).toHaveCount(0);
   // The header is hidden from the tree while the modal is open: checked once it is closed.
   await page.keyboard.press("Escape");
   await expect(searchDialog(page)).toHaveCount(0);
@@ -170,28 +177,50 @@ test("검색 창 물방울 바탕의 코드가 오지 않아도 검색 창은 �
   check();
 });
 
-const toolFailed = (scope, what) => scope.getByRole("alert").filter({ hasText: `${what} 불러오지 못했어요.` });
+/**
+ * A part's line (its buttons with it): read out as `role` (status in a card, alert in place of the whole tool), with
+ * these words.
+ */
+const toolFailed = (page, scope, what, role) =>
+  scope.locator('[data-slot="part-failed"]').filter({ has: page.getByRole(role).filter({ hasText: `${what} 불러오지 못했어요.` }) });
 
-test("숙제 도구의 코드가 오지 않으면 머리글은 두고 도구 자리에 한 줄, '다시 불러오기'로 다시 받는다 @regression", async ({ page }) => {
-  const check = onlyExpectedErrors(page);
-  // The tool comes after the page wakes (browser only): every script the page's HTML does not name is the tool's.
-  const html = await (await page.request.get("/tools/homework")).text();
-  let blocking = true;
-  await page.route(
-    (url) => CHUNK.test(url.href),
-    (route) => (blocking && !html.includes(new URL(route.request().url()).pathname) ? route.abort("failed") : route.continue()),
-  );
-  await page.goto("/tools/homework");
-  const line = toolFailed(page, "도구를");
-  await expect(line).toBeVisible({ timeout: 15_000 });
-  await pageKept(page);
-  await expect(line.getByRole("button", { name: "새로고침" })).toBeVisible();
-  blocking = false;
-  await line.getByRole("button", { name: "다시 불러오기" }).click();
-  await expect(page.getByRole("textbox", { name: "캐릭터 이름" })).toBeVisible();
-  await expect(line).toHaveCount(0);
-  check();
-});
+/** No shift the eye sees, past the click's 500 ms (as CLS counts), since `mark`. */
+async function noQuietShift(page, mark) {
+  const shifts = await shiftsSince(page, mark);
+  expect(shifts.quiet, `밀린 것: ${shifts.moved}`).toBe(0);
+}
+
+for (const width of [320, 360])
+  test(`${width}: 숙제 도구의 코드가 오지 않으면 머리글은 두고 도구 자리에 한 줄, '다시 불러오기'로 다시 받는다 @regression`, async ({ page }) => {
+    const check = onlyExpectedErrors(page);
+    await page.setViewportSize({ width, height: 800 });
+    await watchShifts(page);
+    // The tool comes after the page wakes (browser only): every script the page's HTML does not name is the tool's.
+    const html = await (await page.request.get("/tools/homework")).text();
+    let blocking = true;
+    await page.route(
+      (url) => CHUNK.test(url.href),
+      async (route) => {
+        if (!blocking || html.includes(new URL(route.request().url()).pathname)) return route.continue();
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        return route.abort("failed").catch(() => {});
+      },
+    );
+    await page.goto("/tools/homework");
+    await expect(page.getByRole("status").filter({ hasText: "숙제 체크를 불러오고 있어요." })).toBeVisible();
+    const mark = await shiftMark(page);
+    const line = toolFailed(page, page, "도구를", "alert");
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(300);
+    await noQuietShift(page, mark);
+    await pageKept(page);
+    await expect(line.getByRole("button", { name: "새로고침" })).toBeVisible();
+    blocking = false;
+    await line.getByRole("button", { name: "다시 불러오기" }).click();
+    await expect(page.getByRole("textbox", { name: "캐릭터 이름" })).toBeVisible();
+    await expect(line).toHaveCount(0);
+    check();
+  });
 
 async function addCharacter(page) {
   await page.getByRole("textbox", { name: "캐릭터 이름" }).fill("상세");
@@ -205,38 +234,48 @@ const homework = async (p) => {
   await p.getByRole("textbox", { name: "캐릭터 이름" }).waitFor();
 };
 
-test("체크리스트 · 순서 목록의 코드가 오지 않으면 그 자리에만 한 줄과 '다시 불러오기', 도구는 그대로 쓴다 @regression", async ({ page }) => {
-  const check = onlyExpectedErrors(page);
-  const checklist = await scoutChunks(page, {
-    open: homework,
-    trigger: async (p) => (await addCharacter(p)).waitFor(),
+for (const width of [320, 360])
+  test(`${width}: 체크리스트 · 순서 목록의 코드가 오지 않으면 그 자리에만 한 줄과 '다시 불러오기', 도구는 그대로 쓴다 @regression`, async ({ page }) => {
+    const check = onlyExpectedErrors(page);
+    await page.setViewportSize({ width, height: 800 });
+    const checklist = await scoutChunks(page, {
+      open: homework,
+      trigger: async (p) => (await addCharacter(p)).waitFor(),
+    });
+    const arrange = await scoutChunks(page, {
+      open: async (p) => {
+        await homework(p);
+        await (await addCharacter(p)).waitFor();
+      },
+      trigger: (p) => p.getByRole("region", { name: "상세 숙제" }).getByRole("button", { name: "순서 바꾸기" }).click(),
+    });
+    await watchShifts(page);
+    // Both parts' scripts fail, late (each part asks only for its own; one shared script would fail both anyway).
+    await homework(page);
+    const release = await failChunks(page, new Set([...checklist, ...arrange]), 1_500);
+    let mark = await shiftMark(page);
+    const card = await addCharacter(page);
+    await expect(card).toBeVisible();
+    const checklistLine = toolFailed(page, card, "체크리스트를", "status");
+    await expect(checklistLine).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    // In the room held for the checklist: nothing below moves.
+    await noQuietShift(page, mark);
+    // A small part of a working page: no reload button, the rest of the card works.
+    await expect(checklistLine.getByRole("button", { name: "새로고침" })).toHaveCount(0);
+    mark = await shiftMark(page);
+    await card.getByRole("button", { name: "순서 바꾸기" }).click();
+    const arrangeLine = toolFailed(page, card, "순서 목록을", "status");
+    await expect(arrangeLine).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    await noQuietShift(page, mark);
+    await pageKept(page);
+    await release();
+    await checklistLine.getByRole("button", { name: "다시 불러오기" }).click();
+    await expect(card.getByRole("checkbox", { name: "전체 완료" })).toBeVisible();
+    await expect(checklistLine).toHaveCount(0);
+    await arrangeLine.getByRole("button", { name: "다시 불러오기" }).click();
+    await expect(card.getByRole("list", { name: "상세 레이드 순서" })).toBeVisible();
+    await expect(arrangeLine).toHaveCount(0);
+    check();
   });
-  const arrange = await scoutChunks(page, {
-    open: async (p) => {
-      await homework(p);
-      await (await addCharacter(p)).waitFor();
-    },
-    trigger: (p) => p.getByRole("region", { name: "상세 숙제" }).getByRole("button", { name: "순서 바꾸기" }).click(),
-  });
-  // Both parts' scripts fail (each part asks only for its own; one shared script would fail both anyway).
-  await homework(page);
-  const release = await failChunks(page, new Set([...checklist, ...arrange]));
-  const card = await addCharacter(page);
-  await expect(card).toBeVisible();
-  const checklistLine = toolFailed(card, "체크리스트를");
-  await expect(checklistLine).toBeVisible();
-  // A small part of a working page: no reload button, the rest of the card works.
-  await expect(checklistLine.getByRole("button", { name: "새로고침" })).toHaveCount(0);
-  await card.getByRole("button", { name: "순서 바꾸기" }).click();
-  const arrangeLine = toolFailed(card, "순서 목록을");
-  await expect(arrangeLine).toBeVisible();
-  await pageKept(page);
-  await release();
-  await checklistLine.getByRole("button", { name: "다시 불러오기" }).click();
-  await expect(card.getByRole("checkbox", { name: "전체 완료" })).toBeVisible();
-  await expect(checklistLine).toHaveCount(0);
-  await arrangeLine.getByRole("button", { name: "다시 불러오기" }).click();
-  await expect(card.getByRole("list", { name: "상세 레이드 순서" })).toBeVisible();
-  await expect(arrangeLine).toHaveCount(0);
-  check();
-});

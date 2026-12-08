@@ -3,6 +3,7 @@
 import * as React from "react"
 import { cn } from "cn"
 import { SearchNormal } from "@/components/ui/icons/search-normal"
+import { Announce } from "@/components/ui/announce"
 import { PartBoundary, lazyPart } from "@/components/ui/part-boundary"
 
 // Global character search: a header button, or Ctrl K / ⌘K, opens Bencho's
@@ -140,13 +141,12 @@ function CommandSearch({ className }: { className?: string }) {
       )}
       {/* Where the dialog opens (its top and width), over the page: nothing below moves. */}
       {failed && (
-        <p
-          role="alert"
+        <div
           data-slot="command-search-failed"
           className="fixed top-[18vh] left-1/2 z-50 w-[min(400px,calc(100vw-32px))] -translate-x-1/2 rounded-(--radius-md) border border-border bg-popover px-4 py-3 text-popover-foreground shadow-lg"
         >
-          검색 창을 열지 못했어요. 다시 누르면 다시 불러와요.
-        </p>
+          <Announce role="status">검색 창을 열지 못했어요. 다시 눌러 주세요.</Announce>
+        </div>
       )}
     </>
   )

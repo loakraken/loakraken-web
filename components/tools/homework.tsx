@@ -574,7 +574,9 @@ function CharacterCard({
                   주간 골드를 받는 레이드 — 위에서부터 캐릭터당 {GOLD_RAIDS_PER_CHARACTER}개
                 </p>
               )}
-              <div className={styles.arrange}>
+              {/* Held at the list's own height (rows × 50, the last one 44), as the character order below: the
+                  loading note, a failed load's line (#2540) and the list all fit, so the raids below do not move. */}
+              <div className={styles.arrange} style={{ minHeight: (character.raids.length - 1) * 50 + 44 }}>
                 <ToolPart part="숙제 레이드 순서" what="순서 목록을">
                 <Arrange
                   label={`${character.name} 레이드 순서`}
