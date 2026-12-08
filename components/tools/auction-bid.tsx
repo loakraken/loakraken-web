@@ -128,19 +128,20 @@ function useCopy() {
 
 // Worked example for the empty state (same formula as the result).
 const EXAMPLE = calculateAuction(100_000, 8);
-// Hidden sizers (#2354): the result's boxes are drawn from the first frame as wide and tall as a 7-digit result
-// (prices up to about 11,000,000), each stacked in one grid cell with what shows, so a price coming in, or its
-// digits changing, never moves the card, the columns or what is below.
-const SIZE = calculateAuction(9_999_999, 8);
-const SIZE_BID = formatGold(9_999_999);
-const SIZE_SHARE = `1인 ${formatGold(9_999_999)}`;
+// Hidden sizers (#2354, #2358): the result's boxes are drawn from the first frame as wide and tall as an 8-digit
+// result (prices up to about 110,000,000), each stacked in one grid cell with what shows, so a price coming in, or
+// its digits changing, never moves the card, the columns or what is below.
+const HELD = 99_999_999;
+const SIZE = calculateAuction(HELD, 8);
+const SIZE_BID = formatGold(HELD);
+const SIZE_SHARE = `1인 ${formatGold(HELD)}`;
 // The card's two lines, each one text node (the words after a number are not a node of their own that moves
 // when the digits change), and each held by the same line with every number at 7 digits (#2354).
 const noteText = (useMyself: string) =>
   `판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 ${useMyself}까지.`;
 const altText = (bid: string, profit: string) => `남기고 싶다면 선점 ${bid} · 팔면 ${profit} 남아요`;
 const SIZE_NOTE = noteText(SIZE_BID);
-const SIZE_ALT = altText(SIZE_BID, formatSigned(9_999_999));
+const SIZE_ALT = altText(SIZE_BID, formatSigned(HELD));
 
 /**
  * 모션 목록(경매): when a result settles — the inputs rest for 300ms — its

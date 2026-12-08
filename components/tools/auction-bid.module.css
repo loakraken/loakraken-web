@@ -447,6 +447,17 @@
     padding-left: 6px;
   }
 }
+/* An 8-digit bid ('83,642,000G') and its profit, held from the first frame (#2358), need about 10px more than the
+   table has at 360 and below: every number in the table goes one type step down here, for every value (so nothing
+   changes size when the digits grow). The 1인 line is already at the smallest step and stays. */
+@media (max-width: 389px) {
+  .table .bid {
+    font-size: var(--text-meta);
+  }
+  .table td[data-sign] {
+    font-size: var(--text-body);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .copy {
     transition: none;

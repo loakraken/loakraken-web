@@ -34,6 +34,34 @@ const measure = (page) =>
       }
       return { text: cell.textContent.trim().slice(0, 20), over: Math.round(over * 10) / 10 };
     });
+    // Every number shows whole (#2358): no element in a number cell cut (scrollWidth past clientWidth) or ending in an
+    // ellipsis, and no number broken over two lines.
+    const whole = [];
+    for (const td of table.querySelectorAll("tbody td")) {
+      for (const el of [td, ...td.querySelectorAll("*")]) {
+        if (hidden(el, table)) continue;
+        const st = getComputedStyle(el);
+        if (st.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth) whole.push(`줄임표 ${el.textContent.trim()}`);
+        if (st.display !== "inline" && el.clientWidth && el.scrollWidth > el.clientWidth + 0.5)
+          whole.push(`잘림 ${el.textContent.trim()} ${el.scrollWidth}>${el.clientWidth}`);
+      }
+      const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!/\d/.test(node.textContent) || hidden(node.parentElement, table)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+        if (lines.size > 1) whole.push(`줄바꿈 ${node.textContent.trim()}`);
+      }
+    }
+    // The size the numbers are drawn at (for the record): a bid, its 1인 line and a profit.
+    const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
+    const row = table.querySelector("tbody tr");
+    const sizes = {
+      bid: px(row.querySelector("button span[data-figure]")),
+      share: px([...row.querySelectorAll("td span")].find((s) => s.textContent.startsWith("1인") && !hidden(s, table))),
+      profit: px(row.querySelector("td[data-sign]")),
+    };
     const card = table.closest("section");
     const style = getComputedStyle(card);
     const room = card.getBoundingClientRect().right - parseFloat(style.paddingRight);
@@ -47,6 +75,8 @@ const measure = (page) =>
     return {
       why: `표 가장 좁은 폭 ${narrowest}, 칸 ${cols.join("/")}, 글꼴 ${[...new Set(faces)].join(", ") || "없음"}`,
       cut: cells.filter((c) => c.over > 0.5),
+      whole,
+      sizes,
       tableRight: Math.round(table.getBoundingClientRect().right * 10) / 10,
       room: Math.round(room * 10) / 10,
       docW: document.documentElement.scrollWidth,
@@ -77,6 +107,10 @@ for (const { theme, width, price } of CASES)
     expect(m.docW, `문서 폭 (${m.why})`).toBeLessThanOrEqual(width);
     expect(m.tableRight, `표는 카드 안 (${m.why})`).toBeLessThanOrEqual(m.room + 0.5);
     expect(m.cut, "칸 밖으로 나간 글").toEqual([]);
+    expect(m.whole, "숫자가 잘리거나 줄임표 · 줄바꿈").toEqual([]);
+    // Never under the smallest type the site draws (--text-caption, 12px; the 1인 line already uses it).
+    console.log(`[auction-sizes] ${theme} ${price} @${width}: 입찰가 ${m.sizes.bid}px, 1인 ${m.sizes.share}px, 손익 ${m.sizes.profit}px`);
+    for (const [name, size] of Object.entries(m.sizes)) expect(size, `${name} 글자 크기`).toBeGreaterThanOrEqual(12);
     // The bid buttons still say they copy, and are 44px to touch on phones; the line above the table stays.
     const bids = page.locator("main table tbody").getByRole("button", { name: /입찰가 [\d,]+G 복사$/ });
     await expect(bids).toHaveCount(6);
