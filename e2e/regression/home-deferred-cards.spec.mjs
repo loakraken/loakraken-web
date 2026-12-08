@@ -150,7 +150,7 @@ for (const width of [320, 360, 768, 1440]) {
     await page.reload();
     await page.waitForFunction(() => window.__lkHydrated);
     await page.waitForTimeout(800);
-    // A reload draws every card at once (app/page.tsx), as before this change.
+    // A reload draws every card at once (the root layout's script, lib/home/defer-script.ts), as before this change.
     await expect(page.locator("html")).toHaveAttribute("data-home-defer", "off");
     const after = await page.evaluate(() => Math.round(scrollY));
     console.log(`새로고침: ${before} -> ${after}`);
@@ -159,3 +159,24 @@ for (const width of [320, 360, 768, 1440]) {
     expect(shift.all, `새로고침 첫 로드 흔들림 (${shift.moved})`).toBe(0);
   });
 }
+
+// #2493 3: the deferral script is the root layout's, on a first load of the home only. A move inside the site to the
+// home renders no script tag in the page: React does not run one it renders on the client (dev mode warned about it),
+// and the home mounted after such a move does not defer its cards anyway (home.tsx).
+const deferScripts = (page) =>
+  page.evaluate(() => [...document.scripts].filter((s) => s.textContent.includes("data-home-defer")).length);
+
+test("홈 첫 로드에는 카드 미루기 스크립트가 하나 있고, 다른 페이지에서 홈으로 옮겨 오면 페이지 안에 스크립트가 생기지 않는다 @regression", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => window.__lkHydrated);
+  expect(await deferScripts(page), "홈 첫 로드의 스크립트 수").toBe(1);
+
+  await page.goto("/about");
+  await page.waitForFunction(() => window.__lkHydrated);
+  expect(await deferScripts(page), "소개 첫 로드의 스크립트 수").toBe(0);
+  // The site's own home link (in-app move: the root layout stays).
+  await page.evaluate(() => document.querySelector('header a[href="/"]').click());
+  await expect(page.locator("#home-main")).toBeVisible();
+  expect(await deferScripts(page), "홈으로 옮겨 온 뒤의 스크립트 수").toBe(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-home-defer");
+});
