@@ -32,6 +32,7 @@ import { RankPodium } from "./rank-podium";
 import { RankNumber } from "./rank-number";
 import { rankingColumns } from "./ranking-columns";
 import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
+import { usePendingApply } from "./use-pending-apply";
 import { MoreDetail } from "@/components/ui/more-detail";
 import { BotNote } from "@/components/bot/bot-note";
 
@@ -65,7 +66,7 @@ export function GuildRankingsView({
   const guildId = useId();
   const guildHintId = useId();
   const [guildText, setGuildText] = useState(initial.guild ?? "");
-  const guildTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const guildApply = usePendingApply();
   const list = useQuery({
     queryKey: ["guild-rankings", query],
     queryFn: ({ signal }) => fetchGuildRanking(query, signal),
@@ -101,12 +102,13 @@ export function GuildRankingsView({
   const guildInvalid = guildTrim !== "" && !isGuildName(guildTrim);
   function typeGuild(text: string) {
     setGuildText(text);
-    clearTimeout(guildTimer.current);
     const name = text.trim();
-    if (name !== "" && !isGuildName(name)) return;
-    guildTimer.current = setTimeout(() => filter({ guild: name || undefined }), 300);
+    if (name !== "" && !isGuildName(name)) {
+      guildApply.cancel();
+      return;
+    }
+    guildApply.schedule(() => filter({ guild: name || undefined }));
   }
-  useEffect(() => () => clearTimeout(guildTimer.current), []);
   useEffect(() => {
     if (pastLast) apply({ ...latest.current, page: 1 });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page turns out empty
@@ -131,7 +133,7 @@ export function GuildRankingsView({
           <p key={query.sort}>LOAKraken이 확인한 길드원으로 길드를 묶어 {sortLabel} 순으로 보여줘요.</p>
           {filling && <EraFillingNote what="순위" />}
         </section>
-        <RankingTypeTabs value="guilds" types={types} />
+        <RankingTypeTabs value="guilds" types={types} onLeave={guildApply.cancel} />
 
         <form data-fp-whole="" className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="길드 랭킹 조건">
           <span className={styles.segment} role="group" aria-label="기준">
@@ -172,6 +174,7 @@ export function GuildRankingsView({
                 aria-invalid={guildInvalid || undefined}
                 aria-describedby={guildInvalid ? guildHintId : undefined}
                 onChange={(e) => typeGuild(e.target.value)}
+                onBlur={guildApply.flush}
               />
             </label>
             {/* Under the input, out of the row's layout: it never moves the
