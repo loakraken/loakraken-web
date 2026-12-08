@@ -227,7 +227,8 @@ jobs:
         env:
           # --shard 없이는 shard마다 blob 이름이 report.zip이라, 합칠 때 서로 덮어쓴다.
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
-        run: npx playwright test --project=desktop-1440 --project=tablet-768 --project=mobile-390 $(cat shard-files.txt) --reporter=list,blob
+        # 진단(#2513, 병합하지 않음): 이 shard는 일정 보기 높이 시험의 폭 바꿈 시험만 되풀이한다.
+        run: npx playwright test --project=desktop-1440 --project=tablet-768 --project=mobile-390 regression/schedule-view-keeps-height.spec.mjs --grep "폭이 바뀌면" --repeat-each=5 --retries=0 --reporter=list,blob
       - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
