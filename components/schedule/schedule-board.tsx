@@ -4,6 +4,7 @@
 // share it (the page adds category routes and shows every official category).
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
@@ -539,8 +540,11 @@ export function ScheduleBoard({
   const keptHeight = kept?.height ?? null;
   useEffect(() => {
     if (!kept) return;
+    // Let go inside the resize event itself (flushSync), so the first frame at the new width is laid out without the
+    // kept height. A plain state update commits in a task of its own a few ms later: that frame was laid out at the new
+    // width still kept, then again without it (#2513).
     const release = () => {
-      if (window.innerWidth !== kept.width) setKept(null);
+      if (window.innerWidth !== kept.width) flushSync(() => setKept(null));
     };
     window.addEventListener("resize", release);
     return () => window.removeEventListener("resize", release);

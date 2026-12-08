@@ -83,8 +83,12 @@ async function open(page, pin, width) {
 for (const [clock, pin] of DAYS)
   for (const width of [360, 768, 1440])
     test(`@A7 /schedule ${clock} 일정 보기를 바꿔도 흔들림 0, 지킨 자리는 빈칸이 아니고 폭이 바뀌면 놓는다 @${width} @regression`, async ({ page }) => {
-      const { chips, mine, board, press } = await open(page, pin, width);
+      const { chips, mine, board, press, toTop } = await open(page, pin, width);
       const label = `${clock} @${width}`;
+      // The same resize history as the page the width change is measured against (resizedWithoutKept): a 1px round trip
+      // there lets its kept height go, so this page makes the same round trip here, while nothing is kept yet.
+      await roundTrip(page, board, width);
+      await toTop();
 
       // The view already shown (전체, at first): pressing it again keeps nothing (codex P3 #2495).
       await chips.getByRole("button", { name: "전체", exact: true }).click();
@@ -128,44 +132,134 @@ for (const [clock, pin] of DAYS)
         expect(shift.moved, `${name}: 옆 칸이 움직임`).not.toContain("aside");
       }
 
-      // A width change lets go of the kept height (the page reflows for the new width anyway). What moves in a resize
-      // is the browser's own reflow, so it is measured against a board that kept nothing (PM-프론트 #2495): the same
-      // pin, width and presses on a second page, whose kept height is let go by a 1px width round trip before the
-      // same resize from the same scroll position. The branch moves no more than that, and never 내 일정.
+      // A width change lets go of the kept height, in the resize event itself: in the first frame after the event the
+      // board is already free and as tall as it ends up. Let go late or not at all, the board is still kept there.
       const scroll = await page.evaluate(() => Math.round(scrollY));
-      const mineClass = await mine.evaluate((el) => `section.${el.className.split(" ")[0]}`);
-      const resized = await shiftsDuring(page, () => page.setViewportSize({ width: width + 30, height: SCREEN }));
+      const resized = await resizeAndRecord(page, board, width + 30);
       await expect(board).not.toHaveAttribute("data-kept");
-      const baseline = await resizedWithoutKept(page, pin, width, scroll);
-      console.log(`${label}: 폭 바꿈 흔들림 이 브랜치 ${resized.all} (${resized.moved}) / 지킨 자리 없음 ${baseline.all} (${baseline.moved})`);
-      expect(resized.all, `${label}: 폭 바꿈 흔들림이 지킨 자리 없는 일정판보다 큼`).toBeLessThanOrEqual(baseline.all);
-      expect(resized.moved, `${label}: 폭 바꿈에 내 일정이 움직임`).not.toContain(mineClass);
+      console.log(`${label}: 폭 바꾼 첫 프레임 ${JSON.stringify(resized.first)} / 끝 높이 ${resized.settled}`);
+      expect(resized.first.kept, `${label}: 폭 바꾼 첫 프레임에 아직 지킨 높이`).toBe(false);
+      expect(resized.first.height, `${label}: 폭 바꾼 첫 프레임의 일정판 높이가 끝 높이와 다름`).toBe(resized.settled);
+
+      // What a resize moves is mostly the browser's own reflow for the new width, and Chrome reports that reflow as a
+      // shift only some of the time (#2513: the same boxes, on a page that kept nothing as well, in about 3 of 100
+      // runs). So a shift is not counted by its score: each moved box is held against the same box on a page that kept
+      // nothing (the same pin, width, presses and resize history, scrolled to the same place), after the same resize.
+      // A box that ends where that page puts it is the reflow; one that ends anywhere else is counted. The board and
+      // what is under it must end where that page has them too.
+      const baseline = await resizedWithoutKept(page, pin, width, scroll, [...resized.shifts.map((s) => s.path), ...resized.blocks.map((b) => b.path)]);
+      const off = (a, b) => !a || !b || ["x", "y", "w", "h"].some((k) => Math.abs(a[k] - b[k]) > 1);
+      const counted = resized.shifts.filter((s) => off(s.now, baseline.rects[s.path]));
+      for (const [who, list] of [["이 브랜치", resized.shifts], ["지킨 자리 없음", baseline.shifts]])
+        for (const s of list)
+          console.log(`${label}: 폭 바꿈 ${who} ${s.name} ${rectText(s.prev)}→${rectText(s.now)} (resize 뒤 ${s.after}ms, 점수 ${s.v})${who === "이 브랜치" ? (counted.includes(s) ? " 셈: 지킨 자리 없는 쪽과 다른 자리" : ` 안 셈: 지킨 자리 없는 쪽도 ${rectText(baseline.rects[s.path])}`) : ""}`);
+      expect(counted.map((s) => `${s.name} ${rectText(s.now)} / 지킨 자리 없음 ${rectText(baseline.rects[s.path])}`), `${label}: 폭 바꿈에 지킨 자리 없는 쪽과 다른 자리로 간 상자`).toEqual([]);
+      expect(baseline.scroll, `${label}: 폭 바꾼 뒤 스크롤`).toBe(resized.scroll);
+      for (const block of resized.blocks)
+        expect(rectText(block.rect), `${label}: 폭 바꾼 뒤 ${block.name} 자리`).toBe(rectText(baseline.rects[block.path]));
     });
 
+const rectText = (r) => (r ? `${r.x},${r.y} ${r.w}x${r.h}` : "없음");
+
+/** A 1px width round trip, waited out (the release a kept board has; a no-op on one that keeps nothing). */
+async function roundTrip(page, board, width) {
+  await page.setViewportSize({ width: width + 1, height: SCREEN });
+  await expect(board).not.toHaveAttribute("data-kept");
+  await page.setViewportSize({ width, height: SCREEN });
+  await page.waitForTimeout(300);
+}
+
 /**
- * The resize on a board that kept nothing: a second page with the same pin, width and presses as the test, the kept
- * height let go (a 1px width round trip, the release the page itself has), then scrolled to `scroll` and resized to
- * width + 30 as the test was.
+ * Resizes to `to` and records: the board in the first frame after the resize event (kept or not, height), its height
+ * once settled, every layout shift from the resize on (the moved element's path from body, its box before and after
+ * in screen coordinates, the time against the resize event, the score), the scroll, and the boxes of the board, the
+ * side column and the page's last block once settled.
  */
-async function resizedWithoutKept(page, pin, width, scroll) {
+async function resizeAndRecord(page, board, to) {
+  await board.evaluate((el) => {
+    const path = (node) => {
+      const parts = [];
+      for (let n = node; n && n !== document.body; n = n.parentElement) parts.unshift([...n.parentElement.children].indexOf(n));
+      return parts.join("/");
+    };
+    const rect = (r) => (r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null);
+    const name = (node) => `${node.tagName.toLowerCase()}${typeof node.className === "string" && node.className ? `.${node.className.split(" ")[0]}` : ""}`;
+    const log = (window.__resized = { at: null, first: null, shifts: [] });
+    window.__lkPath = path;
+    window.__lkRect = rect;
+    window.__lkName = name;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        for (const s of entry.sources ?? []) {
+          const node = s.node && (s.node.nodeType === 1 ? s.node : s.node.parentElement);
+          if (!node) continue;
+          log.shifts.push({ t: entry.startTime, v: +entry.value.toFixed(4), path: path(node), name: `${node.parentElement ? `${name(node.parentElement)}>` : ""}${name(node)}`, prev: rect(s.previousRect), now: rect(s.currentRect) });
+        }
+    }).observe({ type: "layout-shift" });
+    window.addEventListener(
+      "resize",
+      (event) => {
+        log.at = event.timeStamp;
+        requestAnimationFrame(() => (log.first = { kept: el.hasAttribute("data-kept"), height: Math.round(el.getBoundingClientRect().height) }));
+      },
+      { once: true },
+    );
+  });
+  await page.setViewportSize({ width: to, height: SCREEN });
+  await page.waitForTimeout(1200);
+  return board.evaluate((el) => {
+    const log = window.__resized;
+    const last = [...document.body.children].filter((c) => c instanceof HTMLElement && c.offsetHeight > 0).at(-1);
+    const blocks = [
+      ["일정판", el],
+      ["옆 칸", document.querySelector("aside[aria-label='이번 주 모험 섬']")],
+      ["맨 아래 칸", last],
+    ]
+      .filter(([, node]) => node)
+      .map(([name, node]) => ({ name, path: window.__lkPath(node), rect: window.__lkRect(node.getBoundingClientRect()) }));
+    return {
+      first: log.first,
+      settled: Math.round(el.getBoundingClientRect().height),
+      scroll: Math.round(scrollY),
+      shifts: log.shifts.filter((s) => s.t >= log.at - 1).map((s) => ({ ...s, after: Math.round(s.t - log.at) })),
+      blocks,
+    };
+  });
+}
+
+/**
+ * The same resize on a board that kept nothing: a second page with the same pin, width, presses and resize history as
+ * the test (its 1px round trip comes after the presses and lets its kept height go), scrolled to `scroll` and resized
+ * to width + 30. Returns its shifts (as resizeAndRecord) and, once settled, the box of each element at `paths`.
+ */
+async function resizedWithoutKept(page, pin, width, scroll, paths) {
   const other = await page.context().newPage();
   try {
     const { chips, board, press } = await open(other, pin, width);
     await chips.getByRole("button", { name: "전체", exact: true }).click();
     for (const name of ["공식", "내 일정", "공식", "전체", "내 일정", "전체"]) await press(name, "지킨 자리 없음");
-    await other.setViewportSize({ width: width + 1, height: SCREEN });
-    await expect(board).not.toHaveAttribute("data-kept");
-    await other.setViewportSize({ width, height: SCREEN });
+    await roundTrip(other, board, width);
     await other.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
     await expect.poll(() => other.evaluate(() => Math.round(scrollY))).toBe(scroll);
     await other.waitForTimeout(500);
     await expect(board).not.toHaveAttribute("data-kept");
-    return await shiftsDuring(other, () => other.setViewportSize({ width: width + 30, height: SCREEN }));
+    const { shifts, scroll: after } = await resizeAndRecord(other, board, width + 30);
+    const rects = await other.evaluate(
+      (paths) =>
+        Object.fromEntries(
+          paths.map((p) => {
+            let node = document.body;
+            for (const i of p.split("/").filter(Boolean)) node = node?.children[Number(i)];
+            return [p, node ? window.__lkRect(node.getBoundingClientRect()) : null];
+          }),
+        ),
+      paths,
+    );
+    return { shifts, scroll: after, rects };
   } finally {
     await other.close();
   }
 }
-
 // A long 내 일정 (many entries on the day) → 공식 on the short day: the board keeps only what was on the screen at the
 // press, so the room left under the short official list ends on the screen, never a blank taller than it that the
 // reader would scroll through (codex P2 #2495). Nothing under the board moves either.
