@@ -63,7 +63,13 @@ export function siteFontLineMetrics(woff2) {
   const ascender = typo ? os2.readInt16BE(68) : t.hhea.readInt16BE(4);
   const descender = typo ? -os2.readInt16BE(70) : -t.hhea.readInt16BE(6);
   const lineGap = typo ? os2.readInt16BE(72) : t.hhea.readInt16BE(8);
-  return { upm, ascender, descender, lineGap, ascent: (ascender / upm) * 100, descent: (descender / upm) * 100 };
+  // Each set as the file holds it: Windows Chromium reads win when USE_TYPO_METRICS is off, others read hhea.
+  const sets = {
+    hhea: { ascender: t.hhea.readInt16BE(4), descender: -t.hhea.readInt16BE(6), lineGap: t.hhea.readInt16BE(8) },
+    typo: os2 && { ascender: os2.readInt16BE(68), descender: -os2.readInt16BE(70), lineGap: os2.readInt16BE(72) },
+    win: os2 && { ascender: os2.readUInt16BE(74), descender: os2.readUInt16BE(76), lineGap: 0 },
+  };
+  return { upm, ascender, descender, lineGap, ascent: (ascender / upm) * 100, descent: (descender / upm) * 100, sets };
 }
 
 /** An override (%) a fallback face needs for a site-font metric (%), given the face's size-adjust (%), which scales

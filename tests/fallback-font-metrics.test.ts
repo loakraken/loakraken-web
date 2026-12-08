@@ -26,6 +26,10 @@ test("site font line metrics come from its own file: ascent 1950, descent 494 of
   assert.deepEqual({ upm: m.upm, ascender: m.ascender, descender: m.descender, lineGap: m.lineGap }, { upm: 2048, ascender: 1950, descender: 494, lineGap: 0 });
   assert.equal(m.ascent.toFixed(4), "95.2148");
   assert.equal(m.descent.toFixed(4), "24.1211");
+  // Every platform reads the same box only while hhea, OS/2 typo and win agree (Windows reads win without
+  // USE_TYPO_METRICS); a new font file with different sets needs per-platform overrides.
+  const want = { ascender: 1950, descender: 494, lineGap: 0 };
+  assert.deepEqual(m.sets, { hhea: want, typo: want, win: want });
 });
 
 test("every matched fallback face has the site font's ascent and descent (override = file value / size-adjust)", () => {
