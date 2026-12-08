@@ -83,26 +83,33 @@ const CHUNK_REF = /static\/chunks\/[\w~.-]+\.js/g;
 const SPEC_UP_TAB_TEXT = "스펙업 가이드를 준비하고 있어요";
 const GUIDE_TEXT = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어";
 
+// Text only the 시뮬레이터 tab's own module carries, text only its simulator's module (combat-power, a chunk of its own
+// the tab loads on the client once the page has woken) carries, and the simulator drawn.
+// (Not its loading line: the simulator's module has the same line for its own wait.)
+const SIMULATOR_TAB_TEXT = "값을 바꾸면 전투력이 얼마나 바뀌는지 항목별로 바로 계산해요.";
+const SIMULATOR_TEXT = "아래에서 값을 바꾸면 바로 다시 계산해요.";
+const simulatorDrawn = (page) => page.locator("#cp-cores");
+
 /**
- * The paths of the chunks that carry `text`. The 스펙업 tab's module is in more than one chunk (the one named in the
- * server HTML, and others asked for only when a try fails or when the tab is opened later), so waiting for what a page
- * asks for misses some on a busy runner. Instead: the chunks a page opened by the tab's address asks for, then every
- * chunk they name, and so on; each one read once with the context's own requests, outside any route.
+ * Every chunk a page opened by the tab's address can load, with its body. A tab's module is in more than one chunk (the
+ * one named in the server HTML, and others asked for only when a try fails or when the tab is opened later), so waiting
+ * for what a page asks for misses some on a busy runner. Instead: the chunks a page opened by the tab's address asks
+ * for, then every chunk they name, and so on; each one read once with the context's own requests, outside any route.
  */
-async function chunksWith(page, text, atLeast) {
+async function chunkBodies(page, tab = "specup", drawn = pathTable) {
   const scout = await page.context().newPage();
   const asked = new Set();
   scout.on("request", (request) => CHUNK.test(request.url()) && asked.add(new URL(request.url()).pathname));
-  await scout.goto(characterPath(NAME, "specup"));
-  await expect(pathTable(scout)).toBeVisible();
+  await scout.goto(characterPath(NAME, tab));
+  await expect(drawn(scout)).toBeVisible();
   await scout.close();
   const queue = [...asked];
+  const bodies = new Map();
   const seen = new Set(queue);
-  const blocked = new Set();
   while (queue.length) {
     const path = queue.shift();
     const body = await (await page.request.get(path)).text();
-    if (body.includes(text)) blocked.add(path);
+    bodies.set(path, body);
     for (const [ref] of body.matchAll(CHUNK_REF)) {
       const next = `/_next/${ref}`;
       if (seen.has(next)) continue;
@@ -110,11 +117,30 @@ async function chunksWith(page, text, atLeast) {
       queue.push(next);
     }
   }
-  expect(blocked.size, `'${text}'가 든 청크 (살펴본 청크 ${seen.size}개 중)`).toBeGreaterThanOrEqual(atLeast);
+  return bodies;
+}
+
+/** The paths of the chunks that carry `text`, at least `atLeast` of them. */
+function withText(bodies, text, atLeast) {
+  const found = new Set([...bodies].filter(([, body]) => body.includes(text)).map(([path]) => path));
+  expect(found.size, `'${text}'가 든 청크 (살펴본 청크 ${bodies.size}개 중)`).toBeGreaterThanOrEqual(atLeast);
+  return found;
+}
+
+/**
+ * The chunks of code a tab loads inside itself once the page has woken (`inner`), apart from the tab's own (`own`). If
+ * a bundler change ever put them together, blocking the inner code would block the tab's own as well, and a test meant
+ * for the code inside the tab would quietly become a test of the tab's own code (#2537 review).
+ */
+function innerOnly(bodies, inner, own) {
+  const blocked = withText(bodies, inner, 1);
+  const tab = withText(bodies, own, 1);
+  expect([...blocked].filter((path) => tab.has(path)), "안쪽 코드의 청크는 탭 자신의 청크와 따로다").toEqual([]);
   return blocked;
 }
+
 // The tab's own chunks: at least the one named in the server HTML and the one the tab's own import asks for.
-const specUpChunks = (page) => chunksWith(page, SPEC_UP_TAB_TEXT, 2);
+const specUpChunks = async (page) => withText(await chunkBodies(page), SPEC_UP_TAB_TEXT, 2);
 
 // Console errors other than the blocked chunks' own (logged on purpose).
 function unexpectedErrors(page) {
@@ -178,7 +204,7 @@ test.describe("탭 코드가 오지 않을 때", () => {
   // The boundary around the tab drawn with the page keeps that to the tab: its line and buttons, the tab list and the rest
   // of the page stay (#2535; without that boundary the whole character view went).
   test("주소로 연 탭: 깨어난 뒤 그 탭 안의 코드(가이드)가 오지 않아도 그 탭만 안내, 탭 목록과 페이지는 그대로 @regression", async ({ page }) => {
-    const blocked = await chunksWith(page, GUIDE_TEXT, 1);
+    const blocked = innerOnly(await chunkBodies(page), GUIDE_TEXT, SPEC_UP_TAB_TEXT);
     const errors = unexpectedErrors(page);
     await page.route(
       (url) => blocked.has(url.pathname),
@@ -193,4 +219,41 @@ test.describe("탭 코드가 오지 않을 때", () => {
     expect(errors, "예상한 것 말고 다른 콘솔 오류가 없어야 한다").toEqual([]);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
+
+  // The code a tab loads inside itself once the page has woken (the 스펙업 guide, the simulator) fails, then comes: the
+  // tab's '다시 불러오기' asks for that code again and draws the tab (#2536: the failed load was kept, so the line came
+  // back on every retry until a reload). Nothing is left unhandled on the way (the guide's early request, #2536).
+  const INNER = [
+    { name: "스펙업 가이드", tab: "specup", label: "스펙업", inner: GUIDE_TEXT, own: SPEC_UP_TAB_TEXT, drawn: pathTable },
+    { name: "시뮬레이터", tab: "simulator", label: "시뮬레이터", inner: SIMULATOR_TEXT, own: SIMULATOR_TAB_TEXT, drawn: simulatorDrawn },
+  ];
+  for (const { name, tab, label, inner, own, drawn } of INNER)
+    for (const how of ["주소로 연", "나중에 연"])
+      test(`${how} 탭: 그 탭 안의 코드(${name})가 오지 않았다가 오면 '다시 불러오기'로 그 탭을 그린다 @regression`, async ({ page }) => {
+        const blocked = innerOnly(await chunkBodies(page, tab, drawn), inner, own);
+        const errors = unexpectedErrors(page);
+        const uncaught = [];
+        page.on("pageerror", (e) => uncaught.push(String(e)));
+        const state = { block: true };
+        await page.route(
+          (url) => blocked.has(url.pathname),
+          (route) => (state.block ? route.abort("failed") : route.continue()),
+        );
+        if (how === "주소로 연") await page.goto(characterPath(NAME, tab));
+        else {
+          await page.goto(characterPath(NAME));
+          await page.waitForFunction(() => window.__lkHydrated);
+          await tabs(page).getByRole("link", { name: label }).click();
+        }
+        await expect(failed(page)).toBeVisible({ timeout: 15_000 });
+        await expect(tabs(page)).toBeVisible();
+        await expect(failed(page).getByRole("button")).toHaveText(["다시 불러오기", "새로고침"]);
+        state.block = false;
+        await failed(page).getByRole("button", { name: "다시 불러오기" }).click();
+        await expect(drawn(page)).toBeVisible({ timeout: 15_000 });
+        await expect(failed(page)).toHaveCount(0);
+        expect(uncaught, "처리되지 않은 오류가 없어야 한다").toEqual([]);
+        expect(errors, "예상한 것 말고 다른 콘솔 오류가 없어야 한다").toEqual([]);
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+      });
 });
