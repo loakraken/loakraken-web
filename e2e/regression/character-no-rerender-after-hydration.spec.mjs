@@ -76,8 +76,8 @@ for (const width of [360, 1280])
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(HOOK);
     await page.goto(characterPath("상세"), { waitUntil: "load" });
+    // Read in a later task than hydration's, so every commit of that task is already written down.
     await expect.poll(() => page.evaluate(() => window.__commits.length)).toBeGreaterThan(0);
-    await page.waitForLoadState("networkidle");
     const commits = await page.evaluate(() => window.__commits);
     const [hydration, ...rest] = commits;
     expect(hydration.tab, "깨어날 때 탭 코드가 그려짐").toBe(true);
@@ -116,8 +116,8 @@ test("1280: 숨은 탭으로 알려진 페이지에서는 탭을 바꿔도 패�
     observer.observe(document.body, { childList: true, subtree: true });
   });
   await page.getByRole("navigation", { name: "캐릭터 정보 탭" }).getByRole("link", { name: "통계", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.__reveal.length), { timeout: 5000 }).toBeGreaterThan(5);
-  await page.waitForTimeout(800);
+  // Sampled until 700 ms after the panel appeared (the last sample is the first one at or past it).
+  await expect.poll(() => page.evaluate(() => window.__reveal.at(-1)?.t ?? 0), { timeout: 5000 }).toBeGreaterThanOrEqual(700);
   const samples = await page.evaluate(() => window.__reveal);
   expect(samples.every((s) => s.opacity === 1 && s.transform === "none"), JSON.stringify(samples.slice(0, 6))).toBe(true);
 });
