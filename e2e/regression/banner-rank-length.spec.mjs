@@ -13,7 +13,11 @@ const WIDE = `
 
 const rowOf = (page, who) => page.getByRole("region", { name: `${who} 캐릭터 요약` }).locator("p[class*=bannerRank]");
 
-/** The site font in the cache, so the next page draws with it inside its short wait. */
+/**
+ * The site font asked for once before the page under test. Not through the HTTP cache: every page routes (the fixture's
+ * off-site route), and Playwright skips that cache for a routed page. It only helps by a warm server and browser, so
+ * each leg still checks the face it draws (drawnFace).
+ */
 const warmSiteFont = async (page) => {
   await gotoReady(page, "/");
   await page.evaluate(() => Promise.all([document.fonts.load("12px kraken"), document.fonts.load("700 12px kraken")]));
@@ -283,7 +287,7 @@ test.describe("배너 순위 맞춤: 첫 그림 뒤 줄 수 그대로, 짧은 �
     await expectSteadyRow(page);
   });
 
-  // The rank asked again later (here a tab switch: the page asks the server again) comes back another length.
+  // The rank asked again later (here 갱신, which asks for the rank beside the character) comes back another length.
   for (const [who, before, after, lines, height] of [
     ["순위바뀜", /^대양 4,120위 · 상위 22\.6% 전투력 순위, /, /123,456위.* 전투력 123,456위 · 상위 49\.98%, /, 1, 26],
     ["순위줄어듦", /^연안 123,456위 · 상위 49\.98% 전투력 순위, /, /^대양 4,120위 · 상위 22\.6% 전투력 순위, /, 2, 42],
@@ -298,8 +302,10 @@ test.describe("배너 순위 맞춤: 첫 그림 뒤 줄 수 그대로, 짧은 �
       const row = rowOf(page, name);
       await expect(row.getByRole("button", { name: before })).toBeVisible();
       expect((await measure(row)).lines, "첫 그림").toBe(lines);
-      await page.getByRole("navigation", { name: "캐릭터 정보 탭" }).getByRole("link", { name: "스킬", exact: true }).click();
+      await page.getByRole("button", { name: "갱신", exact: true }).click();
       await expect(row.getByRole("button", { name: after })).toBeVisible({ timeout: 10_000 });
+      // The rank really changed (else the checks below would pass on the first one).
+      await expect(row.getByRole("button", { name: before })).toHaveCount(0);
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const m = await measure(row);
       expect(m.lines, "줄 수 그대로").toBe(lines);

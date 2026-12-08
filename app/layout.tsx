@@ -12,9 +12,11 @@ import { siteVerification } from "@/lib/site-verification";
 import { themeInitScript } from "@/components/ui/theme-toggle";
 import { ThemeKeeper } from "@/components/ui/theme-keeper";
 import { earlyClickScript } from "@/lib/early-clicks";
+import { homeDeferScript } from "@/lib/home/defer-script";
 import { SiteLegal } from "@/components/site/site-legal";
 import { PerRoute } from "@/components/site/per-route";
 import { NavPending } from "@/components/site/nav-pending";
+import { ItemSheetHost } from "@/components/ui/item-sheet-host";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -69,13 +71,16 @@ export function generateMetadata(): Metadata {
 export default async function RootLayout({ children }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // This request's CSP nonce (proxy.ts): without it the browser blocks the two
+  // This request's CSP nonce (proxy.ts): without it the browser blocks the
   // inline scripts below. Reading it renders every page per request.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const request = await headers();
+  const nonce = request.get("x-nonce") ?? undefined;
+  // The page this document was first served for (proxy.ts). The layout is not rendered again on a move inside the site.
+  const home = request.get("x-lk-path") === "/";
   return (
     // The pre-paint script sets data-theme before hydration (stored dark choice).
     <html lang="ko" className={`${geistMono.variable} ${kraken.variable}`} suppressHydrationWarning>
-      {/* The two inline scripts open <body> instead of sitting in <head>: in
+      {/* The inline scripts open <body> instead of sitting in <head>: in
           <head> React had to hydrate them among the tags Next streams there
           (metadata, preloads), and when hydration started before a late
           preload landed it lost its place at <meta charset> and rebuilt the
@@ -84,6 +89,8 @@ export default async function RootLayout({ children }: Readonly<{
       <body className="antialiased">
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: earlyClickScript }} />
+        {/* The home's card deferral, before its cards are parsed (lib/home/defer-script.ts). */}
+        {home && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: homeDeferScript }} />}
         {/* Base UI's own inline scripts (the tab indicator placed before
             hydration) take the nonce from here. */}
         <CSPProvider nonce={nonce}>
@@ -97,6 +104,8 @@ export default async function RootLayout({ children }: Readonly<{
             <div className="page-room">
               <Providers>{children}</Providers>
             </div>
+            {/* The one bottom sheet item cards open in on a touch press (nothing until then). */}
+            <ItemSheetHost />
             <PerRoute>
               <SiteLegal />
             </PerRoute>

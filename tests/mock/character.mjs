@@ -1,6 +1,6 @@
 // Synthetic backend for e2e: character (split from tests/mock-backend.mjs, web mock split 12-01).
 import { readFileSync } from "node:fs";
-import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, rankAsks, read, receiptCalls, receiptFill, staggerSkills } from "./state.mjs";
+import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, held, rankAsks, read, receiptCalls, receiptFill, staggerSkills } from "./state.mjs";
 import { ROLE_ROSTER } from "./gear.mjs";
 import { NEXT } from "./next.mjs";
 
@@ -72,6 +72,9 @@ export async function characterRoster({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/siblings") {
     const who = url.searchParams.get("characterName");
     if (who === "원정대오류") return send({ code: "LOST_ARK_API_ERROR" }, 502);
+    // 원정대조금늦음*: late (after the page's 150ms wait, inside the server's 1s cap): held until the test sees the page out
+    // without it (POST /__release?key=siblings:<name>) or 900ms, so the tab takes the server's answer (web #2472 review P3).
+    if (who.startsWith("원정대조금늦음")) await held(`siblings:${who}`, 900);
     const now = Date.now();
     const base = JSON.parse(readFileSync(new URL("../siblings-fixtures/character-siblings.json", import.meta.url), "utf8"));
     base.data.characterName = who;
@@ -155,7 +158,7 @@ export async function characterRoster({ req, url, send }) {
       lastConfirmedAt: new Date(start + i * 12 * day + (i === values.length - 1 ? 4 * day : day)).toISOString(),
       className: "블래스터", characterLevel: 70, itemLevel, combatPower, expeditionLevel,
     }));
-    return send({ code: "CHARACTER_HISTORY_SUCCESS", message: "성공", data: { characterName: who, serverName: url.searchParams.get("serverName"), points } });
+    return send({ code: "CHARACTER_HISTORY_SUCCESS", message: "성공", data: { characterName: who, serverName: url.searchParams.get("serverName"), points, era: 1 } });
   }
   // 순위 기록 (api #1307): built days only, date-ascending, KST days ending today. '기록없음' (new / excluded /
   // unknown: the same 200 with no points), '기록하나' (one day), '순위기록오류' (503). Everyone else: 35 days with
@@ -175,7 +178,7 @@ export async function characterRoster({ req, url, send }) {
       rankServer: (il ? 160 : 120) + back * 4,
       rankClass: (il ? 70 : 42) + back * 2,
     }));
-    return send({ code: "CHARACTER_RANK_HISTORY_SUCCESS", message: "성공", data: { metric, days: 35, points } });
+    return send({ code: "CHARACTER_RANK_HISTORY_SUCCESS", message: "성공", data: { metric, days: 35, points, era: 1 } });
   }
   // Name autocomplete (backend #372): names starting with q, item level order, max 8.
   if (url.pathname === "/api/v1/characters/suggest") {
@@ -223,9 +226,14 @@ export async function characterRoster({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/card-collection") {
     // Backend F-6 samples; card art swapped for official legend card icons.
     const who = url.searchParams.get("characterName");
+    // 기록한도: this visitor's share is used up for the card record (contract 429 CLIENT_RATE_LIMITED).
+    if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     // 카드늦음: slower than the page's 1s wait, so the records arrive after the first paint.
     if (who === "카드늦음") await new Promise((resolve) => setTimeout(resolve, 1500));
-    const kind = who === "기록없음" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
+    // 카드조금늦음*: late, after the page's 150ms wait but inside the server's 1s cap: held until the test sees the page out
+    // without it (POST /__release?key=cards:<name>) or 900ms, so the panel takes the server's answer (web #2472 review P3).
+    if (who.startsWith("카드조금늦음")) await held(`cards:${who}`, 900);
+    const kind = who === "기록없음" || who === "희소" ? "empty" : who === "상세서포터" ? "supporter" : "dealer";
     const body = JSON.parse(readFileSync(new URL(`../card-fixtures/card-collection-${kind}.json`, import.meta.url), "utf8"));
     body.data.characterName = who;
     body.data.cards.forEach((card, i) => {
@@ -242,7 +250,21 @@ export async function characterRank({ url, send }) {
     const who = url.searchParams.get("characterName") ?? "";
     // 순위늦음: slower than the page's 1s wait, so the rank arrives after the first paint.
     if (["순위늦음", "순위긴범위", "순위큰수늦음", "순위일곱자리늦음"].includes(who)) await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (who === "미관측" || who === "비공개") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
+    // 미관측늦음: not observed, answered after the page's 150ms wait but inside its 1s rank wait (web #2455 review).
+    if (who === "미관측늦음") await new Promise((resolve) => setTimeout(resolve, 500));
+    // 순위조금늦음: ranked, 0.4s late (inside the page's 1s rank wait): the A/B row for a slow rank.
+    if (who === "순위조금늦음") await new Promise((resolve) => setTimeout(resolve, 400));
+    // 순위둘째늦음… (#2506): the page's first ask answers at once (the quick path), every later ask of the same name
+    // (a tab move renders the page again) 0.4s late: past the page's 150ms wait, so that move takes the slow path.
+    // Counted per name (specs use their own, e.g. a suffix per run).
+    if (who.startsWith("순위둘째늦음")) {
+      const asked = (rankAsks.get(who) ?? 0) + 1;
+      rankAsks.set(who, asked);
+      if (asked > 1) await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    if (who === "미관측" || who === "미관측늦음" || who === "비공개" || who === "희소") return send({ code: "STATS_CHARACTER_NOT_OBSERVED", message: "private" }, 404);
+    // 순위한도: this visitor's rank share is used up (contract 429 CLIENT_RATE_LIMITED, #2446).
+    if (who === "순위한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     const excluded = who === "조건밖";
     const entry = (metric, scope, scopeValue, rank, total, sampleStatus = "READY", gapAs = null) => {
       const top = sampleStatus === "READY" ? Math.round((rank / total) * 10000) / 100 : null;
@@ -477,6 +499,8 @@ export async function characterCards({ req, url, send }) {
   if (url.pathname === "/api/v1/characters/views") {
     const who = url.searchParams.get("characterName");
     if (who === "기록끔") return send({ code: "CHARACTER_VIEWS_DISABLED" }, 503);
+    // 기록한도: the views too (contract 429 CLIENT_RATE_LIMITED since the web's copy caught up with the api, #2458).
+    if (who === "기록한도") return send({ code: "CLIENT_RATE_LIMITED", message: "rate limited" }, 429, { "Retry-After": "30" });
     const length = Number(url.searchParams.get("days") || 112);
     const today = new Date(Date.now() + 9 * 3_600_000);
     const days = Array.from({ length }, (_, i) => {

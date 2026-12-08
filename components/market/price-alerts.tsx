@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
-import { Notification } from "@/components/ui/icons";
+import { Notification } from "@/components/ui/icons/notification";
 import { Select } from "@/components/ui/select";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
 import { useTallest } from "@/components/ui/use-tallest";
@@ -29,10 +29,11 @@ import stats from "@/components/stats/stats.module.css";
 import styles from "./price-alerts.module.css";
 import { MoreDetail } from "@/components/ui/more-detail";
 import { FpEnd } from "@/components/ui/fp-end";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 const gold = (value: number | null | undefined) =>
   value == null ? "매물 없음" : `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}G`;
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",

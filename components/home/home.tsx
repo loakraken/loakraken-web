@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Warning } from "@/components/ui/icons";
+import { ChevronRight } from "@/components/ui/icons/chevron-right";
+import { Warning } from "@/components/ui/icons/warning";
 import { SiteHeader } from "@/components/site/site-header";
 import { Hero } from "@/components/landing/hero";
 import { MotionScope } from "@/components/landing/motion-context";
@@ -182,7 +183,9 @@ function MarketSummary() {
   const limit = useRateLimit(query.error);
   const items = query.data?.data.items.slice(0, 6) ?? [];
   return (
-    <section className={styles.panel} aria-labelledby="market-heading">
+    // data-short: one line in place of the list (loading, failed), so the room held for it while it waits to be drawn
+    // is the short one (home.module.css, #2493).
+    <section className={styles.panel} aria-labelledby="market-heading" data-short={!items.length || undefined}>
       <div className={styles.panelHead}>
         <h2 id="market-heading">재련 재료 시세</h2>
         <Link href="/market" className={styles.more}>
@@ -240,6 +243,13 @@ export function HomeDashboard({
   /** POPULAR_GUILDS on this deployment: the 인기 길드 card under the popular characters. */
   popularGuilds?: boolean;
 }) {
+  // Cards are laid out when they come near the screen only on the page as first served (the server's HTML, before the
+  // page woke). On a move inside the site, Back included, the router puts the scroll position back while the cards
+  // mount, and a card still at its placeholder height would move what is on screen.
+  // Decided once, at this component's first mount, from whether the page has woken (window.__lkHydrated). That holds
+  // only while nothing above it waits: a Suspense or loading boundary put above the home would mount it after the page
+  // woke, even on the first load, and the cards would no longer be deferred there (#2493). Move the decision with it.
+  const [deferred] = useState(() => typeof window === "undefined" || !(window as { __lkHydrated?: boolean }).__lkHydrated);
   return (
     <div className={styles.page}>
       <a className={styles.skip} href="#home-main">
@@ -256,7 +266,8 @@ export function HomeDashboard({
         </MotionScope>
         <QuickMenu />
         <MaintenanceBanner renderedAt={renderedAt} />
-        <div className={styles.grid}>
+        {/* deferred: the cards below the first screen are laid out when they come near it (home.module.css). */}
+        <div className={deferred ? `${styles.grid} ${styles.deferred}` : styles.grid}>
           <div className={styles.column}>
             <ScheduleBoard renderedAt={renderedAt} />
             <MarketSummary />

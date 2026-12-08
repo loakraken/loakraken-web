@@ -1,7 +1,10 @@
 "use client"
 
 import { cn } from "cn"
-import { CloudSunny, Monitor, Moon, Sun } from "@/components/ui/icons"
+import { CloudSunny } from "@/components/ui/icons/cloud-sunny"
+import { Monitor } from "@/components/ui/icons/monitor"
+import { Moon } from "@/components/ui/icons/moon"
+import { Sun } from "@/components/ui/icons/sun"
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react"
 import { IconButton, type IconButtonProps } from "@/components/ui/icon-button"
 

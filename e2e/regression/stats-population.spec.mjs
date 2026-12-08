@@ -41,7 +41,7 @@ test("통계 전체 인구: 첫 집계 전에는 준비 중 안내만 @regressio
     route.fulfill({
       json: {
         ok: true,
-        envelope: { code: "STATS_POPULATION_SUCCESS", message: "", data: { snapshotDate: null, server: null, total: 0, servers: [], classes: [], levels: [] } },
+        envelope: { code: "STATS_POPULATION_SUCCESS", message: "", data: { era: 1, snapshotDate: null, server: null, total: 0, servers: [], classes: [], levels: [] } },
       },
     }),
   );

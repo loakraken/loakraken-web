@@ -3,7 +3,7 @@
 import { FpEnd } from "@/components/ui/fp-end";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { MedalStarBold } from "@/components/ui/icons";
+import { MedalStarBold } from "@/components/ui/icons/medal-star-bold";
 import { safeGameImage } from "@/lib/character/model";
 import { podiumTop } from "@/lib/stats/podium";
 import { BotNote } from "@/components/bot/bot-note";

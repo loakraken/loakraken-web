@@ -28,6 +28,8 @@ export function isRankEnvelope(value: unknown): value is RankEnvelope {
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "STATS_INVALID_RANGE"],
   404: ["STATS_CHARACTER_NOT_OBSERVED"],
+  // The contract's per-visitor limit: passed on as a 429 with its Retry-After, so the panel counts the wait (#2446).
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["STATS_UNAVAILABLE"],
 };
 

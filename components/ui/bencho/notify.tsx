@@ -6,7 +6,7 @@
 // mapped on the block root in notify.css.
 import "./notify.css";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Notification } from "@/components/ui/icons";
+import { Notification } from "@/components/ui/icons/notification";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 

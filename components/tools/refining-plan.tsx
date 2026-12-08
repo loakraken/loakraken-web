@@ -6,7 +6,8 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "rea
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Setting } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Setting } from "@/components/ui/icons/setting";
 import { Select } from "@/components/ui/select";
 import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
 import {
@@ -27,6 +28,7 @@ import {
 } from "@/lib/market/model";
 import { RefiningQueryError, postRefiningPlan } from "@/lib/refining/client";
 import { refreshEvery, retryLabel } from "@/lib/api/rate-limit";
+import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { oneOfCodec, useUrlState, writeUrlParam, type UrlCodec } from "@/lib/tools/url-state";
 import { ChangeMark, UpdateAnnouncer, useChangedCells } from "@/components/ui/changed-cells";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -45,6 +47,7 @@ import {
   formatLevel,
   partsFromCharacter,
   refiningFailureCopy,
+  refiningRetryable,
   requestKey,
   stageGold,
   summarize,
@@ -85,6 +88,7 @@ import {
   joinAdvanced,
   type AdvancedPartId,
 } from "@/lib/refining/advanced";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -434,7 +438,7 @@ function Progress({
 }
 
 /** "18:32" in KST, for the "시세 HH:mm 기준" line. */
-const hhmm = new Intl.DateTimeFormat("ko-KR", {
+const hhmm = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   hour: "2-digit",
   minute: "2-digit",
@@ -444,7 +448,7 @@ const NO_PRICES: MaterialPrice[] = [];
 /** Prices refresh every minute (사용자 10-16: every screen with market prices). */
 const PRICE_REFRESH_MS = 60_000;
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",
@@ -572,7 +576,12 @@ function TopSummary({
             : `상급 재련 ${formatCount(advanced.total?.bandCount ?? 0)}구간`}
         </span>
         {/* (web #1955) The total is the 일반 part alone after a 상급 failure: said here too. */}
-        {advanced.failure && <span className={styles.topLine}>상급 재련은 빠졌어요(아래에서 다시 계산)</span>}
+        {advanced.failure && (
+          <span className={styles.topLine}>
+            {/* None to press on the 2부 rules (422): left out, and why. */}
+            {refiningRetryable(advanced.failure) ? "상급 재련은 빠졌어요(아래에서 다시 계산)" : GAME_UPDATE_COPY.refiningAdvancedLeftOut}
+          </span>
+        )}
         <a className={styles.topLine} href="#estimate-heading">
           재료와 부위별 내역
         </a>
@@ -1036,7 +1045,10 @@ function RefiningContent({
               목표까지 예상 비용 <span className={styles.topMode}>{MODES.find((m) => m.id === mode)?.label}</span>
             </p>
             {failure ? (
-              <p className={styles.topNote}>계산하지 못했어요. 아래 결과에서 다시 시도할 수 있어요.</p>
+              <p className={styles.topNote}>
+                {/* The 2부 rules (422): the reason, never a retry that brings the same answer. */}
+                {refiningRetryable(failure) ? "계산하지 못했어요. 아래 결과에서 다시 시도할 수 있어요." : GAME_UPDATE_COPY.refining.text}
+              </p>
             ) : complete ? (
               <TopSummary plans={plans} mode={mode} basis={basis} owned={owned} advanced={advanced} />
             ) : (
@@ -1228,18 +1240,21 @@ function RefiningContent({
                 <strong>{failureText?.title}</strong>
                 <p>{failureText?.text}</p>
               </div>
-              <button
-                type="button"
-                className={quote.outlinePill}
-                aria-disabled={planLimit.seconds > 0 || undefined}
-                // A 상급-only failure: every errored 상급 part asked again (web #1961); a 일반 one as before.
-                onClick={() =>
-                  planLimit.seconds === 0 &&
-                  (queries.some((q) => q.isError) ? failed?.refetch() : advanced.retry())
-                }
-              >
-                {retryLabel(planLimit.seconds, "다시 계산")}
-              </button>
+              {/* None on the 2부 rules (422): asking again brings the same answer. */}
+              {refiningRetryable(failure) && (
+                <button
+                  type="button"
+                  className={quote.outlinePill}
+                  aria-disabled={planLimit.seconds > 0 || undefined}
+                  // A 상급-only failure: every errored 상급 part asked again (web #1961); a 일반 one as before.
+                  onClick={() =>
+                    planLimit.seconds === 0 &&
+                    (queries.some((q) => q.isError) ? failed?.refetch() : advanced.retry())
+                  }
+                >
+                  {retryLabel(planLimit.seconds, "다시 계산")}
+                </button>
+              )}
             </div>
           ) : !asked ? (
             <p className={quote.empty}>

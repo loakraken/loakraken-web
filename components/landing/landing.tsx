@@ -3,7 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LazyMotion, domAnimation, m, useScroll, useTransform } from "motion/react";
-import { ArrowRight, ChevronDown, DocumentCode, ExportCircle, FingerScan, Gps, Layer, ScanBarcode, ShieldTick, TickCircle } from "@/components/ui/icons";
+import { ArrowRight } from "@/components/ui/icons/arrow-right";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
+import { DocumentCode } from "@/components/ui/icons/document-code";
+import { ExportCircle } from "@/components/ui/icons/export-circle";
+import { FingerScan } from "@/components/ui/icons/finger-scan";
+import { Gps } from "@/components/ui/icons/gps";
+import { Layer } from "@/components/ui/icons/layer";
+import { ScanBarcode } from "@/components/ui/icons/scan-barcode";
+import { ShieldTick } from "@/components/ui/icons/shield-tick";
+import { TickCircle } from "@/components/ui/icons/tick-circle";
 import { CharacterCockpit } from "./cockpit";
 import { Hero } from "./hero";
 import { LandingMotion, Reveal } from "./motion";

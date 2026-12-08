@@ -16,7 +16,6 @@ import {
   useSyncExternalStore,
   useTransition,
 } from "react";
-import Link from "next/link";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeMark, useChangedCells, type Pulse } from "@/components/ui/changed-cells";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
@@ -78,11 +77,12 @@ import {
 } from "@/lib/spec-up/free-currencies";
 import { SpecUpGoal } from "./spec-up-goal";
 import { SpecUpPathList } from "./spec-up-path";
+import { TabLink } from "./tab-link";
 import { ArmorSimEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpParts, SpecUpPathEnabled } from "./tabs";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import { SpecUpRowDetail } from "./spec-up-detail";
 import { EXPIRED_LINE, EXPIRED_LINE_SHORT, SpecUpExpired } from "./spec-up-expired";
-import { Warning } from "@/components/ui/icons";
+import { Warning } from "@/components/ui/icons/warning";
 import { kstTime } from "./parts";
 import styles from "./detail.module.css";
 import { pheonText, rateTwo, ratePercent, signedTwo } from "@/lib/spec-up/format";
@@ -600,15 +600,15 @@ export default function SpecUpGuide({
             )}
             <td data-cell="try">
               {tryable && (
-                <Link
-                  href={`?${new URLSearchParams({ tab: "simulator", try: tryParam(tryable) })}`}
-                  replace
-                  scroll={false}
+                // In place, like the tab links (web #2551): not a server render, so the character view stays.
+                <TabLink
+                  tab="simulator"
+                  params={{ try: tryParam(tryable) }}
                   className="hit-44"
                   aria-label={`${gemTarget(c.target, c.gemType)} ${c.to ?? ""} 시뮬레이터에서 적용해 보기`}
                 >
                   적용해 보기
-                </Link>
+                </TabLink>
               )}
             </td>
           </tr>

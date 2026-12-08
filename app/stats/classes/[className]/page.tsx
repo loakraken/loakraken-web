@@ -8,6 +8,7 @@ import {
   classBuildsKey,
   classBuildTopKey,
   classStatsDescription,
+  dropGoneStats,
   parseClassBuildsQuery,
   parseSkillParam,
 } from "@/lib/stats/class-builds";
@@ -33,21 +34,34 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
   const className = decodeURIComponent((await params).className);
   const raw = await searchParams;
   const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(raw)) if (typeof value === "string") search.set(key, value);
+  // A key may come more than once (two engraving or bracelet fixes, as the page writes them): keep every value.
+  for (const [key, value] of Object.entries(raw)) for (const one of [value ?? []].flat()) search.append(key, one);
   const removed = webRemovedKinds();
-  const query = parseClassBuildsQuery(className, search, removed);
-  if (!query) notFound();
+  const parsed = parseClassBuildsQuery(className, search, removed);
+  if (!parsed) notFound();
+  let query = parsed;
   // 대세 빌드 비교 (M26): the character to compare, when the address names one.
   const compare = parseCompareCharacter(search.get("character"));
   const cellsQuery = compare ? { className: query.className, characterName: compare, activeDays: query.activeDays } : null;
   // The sections (and the character's cells) come in the first HTML (no
   // shift when they land); a slow backend gives up after 1s and the client
   // fetches as before.
-  const [result, cells, top] = await Promise.all([
+  const [firstResult, cells, firstTop] = await Promise.all([
     getClassBuilds(query, AbortSignal.timeout(1_000)),
     cellsQuery ? getClassBuildCells(cellsQuery, AbortSignal.timeout(1_000)) : null,
     getClassBuildTop(query, AbortSignal.timeout(1_000)),
   ]);
+  // 2부: an old link's fix on a stat the answer no longer lists (제압 …) is taken out here and asked again, so the
+  // first HTML already counts without it and says so (not empty sections that fill in after hydration, A7).
+  let [result, top] = [firstResult, firstTop];
+  const dropped = result.ok ? dropGoneStats(query.fix, result.envelope.data?.combatStats) : { fix: query.fix, gone: [] };
+  if (dropped.gone.length) {
+    query = { ...query, fix: dropped.fix };
+    [result, top] = await Promise.all([
+      getClassBuilds(query, AbortSignal.timeout(1_000)),
+      getClassBuildTop(query, AbortSignal.timeout(1_000)),
+    ]);
+  }
   // eslint-disable-next-line react-hooks/purity
   const fetchedAt = Date.now();
   const client = new QueryClient();
@@ -65,6 +79,7 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
         compare={compare}
         compareMissing={compareMissing}
         removed={removed}
+        initialGone={dropped.gone}
       />
     </HydrationBoundary>
   );

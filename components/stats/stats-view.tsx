@@ -2,7 +2,7 @@
 
 import { FpEnd } from "@/components/ui/fp-end";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTallest } from "@/components/ui/use-tallest";
 import { classBuildsPath } from "@/lib/stats/class-builds";
 import { useSearchParams } from "next/navigation";
@@ -32,8 +32,10 @@ import { LevelCombatPowerChart } from "./level-combat-power-chart";
 import { equipShare, groupTitles, shareChange, titleEquipQuery, type EquippedTitle } from "@/lib/stats/title-equip";
 import { gradeKey, safeGameImage } from "@/lib/character/model";
 import { EMBLEM_LIMIT, emblemEquipQuery, emblemsNotYet } from "@/lib/stats/emblem-equip";
+import { SERVER_AND_DAYS, appliedConditions, appliedFilters, unusedSentence } from "@/lib/stats/applied-filters";
 import { Select } from "@/components/ui/select";
 import {
+  API_ITEM_LEVEL_MIN,
   DISTRIBUTION_WIDTH,
   distributionKey,
   fixed,
@@ -42,6 +44,7 @@ import {
   quantileScale,
   share,
   sampleText,
+  settleRanges,
   statsKey,
   statsSearch,
   whole,
@@ -878,7 +881,10 @@ function TitlesTab({ query }: { query: StatsQuery }) {
   });
   if (titles.isError && !titles.data) return <Problem error={titles.error} onRetry={() => titles.refetch()} />;
   if (!titles.data) return <p className={styles.muted}>칭호 통계를 불러오고 있어요…</p>;
-  const { meta, titles: rows } = titles.data.data;
+  const { meta: sent, titles: rows } = titles.data.data;
+  // The count names only the filters this table used (api #1343): never the level the api echoes but does not apply.
+  const applied = appliedFilters(titles.data.data);
+  const meta = { ...sent, conditions: appliedConditions(sent.conditions, applied) };
   const ready = meta.sampleStatus === "READY";
   // Only the compared day's own answer: its placeholder is the last answer of
   // that query (with no day picked, today's), which read as '±0%p' while the
@@ -976,10 +982,9 @@ function TitlesTab({ query }: { query: StatsQuery }) {
       <p key={`notice-${titles.dataUpdatedAt}`} className={`${styles.notice} ${styles.rankingNotice}`}>
         {sampleText(meta, "roster", "")} 중 그 칭호를 장착한 캐릭터가 있는 원정대의 비율이에요. 장착하지 않은 칭호는 알 수
         없어 세지 않아요{!ready && ` · 표본 ${meta.minSample}개 원정대 미만이라 참고값`}.
-        {date
-          ? " 기준일 기록은 최근 30일 기준이라 기간 조건을 쓰지 않아요."
-          : (query.role || query.itemLevelMin != null || query.representativeOnly) &&
-            " 역할·아이템 레벨·대표 캐릭터 조건은 이 표에 쓰지 않아요."}
+        {/* Always, while the table leaves a filter out: the bar shows those dimmed, and this says why. */}
+        {unusedSentence(applied)}
+        {date && " 기준일 기록은 최근 30일 기준이라 기간 조건을 쓰지 않아요."}
       </p>
       {groups.length === 0 ? (
         <p className={styles.muted}>{rows.length ? "이 등급의 칭호가 없어요." : "아직 확인한 칭호가 없어요."}</p>
@@ -1057,20 +1062,27 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
   // answer fails like any invalid one and the box shows the problem (PM 총괄 #2264: fail closed, no cells under 5).
   const rows = data ? data.emblems.slice(0, EMBLEM_LIMIT) : [];
   const hidden = data && data.hidden.characters > 0 ? data.hidden : null;
-  const otherFilters = !!(query.role || query.itemLevelMin != null || query.representativeOnly);
+  // The filters the answer used (api #1343; an older api: the server and the window). Unknown before the first answer.
+  const applied = data ? appliedFilters(data) : null;
   const pct = (value: number) => `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
-  // What the 휘장 answer is asked for (server and days only), in the note's words: its line is held for these.
+  // What the 휘장 answer is asked for, in the note's words (1,640 is the api's default level): its line is held for these,
+  // the most it can name (an answer that used fewer names fewer).
   const asked = {
     activeDays: emblemQuery.activeDays ?? 30,
     server: emblemQuery.server ?? null,
-    itemLevelMin: 0,
-    itemLevelMax: null,
-    role: null,
+    itemLevelMin: emblemQuery.itemLevelMin ?? API_ITEM_LEVEL_MIN,
+    itemLevelMax: emblemQuery.itemLevelMax ?? null,
+    role: emblemQuery.role ?? null,
     className: null,
-    combatPowerMin: null,
-    combatPowerMax: null,
-    representativeOnly: false,
+    combatPowerMin: emblemQuery.combatPowerMin ?? null,
+    combatPowerMax: emblemQuery.combatPowerMax ?? null,
+    representativeOnly: !!emblemQuery.representativeOnly,
   };
+  // The unused filters' sentence: seen whenever the answer left a filter out (the bar shows those dimmed, this says
+  // why). Its room is always there, with the longest wording (an older api's), so neither a new answer nor the sentence
+  // showing adds a line or moves anything (#2274 review).
+  const said = applied ? unusedSentence(applied) : "";
+  const unused = said || unusedSentence(new Set(SERVER_AND_DAYS));
   // The foot line under the box (reserved in every state): the hidden 휘장, then a short sample's note.
   const foot = data
     ? [
@@ -1100,9 +1112,9 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       <p className={`${styles.notice} ${styles.rankingNotice}`}>
         LOAKraken이 확인한 캐릭터 중 그 휘장을 장착한 캐릭터의 비율이에요. 공식 정보에는 휘장 이름이 없어 아이콘으로만 보여
         드려요. 한 캐릭터가 휘장을 여러 개 달 수 있어 비율을 더하면 100%가 넘을 수 있어요.
-        {/* Always in the line, unseen without another filter (#2274 review, a7 @360): pressing 딜러 adds no line and
-            moves nothing under it, whatever the width. */}
-        <span className={otherFilters ? undefined : styles.unseen}> 휘장은 서버와 기간 조건만 써요.</span>
+        {/* Always in the line, unseen while every filter is used (#2274 review, a7 @360): nothing under it moves,
+            whatever the width. */}
+        <span className={said ? undefined : styles.unseen}>{unused}</span>
       </p>
       <div className={styles.emblemBox}>
         {emblems.isError && !data ? (
@@ -1160,7 +1172,12 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
           its shape stands from the tap (#2274 review): the same lines with dashes and the query's own conditions, so a
           late answer grows nothing at the tab's end; on a failure the room stays, unseen. */}
       {data ? (
-        <BasisNote key={emblems.dataUpdatedAt} basis={data.meta} stale={emblems.isPlaceholderData} hold={asked} />
+        <BasisNote
+          key={emblems.dataUpdatedAt}
+          basis={{ ...data.meta, conditions: appliedConditions(data.meta.conditions, appliedFilters(data)) }}
+          stale={emblems.isPlaceholderData}
+          hold={asked}
+        />
       ) : (
         <div className={emblems.isError ? styles.unseen : undefined} aria-hidden={emblems.isError || undefined}>
           <BasisNote basis={{ population: null, aggregatedAt: null, minSample: null, conditions: asked }} hold={asked} />
@@ -1168,6 +1185,36 @@ function EmblemsTab({ query }: { query: StatsQuery }) {
       )}
     </div>
   );
+}
+
+/**
+ * The filters the open tab's table uses (api #1343), for the bar: 칭호 the server and the window from the first paint
+ * (what its answer says, and what an older api used), 휘장 what its answer says (every filter until it comes). Read
+ * from the tab's own cached answer, never asked for here; the last answer's set holds while the next one comes, so no
+ * control blinks on a server change. Other tabs use every filter.
+ */
+function useApplies(tab: Tab, query: StatsQuery): ReadonlySet<string> | undefined {
+  const titleQuery = titleEquipQuery({ ...query, date: null });
+  const title = useQuery({
+    queryKey: ["title-equip", titleQuery],
+    queryFn: ({ signal }) => fetchTitleEquip(titleQuery, signal),
+    enabled: false,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+    ...quiet,
+  });
+  const emblemQuery = emblemEquipQuery(query);
+  const emblem = useQuery({
+    queryKey: ["emblem-equip", emblemQuery],
+    queryFn: ({ signal }) => fetchEmblemEquip(emblemQuery, signal),
+    enabled: false,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+    ...quiet,
+  });
+  if (tab === "titles") return appliedFilters(title.data?.data);
+  if (tab === "emblems") return emblem.data ? appliedFilters(emblem.data.data) : undefined;
+  return undefined;
 }
 
 /**
@@ -1203,9 +1250,11 @@ export function StatsView({
   // from the live address, not the server's prop: our own replaceState moves the
   // address too, so a link back to the first tab still counts as a change.
   const search = useSearchParams();
-  const asked = search.get("tab") === "best" ? "distribution" : search.get("tab");
-  const addressTab: Tab =
-    TABS.find((t) => t.id === asked && shown(t.id))?.id ?? "classes";
+  const tabOf = (params: { get(name: string): string | null }): Tab => {
+    const asked = params.get("tab") === "best" ? "distribution" : params.get("tab");
+    return TABS.find((t) => t.id === asked && shown(t.id))?.id ?? "classes";
+  };
+  const addressTab = tabOf(search);
   const [urlTab, setUrlTab] = useState<Tab>(initialTab);
   // Tabs already shown on this visit: their bars come back at rest, not
   // regrown from the axis (user report 10-31: back and forth, every chart
@@ -1240,7 +1289,14 @@ export function StatsView({
     return () => clearTimeout(timer);
   }, [emblems, tab, prefetchEmblems]);
 
-  function apply(next: StatsQuery, nextTab = tab) {
+  // The combat-power fields apply 400 ms after typing stops, through the apply of the render they were typed in: it
+  // reads the tab and the query of now, not of then (#2419: a tab picked in between went back into the address). The
+  // tab comes from the live address, read as above: a tab click writes it before the state is drawn, and a Back or menu
+  // link moves it before the sync above runs, so no frame holds an older tab. Only apply stores the query.
+  const last = useRef(query);
+  function apply(picked: StatsQuery, nextTab = tabOf(new URLSearchParams(window.location.search))) {
+    const next = settleRanges(picked, last.current);
+    last.current = next;
     setQuery(next);
     const params = statsSearch(next);
     if (nextTab !== "classes") params.set("tab", nextTab);
@@ -1253,6 +1309,7 @@ export function StatsView({
   }
   // 전체 인구 counts every stored character (no filters): no bar, no cards.
   const filtered = tab !== "population";
+  const applies = useApplies(tab, query);
 
   return (
     <div className={quote.page}>
@@ -1275,7 +1332,7 @@ export function StatsView({
           onValueChange={(next) => {
             if (next !== tab) leave(tab);
             setTab(next as Tab);
-            apply(query, next as Tab);
+            apply(last.current, next as Tab);
           }}
           panels={
             <PillTabsPanel value={tab} className={styles.panel}>
@@ -1287,7 +1344,7 @@ export function StatsView({
                 {/* Inside the room the panel keeps: on a tab change the bar
                     and cards stay put or leave with the tab's content, so
                     nothing that stays moves (A7). */}
-                {filtered && <StatsFilters query={query} apply={(next) => apply(next)} />}
+                {filtered && <StatsFilters query={query} apply={(next) => apply(next)} applies={applies} />}
                 {/* Not on 휘장 (walk 2 F6): the cards count the page sample, the tab another population (one number per tab). */}
                 {filtered && tab !== "emblems" && <SummaryCards query={query} />}
                 {tab === "classes" ? (

@@ -7,7 +7,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTallest } from "@/components/ui/use-tallest";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
-import { countdownText, retryLabel } from "@/lib/api/rate-limit";
+import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { normalizeCharacterName, type Character } from "@/lib/character/model";
 import { fetchGuildDetail, StatsQueryError } from "@/lib/stats/client";
 import { GUILD_DAYS, binLabel, guildDetailKey, type GuildDays, type GuildDetail, type GuildBin } from "@/lib/stats/guild-detail";
@@ -15,9 +15,10 @@ import stats from "@/components/stats/stats.module.css";
 import { Panel } from "./panel";
 import styles from "./detail.module.css";
 import own from "./guild-tab.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
-const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
-const kstTime = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+const kstTime = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "long",
   day: "numeric",
@@ -298,7 +299,7 @@ export function GuildTab({ data }: { data: Character }) {
         ) : (
           <Panel title="길드원 기준" wide>
             <div className={styles.problem}>
-              <p>{limit.limited ? countdownText(limit.seconds) : "길드 정보를 불러오지 못했어요."}</p>
+              <p>{limit.limited ? waitSentence(limit.failure, limit.seconds) : "길드 정보를 불러오지 못했어요."}</p>
               <button type="button" className={styles.textButton} onClick={() => guild.refetch()} disabled={limit.seconds > 0}>
                 {retryLabel(limit.seconds)}
               </button>

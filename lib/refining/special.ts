@@ -7,6 +7,7 @@
 import type { components } from "../api/refining-schema";
 import { RefiningQueryError, postSpecialStoneValues } from "./client";
 import { PARTS, refiningFailureCopy, type PartId, type PartState } from "./model";
+import { lazyDateFormat } from "../time/lazy-format";
 
 type Schemas = components["schemas"];
 export type SpecialRequest = Schemas["SpecialStoneValuesRequest"];
@@ -260,7 +261,7 @@ export function sourceLine(source: SpecialValues["perTrySource"]) {
   return `1회 소모량: ${source.name}, ${source.capturedOn.replaceAll("-", ".")} 확인${source.singleSource ? "(한 곳 자료)" : ""}`;
 }
 
-const hhmm = new Intl.DateTimeFormat("ko-KR", {
+const hhmm = lazyDateFormat("ko-KR", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
@@ -321,7 +322,9 @@ export const specialQuery = (request: SpecialRequest) => ({
   refetchOnReconnect: false,
 });
 
-export function specialFailureCopy(error: { code: string }) {
+export function specialFailureCopy(error: { code: string; status?: number }) {
+  // A switched-off api answers 404 (the contract names no code for it), which the web route passes on as a 404.
+  if (error.status === 404) return specialFailureCopy({ code: "NOT_FOUND" });
   switch (error.code) {
     case "REFINING_PRICE_PENDING":
       return { title: "재료 시세를 모으고 있어요", text: "돌파석 가치는 재료 시세로 계산해요. 1분쯤 뒤 다시 계산해 주세요." };

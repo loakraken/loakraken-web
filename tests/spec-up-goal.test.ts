@@ -108,7 +108,7 @@ test("지금부터 holds for every rule version from v2 on (api #894 v3, v4 next
 
 test("시뮬레이터에서 열기 carries only the changes the simulator takes, and counts the rest", () => {
   const steps = sample.data.steps as GoalStep[];
-  const refine = { ...steps[0], kind: "EQUIPMENT_REFINE", change: { ...steps[0].change, kind: "EQUIPMENT_REFINE", refine: 21 } };
+  const refine = { ...steps[0], kind: "EQUIPMENT_REFINE", change: { ...steps[0].change!, kind: "EQUIPMENT_REFINE", refine: 21 } };
   const path = simulatorPath([...steps, refine]);
   assert.equal(path.changes.length, 3);
   assert.equal(path.skipped, 1);

@@ -11,7 +11,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
 import { Select } from "@/components/ui/select";
-import { Diamonds } from "@/components/ui/icons";
+import { Diamonds } from "@/components/ui/icons/diamonds";
 import { PendingText } from "@/components/ui/pending-text";
 import { useTallest } from "@/components/ui/use-tallest";
 import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
@@ -45,13 +45,14 @@ import stats from "@/components/stats/stats.module.css";
 import gems from "./gem-board.module.css";
 import styles from "./accessory-board.module.css";
 import { MarketCategoryRow } from "./category-row";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 /** Gold amounts as the exchange board writes them (…G); counts stay plain numbers. */
 const gold = (n: number | null | undefined) => (n == null ? "-" : goldText(n));
 const count = (n: number | null | undefined) => (n == null ? "-" : n.toLocaleString("ko-KR"));
 /** Most cells a slot has: two key effects × three grades without 하하, 중하, 하중 (one effect: 3). */
 const CELL_ROOM = 6;
-const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const kst = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const changeText = (rate: number) =>
   `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""}${Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`;

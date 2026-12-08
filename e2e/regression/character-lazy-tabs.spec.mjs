@@ -72,11 +72,23 @@ test("첫 방문은 시뮬레이터 탭 코드를 받지 않고, 탭에 마우�
 });
 
 test("한가할 때 받아 두어, 탭을 열 때 기다림(오브) 없이 바로 그린다 @regression", async ({ page }) => {
+  // Scripts on their way. A second waitForLoadState("networkidle") returns at once (the page reached that state
+  // before), so the tabs were opened mid-fetch: a script the idle fetch asks for only after its first ones arrive was
+  // then asked for by the tab itself, behind the orb (#2473).
+  const inFlight = new Set();
+  let lastChange = Date.now();
+  page.on("request", (r) => chunk(r) && (inFlight.add(r), (lastChange = Date.now())));
+  const settle = (r) => inFlight.delete(r) && (lastChange = Date.now());
+  page.on("requestfinished", settle);
+  page.on("requestfailed", settle);
   await gotoReady(page, `/character/${encodeURIComponent(NAME)}`);
   await page.waitForLoadState("networkidle");
   // The idle fetch: the first script asked for after the first screen settled (5 s past load, then an idle moment).
   await page.waitForRequest(chunk, { timeout: 15_000 });
-  await page.waitForLoadState("networkidle");
+  // Done: no script on its way, and none asked for in 500 ms (the next wave starts as the first scripts are run).
+  await expect
+    .poll(() => inFlight.size === 0 && Date.now() - lastChange > 500, { message: "한가할 때 받기가 끝남", intervals: [100] })
+    .toBe(true);
   // Any waiting panel drawn from now on is counted (a tab's own data loading has its own look).
   await page.evaluate(() => {
     window.__waited = 0;
@@ -249,6 +261,7 @@ test.describe("탭이 오지 않거나 그려지지 않을 때", () => {
     const check = onlyExpectedErrors(page, /e2e: 그리기 오류|\[캐릭터 탭\] 탭을 그리지 못했어요/);
     // From now on a new ResizeObserver throws: the 내실 tab makes one as it is drawn (its list keeps its tallest height).
     await page.evaluate(() => {
+      window.__realResizeObserver = window.ResizeObserver;
       window.ResizeObserver = class {
         constructor() {
           throw new Error("e2e: 그리기 오류");
@@ -260,7 +273,13 @@ test.describe("탭이 오지 않거나 그려지지 않을 때", () => {
     await expect(broken(page).getByRole("button")).toHaveText(["새로고침"]);
     await expect(failed(page)).toHaveCount(0);
     expect(logged.some((line) => line.includes("[캐릭터 탭] 탭을 그리지 못했어요"))).toBe(true);
+    // The bug was the 내실 tab's alone: put the browser back, so the next tab is drawn as usual (every tab body is its
+    // own chunk behind the same boundary, and 전투 makes a ResizeObserver too).
+    await page.evaluate(() => {
+      window.ResizeObserver = window.__realResizeObserver;
+    });
     await tabs(page).getByRole("link", { name: "전투", exact: true }).click();
+    await expect(page.locator("#character-tab-heading")).toHaveText("전투 탭");
     await expect(broken(page)).toHaveCount(0);
     check();
   });

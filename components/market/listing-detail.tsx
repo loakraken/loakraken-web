@@ -7,7 +7,7 @@
 // answer; opening a row asks for nothing. Several rows may be open at once.
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
 import { ItemDetail, ItemDetailSection, ItemLine, ItemQuality, ItemStat } from "@/components/ui/item-tooltip";
 import { GradedLine, itemGrade } from "@/components/character/item-tooltip";
 import { MINUTE, useClock } from "@/components/home/clock";
@@ -16,11 +16,12 @@ import { koreanGold } from "@/lib/spec-up/model";
 import { safeGameImage } from "@/lib/character/model";
 import type { GemListing } from "@/lib/market/auction-gems";
 import styles from "./listing-detail.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 type Listing = GemListing;
 type Option = Listing["options"][number];
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",

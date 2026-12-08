@@ -1,6 +1,9 @@
 import * as React from "react"
 import { cn } from "cn"
-import { Box, InfoCircle, RotateLeft, Warning } from "@/components/ui/icons"
+import { Box } from "@/components/ui/icons/box"
+import { InfoCircle } from "@/components/ui/icons/info-circle"
+import { RotateLeft } from "@/components/ui/icons/rotate-left"
+import { Warning } from "@/components/ui/icons/warning"
 
 // One way to say "there is nothing here, and why" (PM 총괄 10-12 04:58 ①).
 // The user's rules it carries: every empty or skipped place says WHY in one

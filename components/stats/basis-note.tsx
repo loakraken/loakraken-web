@@ -1,12 +1,13 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { InfoCircle } from "@/components/ui/icons";
+import { InfoCircle } from "@/components/ui/icons/info-circle";
 import { pendingProps } from "@/lib/api/pending";
 import { conditionsText, whole, type StatsMeta } from "@/lib/stats/model";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 import styles from "./basis-note.module.css";
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "long",
   day: "numeric",

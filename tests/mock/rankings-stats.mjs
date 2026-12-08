@@ -284,13 +284,17 @@ export async function rankingsStats({ url, send }) {
       const fixes = fixesOf(q);
       if (fixes.count > 3) return send({ code: "INVALID_REQUEST", message: "", data: null }, 400);
       if (fixes.unknown) return send({ code: "STATS_UNKNOWN_FIX", message: "", data: null }, 400);
-      const ready = className === "블레이드";
+      // 이부블레이드: 블레이드 on the 2부 data (api (8)): the answer lists its three combat stats (combatStats), and a fix on a
+      // stat 2부 removed matches no one, as the api counts it.
+      const era2 = className === "이부블레이드";
+      const goneFix = era2 && [q.get("fixTopStat"), ...q.getAll("fixBracelet")].some((v) => ["제압", "인내", "숙련"].includes(v));
+      const ready = className === "블레이드" || era2;
       // 블레이드 · 버스트 · 7일: the chosen engraving is short of 30 (every section empty),
       // the class engravings still come from the whole class sample.
       const small = ready && engraving === "버스트" && days === 7;
-      const full = ready && !small;
+      const full = ready && !small && !goneFix;
       const sample = Math.round(
-        (small ? 20 : ready ? (engraving === "잔재된 기운" ? 640 : engraving ? 240 : 880) * (days === 7 ? 0.5 : 1) : 12) *
+        (goneFix ? 0 : small ? 20 : ready ? (engraving === "잔재된 기운" ? 640 : engraving ? 240 : 880) * (days === 7 ? 0.5 : 1) : 12) *
           0.4 ** fixes.count,
       );
       const cell = (name, n, known) => ({ name, count: n, share: Math.round((n / known) * 10000) / 100 });
@@ -319,6 +323,7 @@ export async function rankingsStats({ url, send }) {
         classPopulation: ready ? 2480 : 25,
         minCell: 5,
         braceletItemLevelMin: 1680,
+        ...(era2 ? { combatStats: ["치명", "특화", "신속"] } : {}),
         classEngravingStatus: ready ? "READY" : "COLLECTING",
         definitions: {
           classEngravings: "직업 각인별 인원. 직업 각인 필터와 무관하게 직업 전체 표본",
@@ -444,7 +449,7 @@ export async function rankingsStats({ url, send }) {
       });
       dates.push({ date, population: 12000, classes });
     }
-    return send({ code: "STATS_CLASS_SHARE_TREND_SUCCESS", message: "ok", data: { days, dates } });
+    return send({ code: "STATS_CLASS_SHARE_TREND_SUCCESS", message: "ok", data: { days, dates, era: 1 } });
   }
   // 전체 인구 (api #788): the weekly snapshot; ?server= scopes classes and levels.
   if (url.pathname === "/api/v1/stats/population") {
@@ -467,7 +472,7 @@ export async function rankingsStats({ url, send }) {
     for (let from = 1100; from < 1780; from += 10) if (from < 1300 || from >= 1400) froms.push(from);
     const levelCounts = spread(froms.map((from) => (from >= 1640 ? 2600 - Math.abs(from - 1710) * 30 : 120)));
     const levels = froms.map((from, i) => ({ from, to: from + 10, count: levelCounts[i] }));
-    return send({ code: "STATS_POPULATION_SUCCESS", message: "성공", data: { snapshotDate: "2026-10-31", server, total, servers, classes, levels } });
+    return send({ code: "STATS_POPULATION_SUCCESS", message: "성공", data: { snapshotDate: "2026-10-31", server, total, servers, classes, levels, era: 1 } });
   }
   if (url.pathname.startsWith("/api/v1/stats/")) {
     const q = url.searchParams;
@@ -741,10 +746,31 @@ export async function guildsRankings({ url, send }) {
   }
   // 휘장 장착 (api #697 · #1291; made-up icon addresses on the official host): 5 listed 휘장 over the 5-wearer
   // minimum, the small ones on the hidden line; 아만 is a short sample (COLLECTING, shares still sent); 니나브 has none.
+  // api #1343: every stats filter applies (a role counts its share of the characters; the rest are echoed, as the api's
+  // conditions) and the answer says so in appliedFilters. 카마인 is an api before it: the server and the window only, the
+  // other filters ignored, no appliedFilters, and the level the api echoes anyway (its default 1,640, never applied).
   if (url.pathname === "/api/v1/emblems/equipped") {
     const server = url.searchParams.get("server");
     const days = Number(url.searchParams.get("activeDays") ?? 30);
-    const population = server === "니나브" ? 0 : server === "아만" ? 24 : days === 7 ? 640 : 1200;
+    const older = server === "카마인";
+    const p = (key) => (older || url.searchParams.get(key) == null ? null : Number(url.searchParams.get(key)));
+    const role = older ? null : url.searchParams.get("role");
+    const scale = role === "SUPPORT" ? 0.25 : role === "DEALER" ? 0.75 : 1;
+    const conditions = {
+      server,
+      role,
+      className: null,
+      activeDays: days,
+      itemLevelMin: p("itemLevelMin") ?? 1640,
+      itemLevelMax: p("itemLevelMax"),
+      combatPowerMin: p("combatPowerMin"),
+      combatPowerMax: p("combatPowerMax"),
+      representativeOnly: !older && url.searchParams.get("representativeOnly") === "true",
+    };
+    const applied = older
+      ? {}
+      : { appliedFilters: ["server", "role", "className", "activeDays", "itemLevelMin", "itemLevelMax", "combatPowerMin", "combatPowerMax", "representativeOnly"] };
+    const population = Math.round((server === "니나브" ? 0 : server === "아만" ? 24 : days === 7 ? 640 : 1200) * scale);
     const icon = (n) => `https://cdn-lostark.game.onstove.com/efui_iconatlas/emblem/emblem_${String(n).padStart(2, "0")}.png`;
     // 카단: an api before #1291 (every 휘장, one worn by 2, no hidden · limit · minCell): the web fails closed.
     if (server === "카단")
@@ -767,7 +793,12 @@ export async function guildsRankings({ url, send }) {
           emblems: [300, 90, 2].map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: Math.round((n / 800) * 10000) / 100 })),
         },
       });
-    const wearers = server === "니나브" ? [] : server === "아만" ? [9, 6] : [520, 310, 144, 61, 12];
+    // As the api: a 휘장 worn by fewer than minCell (5) after the role cut is not listed; its wearers join the hidden line
+    // (role=SUPPORT leaves 3 on the 5th 휘장, and 2 and 2 on 아만).
+    const scaled = (server === "니나브" ? [] : server === "아만" ? [9, 6] : [520, 310, 144, 61, 12]).map((n) => Math.round(n * scale));
+    const wearers = scaled.filter((n) => n >= 5);
+    const folded = scaled.filter((n) => n < 5).reduce((sum, n) => sum + n, 0);
+    const hiddenCount = population ? Math.round(7 * scale) + folded : 0;
     const pct = (n) => (population ? Math.round((n / population) * 10000) / 100 : null);
     return send({
       code: "TITLE_EQUIP_SUCCESS",
@@ -775,7 +806,7 @@ export async function guildsRankings({ url, send }) {
       data: {
         meta: {
           population,
-          conditions: { server, role: null, className: null, activeDays: days, itemLevelMin: 1640, itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+          conditions,
           aggregatedAt: "2026-10-11T07:00:00Z",
           snapshot: "latest",
           ruleVersion: "stats-v1",
@@ -786,9 +817,10 @@ export async function guildsRankings({ url, send }) {
         },
         withoutEmblem: population ? Math.round(population * 0.2) : 0,
         emblems: wearers.map((n, i) => ({ iconUrl: icon(i + 1), characters: n, percent: pct(n) })),
-        hidden: { characters: population ? 7 : 0, percent: population ? pct(7) : null },
+        hidden: { characters: hiddenCount, percent: population ? pct(hiddenCount) : null },
         limit: 20,
         minCell: 5,
+        ...applied,
       },
     });
   }
@@ -806,6 +838,9 @@ export async function guildsRankings({ url, send }) {
     if (date && !["2026-11-09", "2026-11-08", "2026-11-07"].includes(date))
       return send({ code: "TITLE_SNAPSHOT_NOT_FOUND", message: "no snapshot", data: null }, 404);
     const population = server === "아만" ? 24 : 1240;
+    // api #1343: the server and the window, said in appliedFilters; 카마인 is an api before it (no such field). Both echo
+    // the api's default level (1,640) in the conditions though it never applies here (rosters, not characters).
+    const applied = server === "카마인" ? {} : { appliedFilters: ["server", "activeDays"] };
     // Older days hold fewer rosters (a small, steady rise to today).
     const back = date ? ["2026-11-09", "2026-11-08", "2026-11-07"].indexOf(date) + 1 : 0;
     // Grade, variant parent and 획득 조건 as in the title table's public draft (11-08,
@@ -855,7 +890,7 @@ export async function guildsRankings({ url, send }) {
       data: {
         meta: {
           population,
-          conditions: { server, role: null, className: null, activeDays: Number(url.searchParams.get("activeDays") ?? 30), itemLevelMin: 0, itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
+          conditions: { server, role: null, className: null, activeDays: Number(url.searchParams.get("activeDays") ?? 30), itemLevelMin: 1640, itemLevelMax: null, combatPowerMin: null, combatPowerMax: null, representativeOnly: false },
           aggregatedAt: "2026-10-11T07:00:00Z",
           snapshot: "latest",
           ruleVersion: "stats-v1",
@@ -867,6 +902,7 @@ export async function guildsRankings({ url, send }) {
         title: url.searchParams.get("title"),
         snapshotDate: date,
         titles: rows,
+        ...applied,
       },
     });
   }

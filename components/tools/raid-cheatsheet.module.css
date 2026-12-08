@@ -97,3 +97,245 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+
+/* 한 장 보기 (PM 총괄 12-05). The view chips and 인쇄하기 share one row under the gate's title. */
+.viewBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  /* A31: one line, never split. */
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--secondary);
+  transition: transform 100ms ease-out;
+}
+.chips button:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  .chips button:not([aria-pressed="true"]):hover {
+    color: var(--foreground);
+  }
+}
+.chips button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chips button {
+    transition: none;
+  }
+}
+/* A 44px press area on a phone (hit-44). */
+@media (max-width: 699px), (pointer: coarse) {
+  .chips button {
+    position: relative;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .chips button::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
+}
+.sheet {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.note {
+  color: var(--slate);
+  font-size: var(--text-caption);
+}
+/* The ladder: line label | axis with its mark | the patterns at that line. In order, not to scale. */
+.ladder {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stop {
+  display: grid;
+  grid-template-columns: 4.75rem 14px minmax(0, 1fr);
+  column-gap: 10px;
+}
+.line {
+  padding-top: 10px;
+  text-align: right;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mark {
+  position: relative;
+}
+/* The axis runs through every stop. */
+.mark::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  translate: -50% 0;
+  background: var(--hairline);
+}
+/* One line: a dot. A range: a bar down its stop. */
+.mark::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.stop[data-range] .mark::after {
+  bottom: 10px;
+  width: 6px;
+  height: auto;
+  border-radius: 3px;
+}
+.rows {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 0 10px;
+  list-style: none;
+}
+.stop + .stop .rows {
+  border-top: 1px solid var(--hairline);
+}
+.row {
+  display: grid;
+  gap: 2px;
+}
+.rowHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.rowHead strong {
+  font-size: var(--text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.counter {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+/* Narrow screens: the line label sits above its patterns, so the text keeps the width (320). */
+@media (max-width: 480px) {
+  .stop {
+    grid-template-columns: 14px minmax(0, 1fr);
+  }
+  .line {
+    grid-column: 2;
+    padding-top: 8px;
+    text-align: left;
+  }
+  .mark {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .stop .rows {
+    grid-column: 2;
+    padding-top: 4px;
+  }
+  .stop + .stop .rows {
+    border-top: 0;
+  }
+  .stop + .stop .line {
+    border-top: 1px solid var(--hairline);
+  }
+  .mark::after {
+    top: 12px;
+  }
+}
+.unlined {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.unlined h3 {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.unlined .rows {
+  padding-top: 4px;
+}
+
+/* Print (PM 총괄 12-05): the gate's card only, in the view that is open, dark ink on white whatever the theme, no
+   controls, and no line of patterns split over two pages. */
+@media print {
+  .printPage > :not(main),
+  .noPrint {
+    display: none !important;
+  }
+  /* Only while this page is open: a white sheet under the black ink (a dark theme kept its dark page when background
+     graphics print), and no site footer (it sits outside the page, after the page's room). */
+  :global(html):has(.printPage),
+  :global(body):has(.printPage) {
+    background: #fff !important;
+  }
+  :global(body):has(.printPage) :global(.page-room) ~ * {
+    display: none !important;
+  }
+  /* The page's room is a screen high (100svh), exactly one page area: a margin above it could spill an empty page. */
+  :global(body):has(.printPage) :global(.page-room) {
+    min-height: 0;
+  }
+  .printPage,
+  .printPage * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .phase {
+    border: 1px solid #999;
+  }
+  .mark::before {
+    background: #999 !important;
+  }
+  .mark::after {
+    background: #000 !important;
+    print-color-adjust: exact;
+  }
+  .stop,
+  .row,
+  .item {
+    break-inside: avoid;
+  }
+}

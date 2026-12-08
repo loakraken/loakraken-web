@@ -1180,6 +1180,20 @@
 .skillGrid[data-compact] {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
+/* 부위 파괴 · 카운터 in a short card's grey line (skillBreakLine): beside the level and rune on wide screens. */
+@media (max-width: 699px) {
+  /* Phones: on a line of its own, so the card's lines come from its data, not from where the text wraps; and no card
+     narrower than a 320 phone's (260px), where each line fits (#2466: the late-drawn panel's height counts them). */
+  .skillBreak {
+    display: block;
+  }
+  .skillBreakDot {
+    display: none;
+  }
+  .skillGrid[data-compact] {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  }
+}
 .skill {
   min-width: 0;
   padding: 14px 16px;
@@ -3305,7 +3319,8 @@
 .siblingGrid[data-compact] div {
   grid-template-areas: "name level arrow" "power power arrow" "best best arrow";
 }
-.siblingGrid[data-stale] {
+.siblingGrid[data-stale],
+.rankHistory .chartGrid[data-stale] {
   opacity: 0.55;
   transition: opacity 150ms ease;
 }
@@ -3661,5 +3676,113 @@
      target above. */
   .specUpMore::after {
     height: 100%;
+  }
+}
+
+/* Panels a tab draws under the first screen on phones (DeferredPanels, panel.tsx): their layout and paint wait until
+   they come near the viewport. 'auto' keeps a panel's real height once drawn; the given height only sizes the page
+   before that (#2435). Find in page, links into the panel and the accessibility tree still reach the content.
+   Only where the browser has scroll anchoring: a panel above the screen that is drawn late (after a jump down, a
+   restored scroll, a fast flick) changes height by however far the given height was off for this character, and
+   anchoring keeps what the reader sees in place. Without it (Safari) the panels draw at once, as before.
+   The given height is the panel's own, from its data (lib/character/defer-estimates, #2439): a restored scroll is an
+   offset, and it lands on the panel the reader left only when the lengths above it are right. */
+@supports (overflow-anchor: auto) {
+  @media (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h);
+      content-visibility: auto;
+      /* The placeholder sizes the content box: the panel's padding (22px top and bottom here) comes on top. */
+      contain-intrinsic-block-size: auto calc(var(--defer-now) - 44px);
+    }
+  }
+  /* Where the layout changes on phones (DEFER_STEPS in lib/character/defer-estimates): 353, where four rank boxes
+     have room for their scope in two lines; 360, the end of the small-phone range (lines kept for 320 below it);
+     384 / 468 / 552 / 636, where 4..7 gems fit a row (.gemGrid: 72px tracks, 12px gaps; 60px around the content);
+     430 and 636, where the ark grid's efficiency line keeps two rows, then one (#2470); 481, where the card record's slots go three a row and the rank boxes leave their narrow type; 521, where the card
+     record's count joins its title line; 592, where the short skill cards go two a row. A panel gives its height from
+     each step where it differs (and from every later one), the others one height. */
+  @media (min-width: 353px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h353, var(--defer-h));
+    }
+  }
+  @media (min-width: 360px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h360, var(--defer-h));
+    }
+  }
+  @media (min-width: 384px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h384, var(--defer-h));
+    }
+  }
+  @media (min-width: 430px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h430, var(--defer-h));
+    }
+  }
+  @media (min-width: 468px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h468, var(--defer-h));
+    }
+  }
+  @media (min-width: 481px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h481, var(--defer-h));
+    }
+  }
+
+  @media (min-width: 521px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h521, var(--defer-h));
+    }
+  }
+  @media (min-width: 552px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h552, var(--defer-h));
+    }
+  }
+  @media (min-width: 592px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h592, var(--defer-h));
+    }
+  }
+  @media (min-width: 636px) and (max-width: 699px) {
+    .panel[data-defer] {
+      --defer-now: var(--defer-h636, var(--defer-h));
+    }
+  }
+}
+
+/* Text in a late-drawn panel that wraps to fewer lines on a wider phone keeps its most lines on phones (#2466): where
+   it wraps depends on the system's text drawing, so the panel's given height (lib/character/defer-estimates) holds
+   only if the line count does not change. Only these lines, never the whole panel. The lines are counted in two
+   ranges: below 360 (small phones) and 360 to 699. The ark grid's efficiency line when ready has its own (#2470,
+   ARK_READY_HEADS): three rows (76.3px) below 430, two (55.2px) from 430 to 635, and from 636 its one row needs no
+   hold; sized for its longest text, with room for another system's wraps. A title whose meta goes under it: its meta's second line (46px), the skills title below 384 (from
+   384 its longest meta fits beside it with 21px to spare, so wider phones show no blank line), the ark grid's below
+   360. Only where the panels are drawn late (the @supports above): elsewhere (Safari) they draw at once, and the held
+   lines would be blank for nothing. */
+@supports (overflow-anchor: auto) {
+  @media (max-width: 429px) {
+    .panel[data-defer] .braceletEffHead[data-ready] {
+      min-height: 76.3px;
+    }
+  }
+  @media (min-width: 430px) and (max-width: 635px) {
+    .panel[data-defer] .braceletEffHead[data-ready] {
+      min-height: 55.2px;
+    }
+  }
+  @media (max-width: 383px) {
+    .panel[data-defer] > .panelHead[data-meta-line="narrow"] {
+      min-height: 46px;
+    }
+  }
+  @media (max-width: 359px) {
+    .panel[data-defer] > .panelHead[data-meta-line="small"] {
+      min-height: 46px;
+    }
   }
 }

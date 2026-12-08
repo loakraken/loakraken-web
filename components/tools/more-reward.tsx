@@ -3,7 +3,8 @@
 import { HubTabs } from "@/components/site/hub-tabs";
 
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowLeft, Gift } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Gift } from "@/components/ui/icons/gift";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";

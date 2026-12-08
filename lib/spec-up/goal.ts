@@ -100,7 +100,10 @@ export function simulatorPath(
     // A step may change more than one thing (api #812: a stone step sets two
     // engravings, `changes`; `change` is only its first). The whole step goes
     // in or none of it: half a stone would be a stone that does not exist.
-    const all = (step.changes?.length ? step.changes : [step.change]) as SpecUpChange[];
+    // An 아크 그리드 코어 step (the core-path note) has change null and changes []: its gain is an expected value no
+    // simulator change gives, so it is left out and never read, and not counted in `skipped` (coreSwapSteps counts it, as the screen says why).
+    const all = (step.changes?.length ? step.changes : step.change ? [step.change] : []) as SpecUpChange[];
+    if (all.length === 0) continue;
     if (!all.every(takes)) {
       skipped += 1;
       continue;
@@ -122,4 +125,26 @@ export function simulatorPath(
   // In path order: the simulator applies them one after another, so a later
   // value for the same slot (보석 9 → 10, the same engraving again) wins.
   return { changes, skipped };
+}
+
+/** The 아크 그리드 코어 젬 교체 steps of a path (change null, changes []): simulatorPath leaves them out. */
+export const coreSwapSteps = (steps: readonly Pick<GoalStep, "change" | "changes">[]) =>
+  steps.filter((step) => !step.changes?.length && !step.change).length;
+
+/**
+ * What the simulator link leaves out, after the link (or after the line saying no step goes in): the steps of a kind the
+ * simulator does not take yet, and the 아크 그리드 코어 젬 교체 steps, whose gain is an expected value the simulator does not
+ * apply (PM 총괄 12-08 on #2509: never called '아직 바꿀 수 없어'). '' when nothing is left out.
+ */
+export function simulatorLeftOut({ changes, skipped }: { changes: readonly unknown[]; skipped: number }, cores: number) {
+  const parts: string[] = [];
+  if (changes.length > 0 && skipped > 0) parts.push(`${skipped}개 단계는 시뮬레이터에서 아직 바꿀 수 없어 빼고 열어요.`);
+  if (cores > 0)
+    parts.push(
+      changes.length > 0
+        ? `아크 그리드 코어 젬 교체 ${cores}개는 기대값이라 시뮬레이터에 넣지 않고 열어요.`
+        : "아크 그리드 코어 젬 교체는 기대값이라 시뮬레이터에 넣지 않아요.",
+    );
+  const lead = changes.length > 0 || skipped > 0;
+  return parts.map((part, i) => (i > 0 || lead ? ` · ${part}` : part)).join("");
 }

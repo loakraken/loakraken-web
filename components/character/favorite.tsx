@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Bookmark, BookmarkBold } from "@/components/ui/icons";
+import { Bookmark } from "@/components/ui/icons/bookmark";
+import { BookmarkBold } from "@/components/ui/icons/bookmark-bold";
 import { favoritesSnapshot, parseFavorites, subscribeFavorites, toggleStoredFavorite } from "@/lib/character/favorites";
 import styles from "./character.module.css";
 

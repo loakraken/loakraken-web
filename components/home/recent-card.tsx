@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { BookmarkBold, CloseCircle } from "@/components/ui/icons";
+import { BookmarkBold } from "@/components/ui/icons/bookmark-bold";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
 import {
   clearRecent,
   readSnapshot,

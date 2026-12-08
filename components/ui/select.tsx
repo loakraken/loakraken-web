@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronDown } from "@/components/ui/icons"
+import { ChevronDown } from "@/components/ui/icons/chevron-down"
 import { triggerClassName } from "@/components/ui/select-trigger"
 import type { SelectProps } from "@/components/ui/select-full"
 import { NOT_TYPING, TYPE_RESET_MS, typeKey } from "@/lib/ui/typeahead"

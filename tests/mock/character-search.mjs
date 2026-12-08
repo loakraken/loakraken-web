@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, counts, read, staggerSkills } from "./state.mjs";
 import { ARK_UNREAD, ARMOR_GATE_NAMES, ARM_GUARD_UNREAD, AVATAR_NAME, AVATAR_ONE_PIECE, AVATAR_ONE_PIECE_ROWS, AVATAR_ROWS, AVATAR_UNREAD, AVATAR_UNREAD_ROWS, ESTHER_WEAPON, GEM_SWAP, GUARDED, GUARDED_EFFICIENCY, GUARD_CODE, GUARD_TEXT, KARMA_NAMES, MANY_GEMS, ROLE_ROSTER, TWO_PART_NAMES, TWO_TREES, UPGRADE_WEAPON, guardedArkReal, withAdvancedGear, withArkSimulator, withGemSwap, withKarma, withManyGems, withSampleGear, withSimulatorGear, withTwoPart, withTwoTrees, withUpgradeWeapon } from "./gear.mjs";
+/** #2470: 상세 with the ark grid efficiency line at its longest text (a two-digit total, so a three-digit Lv). */
+const ARK_LONG_TEXT = "아크효율긴값";
 
 /** Segment 'search' of the mock's handler (moved as is from tests/mock-backend.mjs). */
 export async function search({ url, send }) {
@@ -11,6 +13,9 @@ export async function search({ url, send }) {
   // '느린답…' (web #1959): a slow backend, 1.8 s per answer — past the simulator page's 1.2 s server wait and well inside
   // the 2.5 s it had before, so the first HTML alone tells the two apart (no wall-clock bound in the test).
   if (name?.startsWith("느린답")) await new Promise((done) => setTimeout(done, 1800));
+  // '나중느림…' (web #2498): the first answer at once (the page opens by the quick path), every later one 1.8 s late
+  // (a tab switch is a server render too, and it goes by the loading-screen path).
+  if (name?.startsWith("나중느림") && counts[name] > 1) await new Promise((done) => setTimeout(done, 1800));
   const errors = {
     미존재: [404, "CHARACTER_NOT_FOUND"],
     제한: [429, "LOST_ARK_RATE_LIMITED"],
@@ -22,7 +27,8 @@ export async function search({ url, send }) {
   const error =
     name === "갱신실패" && counts[name] > 1
       ? [502, "LOST_ARK_API_ERROR"]
-      : errors[name];
+      : // '느린답미존재' (#2437): the not-found answer, 1.8 s late (past the page's 150 ms wait, so it goes by the loading screen).
+        errors[name === "느린답미존재" ? "미존재" : name];
   if (error)
     return send(
       { code: error[1], message: "private upstream detail" },
@@ -215,7 +221,7 @@ export async function search({ url, send }) {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "역할판정불가" || name === "서포터옛응답" || name === "점수순서서폿" || name === "코어단계서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === ARK_LONG_TEXT || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -236,6 +242,8 @@ export async function search({ url, send }) {
     const now = Date.now();
     d.fetchedAt = new Date(now - 90_000).toISOString();
     d.refreshAvailableAt = new Date(now + 210_000).toISOString();
+    // Specs that press 갱신 at once to get the rank again (web #2501: 갱신 asks for the rank too): no wait.
+    if (/^(순위바뀜|순위줄어듦|갱신순위)/.test(name)) d.refreshAvailableAt = new Date(now - 1_000).toISOString();
     if (process.env.MOCK_PORTRAIT_URL) d.imageUrl = process.env.MOCK_PORTRAIT_URL;
     // A character with a render for the banner and avatar tab (portrait specs): an official-CDN-shaped
     // address that belongs to no real character; the e2e network answers it with a 1x1 PNG.
@@ -386,7 +394,7 @@ export async function search({ url, send }) {
     ];
     d.coverage.skills = "PROVIDED";
     // 서포터옛응답: the same supporter against a backend from before api #722.
-    const supportRole = name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿";
+    const supportRole = name === "상세서포터" || name === "서포터옛응답" || name === "점수순서서폿" || name === "코어단계서폿";
     d.analysis.position = supportRole ? "SUPPORT" : "DEALER";
     d.analysis.positionEvidence = supportRole ? "절실한 구원" : d.className;
     d.analysis.positionRuleVersion = "position-v1";
@@ -511,6 +519,8 @@ export async function search({ url, send }) {
           { name: "아군 공격 강화", level: 40, inGamePercent: 1.9, percent: 1.27 },
         ],
       };
+    // The longest the line can be for a total under 83.33%: +74.07% (Lv 888.84), 젬 옵션 +68.88% · 코어 포인트 +5.19%.
+    if (name === ARK_LONG_TEXT) d.arkGridEfficiency.real = { ...d.arkGridEfficiency.real, percent: 74.07, optionsPercent: 68.88, pointsPercent: 5.19 };
     // 대세 빌드 비교 (M26): a 블레이드 against the mock class builds above —
     // the most chosen engraving set, enlightenment 98 (second), 특화 on top,
     // no 치명 on the bracelet, damage gems without the most chosen level.
@@ -619,9 +629,10 @@ export async function search({ url, send }) {
   // Real efficiency states (backend #570·#571): no ark grid at all, and a
   // grid not worked out yet (an older search, worked out on the next).
   const unsupportedReal = (reasonCode) => ({ status: "UNSUPPORTED", reasonCode, reason: "로그용 문장", percent: null, optionsPercent: null, pointsPercent: null, options: [], series: [], ruleVersion: "ark-grid-real-v1" });
-  if (name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD) {
+  // 희소 (#2435): a sparse character for the deferred panels (no ark grid, one gem and one card, unranked, no card record).
+  if (name === "아크없음" || name === "희소" || name === "효율준비중" || name === ARK_UNREAD) {
     const efficiency = (real) => ({ percent: null, coresPercent: null, status: "UNSUPPORTED", reasonCode: "UNAVAILABLE", reason: "계산하지 않았어요.", lines: [], ruleVersion: "ark-grid-efficiency-v1", real });
-    if (name === "아크없음") {
+    if (name === "아크없음" || name === "희소") {
       envelope.data.loadout.arkGrid = null;
       envelope.data.arkGridEfficiency = efficiency(unsupportedReal("UNAVAILABLE"));
     } else if (name === ARK_UNREAD)

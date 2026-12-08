@@ -1,16 +1,17 @@
 "use client";
 
-import { createContext, useContext, useState, useSyncExternalStore } from "react";
+import { useContext, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
-import { ChevronDown, Share } from "@/components/ui/icons";
-import { chromeBottom } from "@/components/ui/item-tooltip";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
+import { Share } from "@/components/ui/icons/share";
+import { chromeBottom } from "@/components/ui/chrome-bottom";
+import { CritSpeedEnabled } from "./flags";
 import { analysisLinks } from "@/lib/character/analysis";
 import { cn } from "cn";
 import styles from "./detail.module.css";
 
-/** CRIT_SPEED_TOOL (server flag): off leaves the calculator out of the menu. */
-export const CritSpeedEnabled = createContext(true);
+export { CritSpeedEnabled };
 
 /** Below this width share lives in the menu (A35): the tabs keep two whole items. Favourite is beside the name (#1148). */
 const NARROW = "(max-width: 560px)";

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/site/site-header";
 import { DataTable } from "@/components/ui/data-table";
-import { Diamonds } from "@/components/ui/icons";
+import { Diamonds } from "@/components/ui/icons/diamonds";
 import { PendingText } from "@/components/ui/pending-text";
 import { Select } from "@/components/ui/select";
 import { failureOf, retryLabel, waitSentence } from "@/lib/api/rate-limit";
@@ -42,12 +42,13 @@ import quote from "@/components/tools/material-quote.module.css";
 import stats from "@/components/stats/stats.module.css";
 import styles from "./gem-board.module.css";
 import { MarketCategoryRow } from "./category-row";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 /** Gold amounts as the exchange board writes them (…G); counts stay plain numbers. */
 const gold = (n: number | null | undefined) => (n == null ? "-" : goldText(n));
 const count = (n: number | null | undefined) => (n == null ? "-" : n.toLocaleString("ko-KR"));
-const kst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const endKst = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const kst = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const endKst = lazyDateFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const changeText = (rate: number) =>
   `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""}${Math.abs(rate).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}%`;

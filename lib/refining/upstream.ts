@@ -1,12 +1,20 @@
 import { backendUrl, requestBackend, type BackendResult } from "../api/backend";
+import { GAME_UPDATE_UNSUPPORTED } from "../api/game-update";
 import { parsePlanRequest, type PlanEnvelope } from "./model";
 import { isAdvancedEnvelope, isPlanEnvelope, isSpecialEnvelope } from "./validate";
 import { parseAdvancedRequest, type AdvancedEnvelope } from "./advanced";
 import { parseSpecialRequest, type SpecialEnvelope } from "./special";
 
+// All three: 422 GAME_UPDATE_UNSUPPORTED once the api runs on the 2부 rules (game.era=2): refining changed, so it
+// computes nothing (the same code and status as crit-speed). Without it here the 422 read as a 502 'official API' line.
+// plans: breath=OPTIMAL waits for missing prices (409) or for a free solver seat (429 REFINING_SOLVE_BUSY, with its
+// Retry-After); the visitor rate limit is the shared wait.
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "REFINING_SUCCESS_RATE_MISMATCH", "REFINING_ARTISAN_ENERGY_MISMATCH"],
+  409: ["REFINING_PRICE_PENDING"],
   415: ["UNSUPPORTED_MEDIA_TYPE"],
+  422: [GAME_UPDATE_UNSUPPORTED],
+  429: ["REFINING_SOLVE_BUSY"],
 };
 
 export async function requestPlan(
@@ -31,6 +39,9 @@ const advancedErrorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST", "REFINING_ADVANCED_UNCONFIRMED"],
   409: ["REFINING_PRICE_PENDING"],
   415: ["UNSUPPORTED_MEDIA_TYPE"],
+  422: [GAME_UPDATE_UNSUPPORTED],
+  // The visitor rate limit only: the shared wait.
+  429: [],
 };
 
 export async function requestAdvancedPlan(
@@ -54,8 +65,10 @@ export async function requestAdvancedPlan(
 // the user-price seat is taken (kept apart from the visitor rate limit, with its Retry-After). A switched-off api is 404.
 const specialErrorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
+  404: [],
   409: ["REFINING_PRICE_PENDING"],
   415: ["UNSUPPORTED_MEDIA_TYPE"],
+  422: [GAME_UPDATE_UNSUPPORTED],
   429: ["REFINING_SOLVE_BUSY"],
 };
 

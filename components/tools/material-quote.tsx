@@ -18,7 +18,12 @@ import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeMark, UpdateAnnouncer, useChangedCells, type Pulse } from "@/components/ui/changed-cells";
 import { AnimatePresence, m } from "motion/react";
-import { Add, ArrowLeft, Calculator, CloseCircle, SearchNormal, TickCircle } from "@/components/ui/icons";
+import { Add } from "@/components/ui/icons/add";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Calculator } from "@/components/ui/icons/calculator";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
+import { SearchNormal } from "@/components/ui/icons/search-normal";
+import { TickCircle } from "@/components/ui/icons/tick-circle";
 import { GameIcon } from "@/components/character/imagery";
 import { PillTab, PillTabs } from "@/components/ui/pill-tabs";
 import {
@@ -56,8 +61,9 @@ import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-contr
 import styles from "./material-quote.module.css";
 import restoreStyles from "./material-quote-restore.module.css";
 import { OverflowRow } from "@/components/ui/overflow-row";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "2-digit",
   day: "2-digit",

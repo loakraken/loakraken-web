@@ -3,7 +3,7 @@ import { NOT_FOUND_METADATA } from "@/lib/not-found-metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/site/site-header";
-import { ChevronLeft } from "@/components/ui/icons";
+import { ChevronLeft } from "@/components/ui/icons/chevron-left";
 import { DevNoteBody } from "@/components/news/dev-note-body";
 import { noteDate } from "@/components/news/dev-notes";
 import home from "@/components/home/home.module.css";

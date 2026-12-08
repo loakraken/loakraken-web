@@ -17,11 +17,39 @@
           {
             "name": "server",
             "in": "query",
-            "description": "서버 이름. 없으면 전체",
+            "description": "서버명. 생략하면 전체",
             "required": false,
             "schema": {
               "type": "string",
-              "maxLength": 16,
+              "description": "서버명. 생략하면 전체",
+              "maxLength": 32,
+              "minLength": 0,
+              "pattern": "[\\p{L}\\p{N}]+"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "DEALER 또는 SUPPORT. 생략하면 전체",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "DEALER 또는 SUPPORT. 생략하면 전체",
+              "enum": [
+                "DEALER",
+                "SUPPORT"
+              ]
+            }
+          },
+          {
+            "name": "className",
+            "in": "query",
+            "description": "직업명. 생략하면 전체",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "직업명. 생략하면 전체",
+              "maxLength": 32,
               "minLength": 0,
               "pattern": "[\\p{L}\\p{N}]+"
             }
@@ -29,11 +57,67 @@
           {
             "name": "activeDays",
             "in": "query",
-            "description": "최근 며칠 안에 관측한 캐릭터(7·30·90, 기본 30)",
+            "description": "최근 확인 기간(일): 7, 30, 90",
             "required": false,
             "schema": {
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "default": 30,
+              "description": "최근 확인 기간(일): 7, 30, 90"
+            }
+          },
+          {
+            "name": "itemLevelMin",
+            "in": "query",
+            "description": "최소 아이템 레벨",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 1640,
+              "description": "최소 아이템 레벨",
+              "maximum": 2000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "itemLevelMax",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 2000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "combatPowerMin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "combatPowerMax",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "representativeOnly",
+            "in": "query",
+            "description": "원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "description": "원정대(같은 서버) 대표 캐릭터(아이템 레벨 최고)만"
             }
           },
           {
@@ -154,6 +238,13 @@
             "format": "int32",
             "description": "한 칸에 보이려면 필요한 최소 장착 캐릭터 수",
             "example": 5
+          },
+          "appliedFilters": {
+            "type": "array",
+            "description": "이 표에 적용한 필터(요청 파라미터 이름). 화면은 여기 없는 공통 필터를 이 표에서는 적용되지 않는다고 보이거나 숨긴다",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

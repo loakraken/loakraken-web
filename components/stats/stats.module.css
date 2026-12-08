@@ -338,9 +338,23 @@
   font-size: 13px;
   font-weight: 500;
 }
-/* The sample line: whose characters, how many, under which conditions. Held
-   at one line's height (two on a phone) before the answer (A7). */
+/* A filter the open tab's table does not use (api #1343): in its place, dimmed and not pressable (an inactive
+   control); the tab's note says which ones are not used there. */
+.statsBar [data-unused] [data-slot="select"],
+.statsBar [data-unused] input,
+.statsBar label[data-unused] {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+.statsBar [data-unused] [data-slot="select"],
+.range input:disabled {
+  background: transparent;
+}
+/* The sample line: whose characters, how many, when counted. Its room is the
+   twin's with the widest values, in the same cell: the same height before the
+   answer and for every answer, filter and face (A7, #2502). */
 .sample {
+  display: grid;
   min-height: 1.5em;
   margin: 0;
   color: var(--muted-foreground);
@@ -351,6 +365,12 @@
 .sample strong {
   color: var(--foreground);
   font-weight: 600;
+}
+.sample > * {
+  grid-area: 1 / 1;
+}
+.sampleSizer {
+  visibility: hidden;
 }
 .tabs {
   margin-bottom: 10px;

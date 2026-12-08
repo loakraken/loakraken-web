@@ -1,9 +1,13 @@
 "use client";
 
-import { memo, useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRemaining } from "@/components/home/clock";
 import { useMutation } from "@tanstack/react-query";
-import { Add, ArrowDown, ArrowLeft, CloseCircle, TaskSquare } from "@/components/ui/icons";
+import { Add } from "@/components/ui/icons/add";
+import { ArrowDown } from "@/components/ui/icons/arrow-down";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
+import { TaskSquare } from "@/components/ui/icons/task-square";
 import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
@@ -784,8 +788,22 @@ function CellCheck({
 }) {
   const state = raidCheckState(plan);
   const done = plan.cleared.filter(Boolean).length;
+  // Set by a press on the box or its text, read by the focus that press brings (for a touch, after the finger lifts),
+  // so that focus never scrolls even when :focus-visible matches it (a browser setting can highlight every focus).
+  const pressed = useRef(false);
   return (
-    <label className={styles.cellCheck} data-gold={gold || undefined}>
+    <label
+      className={styles.cellCheck}
+      data-gold={gold || undefined}
+      onPointerDown={() => {
+        pressed.current = true;
+      }}
+      // A press can end without bringing focus: it turns into a scroll (cancel), or the box does not take focus
+      // from the click (the box's onClick). Clear the mark there too, or the next keyboard focus would not scroll.
+      onPointerCancel={() => {
+        pressed.current = false;
+      }}
+    >
       <input
         type="checkbox"
         checked={state === "all"}
@@ -793,18 +811,28 @@ function CellCheck({
           if (el) el.indeterminate = state === "some";
         }}
         onChange={() => onChange(setRaidCleared(plan, nextCleared(state)))}
+        onClick={() => {
+          pressed.current = false;
+        }}
         onFocus={(e) => {
           // Tabbing back left can leave the cell under the pinned name
           // column; scroll the box just enough to show it. Keyboard focus
           // only: a tap or click focuses on press, and a scroll then moves
           // the box away before the release, so the tap did nothing.
-          if (!e.currentTarget.matches(":focus-visible")) return;
+          const byPress = pressed.current;
+          pressed.current = false;
+          if (byPress || !e.currentTarget.matches(":focus-visible")) return;
           const cell = e.currentTarget.closest("td");
           const box = cell?.closest("[role=region]");
           const pin = cell?.parentElement?.querySelector("th");
           if (!cell || !box || !pin) return;
           const covered = pin.getBoundingClientRect().right - cell.getBoundingClientRect().left;
-          if (covered > 0) box.scrollLeft -= covered;
+          // The covered width has a fraction (it follows the columns' text) and the browser rounds the scroll
+          // position to a whole pixel, which could stop up to half a pixel short (#2467): round down instead.
+          if (covered > 0) box.scrollLeft = Math.floor(box.scrollLeft - covered);
+        }}
+        onBlur={() => {
+          pressed.current = false;
         }}
         aria-label={`${label}${gold ? ", 골드 받음" : ""}`}
       />

@@ -17,6 +17,21 @@ export type ServerRow = Schemas["StatsServerRowResponse"];
 export type Distribution = Schemas["StatsDistributionResponse"];
 export type Metric = Distribution["metric"];
 
+/** The api's lowest item level when a request sends none (StatsConditions: no itemLevelMin is read as 1640). */
+export const API_ITEM_LEVEL_MIN = 1640;
+
+/**
+ * The range pairs as the api checks them (min ≤ max), each with what the api reads for a missing minimum: an item-level
+ * maximum alone under 1640 is inverted too (a hand-edited `?itemLevelMax=1600` answered 400).
+ */
+export const RANGE_PAIRS = [
+  ["itemLevelMin", "itemLevelMax", API_ITEM_LEVEL_MIN],
+  ["combatPowerMin", "combatPowerMax", undefined],
+] as const;
+
+/** Min above max, with the api's reading of a missing minimum already put in. */
+export const rangeInverted = (min: number | undefined, max: number | undefined) => min != null && max != null && min > max;
+
 export const STATS_VIEWS = ["summary", "classes", "servers", "distribution"] as const;
 export type StatsView = (typeof STATS_VIEWS)[number];
 export type StatsEnvelopes = {
@@ -80,12 +95,10 @@ export function parseStatsQuery(input: URLSearchParams): StatsQuery | null {
     if (value !== undefined) out[key] = value;
   }
   // An inverted range (a shared link, a hand-edited address) answers 400 on every
-  // view: that pair is dropped, the other filters stay.
-  for (const [lo, hi] of [
-    ["itemLevelMin", "itemLevelMax"],
-    ["combatPowerMin", "combatPowerMax"],
-  ] as const)
-    if (out[lo] != null && out[hi] != null && out[lo] > out[hi]) {
+  // view: that pair is dropped, the other filters stay. A missing minimum is what the api reads for it (1640 for the
+  // item level), so a maximum alone under it is inverted too.
+  for (const [lo, hi, floor] of RANGE_PAIRS)
+    if (rangeInverted(out[lo] ?? floor, out[hi])) {
       delete out[lo];
       delete out[hi];
     }
@@ -101,6 +114,30 @@ export function parseStatsQuery(input: URLSearchParams): StatsQuery | null {
   const percentile = number(input.get("percentileOf"), 0, 100000);
   if (percentile === null) return null;
   if (percentile !== undefined) out.percentileOf = percentile;
+  return out;
+}
+
+/**
+ * A choice on the condition bar against a range left from the address (#2415): the bound just picked stays and the
+ * other one of its pair is dropped, so the bar, the address and the request say the same thing. Without it the proxy
+ * dropped the whole pair while the bar kept showing the pick, or the api answered 400 (a minimum cleared under a
+ * maximum below 1640). A pair whose both bounds changed, or that still inverts against the api's default minimum, is
+ * dropped whole, as on parseStatsQuery. The rankings boards keep their own keys around it (#2419).
+ */
+export function settleRanges<Q extends StatsQuery>(next: Q, prev: StatsQuery): Q {
+  let out = next;
+  for (const [lo, hi, floor] of RANGE_PAIRS) {
+    if (!rangeInverted(out[lo] ?? floor, out[hi])) continue;
+    out = { ...out };
+    const loMoved = out[lo] !== prev[lo];
+    const hiMoved = out[hi] !== prev[hi];
+    if (loMoved && !hiMoved) delete out[hi];
+    else if (hiMoved && !loMoved) delete out[lo];
+    if (rangeInverted(out[lo] ?? floor, out[hi])) {
+      delete out[lo];
+      delete out[hi];
+    }
+  }
   return out;
 }
 
@@ -181,11 +218,6 @@ export function share(n: number | null | undefined) {
   if (n == null) return "-";
   if (n > 0 && n < 0.05) return "<0.1%";
   return `${n.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-}
-
-/** The filters alone ("최근 30일 안에 확인 · 아이템 레벨 1,640 이상"), for under the basis line. */
-export function sampleConditions(meta: StatsMeta) {
-  return conditionsText(meta.conditions);
 }
 
 /** The filters in words, from any stats or rank response conditions. */

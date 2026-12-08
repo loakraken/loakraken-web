@@ -2,9 +2,9 @@
 
 import { useRef } from "react";
 import { useIsMutating, useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { RefreshArrow } from "@/components/ui/icons";
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
 import { InlineOrb } from "@/components/landing/orb";
-import { failureOf } from "@/lib/api/rate-limit";
+import { failureOf, isRateLimitCode } from "@/lib/api/rate-limit";
 import { remainingText } from "@/lib/time/remaining";
 import { continueText, minutesUntil } from "@/lib/character/continue-later";
 import { postRosterPowerRefresh } from "@/lib/character/client";
@@ -60,7 +60,7 @@ export function RosterPower({
   });
   const failure = failureOf(refresh.error);
   const cooling = failure?.code === "ROSTER_REFRESH_COOLDOWN";
-  const limited = failure?.code === "LOST_ARK_RATE_LIMITED" || failure?.code === "CLIENT_RATE_LIMITED";
+  const limited = isRateLimitCode(failure?.code);
   const availableAt = view?.refreshAvailableAt ? Date.parse(view.refreshAvailableAt) : undefined;
   const seconds = useSecondsUntil(cooling || limited ? failure?.retryAt : availableAt);
   const busy = refresh.isPending;
@@ -109,7 +109,10 @@ export function RosterPower({
         {query.isPending ? (
           " "
         ) : query.isError ? (
-          <span className={styles.muted}>전투력 기록을 불러오지 못했어요.</span>
+          <span className={styles.muted}>
+            {/* A 429 says wait, not failed: the same words as the button's (#2340). */}
+            {isRateLimitCode(failureOf(query.error)?.code) ? "요청이 많아 잠시 쉬어 가요." : "전투력 기록을 불러오지 못했어요."}
+          </span>
         ) : summary.total == null ? (
           <span className={styles.muted}>아직 전투력 기록이 없어요.</span>
         ) : (

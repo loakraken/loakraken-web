@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState, createContext, useContext } from "react";
+import { useRef, useState, useContext } from "react";
+import { ReceiptEnabled } from "./flags";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshArrow } from "@/components/ui/icons";
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
 import { InlineOrb } from "@/components/landing/orb";
+import { OrbLine } from "@/components/ui/orb-line";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import expand from "@/components/site/expand.module.css";
 import { remainingText } from "@/lib/time/remaining";
@@ -271,12 +273,7 @@ function Body({
  * panel says it is not open yet; never requested for crawlers (the proxy
  * refuses them).
  */
-/**
- * Whether this deployment shows the receipt (RECEIPT_TOOL, decided by the
- * server page): when off the panel is never drawn, so the roster tab does not
- * show a loading box that then disappears.
- */
-export const ReceiptEnabled = createContext(true);
+export { ReceiptEnabled };
 
 export function ReceiptPanel({ name }: { name: string }) {
   if (!useContext(ReceiptEnabled)) return null;
@@ -365,11 +362,11 @@ function ReceiptPanelBody({ name }: { name: string }) {
           />
         </div>
       ) : query.isPending ? (
-        <p className={styles.muted} role="status">
+        <OrbLine className={styles.muted}>
           {/* No time promise: members come in two at a time (api receipt fan-out);
               from the first answer the count line shows how far it got. */}
-          <InlineOrb /> 원정대 캐릭터 정보를 받고 있어요. 받은 만큼 먼저 보여 드려요.
-        </p>
+          원정대 캐릭터 정보를 받고 있어요. 받은 만큼 먼저 보여 드려요.
+        </OrbLine>
       ) : (
         <div className={styles.problem}>
           <p role="alert">

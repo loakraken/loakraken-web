@@ -55,6 +55,8 @@ export default async function Home({
   if (market.ok) client.setQueryData(["home-market"], market.envelope, { updatedAt: fetchedAt });
   if (servers.ok) client.setQueryData(["stats", "servers", {}], servers.envelope, { updatedAt: fetchedAt });
   if (guilds?.ok) client.setQueryData(["popular-guilds", guildPeriod, null], guilds.envelope, { updatedAt: fetchedAt });
+  // The card deferral script is the root layout's (lib/home/defer-script.ts): rendered here, a move inside the site to
+  // the home made React meet a script tag it would not run (#2493).
   return (
     <HydrationBoundary state={dehydrate(client)}>
       {/* The site and its Korean name for search engines, in the first HTML (home only). */}

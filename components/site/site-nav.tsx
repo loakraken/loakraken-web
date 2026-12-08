@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, CloseCircle, Menu } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
+import { Menu } from "@/components/ui/icons/menu";
 import { NAV_SECTIONS, describedLink, menuHref, sectionOf, type NavFlags, type NavLink } from "./nav-data";
 import { useNavFlags, visible } from "./nav-flags";
 import styles from "./site-nav.module.css";

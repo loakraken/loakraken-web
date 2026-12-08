@@ -22,12 +22,23 @@ test.describe("레이드 컨닝페이퍼 @smoke", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("줄 수가 자료마다 다른 관문은 숫자 없이 '줄 구간 정보 없음'이다", async ({ page }) => {
+  test("줄 정보가 없는 패턴은 숫자 없이 '줄 구간 정보 없음', 줄이 알려진 기믹은 그 줄이다", async ({ page }) => {
     await gotoReady(page, "/tools/raid-cheatsheet");
     await chooseOption(page, page.getByRole("combobox", { name: "레이드" }), "죽음의 계율자, 벨가르딘");
     await page.getByRole("radio", { name: "2관문" }).click();
     const gate = page.getByRole("region", { name: "2관문 · 페투스 안 크라그마" });
-    await expect(gate.getByText("줄 구간 정보 없음").first()).toBeVisible();
-    await expect(gate.getByText(/\d+줄/)).toHaveCount(0);
+    // 13 통상 · 잡기 patterns: no number. Each of the 4 gimmicks: its own line in its own row.
+    await expect(gate.getByText("줄 구간 정보 없음")).toHaveCount(13);
+    for (const [name, line] of [
+      ["촉수 네 개 처리", "360줄"],
+      ["장로 처리", "320줄"],
+      ["저스트 가드", "280줄"],
+      ["무력화", "200줄"],
+    ]) {
+      const row = gate.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) });
+      await expect(row).not.toContainText("줄 구간 정보 없음");
+      // The phase label and the line label both read it.
+      await expect(row.getByText(line, { exact: true })).toHaveCount(2);
+    }
   });
 });

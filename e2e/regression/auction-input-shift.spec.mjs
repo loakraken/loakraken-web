@@ -53,13 +53,13 @@ for (const price of ["100000", "10000000"])
       await expect(page.getByText("가격을 넣으면 인원에 맞는 입찰가를 계산해요.")).toBeHidden();
     });
 
-// Typing again on a filled form changes the digit count (8 people: 선점 75,568G → 759,862G, or → 7,603,772G). The
+// Typing again on a filled form changes the digit count (8 people: 선점 76,042G → 760,433G, or → 7,604,343G). The
 // numbers are held at their right end, the buttons span the held column and each line of the card sits on its own
-// 7-digit sizer, so nothing moves then either: when '직접 쓸 거라면 8,804,401G까지.' wraps to one more row on a
+// 7-digit sizer, so nothing moves then either: when '직접 쓸 거라면 8,805,030G까지.' wraps to one more row on a
 // phone, the line under it stays put. shift.all only sees the viewport, so the boxes are compared too.
 const REFILLS = [
-  { to: "1000000", label: "1,000,000으로", preempt: "759,862G", widths: [320, 360, 390, 1280] },
-  { to: "9999999", label: "9,999,999로", preempt: "7,603,772G", widths: [320, 360] },
+  { to: "1000000", label: "1,000,000으로", preempt: "760,433G", widths: [320, 360, 390, 1280] },
+  { to: "9999999", label: "9,999,999로", preempt: "7,604,343G", widths: [320, 360] },
 ];
 for (const { to, label, preempt, widths } of REFILLS)
   for (const width of widths)
@@ -70,7 +70,7 @@ for (const { to, label, preempt, widths } of REFILLS)
     const box = page.getByRole("textbox", { name: PRICE });
     const pick = page.getByRole("region", { name: "이 값까지 입찰하세요" });
     await box.fill("100000");
-    await expect(page.locator("main table tbody").getByRole("button", { name: /선점 입찰가 75,568G 복사$/ })).toBeVisible();
+    await expect(page.locator("main table tbody").getByRole("button", { name: /선점 입찰가 76,042G 복사$/ })).toBeVisible();
     const cells = () =>
       page.locator("main table tbody").evaluate((body) =>
         [...body.querySelectorAll("th, td, button")].map((el) => {

@@ -27,6 +27,7 @@ export const isSuggestEnvelope = (value: unknown): value is SuggestEnvelope =>
 
 const errorCodes: Record<number, readonly string[]> = {
   400: ["INVALID_REQUEST"],
+  429: ["CLIENT_RATE_LIMITED"],
   503: ["CHARACTER_STORAGE_UNAVAILABLE"],
 };
 const invalid = { ok: false as const, error: { code: "INVALID_REQUEST", status: 400 } };

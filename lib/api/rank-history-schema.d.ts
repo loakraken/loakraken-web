@@ -57,6 +57,12 @@ export interface components {
              */
             days: number;
             points: components["schemas"]["StatsRankHistoryPointResponse"][];
+            /**
+             * Format: int32
+             * @description 이 응답의 데이터 시기(요청한 시기, 1 개편 전, 2 2부부터)
+             * @example 1
+             */
+            era: number;
         };
         StatsRankHistoryPointResponse: {
             /**

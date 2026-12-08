@@ -4,7 +4,11 @@ import { FpEnd } from "@/components/ui/fp-end";
 import { HubTabs } from "@/components/site/hub-tabs";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, Copy, InfoCircle, Judge, TickCircle } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Copy } from "@/components/ui/icons/copy";
+import { InfoCircle } from "@/components/ui/icons/info-circle";
+import { Judge } from "@/components/ui/icons/judge";
+import { TickCircle } from "@/components/ui/icons/tick-circle";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
@@ -57,12 +61,12 @@ const STRATEGY_COPY: Record<
   breakEven: {
     name: "판매 손익 분기",
     note: "팔면 파티원과 똑같이 나눠 갖게 되는 값",
-    formula: "판매가 × 0.95 × (인원 − 1) ÷ 인원 (10만 골드를 넘으면 분배 수수료 반영)",
+    formula: "판매가 × 0.95 × (인원 − 1) ÷ (인원 − 0.05)",
   },
   useMyself: {
     name: "직접 사용",
     note: "팔지 않고 쓸 때 여기까지는 손해가 아니에요",
-    formula: "가격 × (인원 − 1) ÷ 인원 — 거래소 수수료 없음 (10만 골드를 넘으면 분배 수수료 반영)",
+    formula: "가격 × (인원 − 1) ÷ (인원 − 0.05) — 거래소 수수료 없음",
   },
 };
 
@@ -457,12 +461,12 @@ function Strategies({ result }: { result: AuctionResult | null }) {
       </p>
       {/* One line on the page, the rest folded (#1112): nothing removed. */}
       <p className={quote.caption}>
-        경매에 쓴 골드는 낙찰자 몫 없이{" "}
+        경매에 쓴 골드는 수수료 5%를 뗀 뒤, 낙찰자를 뺀{" "}
         {result ? `나머지 ${result.party - 1}명에게` : "나머지 인원에게"} 고르게
         돌아가요.
       </p>
       <MoreDetail className={quote.caption}>
-        10만 골드를 넘는 낙찰액은 넘는 부분의 5%를 떼고 나눠요. 표의
+        낙찰액 전체에서 5%를 떼고 나눠요. 표의
         &lsquo;1인&rsquo;은 그 값에 낙찰됐을 때 다른 한 사람이 받는 골드예요.
       </MoreDetail>
     </section>
@@ -483,10 +487,8 @@ function Basis() {
           입찰가예요.
         </li>
         <li>
-          낙찰액이 10만 골드를 넘으면 넘는 부분의 5%를 떼고 나눠요(게임 내
-          분배금 기준). 그래서 손익 분기가 10만 골드를 넘을 때는 ((인원 − 1) ×
-          판매가 × 0.95 − 5,000) ÷ (인원 − 0.05)로 계산해요. 직접 사용은 판매가
-          × 0.95 대신 가격을 넣어요.
+          분배금은 낙찰액 전체에서 5%를 떼고 나눠요(2025년 7월 23일 업데이트
+          공지부터). 금액과 상관없이 모든 낙찰에 똑같이 적용돼요.
         </li>
         <li>
           선점·이득 단계는 다음 입찰이 10% 이상 높아야 한다는 기준으로
@@ -494,9 +496,15 @@ function Basis() {
           공식 안내 문구는 아직 확인하지 못했어요.
         </li>
         <li>
-          판매 손익 분기 = 가격 × 0.95 × (인원 − 1) ÷ 인원, 직접 사용 = 가격
-          × (인원 − 1) ÷ 인원이에요. 선점은 판매 손익 분기 ÷ 1.1, 이득
-          75%·50%·25%는 각각 ÷ 1.075·1.05·1.025예요.
+          판매 손익 분기 = 가격 × 0.95 × (인원 − 1) ÷ (인원 − 0.05), 직접 사용 =
+          가격 × (인원 − 1) ÷ (인원 − 0.05)이에요. 앞의 0.95는 거래소 판매
+          수수료, 나누는 수의 0.05는 분배 수수료예요. 선점은 판매 손익 분기 ÷
+          1.1, 이득 75%·50%·25%는 각각 ÷ 1.075·1.05·1.025예요.
+        </li>
+        <li>
+          경매 입찰가는 그 아이템의 최근 7일 평균 낙찰가의 1,000%까지만 넣을 수
+          있어요(상한은 적어도 30,000골드, 엔드 콘텐츠 명예 보상은 상한 없음).
+          계산한 값이 그보다 높으면 상한까지만 입찰할 수 있어요.
         </li>
         <li>입찰가와 분배금은 골드 단위로 내려서 보여 줘요.</li>
         <li>

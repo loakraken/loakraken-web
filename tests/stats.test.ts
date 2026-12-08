@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { share, STATS_VIEWS, parseDistributionView, parseStatsQuery, withoutDistributionView, writeDistributionView, quantileScale, sampleText, statsKey, statsSearch } from "../lib/stats/model";
+import { share, STATS_VIEWS, parseDistributionView, parseStatsQuery, withoutDistributionView, writeDistributionView, quantileScale, sampleText, settleRanges, statsKey, statsSearch } from "../lib/stats/model";
 import { isStatsEnvelope } from "../lib/stats/model.backend";
 import { requestStats } from "../lib/stats/upstream";
 
@@ -36,6 +36,37 @@ test("an inverted range is dropped (the api answers 400), the other filters stay
   assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMin=1720&itemLevelMax=1700&combatPowerMin=1000")), { combatPowerMin: 1000 });
   // Equal bounds are a valid one-value range.
   assert.deepEqual(parseStatsQuery(new URLSearchParams("combatPowerMin=3000&combatPowerMax=3000")), { combatPowerMin: 3000, combatPowerMax: 3000 });
+  // A missing item-level minimum is the api's 1640: a maximum alone under it is inverted too; at or over it, it stays.
+  // A combat-power maximum alone has no such floor.
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMax=1600&role=SUPPORT")), { role: "SUPPORT" });
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMax=1639")), {});
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMax=1640")), { itemLevelMax: 1640 });
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("itemLevelMin=1600&itemLevelMax=1620")), { itemLevelMin: 1600, itemLevelMax: 1620 });
+  assert.deepEqual(parseStatsQuery(new URLSearchParams("combatPowerMax=10")), { combatPowerMax: 10 });
+});
+
+test("a choice on the bar against a range from the address keeps the pick, drops the other bound (#2415)", () => {
+  const prev = { role: "DEALER", itemLevelMin: 1680, itemLevelMax: 1700 } as const;
+  // Picking a minimum over the address's maximum: the pick stays, the stale maximum goes (was: bar 1750, request none).
+  assert.deepEqual(settleRanges({ ...prev, itemLevelMin: 1750 }, prev), { role: "DEALER", itemLevelMin: 1750 });
+  // A pick that fits leaves the query as it is (the same object).
+  const fits = { ...prev, itemLevelMin: 1690 };
+  assert.equal(settleRanges(fits, prev), fits);
+  // Clearing the minimum under a maximum below 1640 (the api reads 1640, a 400 before): the maximum goes.
+  const low = { itemLevelMin: 1600, itemLevelMax: 1620 };
+  assert.deepEqual(settleRanges({ ...low, itemLevelMin: undefined }, low), { itemLevelMin: undefined });
+  // A maximum moved under the minimum keeps the maximum; both moved, or neither (inverted already), drops the pair.
+  assert.deepEqual(settleRanges({ ...prev, itemLevelMax: 1660 }, prev), { role: "DEALER", itemLevelMax: 1660 });
+  assert.deepEqual(settleRanges({ itemLevelMin: 1720, itemLevelMax: 1700 }, {}), {});
+  assert.deepEqual(settleRanges({ itemLevelMin: 1720, itemLevelMax: 1700 }, { itemLevelMin: 1720, itemLevelMax: 1700 }), {});
+  // A maximum alone moved under 1640 still inverts against the default minimum: dropped.
+  assert.deepEqual(settleRanges({ itemLevelMax: 1600 }, { itemLevelMax: 1700 }), {});
+  // Combat power has no floor; the same rule holds for its pair, and other filters are untouched.
+  const cp = { server: "루페온", combatPowerMin: 2000, combatPowerMax: 3000 };
+  assert.deepEqual(settleRanges({ ...cp, combatPowerMin: 3500 }, cp), { server: "루페온", combatPowerMin: 3500 });
+  // The rankings boards (#2419): their own keys (metric, page, class) ride through untouched.
+  const board = { metric: "ITEM_LEVEL" as const, page: 1, className: "바드", itemLevelMin: 1680, itemLevelMax: 1700 };
+  assert.deepEqual(settleRanges({ ...board, itemLevelMin: 1750 }, board), { metric: "ITEM_LEVEL", page: 1, className: "바드", itemLevelMin: 1750 });
 });
 
 test("the distribution tab's choices ride in the address apart from the filters", () => {

@@ -47,8 +47,11 @@ export function PopularGuilds({ server }: { server?: string }) {
   const data = query.data?.data;
   // The other period's loading line or a shorter list keeps the room (A7).
   const [bodyRef, bodyHeight] = useTallest();
+  // One line in place of the list (loading, failed, still counting): on the home, the room held for the card while it
+  // waits to be drawn is the short one (home.module.css data-short, #2493).
+  const listed = !!data && data.sampleStatus !== "COLLECTING" && data.items.length > 0;
   return (
-    <section className={`${home.panel} ${styles.card}`} aria-labelledby="popular-guilds-heading">
+    <section className={`${home.panel} ${styles.card}`} aria-labelledby="popular-guilds-heading" data-short={!listed || undefined}>
       {/* Drawn once whole (data-fp-whole): with the first HTML painted in parts, the 기간 group was drawn empty (6×6 at
           the head's end) and grew leftwards when its buttons came (home 360, 7일 address: 0.0014 before the page woke). */}
       <div className={home.panelHead} data-fp-whole="">

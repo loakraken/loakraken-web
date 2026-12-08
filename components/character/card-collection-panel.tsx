@@ -1,15 +1,18 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useContext, useState } from "react";
+import { CardsPaused } from "./flags";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { CardRecord } from "@/lib/character/defer-estimates";
 import { appliedStage, elementLabel, orderedSlots, sortCards } from "@/lib/character/card-collection";
 import { CharacterQueryError, fetchCardCollection } from "@/lib/character/client";
-import { ChevronDown } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons/chevron-down";
 import { CardArt } from "./imagery";
 import { CardRefresh } from "./card-refresh";
+import { handedQueryFn, useHanded } from "./handed-parts";
 import styles from "./card-collection.module.css";
 import expand from "@/components/site/expand.module.css";
-import { countdownText, retryLabel } from "@/lib/api/rate-limit";
+import { failureOf, isRateLimitCode, retryLabel, waitSentence } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { useCrossfade } from "@/lib/motion";
 import { HelpInfo } from "@/components/stats/basis-note";
@@ -66,8 +69,7 @@ function CardRecordPlaceholder() {
  * set: six element slots for the character's role, then the 도감 and
  * buildable set effects, folded.
  */
-/** WEB_PAUSED_TOOLS lists card-collection on this deployment (server flag, 2부 day; character page → CharacterView). */
-export const CardsPaused = createContext(false);
+export { CardsPaused };
 
 /**
  * 원정대 카드 기록. Paused (2부 day, PM 총괄 12-04): the panel's title and why, no records and no call (its web routes
@@ -86,12 +88,32 @@ export function CardCollection({ name }: { name: string }) {
   return <LiveCardCollection name={name} />;
 }
 
-function LiveCardCollection({ name }: { name: string }) {
-  const query = useQuery({
+const CARD_RECORD_FRESH = 5 * 60_000;
+
+/** The first fetch takes the server's own answer when it handed one on this load (handed-parts.tsx); else the network. */
+const cardRecordQuery = (name: string, take: ReturnType<typeof useHanded>) =>
+  queryOptions({
     queryKey: ["card-collection", name],
-    queryFn: ({ signal }) => fetchCardCollection(name, signal),
-    staleTime: 5 * 60_000,
+    queryFn: handedQueryFn(take, "cards", CARD_RECORD_FRESH, (signal) => fetchCardCollection(name, signal)),
+    staleTime: CARD_RECORD_FRESH,
   });
+
+/**
+ * What the records show now, for the cards panel's height on phones (#2439): the same query as the records (one
+ * request, from the page's first HTML when it came in time), none while paused.
+ */
+export function useCardRecord(name: string): CardRecord {
+  const paused = useContext(CardsPaused);
+  const query = useQuery({ ...cardRecordQuery(name, useHanded()), enabled: !paused });
+  if (paused) return { state: "paused" };
+  if (query.isPending) return { state: "pending" };
+  const data = query.data?.data;
+  if (!data) return { state: isRateLimitCode(failureOf(query.error)?.code) ? "limited" : "failed" };
+  return { state: "data", observed: data.observedCharacters, cards: data.cards.length, sets: data.sets.length };
+}
+
+function LiveCardCollection({ name }: { name: string }) {
+  const query = useQuery(cardRecordQuery(name, useHanded()));
   const fade = useCrossfade(query.isPending);
   const data = query.data?.data;
   // Default to the character's role; either set list can be viewed.
@@ -140,9 +162,9 @@ function LiveCardCollection({ name }: { name: string }) {
         <CardRecordPlaceholder />
       ) : !data ? (
         <div className={styles.muted}>
-          <p>
+          <p className={limit.limited ? styles.waitLines : undefined}>
             {limit.limited
-              ? countdownText(limit.seconds)
+              ? waitSentence(limit.failure, limit.seconds)
               : query.error instanceof CharacterQueryError &&
                   query.error.info.code === "CARD_COLLECTION_DISABLED"
                 ? "카드 기록 기능이 꺼져 있어요."

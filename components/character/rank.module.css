@@ -163,6 +163,27 @@
 .retry:disabled {
   color: var(--muted-foreground);
 }
+/* The rate-limit wait sentence wraps to two lines up to ~400px and fits one wider. On phones, where the panel's height is
+   given before it is drawn (#2439), it always keeps two lines, so the given height holds wherever it wraps (#2451). */
+@media (max-width: 699px) {
+  .waitLines {
+    min-height: 2lh;
+  }
+}
+/* Drawn late on phones (#2439): the conditions note (its line, then the basis button's 28px line), the tier legend and
+   the waiting line keep the lines they take on narrow phones on every phone width, so the panel's given height holds
+   wherever they wrap (#2466). Only where the panels are drawn late (detail.module.css, @supports overflow-anchor). */
+@supports (overflow-anchor: auto) {
+  @media (max-width: 699px) {
+    [data-defer] .conditions {
+      min-height: calc(1lh + 28px);
+    }
+    [data-defer] .legend,
+    [data-defer] .waiting {
+      min-height: 2lh;
+    }
+  }
+}
 @media (max-width: 480px) {
   .cells strong {
     font-size: 15px;

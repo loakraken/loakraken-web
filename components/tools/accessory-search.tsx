@@ -9,7 +9,7 @@ import { AccessoryViews } from "@/components/market/accessory-views";
 // and nothing names a source (사용자 결정 10-12).
 import { useEffect, useId, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Diamonds } from "@/components/ui/icons";
+import { Diamonds } from "@/components/ui/icons/diamonds";
 import { SiteHeader } from "@/components/site/site-header";
 import { Select } from "@/components/ui/select";
 import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-control";
@@ -55,6 +55,7 @@ import { AccessoryCard } from "./accessory-detail";
 import { DetailPanel, RowExpander } from "@/components/market/listing-detail";
 import quote from "./material-quote.module.css";
 import styles from "./accessory-search.module.css";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 const ANY = ACCESSORY_ANY;
 const OFF = ACCESSORY_OFF;
@@ -63,7 +64,7 @@ const QUALITY_STEPS = ACCESSORY_QUALITY_STEPS;
 /** Nothing removed (WEB_REMOVED_KINDS empty or unset). */
 const NO_REMOVED: readonly WebRemovable[] = [];
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",

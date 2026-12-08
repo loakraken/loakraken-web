@@ -858,7 +858,9 @@
    misses its load window keeps the system face for good. Windows' Malgun Gothic Hangul is 18% wider
    and Linux' DejaVu Sans digits 10% / WenQuanYi Zen Hei Hangul 17% wider, so tables and badges ran
    past their boxes (A37). These faces are those system faces scaled to Kraken Sans' widths per script
-   (size-adjust) with its line metrics (ascent 95, descent 24 per em), measured by
+   (size-adjust) with its line metrics: ascent 1950 and descent 494 of 2048 units, the values in its own font file
+   (95.215% / 24.121%; #2545: the rounded 95 / 24 gave a 1px different line box at 10px, 30px and other sizes, so
+   text moved when the site font came late). Widths measured by
    scripts/font-metrics.mjs (web #1743). macOS needs none: its fallback is as wide or narrower, and
    Apple SD Gothic Neo cannot be named in local() anyway. A family whose local faces are missing is
    skipped, so each platform reaches its own; with Kraken Sans loaded they draw nothing it has. */
@@ -868,8 +870,8 @@
   font-weight: 400;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 104.24%;
-  ascent-override: 91.14%;
-  descent-override: 23.02%;
+  ascent-override: 91.3419%;
+  descent-override: 23.14%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -878,8 +880,8 @@
   font-weight: 700;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 102.46%;
-  ascent-override: 92.72%;
-  descent-override: 23.42%;
+  ascent-override: 92.9288%;
+  descent-override: 23.542%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -888,8 +890,8 @@
   font-weight: 400;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 84.58%;
-  ascent-override: 112.32%;
-  descent-override: 28.38%;
+  ascent-override: 112.5737%;
+  descent-override: 28.5187%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -898,8 +900,8 @@
   font-weight: 700;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 83.89%;
-  ascent-override: 113.24%;
-  descent-override: 28.61%;
+  ascent-override: 113.4996%;
+  descent-override: 28.7532%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -908,8 +910,8 @@
   font-weight: 400;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 90.53%;
-  ascent-override: 104.94%;
-  descent-override: 26.51%;
+  ascent-override: 105.1749%;
+  descent-override: 26.6443%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -918,8 +920,8 @@
   font-weight: 700;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 86.17%;
-  ascent-override: 110.25%;
-  descent-override: 27.85%;
+  ascent-override: 110.4965%;
+  descent-override: 27.9924%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -928,8 +930,8 @@
   font-weight: 400;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 85.72%;
-  ascent-override: 110.83%;
-  descent-override: 28%;
+  ascent-override: 111.0766%;
+  descent-override: 28.1394%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -938,8 +940,8 @@
   font-weight: 700;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 85.01%;
-  ascent-override: 111.75%;
-  descent-override: 28.23%;
+  ascent-override: 112.0043%;
+  descent-override: 28.3744%;
   line-gap-override: 0%;
 }
 :root {

@@ -5,10 +5,13 @@ import { HubTabs } from "@/components/site/hub-tabs";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Bookmark, BookmarkBold, StarBold, TrendUp } from "@/components/ui/icons";
+import { Bookmark } from "@/components/ui/icons/bookmark";
+import { BookmarkBold } from "@/components/ui/icons/bookmark-bold";
+import { StarBold } from "@/components/ui/icons/star-bold";
+import { TrendUp } from "@/components/ui/icons/trend-up";
 import { GameIcon } from "@/components/character/imagery";
 import { LandingMotion } from "@/components/landing/motion";
-import { InlineOrb } from "@/components/landing/orb";
+import { OrbLine } from "@/components/ui/orb-line";
 import {
   SORTS,
   BOOK_GRADES,
@@ -74,7 +77,7 @@ import { MarketCategoryRow } from "./category-row";
 import { useTallest } from "@/components/ui/use-tallest";
 import styles from "./market.module.css";
 import { CrystalCard, type CrystalShopRate } from "./crystal-card";
-import { rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
+import { rateLimitCopy, refreshEvery, retryLabel } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { pendingProps } from "@/lib/api/pending";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -85,6 +88,7 @@ import { PendingText } from "@/components/ui/pending-text";
 import { BotNote } from "@/components/bot/bot-note";
 import { FpEnd } from "@/components/ui/fp-end";
 import { OverflowRow } from "@/components/ui/overflow-row";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
 const TIERS = [4, 3] as const;
 
@@ -107,7 +111,7 @@ const failureOf = (error: unknown): MarketFailure | null =>
     : error
       ? { code: "LOST_ARK_API_ERROR", status: 502 }
       : null;
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",
@@ -364,7 +368,8 @@ function Detail({
     queryFn: ({ signal }) => fetchItemMinutes(item.itemId, signal),
     enabled: range === "hour",
     staleTime: 30_000,
-    refetchInterval: range === "hour" ? 60_000 : false,
+    // Each minute; after a 429 (passed on since #2458) the next ask waits for its retry time.
+    refetchInterval: range === "hour" ? refreshEvery(60_000) : false,
     ...quiet,
   });
   const minute = minutes.data?.data;
@@ -598,7 +603,7 @@ function Detail({
           <Problem failure={minuteFailure} onRetry={() => minutes.refetch()} />
         ) : !minute ? (
           <ChartPlaceholder busy>
-            <InlineOrb /> 최근 1시간을 불러오고 있어요
+            <OrbLine inline>최근 1시간을 불러오고 있어요</OrbLine>
           </ChartPlaceholder>
         ) : minutePoints(minute.points).length ? (
           <MarketChart
@@ -614,7 +619,7 @@ function Detail({
         <Problem failure={failure} onRetry={() => history.refetch()} />
       ) : history.isPending ? (
         <ChartPlaceholder busy>
-          <InlineOrb /> 추이를 불러오고 있어요
+          <OrbLine inline>추이를 불러오고 있어요</OrbLine>
         </ChartPlaceholder>
       ) : days.length ? (
         <div ref={fade}>
@@ -1159,7 +1164,8 @@ function MarketContent({
                       aria-pressed={tier === t}
                       onClick={() => update({ tier: t, page: 1 })}
                     >
-                      T{t}
+                      {/* One text node: 'T' and the number as two, a first HTML cut between them drew 'T' alone (A7). */}
+                      {`T${t}`}
                     </button>
                   ))}
                 </div>

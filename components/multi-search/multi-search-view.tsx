@@ -10,7 +10,7 @@ import { CompareCards, type CompareCard } from "@/components/ui/compare-cards";
 import { DataTable, SortHeader, useTableSort } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
-import { CloseCircle } from "@/components/ui/icons";
+import { CloseCircle } from "@/components/ui/icons/close-circle";
 import { Input } from "@/components/ui/input";
 import { SkeletonValue } from "@/components/ui/skeleton";
 import { RATE_LIMITED, failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";

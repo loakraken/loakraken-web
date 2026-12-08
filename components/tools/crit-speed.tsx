@@ -5,7 +5,8 @@ import { HubTabs } from "@/components/site/hub-tabs";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Speedometer } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { Speedometer } from "@/components/ui/icons/speedometer";
 import {
   characterNameError,
   normalizeCharacterName,
@@ -41,8 +42,9 @@ import { SiteHeader } from "@/components/site/site-header";
 import styles from "./crit-speed.module.css";
 import { FpEnd } from "@/components/ui/fp-end";
 import { SkillCrits, UnplacedSkillDamage, hasSkillDamage } from "./crit-skills";
+import { lazyDateFormat } from "@/lib/time/lazy-format";
 
-const kst = new Intl.DateTimeFormat("ko-KR", {
+const kst = lazyDateFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   month: "numeric",
   day: "numeric",

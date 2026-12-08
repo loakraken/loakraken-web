@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Setting } from "@/components/ui/icons";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { ChevronRight } from "@/components/ui/icons/chevron-right";
+import { Setting } from "@/components/ui/icons/setting";
 import { SiteHeader } from "@/components/site/site-header";
 import { FpEnd } from "@/components/ui/fp-end";
 import { TOOLS, visibleTools } from "@/lib/tools/catalog";

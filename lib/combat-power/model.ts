@@ -636,6 +636,24 @@ export function toChanges(edits: Edits, current: Current, range?: RefineRange): 
 export const ROLE_REASONS: ReadonlySet<string> = new Set(["SUPPORTER_MODEL_PENDING", "ROLE_UNKNOWN"]);
 
 /**
+ * The line under a role-blocked answer, by its reason (PM 총괄 12-08): a supporter's combat power is not worked out
+ * yet; a character whose role could not be read is not worked out, and is never called a supporter. An unknown role
+ * reason from a later api says what is true of both.
+ */
+export const ROLE_LINES: Readonly<Record<string, string>> = {
+  SUPPORTER_MODEL_PENDING: "서포터 전투력은 아직 계산하지 않아, 바꾼 값을 반영하지 않았어요.",
+  ROLE_UNKNOWN: "딜러인지 서포터인지 읽지 못해 전투력을 계산하지 않아, 바꾼 값을 반영하지 않았어요.",
+};
+export const roleLine = (reason: string) => ROLE_LINES[reason] ?? "이 캐릭터의 전투력은 계산하지 않아, 바꾼 값을 반영하지 않았어요.";
+
+/**
+ * The role reason an answer came back with (every change carries it), or null. Its number is then today's official
+ * one, whichever way the api says it: after = before with delta 0.00 (until api #1434), or after / delta null.
+ */
+export const roleReasonOf = (data: Simulation | null) =>
+  data?.contributions.find((item) => item.reasonCode && ROLE_REASONS.has(item.reasonCode))?.reasonCode ?? null;
+
+/**
  * The armour CP gate's reason (api PR3): the item-built CP misses the official CP by more than the gate, so the api
  * does not compute armour 재련 · 상급 재련 · 완갑 for this character. Its own sentence goes in basis / reason.
  */
@@ -656,9 +674,11 @@ export const notComputedHere = (item: { reasonCode?: string | null }) =>
 /**
  * The result band's label: '예상 전투력' once something is changed, '전투력' while nothing is, or while the 2부 guard
  * holds every change (GAME_UPDATE_UNSUPPORTED): the value shown is then today's official one, not an estimate
- * (2부-day guard walk, PM 총괄 12-04).
+ * (2부-day guard walk, PM 총괄 12-04). A role-blocked answer (`official`: the character's read time) shows today's
+ * official value with its date, never '예상' (PM 총괄 12-08).
  */
-export const bandLabel = (changed: number, guarded: boolean) => (changed > 0 && !guarded ? "예상 전투력" : "전투력");
+export const bandLabel = (changed: number, guarded: boolean, official: string | null = null) =>
+  changed > 0 && official ? `공식 전투력 · ${official} 기준` : changed > 0 && !guarded ? "예상 전투력" : "전투력";
 
 /**
  * The api could not read a value it needs from this character (팔 보호구의 기본 공격력(+N) and the like; QA v0.3.17

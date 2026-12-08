@@ -10,7 +10,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
-import { RefreshArrow } from "@/components/ui/icons"
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { remainingText } from "@/lib/time/remaining"
 

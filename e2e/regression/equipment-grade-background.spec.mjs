@@ -4,6 +4,7 @@
 // 트라이포드·수집품)은 테마 자리 표시 그대로, 칸 크기 그대로, 가로 넘침 없음, 흔들림 0. 툴팁 카드의 그림 칸도 같은 색.
 import { test, expect, characterPath, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
+import { escapeRegExp } from "../../scripts/regex-escape.mjs";
 
 // The official stylesheet's colours by grade, as the browser reports them.
 const OFFICIAL = {
@@ -84,8 +85,11 @@ test("툴팁 카드의 그림 칸은 그 아이템 등급의 공식 색 @regress
   await expect(card).toBeVisible();
   const grade = await card.getAttribute("data-grade");
   expect(grade in OFFICIAL, grade).toBe(true);
-  const box = await card.locator("img").first().evaluate((img) => getComputedStyle(img.parentElement).backgroundImage);
-  for (const colour of OFFICIAL[grade]) expect(box, grade).toContain(colour);
+  // The card has just opened: a retrying check, not one read (a full run once read "none" here). One value must hold
+  // both official colours, in order, at the same time.
+  const box = card.locator("img").first().locator("xpath=..");
+  const both = new RegExp(OFFICIAL[grade].map(escapeRegExp).join(".*"));
+  await expect.poll(() => box.evaluate((el) => getComputedStyle(el).backgroundImage), { message: grade }).toMatch(both);
 });
 
 // Every grade's tokens (most grades have no item with an image in the mock).

@@ -15,11 +15,14 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, RefreshArrow, SearchNormal } from "@/components/ui/icons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "@/components/ui/icons/arrow-left";
+import { ArrowRight } from "@/components/ui/icons/arrow-right";
+import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
+import { SearchNormal } from "@/components/ui/icons/search-normal";
 import { LandingMotion } from "@/components/landing/motion";
 import { InlineOrb } from "@/components/landing/orb";
-import { CharacterQueryError, fetchCharacter } from "@/lib/character/client";
+import { CharacterQueryError, fetchCharacter, fetchRank } from "@/lib/character/client";
 import { positionOf } from "@/lib/character/detail";
 import {
   characterNameError,
@@ -39,8 +42,8 @@ import { KrakenScoreStrip } from "./kraken-score-metric";
 import { useMaintenanceToday } from "./maintenance-day";
 import { Entrance } from "./entrance";
 import { kstTime, level, number, text } from "./parts";
-import { CritSpeedEnabled } from "./analysis-menu";
-import { GemRankingEnabled } from "@/components/tools/gem-processing-ranking";
+import { CardsPaused, CritSpeedEnabled, ReceiptEnabled } from "./flags";
+import { GemRankingEnabled } from "@/components/tools/gem-ranking-flag";
 import { SimRemovedKinds } from "@/components/tools/sim-removed";
 import type { SimRemovable } from "@/lib/combat-power/removed-kinds";
 import { NO_SPEC_UP_PARTS, type SpecUpParts as SpecUpPartsFlags } from "@/lib/spec-up/parts";
@@ -49,8 +52,8 @@ import { NO_SPEC_UP_PARTS, type SpecUpParts as SpecUpPartsFlags } from "@/lib/sp
 const NO_REMOVED: readonly SimRemovable[] = [];
 import { ArmorSimEnabled, GemSimEnabled, CharacterEfficiencyEnabled, GuildTabEnabled, KarmaSimEnabled, RankHistoryEnabled, SettingCheckEnabled, SimulatorEnabled, SpecUpAvatarEnabled, SpecUpEnabled, SpecUpParts, SpecUpPathEnabled, TabBar, TabPanel, TitleStatsEnabled, tabOf, useTabTop, type TabId } from "./tabs";
 import { ArmoryPageEnabled } from "./use-armory-page";
-import { ReceiptEnabled } from "./receipt-panel";
-import { CardsPaused } from "./card-collection-panel";
+import { RankMissing } from "./rank-missing";
+import { HandedProvider, takeFor, type HandedParts } from "./handed-parts";
 import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
@@ -325,6 +328,7 @@ function CharacterContent({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const client = useQueryClient();
   const envelope = query.data;
   const data = envelope?.data;
   const error =
@@ -362,6 +366,16 @@ function CharacterContent({
   }, []);
   async function refresh() {
     if (query.isFetching || rateLimitSeconds > 0 || invalidName) return;
+    // 갱신 brings the rank too (PM 총괄 12-08, #2501): a tab switch no longer draws the page again on the server, so
+    // this press is the page's way to a newer rank. Only on a drawn character (its banner and panel show the rank),
+    // beside the character ask, never waited on: a new answer replaces the shown one; a failed one leaves it, with no
+    // error text (it never touches the query's own state).
+    // Under the character's own spelling, as the banner and the panel read it (the address may differ in case or form).
+    if (data)
+      void fetchRank(data.characterName, AbortSignal.timeout(10_000)).then(
+        (rank) => client.setQueryData(["character-rank", data.characterName], rank),
+        () => undefined,
+      );
     await query.refetch();
     setRefreshed(true);
     setNow(Date.now());
@@ -492,6 +506,7 @@ function CharacterContent({
 export function CharacterView({
   receipt = true,
   cardsPaused = false,
+  rankMissing = false,
   settingCheck = true,
   simulator = true,
   karmaSim = false,
@@ -509,6 +524,7 @@ export function CharacterView({
   rankHistory = false,
   characterEfficiency = true,
   simRemovedKinds = NO_REMOVED,
+  handed,
   ...props
 }: {
   name: string;
@@ -518,6 +534,8 @@ export function CharacterView({
   receipt?: boolean;
   /** WEB_PAUSED_TOOLS lists card-collection (server flag, 2부 day): 원정대 카드 기록 says why instead. */
   cardsPaused?: boolean;
+  /** The server's own rank answer was 404 STATS_CHARACTER_NOT_OBSERVED (rank-missing.ts). */
+  rankMissing?: boolean;
   /** SETTING_CHECK_TAB on this deployment (server flag). */
   settingCheck?: boolean;
   /** COMBAT_POWER_SIM on this deployment (server flag). */
@@ -554,7 +572,14 @@ export function CharacterView({
   byok?: boolean;
   /** WEB_REMOVED_KINDS on this deployment (server flag, 2부 day): the simulator kinds hidden in its tab. */
   simRemovedKinds?: readonly SimRemovable[];
+  /** Parts the server asked for that were not in when the page went out; their answers follow (handed-parts.tsx). */
+  handed?: HandedParts;
 }) {
+  // Kept per load: a refresh or same-name navigation (same key) brings new parts and gets a new take (takeFor).
+  const [held, setHeld] = useState(() => takeFor(undefined, handed));
+  const current = takeFor(held, handed);
+  if (current !== held) setHeld(current);
+  const take = current.take;
   return (
     <ReceiptEnabled.Provider value={receipt}>
       <SettingCheckEnabled.Provider value={settingCheck}>
@@ -575,9 +600,13 @@ export function CharacterView({
                     <RankHistoryEnabled.Provider value={rankHistory}>
                     <CharacterEfficiencyEnabled.Provider value={characterEfficiency}>
                       <CardsPaused.Provider value={cardsPaused}>
+                      <RankMissing.Provider value={rankMissing}>
+                      <HandedProvider value={take}>
                         <LandingMotion>
                           <CharacterContent {...props} />
                         </LandingMotion>
+                      </HandedProvider>
+                      </RankMissing.Provider>
                       </CardsPaused.Provider>
                     </CharacterEfficiencyEnabled.Provider>
                     </RankHistoryEnabled.Provider>
