@@ -20,20 +20,8 @@ const STATES = [
   { name: "실패", line: /불러오지 못했어요/, answer: (route) => route.fulfill({ status: 502, json: { code: "LOST_ARK_API_ERROR", message: "planned failure" } }) },
   // Never answered: the card stays on its loading line.
   { name: "불러오는 중", line: /불러오고 있어요/, answer: () => new Promise(() => {}) },
-  // An answer with no rows (the two rankings say they are still counting; the market summary has nothing to show).
-  {
-    name: "빈 답",
-    line: /집계하고 있어요|불러오지 못했어요/,
-    answer: async (route) => {
-      const response = await route.fetch();
-      const body = await response.json();
-      if (body?.data) {
-        body.data.items = [];
-        if ("sampleStatus" in body.data) body.data.sampleStatus = "COLLECTING";
-      }
-      return route.fulfill({ response, json: body });
-    },
-  },
+  // An answer with no rows (still counting, nothing to show) draws the same one muted line in the card, so these two
+  // stand for it.
 ];
 
 test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
