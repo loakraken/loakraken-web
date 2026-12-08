@@ -59,12 +59,21 @@ const here = (page) =>
   });
 
 // What the browser may keep the place by and was moving when the page was left: elements on screen with an animation
-// running, none of them or their parents out of anchoring (overflow-anchor: none), each with its translateY. Logged with
+// or transition moving them, none of them or their parents out of anchoring (overflow-anchor: none), each with its translateY. Logged with
 // every return and put in the failure message, so a run that comes back off names the element it came back by from the
 // log alone (#2512: the looping line, 45~54px at 320). Empty on a good run.
 const movingAnchors = (page) =>
   page.evaluate(() =>
-    [...new Set(document.getAnimations().map((a) => a.effect?.target).filter(Boolean))]
+    [
+      ...new Set(
+        document
+          .getAnimations()
+          // Only what moves a box (a looping fade or color stays where it is).
+          .filter((a) => a.effect?.getKeyframes().some((k) => Object.keys(k).some((p) => /transform|translate|top|height|margin/i.test(p))))
+          .map((a) => a.effect.target)
+          .filter(Boolean),
+      ),
+    ]
       .filter((el) => {
         const box = el.getBoundingClientRect();
         if (box.height === 0 || box.bottom <= 0 || box.top >= innerHeight) return false;
