@@ -140,11 +140,29 @@ for (const width of [320, 360, 768, 1440]) {
 
   test(`${width}: 홈 중간에서 다른 페이지에 다녀와 뒤로 가면 같은 자리로 돌아온다 @regression`, async ({ page }) => {
     await watchShifts(page);
+    // DIAG #2578 (zz-land): the page height timeline from load (rAF, entries on change only), kept across the client
+    // move to /about and Back (same document).
+    await page.addInitScript(() => {
+      if (location.pathname !== "/") return;
+      window.__zzH = [];
+      let last = -1;
+      const tick = () => {
+        const h = document.documentElement?.scrollHeight ?? 0;
+        if (h !== last) {
+          window.__zzH.push([Math.round(performance.now()), h, Math.round(scrollY)]);
+          last = h;
+        }
+        if (performance.now() < 60000) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
     await openHome(page, width);
     const stride = Math.round((await screen(page)) * 0.7);
     const middle = Math.round((await bottom(page)) / 2);
+    console.log(`[zz-land] ${width} middle ${middle} ${await page.evaluate(() => JSON.stringify({ t: Math.round(performance.now()), h: document.documentElement.scrollHeight, y: Math.round(scrollY), cards: [...document.querySelectorAll("main aside > section, main [class*='column'] > section")].map((s) => `${s.getAttribute("aria-labelledby")} ${Math.round(s.getBoundingClientRect().height)}`).join(", ") }))}`);
     for (let y = stride; y < middle; y += stride) await step(page, y);
     await step(page, middle);
+    console.log(`[zz-land] ${width} leave ${await page.evaluate(() => JSON.stringify({ t: Math.round(performance.now()), h: document.documentElement.scrollHeight, y: scrollY, timeline: window.__zzH }))}`);
     const here = () =>
       page.evaluate(() => {
         const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -161,6 +179,7 @@ for (const width of [320, 360, 768, 1440]) {
     await page.waitForTimeout(800);
     const after = await here();
     console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+    console.log(`[zz-land] ${width} back ${await page.evaluate(() => JSON.stringify({ t: Math.round(performance.now()), h: document.documentElement.scrollHeight, y: scrollY, timeline: window.__zzH, cards: [...document.querySelectorAll("main aside > section, main [class*='column'] > section")].map((s) => `${s.getAttribute("aria-labelledby")} ${Math.round(s.getBoundingClientRect().height)}`).join(", ") }))}`);
     expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(8);
     expect(after.text, "화면 가운데 내용").toBe(before.text);
     const shift = await shiftsSince(page, mark);
