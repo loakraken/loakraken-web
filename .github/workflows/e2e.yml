@@ -216,7 +216,7 @@ jobs:
       # 검사가 한 번 더 잡는다.
       - name: Plan shard files by measured time
         working-directory: e2e
-        run: echo "DIAG #2578 - no plan"
+        run: echo "DIAG 2578 - no plan"
       - name: Run E2E shard
         working-directory: e2e
         env:
