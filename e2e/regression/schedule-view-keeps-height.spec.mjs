@@ -81,7 +81,7 @@ async function open(page, pin, width) {
 }
 
 for (const [clock, pin] of DAYS)
-  for (const width of [360, 768, 1440])
+  for (const width of [320, 360, 768, 1440])
     test(`@A7 /schedule ${clock} 일정 보기를 바꿔도 흔들림 0, 지킨 자리는 빈칸이 아니고 폭이 바뀌면 놓는다 @${width} @regression`, async ({ page }) => {
       const { chips, mine, board, press, toTop } = await open(page, pin, width);
       const label = `${clock} @${width}`;
@@ -132,8 +132,8 @@ for (const [clock, pin] of DAYS)
         expect(shift.moved, `${name}: 옆 칸이 움직임`).not.toContain("aside");
       }
 
-      // A width change lets go of the kept height, in the resize event itself: in the first frame after the event the
-      // board is already free and as tall as it ends up. Let go late or not at all, the board is still kept there.
+      // A width change lets go of the kept height before the next frame: in the first frame after the resize event the
+      // board is already free and as tall as it ends up. Let go late (a frame or more) or not at all, it is still kept there.
       const scroll = await page.evaluate(() => Math.round(scrollY));
       const resized = await resizeAndRecord(page, board, width + 30);
       await expect(board).not.toHaveAttribute("data-kept");
