@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { serverOnlyMarks } from "../scripts/client-bundle.mjs";
+import { serverOnlyMarks, whereLoaded } from "../scripts/client-bundle.mjs";
 
 // The build check (#1251, scripts/check-client-bundle.mjs) reads the browser's built files for the server-only
 // validators. Here: each form they take once bundled is caught, and ordinary client code is not.
@@ -26,4 +26,25 @@ test("ajv's runtime, minified, is caught", () => {
 test("ordinary client code passes, a word like openapi in text included", () => {
   const chunk = 'let t="openapi 문서";function f(e){return e?.data?.items??[]}const o={version:"3.1"};';
   assert.deepEqual(serverOnlyMarks(chunk), []);
+});
+
+test("a hit names the pages that load the file and the project's modules that need it", () => {
+  const chunk = (name: string) => `/_next/static/chunks/${name}.js`;
+  const manifests = {
+    "/page": {
+      clientModules: {
+        "[project]/components/home/home.tsx <module evaluation>": { chunks: [chunk("shared"), chunk("hit")] },
+        "[project]/components/home/home.tsx": { chunks: [chunk("shared"), chunk("hit")] },
+        "[project]/node_modules/ajv/dist/ajv.js": { chunks: [chunk("hit")] },
+        "[project]/components/site/nav.tsx": { chunks: [chunk("shared")] },
+      },
+    },
+    "/about/page": { clientModules: { "[project]/components/site/nav.tsx": { chunks: [chunk("shared")] } } },
+    "/market/page": { clientModules: { "[project]/components/market/board.tsx": { chunks: [chunk("hit")] } } },
+  };
+  assert.deepEqual(whereLoaded(manifests, ".next/static/chunks/hit.js"), {
+    routes: ["/", "/market"],
+    modules: ["components/home/home.tsx", "components/market/board.tsx"],
+  });
+  assert.deepEqual(whereLoaded(manifests, ".next/static/chunks/none.js"), { routes: [], modules: [] });
 });

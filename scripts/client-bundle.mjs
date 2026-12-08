@@ -12,3 +12,27 @@ export const SERVER_ONLY_MARKS = [
 
 /** The names of the marks found in one built file's text (empty when it is clean). */
 export const serverOnlyMarks = (text) => SERVER_ONLY_MARKS.filter((mark) => mark.pattern.test(text)).map((mark) => mark.name);
+
+// A built file's name is a hash, so a hit alone does not say where to look. Next writes, per page, which browser
+// files each of its "use client" modules needs (the client reference manifests, keyed "/about/page"): from those,
+// the pages that load the file and the project's own modules that need it.
+const routeOf = (key) => key.replace(/\/(page|route)$/, "") || "/";
+const moduleOf = (id) => id.replace(/^\[project\]\//, "").replace(/ .*$/, "");
+
+/**
+ * Where one built file (".next/static/chunks/x.js") is loaded, from the parsed manifests ({ [key]: { clientModules } }).
+ * Each list is sorted and without repeats; modules under node_modules are left out.
+ */
+export function whereLoaded(manifests, file) {
+  const served = `/_next/${file.replace(/^\.next\//, "")}`;
+  const routes = new Set();
+  const modules = new Set();
+  for (const [key, manifest] of Object.entries(manifests)) {
+    for (const [id, entry] of Object.entries(manifest.clientModules ?? {})) {
+      if (!entry.chunks?.includes(served)) continue;
+      routes.add(routeOf(key));
+      if (!id.includes("node_modules")) modules.add(moduleOf(id));
+    }
+  }
+  return { routes: [...routes].sort(), modules: [...modules].sort() };
+}
