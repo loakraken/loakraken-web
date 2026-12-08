@@ -1,7 +1,7 @@
 "use client";
 
 import { FpEnd } from "@/components/ui/fp-end";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -40,6 +40,7 @@ import { RankChange, RankNumber } from "./rank-number";
 import { rankingColumns } from "./ranking-columns";
 import { BasisNote } from "./basis-note";
 import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
+import { usePendingApply } from "./use-pending-apply";
 import { BotNote } from "@/components/bot/bot-note";
 
 const SERVERS = ["루페온", "실리안", "아만", "아브렐슈드", "카단", "카마인", "카제로스", "니나브"];
@@ -94,7 +95,7 @@ export function RankingsView({
   const [query, setQuery] = useState<RankingQuery>(initial);
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
   const latest = useRef(initial);
-  const levelTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const levelApply = usePendingApply();
   const ids = { server: useId(), guild: useId(), guildNote: useId(), role: useId(), group: useId(), cls: useId(), days: useId(), level: useId() };
   const list = useQuery({
     queryKey: ["rankings", conditionsKey(rankingSearch(query))],
@@ -122,20 +123,18 @@ export function RankingsView({
   const filter = (patch: Partial<RankingQuery>) => apply({ ...latest.current, ...patch, page: 1 });
   function typeLevel(text: string) {
     setLevelText(text);
-    clearTimeout(levelTimer.current);
-    levelTimer.current = setTimeout(() => {
+    levelApply.schedule(() => {
       const n = text.trim() ? Number(text) : undefined;
       if (n !== undefined && !(Number.isFinite(n) && n >= 0 && n <= 2000)) return;
       if (n !== latest.current.itemLevelMin) filter({ itemLevelMin: n });
-    }, 300);
+    });
   }
-  useEffect(() => () => clearTimeout(levelTimer.current), []);
   // The guild name, applied once typing stops (as the level). The field keeps only what a guild name can hold
   // (letters and digits, 32 at most; #2203 review, PM 총괄): anything else is taken out as it is typed or pasted, except
   // while an input method is still composing (Hangul), and a screen reader hears why (a hidden live line, no row drawn).
   const [guildText, setGuildText] = useState(initial.guild ?? "");
   const [guildNote, setGuildNote] = useState("");
-  const guildTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const guildApply = usePendingApply();
   const guildInput = useRef<HTMLInputElement>(null);
   /**
    * `composing`: a Korean input method keeps the last syllable open until Enter, a space or blur, so the field shows
@@ -154,16 +153,17 @@ export function RankingsView({
         requestAnimationFrame(() => guildInput.current?.setSelectionRange(at, at));
       }
     } else setGuildText(raw);
-    clearTimeout(guildTimer.current);
-    guildTimer.current = setTimeout(() => {
+    guildApply.schedule(() => {
       const name = clean || undefined;
       if (name !== latest.current.guild) filter({ guild: name });
-    }, 300);
+    });
+    // A syllable an input method commits as the field loses focus comes after the blur: apply it now (nothing waits
+    // for a field the user has left).
+    if (guildInput.current !== document.activeElement) guildApply.flush();
   }
-  useEffect(() => () => clearTimeout(guildTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
-    clearTimeout(levelTimer.current);
+    levelApply.cancel();
     setLevelText(value != null ? String(value) : "");
     if (value !== latest.current.itemLevelMin) filter({ itemLevelMin: value });
   }
@@ -192,8 +192,8 @@ export function RankingsView({
             value="character"
             types={types}
             onLeave={() => {
-              clearTimeout(levelTimer.current);
-              clearTimeout(guildTimer.current);
+              levelApply.cancel();
+              guildApply.cancel();
             }}
           />
         )}
@@ -213,7 +213,7 @@ export function RankingsView({
               value={query.server ?? ""}
               // A guild name is unique per server only: another server (or none) clears it.
               onValueChange={(v) => {
-                clearTimeout(guildTimer.current);
+                guildApply.cancel();
                 setGuildText("");
                 filter({ server: v || undefined, guild: undefined });
               }}
@@ -238,6 +238,7 @@ export function RankingsView({
               }
               // The last composed syllable comes with compositionend, not always with a change after it.
               onCompositionEnd={(e) => typeGuild(e.currentTarget.value, false, e.currentTarget.selectionStart)}
+              onBlur={guildApply.flush}
             />
             {/* Hidden, always there (a live region must exist before it speaks); draws nothing, so nothing moves. */}
             <span id={ids.guildNote} className="sr-only" aria-live="polite">
@@ -297,6 +298,7 @@ export function RankingsView({
               value={levelText}
               placeholder="1640"
               onChange={(e) => typeLevel(e.target.value.replace(/[^\d.]/g, ""))}
+              onBlur={levelApply.flush}
             />
           </label>
           <LevelPresets level={query.itemLevelMin} onPick={pickLevel} />

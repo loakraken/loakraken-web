@@ -1,7 +1,7 @@
 "use client";
 
 import { FpEnd } from "@/components/ui/fp-end";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -35,6 +35,7 @@ import { RankNumber } from "./rank-number";
 import { rankingColumns } from "./ranking-columns";
 import { BasisNote } from "./basis-note";
 import { RankingTypeTabs, type RankingType } from "./ranking-type-tabs";
+import { usePendingApply } from "./use-pending-apply";
 import { BotNote } from "@/components/bot/bot-note";
 import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 
@@ -71,7 +72,7 @@ export function EfficiencyRankingsView({
   const [query, setQuery] = useState<EfficiencyQuery>(initial);
   const [levelText, setLevelText] = useState(initial.itemLevelMin != null ? String(initial.itemLevelMin) : "");
   const latest = useRef(initial);
-  const levelTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const levelApply = usePendingApply();
   const ids = { server: useId(), cls: useId(), days: useId(), level: useId() };
   const list = useQuery({
     // Filled on the server for the address's own query (rankings page).
@@ -98,17 +99,15 @@ export function EfficiencyRankingsView({
   const filter = (patch: Partial<EfficiencyQuery>) => apply({ ...latest.current, ...patch, page: 1 });
   function typeLevel(text: string) {
     setLevelText(text);
-    clearTimeout(levelTimer.current);
-    levelTimer.current = setTimeout(() => {
+    levelApply.schedule(() => {
       const n = text.trim() ? Number(text) : undefined;
       if (n !== undefined && !(Number.isFinite(n) && n >= 0 && n <= 2000)) return;
       if (n !== latest.current.itemLevelMin) filter({ itemLevelMin: n });
-    }, 300);
+    });
   }
-  useEffect(() => () => clearTimeout(levelTimer.current), []);
   /** A preset replaces whatever was typed and applies at once. */
   function pickLevel(value: number | undefined) {
-    clearTimeout(levelTimer.current);
+    levelApply.cancel();
     setLevelText(value != null ? String(value) : "");
     if (value !== latest.current.itemLevelMin) filter({ itemLevelMin: value });
   }
@@ -132,7 +131,7 @@ export function EfficiencyRankingsView({
           <p>{kind === "bracelets" ? "팔찌 효율이 높은 순으로 보여줘요." : "아크 그리드 젬 효율이 높은 순으로 보여줘요."}</p>
           {filling && <EraFillingNote what="순위" />}
         </section>
-        {types.length > 1 && <RankingTypeTabs value={kind} types={types} onLeave={() => clearTimeout(levelTimer.current)} />}
+        {types.length > 1 && <RankingTypeTabs value={kind} types={types} onLeave={levelApply.cancel} />}
 
         <form data-fp-whole="" className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="랭킹 조건">
           <label htmlFor={ids.server}>
@@ -176,6 +175,7 @@ export function EfficiencyRankingsView({
               value={levelText}
               placeholder="1640"
               onChange={(e) => typeLevel(e.target.value.replace(/[^\d.]/g, ""))}
+              onBlur={levelApply.flush}
             />
           </label>
           <LevelPresets level={query.itemLevelMin} onPick={pickLevel} />
