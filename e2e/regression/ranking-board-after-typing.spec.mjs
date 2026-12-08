@@ -69,7 +69,11 @@ for (const width of [390, 1280])
         await route.continue();
       },
     );
-    await gotoReady(page, "/rankings");
+    // Not gotoReady: its network-idle wait never ends while the home link's prefetch is held (a production server
+    // prefetches a link in view). The board is ready when the page has woken and the field takes input.
+    await page.goto("/rankings");
+    await page.waitForFunction(() => window.__lkHydrated);
+    await expect(page.getByRole(LEVEL.role, { name: LEVEL.name })).toBeEditable();
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
     await page.getByRole(LEVEL.role, { name: LEVEL.name }).fill("1680");
     await page.clock.runFor(250);
