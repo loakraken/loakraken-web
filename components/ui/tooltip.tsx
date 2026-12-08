@@ -147,6 +147,9 @@ function TooltipTrigger({
   // a mouse or pen press after a touch that never ended in a click (a scroll) clears it, so that click closes the
   // tooltip as usual on a touch-and-mouse device.
   const touched = useRef(false)
+  // A pointer press on the plain button whose click has not come yet: the focus it gives waits for that click (a swap
+  // between press and click would lose the click).
+  const pressed = useRef(false)
   const setElement = touch?.setElement
   // The Root's hold on its trigger, and a caller's own ref, on whichever button is drawn.
   const setRefs = useCallback(
@@ -177,6 +180,7 @@ function TooltipTrigger({
         // The handlers given are Base UI's; the events here are the button's own (nothing calls its extra method).
         onPointerDownCapture={(event) => {
           touched.current = event.pointerType === "touch"
+          pressed.current = true
           touch.pointer(event.pointerType)
           onPointerDownCapture?.(event as never)
         }}
@@ -191,12 +195,18 @@ function TooltipTrigger({
         }}
         onFocus={(event) => {
           rest.onFocus?.(event as never)
-          // Keyboard focus opens a tooltip; focus from a press or a script does not.
-          if (!disabled && event.currentTarget.matches(":focus-visible")) touch.arm({ hover: null, tap: false })
+          // Any focus that is not a pointer press mounts it at once (keyboard, or assistive tech moving focus with no
+          // key); Base UI then opens it for keyboard focus only, as before. A press waits for its click.
+          if (!disabled && (!pressed.current || event.currentTarget.matches(":focus-visible"))) touch.arm({ hover: null, tap: false })
+        }}
+        onBlur={(event) => {
+          pressed.current = false
+          rest.onBlur?.(event as never)
         }}
         onClickCapture={(event) => onClickCapture?.(event as never)}
         onPointerCancel={(event) => {
           touched.current = false
+          pressed.current = false
           onPointerCancel?.(event as never)
         }}
         onClick={(event) => {
@@ -204,6 +214,7 @@ function TooltipTrigger({
           onClick?.(event as never)
           const tap = touched.current
           touched.current = false
+          pressed.current = false
           if (!disabled) touch.arm({ hover: null, tap })
         }}
       />

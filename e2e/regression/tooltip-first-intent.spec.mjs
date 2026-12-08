@@ -117,14 +117,23 @@ test("1280 시세 갱신: 처음 클릭 한 번에 한 번 다시 받음 @regres
   await refreshOnce(page, (button) => button.click());
 });
 
-// A trigger that has focus before it is mounted (reached before the page woke, or focused by a script): its own key
-// press is not lost to the swap, and focus stays on it.
+// Focus moved with no key (as assistive tech moves it): the term it lands on is mounted then, and keeps focus.
+test("1280: 키 없이 온 초점에도 그 용어만 붙고 초점은 그대로 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoReady(page, characterPath("상세"));
+  await expect(mounted(page)).toHaveCount(0);
+  await term(page).evaluate((el) => el.focus({ focusVisible: false }));
+  await expect(mounted(page), "초점이 온 용어만 붙음").toHaveCount(1);
+  expect(await term(page).evaluate((el) => el === document.activeElement && el.id !== ""), "초점은 붙은 트리거에").toBe(true);
+});
+
+// A trigger that got focus with no key (a script, assistive tech): its own key press is not lost to a swap, and focus
+// stays on it.
 for (const [key, name] of [["Enter", "Enter"], [" ", "Space"]])
   test(`1280 시세 갱신: 붙기 전에 초점이 와 있던 버튼에서 ${name} 한 번에 한 번 다시 받고, 초점은 그대로 @regression`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const button = await refreshOnce(page, async (button) => {
       await button.evaluate((el) => el.focus({ focusVisible: false }));
-      await expect(mounted(page), "초점만으로는 붙지 않음").toHaveCount(0);
       await page.keyboard.press(key);
     });
     expect(await button.evaluate((el) => el === document.activeElement), "초점은 시세 갱신 버튼에").toBe(true);
