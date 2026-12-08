@@ -3,6 +3,7 @@
 // 실행: node scripts/font-metrics.mjs [출력 파일]  (e2e의 @playwright/test와 Chromium을 쓴다)
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
+import { siteFontLineMetrics, overrideFor } from "./font-line-metrics.mjs";
 
 const require = createRequire(new URL("../e2e/package.json", import.meta.url));
 const { chromium } = require("@playwright/test");
@@ -69,11 +70,6 @@ const result = await page.evaluate(
         for (const w of [400, 700]) {
           const adjust = row[`${s}${w}`] ? Math.round((k[`${s}${w}`] / row[`${s}${w}`]) * 10000) / 100 : null;
           row[`sizeAdjust_${s}${w}`] = adjust;
-          // The @font-face overrides as globals.css takes them (PM-프론트 #1743 P3): the site font's ascent and
-          // descent (px at 100px = % of the size) divided by this face's size-adjust, which scales them too. E.g.
-          // Segoe UI 400: 95.0 / 1.0424 = 91.14% (globals.css "Kraken Fallback Win").
-          row[`ascentOverride_${s}${w}`] = adjust ? Math.round((k.ascent / (adjust / 100)) * 100) / 100 : null;
-          row[`descentOverride_${s}${w}`] = adjust ? Math.round((k.descent / (adjust / 100)) * 100) / 100 : null;
         }
     }
     return { userAgent: navigator.userAgent, rows };
@@ -81,6 +77,21 @@ const result = await page.evaluate(
   { woff2, FAMILIES, SAMPLES },
 );
 await browser.close();
+// The @font-face overrides as globals.css takes them (PM-프론트 #1743 P3, #2545): the site font's ascent and descent
+// from its own file (a canvas gives whole pixels: 95.215% read as 95) divided by this face's size-adjust, which scales
+// them too, to four decimals. E.g. Segoe UI 400: 95.2148 / 1.0424 = 91.3419% (globals.css "Kraken Fallback Win").
+// tests/fallback-font-metrics.test.ts fails when globals.css and these differ.
+const site = siteFontLineMetrics(readFileSync(new URL("../app/fonts/kraken-sans.woff2", import.meta.url)));
+Object.assign(result.rows.kraken, { ascent: +site.ascent.toFixed(4), descent: +site.descent.toFixed(4) });
+for (const [fam, row] of Object.entries(result.rows)) {
+  if (fam === "kraken") continue;
+  for (const s of ["latin", "hangul"])
+    for (const w of [400, 700]) {
+      const adjust = row[`sizeAdjust_${s}${w}`];
+      row[`ascentOverride_${s}${w}`] = adjust ? overrideFor(adjust, site.ascent) : null;
+      row[`descentOverride_${s}${w}`] = adjust ? overrideFor(adjust, site.descent) : null;
+    }
+}
 writeFileSync(out, JSON.stringify(result, null, 1));
 console.log(`FONT-METRICS ${result.userAgent}`);
 for (const [fam, r] of Object.entries(result.rows))

@@ -248,6 +248,99 @@ test.describe("터치 화면", () => {
     await expect(page).toHaveURL(/\/privacy$/);
   });
 
+  // #2528: closing steps back off the sheet's entry, and that move comes a task or more later (later still on a busy
+  // phone). Here it is held 1.5 s, so the next item is surely opened before it comes: its sheet must stay open, with
+  // one entry, and Back then closes it as usual.
+  test("390: 닫자마자 다른 아이템을 열어도(뒤로 가기가 늦게 와도) 그 시트는 열린 채, 기록 항목은 하나 @regression", async ({ page }) => {
+    await page.addInitScript(() => {
+      const back = history.back.bind(history);
+      window.__heldBacks = 0;
+      window.__popsAfterHeld = 0;
+      history.back = () =>
+        setTimeout(() => {
+          window.__heldBacks += 1;
+          back();
+        }, 1500);
+      // Capture, added before the page's own listeners: counts the popstate of a held step back once it comes.
+      addEventListener("popstate", () => {
+        if (window.__heldBacks) window.__popsAfterHeld += 1;
+      }, true);
+    });
+    const item = await fromPrivacy(page);
+    const url = page.url();
+    const entries = await page.evaluate(() => history.length);
+    await item.tap();
+    await expect(page.getByRole("dialog", { name: await cardName(item) })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const next = triggers(page).nth(1);
+    await next.tap();
+    const sheet = page.getByRole("dialog", { name: await cardName(next) });
+    await expect(sheet).toBeVisible();
+    // The held step back has come (its popstate has been handled).
+    await expect.poll(() => page.evaluate(() => window.__popsAfterHeld), "늦게 온 뒤로 가기").toBe(1);
+    await expect(sheet, "늦게 온 뒤로 가기 뒤에도 열린 시트").toBeVisible();
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => history.length), "시트의 기록 항목 하나").toBe(entries + 1);
+    await back(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(page.url()).toBe(url);
+    await back(page);
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+
+  test("390: 아래로 끌어 닫은 뒤 뒤로 가기는 바로 이전 페이지 @regression", async ({ page }) => {
+    const item = await fromPrivacy(page);
+    const name = await cardName(item);
+    await item.tap();
+    const sheet = page.getByRole("dialog", { name });
+    await expect(sheet).toBeVisible();
+    // Past the slide up, then a finger drags the sheet down from its handle area. A time, not a state: transitions do
+    // not finish in the test browser, so there is no end to wait for; and with reduced motion the drag did not always
+    // close the sheet (2 of 5 runs), unlike a real slide.
+    await page.waitForTimeout(600);
+    const box = await sheet.boundingBox();
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + 12);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at == null ? [] : [{ x, y: at }] });
+    await touch("touchStart", y);
+    for (let step = 1; step <= 12; step++) await touch("touchMove", y + step * 30);
+    await touch("touchEnd");
+    await expect(sheet).toHaveCount(0);
+    await back(page);
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+
+  // #2528: moving to another page with the sheet open leaves its entry under the new page. Back from that page comes
+  // to this page in one step, Back again to the page before it, and Forward goes the same steps the other way.
+  test("390: 시트가 열린 채 다른 페이지로 간 뒤 뒤로 · 앞으로 가기는 한 번에 한 페이지 @regression", async ({ page }) => {
+    const item = await fromPrivacy(page);
+    const url = page.url();
+    await item.tap();
+    await expect(page.getByRole("dialog", { name: await cardName(item) })).toBeVisible();
+    // An in-app move (the router), the footer link pressed from script because the backdrop covers it.
+    await page.evaluate(() => document.querySelector('a[href="/contact"]').click());
+    await expect(page).toHaveURL(/\/contact$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // Each step settles on the page's own entry (not the sheet's), so the next step starts from there.
+    const settled = (title) => expect.poll(() => page.evaluate(() => history.state?.itemSheet ?? null), title).toBeNull();
+    await back(page);
+    await expect(page).toHaveURL(url);
+    await settled("뒤로 가기 한 번: 이 페이지 자신의 기록 항목");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await back(page);
+    await expect(page, "뒤로 가기 두 번에 처음 페이지").toHaveURL(/\/privacy$/);
+    await page.evaluate(() => history.forward());
+    await expect(page).toHaveURL(url);
+    await settled("앞으로 가기 한 번: 이 페이지 자신의 기록 항목");
+    // Coming from a page loaded on its own, this page can be loaded anew: Forward again once it is up (as gotoReady),
+    // or nothing on the page listens yet.
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => history.forward());
+    await expect(page, "앞으로 가기 두 번에 옮겨 간 페이지").toHaveURL(/\/contact$/);
+  });
+
   test("390: 시트가 열린 채 다른 페이지로 가면 시트는 닫힌다 @regression", async ({ page }) => {
     await gotoReady(page, characterPath("상세", "combat"));
     const item = triggers(page).nth(0);

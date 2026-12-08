@@ -9,6 +9,7 @@ on:
     paths:
       - .github/workflows/font-metrics.yml
       - scripts/font-metrics.mjs
+      - scripts/font-line-metrics.mjs
 
 permissions:
   contents: read
