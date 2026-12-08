@@ -61,7 +61,10 @@ test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
           });
           const label = `${width} ${card.name} ${state.name}`;
           console.log(`${label}: 미리 잡은 높이 ${held.value} (${held.visibility}) / 그린 안쪽 높이 ${drawn}`);
-          // Only a card that waits to be drawn holds a height; one drawn at once (content-visibility visible) has none to check.
-          if (held.visibility === "auto") expect(held.px ?? 0, `${label}: 미리 잡은 높이가 그린 안쪽 높이(${drawn})보다 큼`).toBeLessThanOrEqual(drawn);
+          // A first load of the home waits to draw every one of these cards (content-visibility auto, whatever its place),
+          // so a card drawn at once means the deferral itself is gone, not a case to skip.
+          expect(held.visibility, `${label}: 카드를 화면 가까이 올 때 그린다`).toBe("auto");
+          expect(held.px, `${label}: 미리 잡은 높이`).not.toBeNull();
+          expect(held.px, `${label}: 미리 잡은 높이가 그린 안쪽 높이(${drawn})보다 큼`).toBeLessThanOrEqual(drawn);
         });
 });
