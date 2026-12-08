@@ -58,11 +58,26 @@ test("1280: 처음 온 키보드 초점으로 열리고 초점 · 초점 표시�
   await page.setViewportSize({ width: 1280, height: 900 });
   await gotoReady(page, characterPath("상세"));
   await expect(mounted(page)).toHaveCount(0);
-  // A key press mounts the waiting tooltips before focus moves, so focus lands on the real trigger.
+  // A key press alone mounts nothing; keyboard focus on the term mounts that one tooltip.
   await page.keyboard.press("Shift");
-  await expect(mounted(page).first()).toBeAttached();
-  expect(await term(page).evaluate((el) => (el.focus(), el.matches(":focus-visible"))), "키보드 초점").toBe(true);
+  await page.waitForTimeout(200);
+  await expect(mounted(page), "키만 눌러서는 붙지 않음").toHaveCount(0);
+  // Tab to the term from the nearest element before it that is not a tooltip term, as a keyboard user reaches it: every
+  // term Tab passes on the way is mounted, and no other.
+  const steps = await term(page).evaluate((el) => {
+    const all = [...document.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")].filter(
+      (e) => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length > 0
+    );
+    let i = all.indexOf(el) - 1;
+    while (i >= 0 && all[i].matches("[data-slot=tooltip-trigger]")) i--;
+    if (i < 0) return 0;
+    all[i].focus();
+    return all.indexOf(el) - i;
+  });
+  expect(steps, "용어 앞의 초점 자리").toBeGreaterThan(0);
+  for (let i = 0; i < steps; i++) await page.keyboard.press("Tab");
   await expectStaysOpen(page);
+  await expect(mounted(page), "초점이 지나간 용어에만 붙음").toHaveCount(steps);
   // The trigger that took over has focus, shown as keyboard focus.
   expect(await term(page).evaluate((el) => el === document.activeElement && el.matches(":focus-visible"))).toBe(true);
   await page.keyboard.press("Escape");

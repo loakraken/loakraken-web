@@ -15,8 +15,8 @@ import { cn } from "cn"
 // was part of the work that holds the page after it wakes. Until the first intent a trigger is a plain button with the
 // trigger's own closed markup (element and attributes; Base UI's id comes with it), and its content draws nothing. The
 // intent mounts the Root at once and is handed on: a mouse or pen coming onto the term opens it as a hover does,
-// keyboard focus opens it as focus does, and a tap opens it as the tap's toggle does. Focus on the button is put back on
-// the one that takes over.
+// keyboard focus opens it as focus does, and a tap opens it as the tap's toggle does. Only the term used is mounted.
+// Focus on the button is put back at once on the one that takes over, shown as it was.
 type Arm = { hover: { x: number; y: number } | null; tap: boolean }
 type TouchToggle = {
   mark: (event: Event) => void
@@ -28,29 +28,6 @@ type TouchToggle = {
   setElement: (element: HTMLElement | null) => void
 }
 const TouchToggleContext = createContext<TouchToggle | null>(null)
-
-// Keyboard: a key press mounts every plain tooltip waiting on the page, at once and before the key's own action (Tab
-// moves focus after keydown). Focus then lands on Base UI's trigger and opens it as focus does; swapping a button that
-// already has focus would drop focus for a moment. Typing in a field does not mount them; Tab out of it does. One
-// listener for the page, added with the first plain tooltip.
-const armOnKey = new Set<() => void>()
-let keyListening = false
-function listenForKeys() {
-  if (keyListening) return
-  keyListening = true
-  document.addEventListener(
-    "keydown",
-    (event) => {
-      if (!armOnKey.size) return
-      const target = event.target instanceof Element ? event.target : null
-      if (event.key !== "Tab" && target?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return
-      const waiting = [...armOnKey]
-      armOnKey.clear()
-      flushSync(() => waiting.forEach((mount) => mount()))
-    },
-    true
-  )
-}
 
 function TooltipProvider({
   delay = 0,
@@ -105,16 +82,6 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
     pending.current = null
     const node = element.current
     if (armed && how?.hover && node?.isConnected) node.dispatchEvent(new MouseEvent("mouseenter", { clientX: how.hover.x, clientY: how.hover.y }))
-  }, [armed])
-  // Keyboard: the first key press mounts every plain tooltip on the page, before focus moves (see armOnKey).
-  useEffect(() => {
-    if (armed) return
-    const mount = () => setArmed(true)
-    armOnKey.add(mount)
-    listenForKeys()
-    return () => {
-      armOnKey.delete(mount)
-    }
   }, [armed])
   // The touch taps' own pointerdown and click, marked by the trigger before Base UI sees them: Base UI's press-close for
   // one of them is left to the tap's toggle. Known by the event itself, not by time (web #2001).
