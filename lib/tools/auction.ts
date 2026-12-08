@@ -148,18 +148,27 @@ export function parseGold(text: string): number | null {
   return Number(digits);
 }
 
+/** Every message the price field can show: the page holds the line at the size of the longest one (#2565). */
+export const PRICE_MESSAGES = {
+  notNumber: "숫자만 입력해 주세요.",
+  tooLow: "1골드 이상 입력해 주세요.",
+  tooHigh: "10억 골드 이하로 입력해 주세요.",
+} as const;
+
+/** The party field's one message. */
+export const PARTY_MESSAGE = `${MIN_PARTY}~${MAX_PARTY}명 사이로 입력해 주세요.`;
+
 export function priceError(text: string): string | null {
   const value = parseGold(text);
   if (value === null) return null;
-  if (Number.isNaN(value)) return "숫자만 입력해 주세요.";
-  if (value < 1) return "1골드 이상 입력해 주세요.";
-  if (value > MAX_PRICE) return "10억 골드 이하로 입력해 주세요.";
+  if (Number.isNaN(value)) return PRICE_MESSAGES.notNumber;
+  if (value < 1) return PRICE_MESSAGES.tooLow;
+  if (value > MAX_PRICE) return PRICE_MESSAGES.tooHigh;
   return null;
 }
 
 export function partyError(value: number): string | null {
-  if (!Number.isInteger(value) || value < MIN_PARTY || value > MAX_PARTY)
-    return `${MIN_PARTY}~${MAX_PARTY}명 사이로 입력해 주세요.`;
+  if (!Number.isInteger(value) || value < MIN_PARTY || value > MAX_PARTY) return PARTY_MESSAGE;
   return null;
 }
 
