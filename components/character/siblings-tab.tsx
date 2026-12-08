@@ -115,11 +115,12 @@ function SiblingList({
   // Combat power records (L19), records only: no official call until the
   // button. Sorted by combat power by default; until they arrive (or if they
   // fail) that is the item level order, and rows keep their place (key by
-  // position), so the answer only changes the text in them (A6).
+  // position), so the answer only changes the text in them (A6). Retries are
+  // the app's (app/providers.tsx): once on a failure, never on a 429, which
+  // asks to wait (an own `retry: 1` asked again at once, #2340).
   const power = useQuery({
     queryKey: rosterPowerKey(current),
     queryFn: ({ signal }) => fetchRosterPower(current, signal),
-    retry: 1,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
