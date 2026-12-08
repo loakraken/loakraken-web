@@ -17,11 +17,11 @@ const CARDS = [
   { name: "재련 재료 시세", heading: "market-heading", backend: "/api/v1/markets/board", browser: "**/api/markets/board?*", counts: false, empty: /시세를 불러오지 못했어요/ },
 ];
 
-// The real answer, with its data changed: the shape stays the backend's own.
+// The real answer, with its data changed: the shape stays the site's own ({ ok, envelope: { code, message, data } }).
 const edited = (change) => async (route) => {
   const response = await route.fetch();
   const json = await response.json();
-  change(json.data);
+  change(json.envelope.data);
   await route.fulfill({ response, json });
 };
 
