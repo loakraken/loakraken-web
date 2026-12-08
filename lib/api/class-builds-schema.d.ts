@@ -113,6 +113,8 @@ export interface components {
             definitions: {
                 [key: string]: string;
             };
+            /** @description 이 응답이 쓰는 전투 특성 이름(표시 순서). 주력 특성·팔찌 전투 특성 칸과 고정 조건(fixTopStat·fixBracelet)에 쓸 수 있는 값이고, 주력 특성 값이 같을 때 고르는 순서다. 지금은 치명·특화·신속·제압·인내·숙련 6개, 2부 데이터부터는 치명·특화·신속 3개 */
+            combatStats?: string[];
             /** @description 직업 각인별 인원(직업 전체 표본) */
             classEngravings: components["schemas"]["ClassBuildNameSection"];
             /** @description 각인 이름 집합이 같은 캐릭터 수 */
@@ -122,7 +124,7 @@ export interface components {
             arkPassivePoints: components["schemas"]["ClassBuildArkPassivePoints"];
             gems: components["schemas"]["ClassBuildGems"];
             cardSets: components["schemas"]["ClassBuildCardSection"];
-            /** @description 주력 전투 특성 top-1(6종, 합 100%) */
+            /** @description 주력 전투 특성 top-1(combatStats 중 하나, 합 100%) */
             topStats: components["schemas"]["ClassBuildTopStatSection"];
             /** @description 팔찌에 그 전투 특성 줄이 있는 캐릭터 수(여러 특성에 셈, 합이 100%를 넘음) */
             braceletStats: components["schemas"]["ClassBuildBraceletSection"];

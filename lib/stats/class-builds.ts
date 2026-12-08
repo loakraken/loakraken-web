@@ -71,6 +71,36 @@ export const COMBAT_STATS = ["치명", "특화", "신속", "제압", "인내", "
 const isCombatStat = (value: string) => (COMBAT_STATS as readonly string[]).includes(value);
 
 /**
+ * The combat stats an answer counts, in its order (api `combatStats`): from the 2부 data on 치명·특화·신속 only. An older
+ * api sends none: the six, as before.
+ */
+export const statsInPlay = (data: { combatStats?: string[] } | null | undefined): readonly string[] =>
+  data?.combatStats ?? COMBAT_STATS;
+
+/**
+ * A stat fix the answer no longer has (an old link's 제압 after 2부): taken out of the fix, so the page asks again without
+ * it rather than showing an empty count, and named for the page's line. With no list (an older api) nothing goes.
+ */
+export function dropGoneStats(
+  fix: BuildFix | undefined,
+  combatStats: readonly string[] | undefined,
+): { fix: BuildFix | undefined; gone: string[] } {
+  if (!fix || !combatStats) return { fix, gone: [] };
+  const gone = [...(fix.topStat ? [fix.topStat] : []), ...fix.bracelet].filter((stat) => !combatStats.includes(stat));
+  if (!gone.length) return { fix, gone };
+  const next: BuildFix = {
+    ...fix,
+    topStat: fix.topStat && combatStats.includes(fix.topStat) ? fix.topStat : undefined,
+    bracelet: fix.bracelet.filter((stat) => combatStats.includes(stat)),
+  };
+  return { fix: fixCount(next) ? next : undefined, gone: [...new Set(gone)] };
+}
+
+/** The page's line for the stat fixes it took out. */
+export const goneStatsText = (gone: readonly string[]) =>
+  `게임 업데이트로 없어진 ${gone.join("·")} 고정은 뺐어요`;
+
+/**
  * 고정 (M26 stage 2, api #503): keep only the characters that use these
  * settings and count every section again. Engravings and bracelet stats may
  * be several (each one a fix); the rest one each. Three fixes at most.
