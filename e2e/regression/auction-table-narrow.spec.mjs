@@ -125,3 +125,40 @@ for (const { theme, width, price } of CASES)
     await expect(bids.first().locator("svg")).toHaveCount(1);
     expect(await bids.first().locator("svg").isVisible(), "복사 표시").toBe(width > 359);
   });
+
+// #2572 review: the four cards (input, pick, summary, bid table) take the same side padding at every width, 16px from
+// 359px down, so their contents line up. The pick card's own rule came later in the file and kept it at 20px at 320.
+for (const width of [320, 359, 360, 1280])
+  test(`경매 입찰가: 네 카드의 좌우 여백이 같음 @${width} @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoReady(page, "/tools/auction");
+    const cards = [
+      page.locator("main form").filter({ has: page.getByRole("textbox", { name: PRICE }) }),
+      page.getByRole("region", { name: "이 값까지 입찰하세요" }),
+      page.getByRole("region", { name: "요약", exact: true }),
+      page.getByRole("region", { name: "입찰가", exact: true }),
+    ];
+    const edges = [];
+    for (const card of cards) {
+      await expect(card).toHaveCount(1);
+      edges.push(
+        await card.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const s = getComputedStyle(el);
+          const [left, right] = [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)];
+          return { left, right, from: Math.round(r.left), to: Math.round(r.right) };
+        }),
+      );
+    }
+    const pad = width < 360 ? 16 : null;
+    for (const [i, e] of edges.entries()) {
+      expect(e.left, `카드 ${i + 1} 왼쪽 여백`).toBe(pad ?? edges[0].left);
+      expect(e.right, `카드 ${i + 1} 오른쪽 여백`).toBe(pad ?? edges[0].right);
+    }
+    // On a phone the cards are one column, edge to edge, so the same padding puts their contents at the same x (the
+    // pick card's 1.5px frame aside).
+    if (width < 700) {
+      expect(edges.map((e) => e.from), "카드 왼쪽 끝").toEqual(edges.map(() => edges[0].from));
+      expect(edges.map((e) => e.to), "카드 오른쪽 끝").toEqual(edges.map(() => edges[0].to));
+    }
+  });
