@@ -95,8 +95,9 @@ function CommandSearch({ className }: { className?: string }) {
         aria-label="캐릭터 검색"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
-        onPointerEnter={() => void load()}
-        onFocus={() => void load()}
+        // A warm-up only: a failed one is told by the open itself (the line below), not as an unhandled error.
+        onPointerEnter={() => void load().catch(() => undefined)}
+        onFocus={() => void load().catch(() => undefined)}
         onClick={() => {
           setReturnTo("button")
           setFailed(false)
