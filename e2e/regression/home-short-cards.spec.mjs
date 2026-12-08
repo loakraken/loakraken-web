@@ -27,7 +27,9 @@ const STATES = [
 test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
   // One after another (the isolated project: one worker, not parallel), and a failure does not stop the rest: each
   // case is measured.
-  test.afterEach(async ({ request }) => {
+  test.afterEach(async ({ page, request }) => {
+    // The loading state's ask is never answered: drop the route without waiting on it.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await request.delete(`${MOCK}/__fail`);
   });
 
