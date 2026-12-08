@@ -858,7 +858,9 @@
    misses its load window keeps the system face for good. Windows' Malgun Gothic Hangul is 18% wider
    and Linux' DejaVu Sans digits 10% / WenQuanYi Zen Hei Hangul 17% wider, so tables and badges ran
    past their boxes (A37). These faces are those system faces scaled to Kraken Sans' widths per script
-   (size-adjust) with its line metrics (ascent 95, descent 24 per em), measured by
+   (size-adjust) with its line metrics: ascent 1950 and descent 494 of 2048 units, the values in its own font file
+   (95.215% / 24.121%; #2545: the rounded 95 / 24 gave a 1px different line box at 10px, 30px and other sizes, so
+   text moved when the site font came late). Widths measured by
    scripts/font-metrics.mjs (web #1743). macOS needs none: its fallback is as wide or narrower, and
    Apple SD Gothic Neo cannot be named in local() anyway. A family whose local faces are missing is
    skipped, so each platform reaches its own; with Kraken Sans loaded they draw nothing it has. */

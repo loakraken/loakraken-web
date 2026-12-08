@@ -1,7 +1,7 @@
 // 회귀(#2545): 사이트 글꼴(Kraken Sans)은 display:optional이라, 첫 그리기 뒤 짧은 대기 시간 안에 오면 글자를 그
 // 글꼴로 다시 놓는다. 그때 대체 글꼴(globals.css의 Kraken Fallback Win·Linux)의 줄 높이가 사이트 글꼴과 조금
-// 달랐다(사이트 글꼴 위 95.215 · 아래 24.121 per em을 95 · 24로 깎아 둠). 그래서 글자 크기에 따라 줄 상자가 1px
-// 달라졌고, CI(리눅스)에서는 재료 견적 카드 제목 글자가 1px 올라갔다. Windows에서도 10px · 30px 글자에서 같은 일이 있었다.
+// 달랐다(사이트 글꼴 위 95.215 · 아래 24.121 per em을 95 · 24로 깎아 둠). 그래서 반올림 경계에 걸리는 글자 크기
+// (10px · 30px 등)에서 글자 상자가 1px 달라져, 글꼴이 바뀌는 순간 그 줄이 움직였다(Windows · 리눅스 모두).
 // 여기서는 사이트 글꼴 파일을 막아 대체 글꼴로 그리게 한 뒤, 같은 파일을 들여보내 사이트 글꼴로 바꾼다. 그리고 글자
 // 줄의 세로 자리와 높이가 그대로인지 본다. 가로 폭 차이로 줄이 다시 접힌 글자는 이 시험 밖이다(그 줄이 있는
 // 요소는 빼고 센다). 시간에 기대지 않는다: 막은 파일은 바로 실패로 돌리고, 들여보낼 때는 같은 바이트를
@@ -14,9 +14,9 @@ import { drawnFace } from "../support/fonts.mjs";
 test.use({ allowConsoleErrors: true });
 
 const ROUTES = [
-  // The reported case: no line rewraps there, so the swap must not shift anything at all.
+  // Where #2545 was seen: no line rewraps there, so the swap must not shift anything at all.
   { path: "/market/quote", name: "재료 견적", noShift: true },
-  // 10px captions and the 30px phone title (the sizes that differed on Windows too).
+  // 10px captions and the 30px phone title (sizes where the old faces differed).
   { path: "/", name: "첫 화면" },
   { path: characterPath("상세", "combat"), name: "캐릭터 전투" },
 ];
@@ -51,7 +51,22 @@ const INSTALL_READER = () => {
     }
     return map;
   };
+  /** One string of every line rect: two equal reads a poll apart mean the page has stopped laying out. */
+  window.__lineSig = () => [...window.__readLines().values()].map((v) => `${v.tops.join(",")}/${v.heights.join(",")}`).join(";");
 };
+
+/** Waits until no text line moves between two reads (late panels, deferred cuts), so only the font can move them after. */
+const settled = (page) =>
+  page.waitForFunction(
+    () => {
+      const sig = window.__lineSig();
+      const same = sig === window.__lastSig;
+      window.__lastSig = sig;
+      return same;
+    },
+    null,
+    { polling: 250, timeout: 20_000 },
+  );
 
 for (const { path, name, noShift } of ROUTES)
   for (const width of [320, 360, 1280])
@@ -67,6 +82,7 @@ for (const { path, name, noShift } of ROUTES)
         expect(await drawnFace(page), "막은 동안은 맞춘 대체 글꼴로 그림").toBe("matched");
 
         await page.evaluate(INSTALL_READER);
+        await settled(page);
         const family = await page.evaluate(() => {
           window.__linesBefore = window.__readLines();
           const face = [...document.fonts].find((f) => /kraken/i.test(f.family) && !/fallback/i.test(f.family));
@@ -86,6 +102,7 @@ for (const { path, name, noShift } of ROUTES)
             },
             { face: family, data: held.body.toString("base64") },
           );
+        // The settle only lets the layout-shift observer deliver its entries; the swap itself is awaited above.
         const shifts = await shiftsDuring(page, letIn, 600);
         expect(await drawnFace(page), "들여보낸 뒤에는 사이트 글꼴로 그림").toBe("site");
 
