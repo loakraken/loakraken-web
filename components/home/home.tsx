@@ -32,11 +32,12 @@ import styles from "./home.module.css";
 import { countdownText } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
 import { safeGameImage } from "@/lib/character/model";
+import { isNewsEnvelope } from "@/lib/home/validate";
 
 const useNews = () =>
   useQuery({
     queryKey: homeNewsKey,
-    queryFn: ({ signal }) => fetchNews(signal),
+    queryFn: ({ signal }) => fetchNews(signal).then((answer) => (isNewsEnvelope(answer) ? answer : answer)),
     staleTime: 5 * 60_000,
   });
 
