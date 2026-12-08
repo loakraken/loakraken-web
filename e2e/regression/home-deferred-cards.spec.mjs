@@ -19,8 +19,10 @@ async function openHome(page, width, hash = "") {
 }
 
 // One step: scroll to y at once and let the first frame after it be drawn (cards near the screen are laid out in it).
-// Then note the element in the middle of the screen, and wait until it and the scroll position have held still for
-// STILL frames in a row (#2493: a fixed wait could read before a card was drawn on a slow runner), at most WAIT_MS.
+// Then note the element in the middle of the screen, wait until every deferred card on screen has been drawn (not
+// skipped by content-visibility: a stillness counted before that could end before the drawing moved anything), and then
+// until the element and the scroll position have held still for STILL frames in a row (#2493: a fixed wait could read
+// before a card was drawn on a slow runner); both within WAIT_MS. `drawn` false is a result too, which check() fails.
 // Read how far that element moved on screen (what a reader sees) and how far the scroll position was corrected since
 // the scroll (jump). A position cut back because the page got shorter at its bottom (clamped) is logged apart from a
 // correction. Never still within WAIT_MS is a result too: `settled` false, which check() fails.
@@ -38,6 +40,15 @@ const step = (page, y) =>
       const top = () => (el?.isConnected ? el.getBoundingClientRect().top : null);
       const before = top() ?? 0;
       const start = performance.now();
+      const cards = [...document.querySelectorAll("[class*='deferred'] > [class*='column'] > *")];
+      const onScreen = (card) => {
+        const box = card.getBoundingClientRect();
+        return box.bottom > 0 && box.top < innerHeight;
+      };
+      const undrawn = () => cards.some((card) => onScreen(card) && !card.checkVisibility({ contentVisibilityAuto: true }));
+      let waited = 0;
+      for (; undrawn() && performance.now() - start < waitMs; waited++) await frame();
+      const drawn = !undrawn();
       let last = `${top()} ${scrollY}`;
       let held = 0;
       while (held < still && performance.now() - start < waitMs) {
@@ -49,7 +60,7 @@ const step = (page, y) =>
       const after = top() ?? before;
       const max = document.documentElement.scrollHeight - innerHeight;
       const clamped = scrollY < asked && Math.abs(scrollY - max) < 1;
-      return { y: Math.round(asked), jump: Math.round(scrollY - asked), clamped, moved: Math.round(after - before), settled: held >= still };
+      return { y: Math.round(asked), jump: Math.round(scrollY - asked), clamped, moved: Math.round(after - before), cards: cards.length, drawn, waited, settled: held >= still };
     },
     { target: y, still: STILL, waitMs: WAIT_MS },
   );
@@ -64,8 +75,11 @@ const PULLED_BACK = -8;
 function check(steps, name) {
   const moved = steps.filter((s) => Math.abs(s.moved) > 1);
   const jumps = steps.filter((s) => s.jump > MAX_JUMP || s.jump < PULLED_BACK);
+  const undrawn = steps.filter((s) => !s.drawn);
   const restless = steps.filter((s) => !s.settled);
-  console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(${s.clamped ? "clamped" : "jump"} ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ")}`);
+  console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(${s.clamped ? "clamped" : "jump"} ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}${s.waited ? `(drawn +${s.waited}f)` : ""}`).join(" ")}`);
+  expect(steps.filter((s) => !s.cards), `${name}: 미루는 카드를 찾지 못한 걸음`).toEqual([]);
+  expect(undrawn, `${name}: ${WAIT_MS}ms 안에 화면의 카드가 그려지지 않은 걸음`).toEqual([]);
   expect(restless, `${name}: ${WAIT_MS}ms 안에 ${STILL}프레임 동안 멈추지 않은 걸음`).toEqual([]);
   expect(moved, `${name}: 화면 가운데 요소가 움직인 걸음`).toEqual([]);
   expect(jumps, `${name}: 스크롤 위치가 ${MAX_JUMP}px 넘게 밀리거나 ${-PULLED_BACK}px 넘게 당겨진 걸음`).toEqual([]);
