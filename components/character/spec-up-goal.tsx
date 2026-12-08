@@ -4,7 +4,7 @@
 // several steps up — until the target. Every combat power on it is the
 // simulator's; the screen only formats the answer (lib/spec-up/goal.ts).
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { TabLink } from "./tab-link";
 import { keepPreviousData, useIsFetching, useQuery } from "@tanstack/react-query";
 import { RATE_LIMITED, failureOf, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -399,12 +399,10 @@ function GoalAnswer({
       {simulator && steps.length > 0 && (
         <p className={styles.note}>
           {path.changes.length > 0 ? (
-            <Link
-              href={`/character/${encodeURIComponent(name)}?${new URLSearchParams({ tab: "simulator", try: tryPathParam(path.changes) })}`}
-              scroll={false}
-            >
+            // In place, like the tab links (web #2551): not a server render, so the character view stays.
+            <TabLink tab="simulator" params={{ try: tryPathParam(path.changes) }}>
               이 경로를 시뮬레이터에서 열기
-            </Link>
+            </TabLink>
           ) : (
             path.skipped > 0 && <span>이 경로의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
           )}
