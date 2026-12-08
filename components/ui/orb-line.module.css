@@ -1,0 +1,18 @@
+/* The orb (a 20px block) over one line of text: both lines' height from the start tag. The first HTML can stop right
+   after the orb's drawing; the line was then the orb alone and grew a line when its text came, which moved it up 10px
+   in a centred box (#2546). A longer text still grows the line downward, below a fixed orb. */
+.stacked {
+  min-height: calc(20px + 1lh);
+}
+/* The orb beside its text, in a centred row: the text comes first in the HTML and the orb is drawn in room kept for it
+   (its 20px and a 6px gap), so the row is the same with or without the orb. */
+.inline {
+  position: relative;
+  padding-left: 26px;
+}
+.orbAt {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  translate: 0 -50%;
+}
