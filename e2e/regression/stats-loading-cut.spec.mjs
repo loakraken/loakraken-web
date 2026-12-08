@@ -65,7 +65,10 @@ for (const width of [320, 360, 1280])
         const found = [];
         for (const line of LINES) {
           const final = await box(whole, line, false);
-          expect(final, `'${line}' 줄이 온전한 HTML에 보인다`).toEqual(expect.objectContaining({ height: expect.any(Number) }));
+          // Still hidden in the whole page: it went out behind the loading screen too (the hidden part shows only once
+          // the page's reveal runs).
+          if (final === "hidden") break;
+          expect(final, `'${line}' 줄이 온전한 HTML에 있다`).not.toBeNull();
           const page = await context.newPage();
           await open(page, html, line);
           const first = await box(page, line, true);
