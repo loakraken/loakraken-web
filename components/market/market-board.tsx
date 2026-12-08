@@ -11,7 +11,7 @@ import { StarBold } from "@/components/ui/icons/star-bold";
 import { TrendUp } from "@/components/ui/icons/trend-up";
 import { GameIcon } from "@/components/character/imagery";
 import { LandingMotion } from "@/components/landing/motion";
-import { InlineOrb } from "@/components/landing/orb";
+import { OrbLine } from "@/components/ui/orb-line";
 import {
   SORTS,
   BOOK_GRADES,
@@ -603,7 +603,7 @@ function Detail({
           <Problem failure={minuteFailure} onRetry={() => minutes.refetch()} />
         ) : !minute ? (
           <ChartPlaceholder busy>
-            <InlineOrb /> 최근 1시간을 불러오고 있어요
+            <OrbLine inline>최근 1시간을 불러오고 있어요</OrbLine>
           </ChartPlaceholder>
         ) : minutePoints(minute.points).length ? (
           <MarketChart
@@ -619,7 +619,7 @@ function Detail({
         <Problem failure={failure} onRetry={() => history.refetch()} />
       ) : history.isPending ? (
         <ChartPlaceholder busy>
-          <InlineOrb /> 추이를 불러오고 있어요
+          <OrbLine inline>추이를 불러오고 있어요</OrbLine>
         </ChartPlaceholder>
       ) : days.length ? (
         <div ref={fade}>

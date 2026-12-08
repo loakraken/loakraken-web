@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChartPlaceholder, MarketChart, rangeRowWidth, rangeWidth, type ChartPoint } from "./market-chart";
-import { InlineOrb } from "@/components/landing/orb";
+import { OrbLine } from "@/components/ui/orb-line";
 import { FpEnd } from "@/components/ui/fp-end";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { retryLabel, waitSentence } from "@/lib/api/rate-limit";
@@ -116,7 +116,7 @@ export function CellTrend({
         <ChartPlaceholder>위 표에서 칸을 고르면 그 칸의 최저가 추이를 보여 드려요.</ChartPlaceholder>
       ) : history.isPending ? (
         <ChartPlaceholder busy>
-          <InlineOrb /> 추이를 불러오고 있어요
+          <OrbLine inline>추이를 불러오고 있어요</OrbLine>
         </ChartPlaceholder>
       ) : history.isError && limit.limited ? (
         <ChartPlaceholder>
