@@ -25,7 +25,7 @@ import {
   type AdvancedPartPlan,
   type AdvancedStages,
 } from "@/lib/refining/advanced";
-import { formatCount, type Mode, type PartId, type PartState } from "@/lib/refining/model";
+import { formatCount, refiningRetryable, type Mode, type PartId, type PartState } from "@/lib/refining/model";
 import type { MaterialPrice } from "@/lib/market/model";
 import { useUrlState, type UrlCodec } from "@/lib/tools/url-state";
 import styles from "./refining-advanced.module.css";
@@ -215,15 +215,18 @@ export function AdvancedFailureNotice({ advanced }: { advanced: Advanced }) {
         <strong>{copy.title}</strong>
         <p>{copy.text} 위 합계에는 상급 재련이 빠져 있어요.</p>
       </div>
-      <button
-        type="button"
-        className={`${styles.retry} hit-44`}
-        aria-disabled={closed || undefined}
-        aria-busy={advanced.retrying || undefined}
-        onClick={() => !closed && advanced.retry()}
-      >
-        {retryLabel(limit.seconds, "상급 재련 다시 계산")}
-      </button>
+      {/* None on the 2부 rules (422): asking again brings the same answer. */}
+      {refiningRetryable(advanced.failure) && (
+        <button
+          type="button"
+          className={`${styles.retry} hit-44`}
+          aria-disabled={closed || undefined}
+          aria-busy={advanced.retrying || undefined}
+          onClick={() => !closed && advanced.retry()}
+        >
+          {retryLabel(limit.seconds, "상급 재련 다시 계산")}
+        </button>
+      )}
     </div>
   );
 }
