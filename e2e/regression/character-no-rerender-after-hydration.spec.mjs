@@ -121,3 +121,31 @@ test("1280: 숨은 탭으로 알려진 페이지에서는 탭을 바꿔도 패�
   const samples = await page.evaluate(() => window.__reveal);
   expect(samples.every((s) => s.opacity === 1 && s.transform === "none"), JSON.stringify(samples.slice(0, 6))).toBe(true);
 });
+
+// Icons and cards now keep only whether their picture failed: a picture that cannot be drawn still goes away, whether it
+// failed before the page woke (read from the element) or after (its error event).
+for (const [when, delay] of [["깨어나기 전", 0], ["깨어난 뒤", 1500]])
+  test(`1280: 그림을 못 그리면 아이콘 · 카드 그림이 빠짐 (${when}) @regression`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // Not a picture: the browser reports an error for the image without a failed request in the console.
+    await page.route(
+      (url) => !/^(localhost|127\.0\.0\.1)$/.test(url.hostname),
+      async (route) => {
+        if (route.request().resourceType() !== "image") return route.fallback();
+        if (delay) await new Promise((done) => setTimeout(done, delay));
+        return route.fulfill({ contentType: "image/png", body: "not a picture" });
+      },
+    );
+    await gotoReady(page, characterPath("상세"));
+    const content = page.locator("#character-tab-heading + *");
+    await expect(content.locator("span[aria-hidden='true'][data-grade]").first()).toBeAttached();
+    // The icon and card pictures on the first screen (lazy ones further down are never asked for).
+    const shown = () =>
+      content.evaluate((root) =>
+        [...root.querySelectorAll("img[loading='lazy'][decoding='async'][referrerpolicy='no-referrer']")].filter((image) => {
+          const box = image.getBoundingClientRect();
+          return box.bottom > 0 && box.top < innerHeight;
+        }).length,
+      );
+    await expect.poll(shown, { timeout: 8000 }).toBe(0);
+  });
