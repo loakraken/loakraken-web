@@ -3,7 +3,8 @@
 // 목록만큼 커지며 아래 내용이 밀렸다. 이 시험은 그 상태를 만들고(서버의 조회는 목 실패 장치로 한 번 실패, 브라우저의 조회는
 // 잡아 둠) 두 카드를 화면에 둔 채 답을 풀어 잰다.
 // - 평소 줄 수(10줄): 화면 안의 흔들림(layout-shift)이 0.
-// - 줄이 적을 때(4줄): 카드 안에 큰 빈 공간이 남지 않음(목록 자리가 목록 높이 그대로).
+// - 줄이 적을 때(4줄) · 빈 목록(0줄, 집계 중 줄): 카드 안에 큰 빈 공간이 남지 않음(목록 자리가 목록 높이 그대로). 이때의
+//   흔들림은 재어 출력만 한다(자리 표시 10줄이 줄어드는 만큼: PR 본문의 표).
 // 실패 예약은 목 전체가 공유하므로 이 파일은 isolated 프로젝트(워커 하나)에서 차례로 돌고, 끝날 때마다 예약을 지운다.
 import { test, expect } from "../support/fixtures.mjs";
 
@@ -25,6 +26,8 @@ const sized = (items, rows, key) =>
 const CASES = [
   { name: "평소 줄 수", rows: 10 },
   { name: "줄이 적을 때", rows: 4 },
+  // No row with enough views of its own: the card shows its still-counting line (the skeleton's worst case).
+  { name: "빈 목록", rows: 0 },
 ];
 
 test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
@@ -82,7 +85,9 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
         for (const section of sections) await expect(section, "카드가 화면 안").toBeInViewport();
         const from = await page.evaluate(() => window.__lkShifts.length);
         open();
-        for (const section of sections) await expect(section.getByRole("listitem")).toHaveCount(c.rows);
+        for (const section of sections)
+          if (c.rows) await expect(section.getByRole("listitem")).toHaveCount(c.rows);
+          else await expect(section.getByText(/아직 순위를 집계하고 있어요/)).toBeVisible();
         await frames();
         const shifts = await page.evaluate((n) => window.__lkShifts.slice(n), from);
         const total = shifts.reduce((sum, s) => sum + s.value, 0);
@@ -90,7 +95,7 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
         const rooms = await Promise.all(
           sections.map((s) =>
             s.evaluate((el) => {
-              const list = el.querySelector("ol");
+              const list = el.querySelector("ol") ?? [...el.querySelectorAll("p")].find((p) => /집계하고/.test(p.textContent));
               return Math.round(list.parentElement.getBoundingClientRect().height - list.getBoundingClientRect().height);
             }),
           ),
