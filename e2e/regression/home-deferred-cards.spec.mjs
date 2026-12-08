@@ -163,8 +163,11 @@ for (const width of [320, 360, 768, 1440]) {
 // #2493 3: the deferral script is the root layout's, on a first load of the home only. A move inside the site to the
 // home renders no script tag in the page: React does not run one it renders on the client (dev mode warned about it),
 // and the home mounted after such a move does not defer its cards anyway (home.tsx).
+// The script tags themselves: Next's page data (self.__next_f scripts) carries the same text as a string, not a tag.
 const deferScripts = (page) =>
-  page.evaluate(() => [...document.scripts].filter((s) => s.textContent.includes("data-home-defer")).length);
+  page.evaluate(
+    () => [...document.scripts].filter((s) => s.textContent.includes("data-home-defer") && !s.textContent.includes("__next_f")).length,
+  );
 
 test("홈 첫 로드에는 카드 미루기 스크립트가 하나 있고, 다른 페이지에서 홈으로 옮겨 오면 페이지 안에 스크립트가 생기지 않는다 @regression", async ({ page }) => {
   await page.goto("/");
