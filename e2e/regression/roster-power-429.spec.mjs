@@ -24,12 +24,10 @@ for (const code of ["LOST_ARK_RATE_LIMITED", "CLIENT_RATE_LIMITED"])
     const asked = await answer(page, 429, code);
     await gotoReady(page, characterPath("원정대전투력", "siblings"));
     const power = page.getByRole("region", { name: "원정대 전투력" });
-    // The first ask, then well past the time a retry would come (TanStack's first retry delay is about 1 s): the count
-    // comes first, so a red names the extra call.
-    await expect.poll(() => asked.length).toBeGreaterThan(0);
-    await page.waitForTimeout(3000);
+    // The wording first: the line shows only once the query has given up (after any retry), so the count read then is
+    // final. A fixed wait could read before a retry that runs late (code review P3 #2523).
+    await expect(power.getByText("요청이 많아 잠시 쉬어 가요.").first()).toBeVisible({ timeout: 10_000 });
     expect(asked, `${code}: 원정대 전투력 기록 요청 수`).toHaveLength(1);
-    await expect(power.getByText("요청이 많아 잠시 쉬어 가요.").first()).toBeVisible();
     await expect(power.getByText("전투력 기록을 불러오지 못했어요.")).toHaveCount(0);
   });
 
