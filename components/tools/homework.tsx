@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { useRemaining } from "@/components/home/clock";
 import { useMutation } from "@tanstack/react-query";
 import { Add } from "@/components/ui/icons/add";
@@ -12,6 +12,9 @@ import { Select } from "@/components/ui/select";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/site-header";
 import dynamic from "next/dynamic";
+import { PartBoundary } from "@/components/ui/part-boundary";
+import { PartFailed } from "@/components/ui/part-failed";
+import { reloadable } from "@/components/ui/reloadable";
 import { CharacterQueryError, fetchSiblings } from "@/lib/character/client";
 import { onHomeworkSaved } from "@/lib/tools/homework-store";
 import { claimScroll, doneScroll, heldScroll, releaseScroll, saveScroll } from "@/lib/tools/homework-scroll";
@@ -285,13 +288,39 @@ function AddRoster({ onAdd }: { onAdd: (picked: Sibling[]) => void }) {
  * Bencho "Reorder list", loaded when "순서 바꾸기" first opens — it is not
  * needed for the page to work (the arrow buttons do the same moves).
  */
-const Arrange = dynamic(() => import("./homework-arrange"), {
-  ssr: false,
-  loading: () => <p className={styles.note}>순서 목록을 불러오고 있어요.</p>,
-});
+type ArrangeModule = typeof import("./homework-arrange");
+type ArrangeProps = NonNullable<ComponentProps<ArrangeModule["default"]>>;
+// Typed here: with the loading option, the props were not inferred (object).
+const Arrange = reloadable<ArrangeModule, ArrangeProps>(
+  () => import("./homework-arrange"),
+  (load) =>
+    dynamic<ArrangeProps>(load, {
+      ssr: false,
+      loading: () => <p className={styles.note}>순서 목록을 불러오고 있어요.</p>,
+    }),
+);
 
 /** Bencho "Checklist", loaded with the first character card (same height held). */
-const Checklist = dynamic(() => import("./homework-checklist"), { ssr: false });
+const Checklist = reloadable(
+  () => import("./homework-checklist"),
+  (load) => dynamic(load, { ssr: false }),
+);
+
+/**
+ * A part of the tool loaded on first use (the checklist, the order list): when its code does not come, its own line
+ * and [다시 불러오기] in its place, in the space held for it, and the rest of the tool works on (#2540). Before, the
+ * failure took the whole tool.
+ */
+function ToolPart({ part, what, children }: { part: string; what: string; children: ReactNode }) {
+  return (
+    <PartBoundary
+      part={part}
+      fallback={(failure) => <PartFailed failure={failure} what={what} reload={false} inline className={styles.note} />}
+    >
+      {children}
+    </PartBoundary>
+  );
+}
 
 function RaidRow({
   plan,
@@ -483,6 +512,7 @@ function CharacterCard({
         // Held at the block's own height (6 + 40 per row) until its chunk
         // arrives, so the raids below do not move.
         <div className={styles.checklist} style={{ minHeight: 6 + 40 * (character.raids.length + 1) }}>
+          <ToolPart part="숙제 체크리스트" what="체크리스트를">
           <Checklist
             items={[
               {
@@ -512,6 +542,7 @@ function CharacterCard({
               });
             }}
           />
+          </ToolPart>
         </div>
       )}
       {character.raids.length > 1 && (
@@ -543,7 +574,10 @@ function CharacterCard({
                   주간 골드를 받는 레이드 — 위에서부터 캐릭터당 {GOLD_RAIDS_PER_CHARACTER}개
                 </p>
               )}
-              <div className={styles.arrange}>
+              {/* Held at the list's own height (rows × 50, the last one 44), as the character order below: the
+                  loading note, a failed load's line (#2540) and the list all fit, so the raids below do not move. */}
+              <div className={styles.arrange} style={{ minHeight: (character.raids.length - 1) * 50 + 44 }}>
+                <ToolPart part="숙제 레이드 순서" what="순서 목록을">
                 <Arrange
                   label={`${character.name} 레이드 순서`}
                   describe={(name, position, gold) =>
@@ -568,6 +602,7 @@ function CharacterCard({
                     setMoved("순서를 바꿨어요.");
                   }}
                 />
+                </ToolPart>
               </div>
             </>
           )}
@@ -747,8 +782,8 @@ function RosterBar({
           {/* Held at the list's own height (rows × 50, the last one 44) until
               its chunk arrives, so the view below does not move. */}
           <div className={styles.arrange} style={{ minHeight: (count - 1) * 50 + 44 }}>
+            <ToolPart key={listKey} part="숙제 캐릭터 순서" what="순서 목록을">
             <Arrange
-              key={listKey}
               label="캐릭터 순서"
               describe={(name, position, gold) => `${name}, ${position}번째${gold ? ", 골드 받음" : ""}`}
               items={characters.map((c) => ({ id: c.name, name: c.name, mark: c.gold, tint: "var(--primary)" }))}
@@ -764,6 +799,7 @@ function RosterBar({
                 setHanded(names.join("\n"));
               }}
             />
+            </ToolPart>
           </div>
         </div>
       )}

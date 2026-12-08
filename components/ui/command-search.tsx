@@ -3,6 +3,8 @@
 import * as React from "react"
 import { cn } from "cn"
 import { SearchNormal } from "@/components/ui/icons/search-normal"
+import { Announce } from "@/components/ui/announce"
+import { PartBoundary, lazyPart } from "@/components/ui/part-boundary"
 
 // Global character search: a header button, or Ctrl K / ⌘K, opens Bencho's
 // command bar in a dialog. Only the button and the listener ship with every
@@ -21,7 +23,8 @@ const OPEN_EVENT = "loakraken:open-character-search"
 function openCharacterSearch(from?: HTMLElement | null) {
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: from ?? null }))
 }
-const CommandSearchDialog = React.lazy(load)
+// A load that failed is not kept: the next open asks for the code again (#2540).
+const CommandSearchDialog = lazyPart(load)
 const noop = () => () => {}
 
 function CommandSearch({ className }: { className?: string }) {
@@ -34,6 +37,22 @@ function CommandSearch({ className }: { className?: string }) {
   const button = React.useRef<HTMLButtonElement>(null)
   const opener = React.useRef<HTMLElement | null>(null)
   const [returnTo, setReturnTo] = React.useState<"button" | "opener" | null>(null)
+  // The dialog's code did not come (offline, a chunk gone after a deploy): a line where the dialog would be, until the
+  // next open (which asks for the code again), Esc or a press elsewhere. Never the page's error screen (#2540).
+  const [failed, setFailed] = React.useState(false)
+  React.useEffect(() => {
+    if (!failed) return
+    const dismiss = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return
+      setFailed(false)
+    }
+    window.addEventListener("keydown", dismiss)
+    window.addEventListener("pointerdown", dismiss)
+    return () => {
+      window.removeEventListener("keydown", dismiss)
+      window.removeEventListener("pointerdown", dismiss)
+    }
+  }, [failed])
   // ⌘K on Apple keyboards; the server draws Ctrl K and the client corrects it.
   const mac = React.useSyncExternalStore(
     noop,
@@ -47,6 +66,7 @@ function CommandSearch({ className }: { className?: string }) {
       if (document.getElementById("character-search")) return
       event.preventDefault()
       setReturnTo(null)
+      setFailed(false)
       setWanted(true)
       setOpen(true)
     }
@@ -54,6 +74,7 @@ function CommandSearch({ className }: { className?: string }) {
       const from = (event as CustomEvent<HTMLElement | null>).detail
       opener.current = from
       setReturnTo(from ? "opener" : null)
+      setFailed(false)
       setWanted(true)
       setOpen(true)
     }
@@ -74,10 +95,12 @@ function CommandSearch({ className }: { className?: string }) {
         aria-label="캐릭터 검색"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
-        onPointerEnter={() => void load()}
-        onFocus={() => void load()}
+        // A warm-up only: a failed one is told by the open itself (the line below), not as an unhandled error.
+        onPointerEnter={() => void load().catch(() => undefined)}
+        onFocus={() => void load().catch(() => undefined)}
         onClick={() => {
           setReturnTo("button")
+          setFailed(false)
           setWanted(true)
           setOpen(true)
         }}
@@ -106,9 +129,25 @@ function CommandSearch({ className }: { className?: string }) {
         </kbd>
       </button>
       {wanted && (
-        <React.Suspense fallback={null}>
+        <PartBoundary
+          part="캐릭터 검색 창"
+          onFail={() => {
+            setWanted(false)
+            setOpen(false)
+            setFailed(true)
+          }}
+        >
           <CommandSearchDialog open={open} onOpenChange={setOpen} returnFocus={returnTo === "button" ? button : returnTo === "opener" ? opener : undefined} />
-        </React.Suspense>
+        </PartBoundary>
+      )}
+      {/* Where the dialog opens (its top and width), over the page: nothing below moves. */}
+      {failed && (
+        <div
+          data-slot="command-search-failed"
+          className="fixed top-[18vh] left-1/2 z-50 w-[min(400px,calc(100vw-32px))] -translate-x-1/2 rounded-(--radius-md) border border-border bg-popover px-4 py-3 text-popover-foreground shadow-lg"
+        >
+          <Announce role="status">검색 창을 열지 못했어요. 다시 눌러 주세요.</Announce>
+        </div>
       )}
     </>
   )

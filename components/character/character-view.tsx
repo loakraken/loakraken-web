@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Suspense,
-  lazy,
   memo,
   useCallback,
   useContext,
@@ -59,10 +57,12 @@ import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { BotNote } from "@/components/bot/bot-note";
 import { startNavPending } from "@/components/site/nav-pending";
+import { PartBoundary, lazyPart } from "@/components/ui/part-boundary";
 
 // The header search's result panel under this box (#1113), loaded on the
-// first focus so the page's first JS does not grow.
-const SearchDropdown = lazy(() => import("@/components/ui/search-dropdown"));
+// first focus so the page's first JS does not grow. When its code does not
+// come, the field stays a plain search and the next focus asks again (#2540).
+const SearchDropdown = lazyPart(() => import("@/components/ui/search-dropdown"));
 
 function SearchBox({ name }: { name: string }) {
   const router = useRouter();
@@ -144,19 +144,27 @@ function SearchBox({ name }: { name: string }) {
           enterKeyHint="search"
           role="combobox"
           autoComplete="off"
-          aria-expanded={open}
+          // No list while its code is away (it did not come: no panel to point at).
+          aria-expanded={open && loaded}
           aria-controls={panelId}
           aria-autocomplete="list"
           aria-activedescendant={open ? activeId : undefined}
           aria-invalid={!!error}
-          aria-describedby={[error && "detail-search-error", open && `${panelId}-hint`].filter(Boolean).join(" ") || undefined}
+          aria-describedby={[error && "detail-search-error", open && loaded && `${panelId}-hint`].filter(Boolean).join(" ") || undefined}
         />
         <button type="submit" disabled={moving} aria-label="캐릭터 검색">
           {moving ? <InlineOrb /> : <ArrowRight size={18} />}
         </button>
       </form>
       {loaded && (
-        <Suspense fallback={null}>
+        <PartBoundary
+          part="캐릭터 화면 검색 목록"
+          // The list goes quietly: the field still searches (submit), and the next focus asks for the code again.
+          onFail={() => {
+            setLoaded(false);
+            setActiveId(undefined);
+          }}
+        >
           <SearchDropdown
             open={open && !moving}
             text={value === name ? "" : value}
@@ -173,7 +181,7 @@ function SearchBox({ name }: { name: string }) {
             bindKeys={bindKeys}
             onActiveId={setActiveId}
           />
-        </Suspense>
+        </PartBoundary>
       )}
       {error && (
         <p className={styles.inputError} id="detail-search-error" role="alert">
