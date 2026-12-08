@@ -14,7 +14,7 @@ import { useUrlState } from "@/lib/tools/url-state";
 import { retryLabel } from "@/lib/api/rate-limit";
 import { priceBases, type PriceBasis } from "@/lib/market/model";
 import { RefiningQueryError } from "@/lib/refining/client";
-import { formatCount, type PartId, type PartState } from "@/lib/refining/model";
+import { formatCount, refiningRetryable, type PartId, type PartState } from "@/lib/refining/model";
 import {
   gradeLabel,
   observedLine,
@@ -113,12 +113,6 @@ export function RefiningSpecial({ parts, basis }: { parts: Record<PartId, PartSt
   const customFailed = usingTyped && custom.isError;
   // Typed prices: their answer; while it comes (or if it failed), the market answer, dimmed or with its notice.
   const shownQuery = usingTyped && custom.data && !custom.isError ? custom : market;
-  const values = shownQuery.data?.data ?? null;
-  const stale =
-    (usingTyped && (custom.isFetching || custom.isPlaceholderData)) ||
-    typed.key !== JSON.stringify(overrides) ||
-    market.isPlaceholderData;
-
   const failedQuery = customFailed ? custom : market.isError ? market : null;
   const failure =
     failedQuery?.error instanceof RefiningQueryError
@@ -126,6 +120,15 @@ export function RefiningSpecial({ parts, basis }: { parts: Record<PartId, PartSt
       : failedQuery
         ? { code: "LOST_ARK_API_ERROR", status: 502 }
         : null;
+  // The 2부 rules (422), even on typed prices after the market answer came: no numbers at all (the kept answer was
+  // made on the old rules), and the reason in the notice, not a line about the market values.
+  const halted = !!failure && !refiningRetryable(failure);
+  const values = halted ? null : (shownQuery.data?.data ?? null);
+  const stale =
+    (usingTyped && (custom.isFetching || custom.isPlaceholderData)) ||
+    typed.key !== JSON.stringify(overrides) ||
+    market.isPlaceholderData;
+
   const limit = useRateLimit(failedQuery?.error, ["REFINING_SOLVE_BUSY", "REFINING_PRICE_PENDING"]);
   const failureText = failure ? specialFailureCopy(failure) : null;
 
@@ -145,7 +148,7 @@ export function RefiningSpecial({ parts, basis }: { parts: Record<PartId, PartSt
   const basisLabel = priceBases.find((item) => item.value === (values?.priceBasis ?? basis))?.label ?? "";
   const observed = observedLine(values?.pricesObservedAt);
   const statusText = failureText
-    ? customFailed && market.data
+    ? customFailed && market.data && !halted
       ? `${failureText.title}. 바꾼 값 없이 시세로 계산한 값이에요.`
       : failureText.title
     : !values
@@ -166,20 +169,23 @@ export function RefiningSpecial({ parts, basis }: { parts: Record<PartId, PartSt
         <p role="status">{statusText}</p>
         <p className={styles.source}>{values ? sourceLine(values.perTrySource) : ""}</p>
       </div>
-      {failureText && (failedQuery === market || !market.data) && (
+      {failureText && (halted || failedQuery === market || !market.data) && (
         <div className={quote.notice}>
           <div role="alert">
             <strong>{failureText.title}</strong>
             <p>{failureText.text}</p>
           </div>
-          <button
-            type="button"
-            className={quote.outlinePill}
-            aria-disabled={limit.seconds > 0 || undefined}
-            onClick={() => limit.seconds === 0 && failedQuery?.refetch()}
-          >
-            {retryLabel(limit.seconds, "다시 계산")}
-          </button>
+          {/* None on the 2부 rules (422): asking again brings the same answer. */}
+          {failure && refiningRetryable(failure) && (
+            <button
+              type="button"
+              className={quote.outlinePill}
+              aria-disabled={limit.seconds > 0 || undefined}
+              onClick={() => limit.seconds === 0 && failedQuery?.refetch()}
+            >
+              {retryLabel(limit.seconds, "다시 계산")}
+            </button>
+          )}
         </div>
       )}
 
