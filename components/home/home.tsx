@@ -198,7 +198,7 @@ function MarketSummary() {
             ? "시세를 불러오고 있어요…"
             : limit.limited
               ? countdownText(limit.seconds)
-              : // An answer with no items is not a failure (#2539): the market page's own empty line.
+              : // An answer with no items is not a failure (#2539): the line the market page shows for an item with no records.
                 query.data
                 ? "아직 수집된 시세가 없어요."
                 : "시세를 불러오지 못했어요."}
@@ -279,7 +279,7 @@ export function HomeDashboard({
             <RecentCard />
             <PopularCard />
             {/* Outside the guild ranking too, on its own switch (api #582). */}
-            {popularGuilds && <PopularGuilds />}
+            {popularGuilds && <PopularGuilds holdRows />}
             <NewsPanels renderedAt={renderedAt} />
             <UpdatesCard updates={updates} />
             <ServerCard />

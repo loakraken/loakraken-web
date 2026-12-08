@@ -22,9 +22,9 @@ import styles from "./popular-guilds.module.css";
  * 인기 길드 (api #467, checklist M21) under the guild ranking: rank, guild and
  * server for the ranking's server choice, last 24 hours or 7 days. The views
  * behind the order stay hidden (like the popular characters); the line under
- * the list says what is counted.
+ * the list says what is counted. holdRows (the home): the first wait shows a full list's grey rows (#2581).
  */
-export function PopularGuilds({ server }: { server?: string }) {
+export function PopularGuilds({ server, holdRows = false }: { server?: string; holdRows?: boolean }) {
   // The period rides in the address (?guildPeriod=7d), so a reload keeps it;
   // the page fetched that period for the first HTML.
   const params = useSearchParams();
@@ -51,10 +51,12 @@ export function PopularGuilds({ server }: { server?: string }) {
   // One line in place of the list (loading, failed, still counting): on the home, the room held for the card while it
   // waits to be drawn is the short one (home.module.css data-short, #2493).
   const listed = !!data && data.sampleStatus !== "COLLECTING" && data.items.length > 0;
-  // The first wait, before any list was drawn here (the first HTML came without it): grey rows as tall as a full list,
-  // so nothing under the card moves when the list comes (#2581). Kept out of the measured body, so a shorter list then
-  // leaves no empty room; a later wait (the other period) keeps its one line in the room the list held.
-  const firstWait = query.isPending && !bodyHeight;
+  // The home's first wait, before any list was drawn here (the first HTML came without it): grey rows as tall as a full
+  // list, so nothing under the card moves when the list comes (#2581). Kept out of the measured body, so a shorter list
+  // then leaves no empty room; a later wait (the other period) keeps its one line in the room the list held.
+  // Not on the guild ranking, where the card is last on the page and never in the first HTML: a shorter list (one
+  // server) would shorten the page end under a reader there, where the one line growing moves nothing.
+  const firstWait = holdRows && query.isPending && !bodyHeight;
   return (
     <section className={`${home.panel} ${styles.card}`} aria-labelledby="popular-guilds-heading" data-short={(!listed && !firstWait) || undefined}>
       {/* Drawn once whole (data-fp-whole): with the first HTML painted in parts, the 기간 group was drawn empty (6×6 at
