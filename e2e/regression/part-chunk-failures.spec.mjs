@@ -160,10 +160,13 @@ test("검색 창 물방울 바탕의 코드가 오지 않아도 검색 창은 �
   await page.keyboard.type("가");
   await failedAsk;
   await page.waitForTimeout(500);
-  await pageKept(page);
   await expect(searchDialog(page)).toBeVisible();
   await expect(searchDialog(page).getByRole("combobox")).toHaveValue("가");
   await expect(page.getByRole("alert").filter({ hasText: /불러오지 못했어요/ })).toHaveCount(0);
+  // The header is hidden from the tree while the modal is open: checked once it is closed.
+  await page.keyboard.press("Escape");
+  await expect(searchDialog(page)).toHaveCount(0);
+  await pageKept(page);
   check();
 });
 
