@@ -7,7 +7,7 @@
 // running 전투력 and 골드 under each figure. Asked for while this chip is chosen: each answer is up to a
 // thousand simulator runs on the backend (10-minute cache there).
 import { useContext, useMemo, useState } from "react";
-import Link from "next/link";
+import { TabLink } from "./tab-link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { RATE_LIMITED, rateLimitCopy, retryLabel } from "@/lib/api/rate-limit";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -363,13 +363,10 @@ function PathAnswer({
       {simulator && !supporter && (
         <p className={styles.note}>
           {sim.changes.length > 0 ? (
-            <Link
-              href={`/character/${encodeURIComponent(name)}?${new URLSearchParams({ tab: "simulator", try: tryPathParam(sim.changes) })}`}
-              scroll={false}
-              className="hit-44"
-            >
+            // In place, like the tab links (web #2551): not a server render, so the character view stays.
+            <TabLink tab="simulator" params={{ try: tryPathParam(sim.changes) }} className="hit-44">
               이 순서를 시뮬레이터에서 열기
-            </Link>
+            </TabLink>
           ) : (
             sim.skipped > 0 && <span>이 순서의 단계는 시뮬레이터에서 아직 바꿀 수 없어요.</span>
           )}
