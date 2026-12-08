@@ -17,11 +17,12 @@
  * Widths (px) from which a panel's layout changes on phones (detail.module.css gives each its own height): 353, where
  * the four rank boxes are wide enough for their scope in two lines (rank.module.css: 127 px container); 360, the
  * small-phone range's end (rank.module.css max-width 359, the lines kept below 360); 384 / 468 / 552 / 636 where 4..7
- * gems fit a row; 481, where the card record's element slots go three a row and the rank boxes leave their narrow type
- * (both max-width 480); 521, where the card record's count joins its title line (max-width 520); 592, where the short
- * skill cards go two a row (260 px tracks on phones).
+ * gems fit a row; 430 and 636, where the ark grid's efficiency line keeps two rows, then one (ARK_READY_HEADS); 481,
+ * where the card record's element slots go three a row and the rank boxes leave their narrow type (both max-width
+ * 480); 521, where the card record's count joins its title line (max-width 520); 592, where the short skill cards go
+ * two a row (260 px tracks on phones).
  */
-export const DEFER_STEPS = [353, 360, 384, 468, 481, 521, 552, 592, 636] as const;
+export const DEFER_STEPS = [353, 360, 384, 430, 468, 481, 521, 552, 592, 636] as const;
 /** Below 360: small phones, where text keeps the lines it takes at 320. */
 const small = (width: number) => width < 360;
 export type DeferStep = (typeof DEFER_STEPS)[number];
@@ -104,18 +105,20 @@ export function gemsHeight(groups: readonly number[]): DeferHeight {
 
 /**
  * The efficiency line on top (ArkRealHead): none when hidden, one line in the other states, the figure with its
- * parts when ready (three lines on narrow phones, held on every phone: detail.module.css .braceletEffHead[data-ready]),
- * and the per-series line under it.
+ * parts when ready, and the per-series line under it.
  */
 export type ArkHead = "hidden" | "line" | "ready" | "ready-series";
-/** The ready head's three lines (detail.module.css holds the same). */
-export const ARK_READY_HEAD = 76.3;
-const ARK_HEAD: Record<ArkHead, number> = {
-  hidden: 0,
-  line: 18.6 + 6,
-  ready: ARK_READY_HEAD + 6,
-  "ready-series": ARK_READY_HEAD + 6 + 17.2,
-};
+/**
+ * The ready head's rows, held on phones (detail.module.css .braceletEffHead[data-ready], #2470): three below 430, two
+ * from 430 to 635, one from 636. Sized for its longest text (+88.88%, 젬 옵션 +88.88% · 코어 포인트 +8.88%, Lv 888.88:
+ * a total up to 83.33%), which needs two rows from 412 and one from 614 (Windows, the site font); the 18 / 22 px over
+ * that leave room for another system's text drawing. Shorter text keeps the rows (a blank row is no shift).
+ */
+export const ARK_READY_HEADS = { three: 76.3, two: 55.2, one: 32.6 } as const;
+const arkReadyHead = (width: number) =>
+  width >= 636 ? ARK_READY_HEADS.one : width >= 430 ? ARK_READY_HEADS.two : ARK_READY_HEADS.three;
+const arkHead = (head: ArkHead, width: number) =>
+  head === "hidden" ? 0 : head === "line" ? 18.6 + 6 : arkReadyHead(width) + 6 + (head === "ready-series" ? 17.2 : 0);
 
 export function arkGridHeight(grid: {
   present: boolean;
@@ -126,13 +129,16 @@ export function arkGridHeight(grid: {
   detail: boolean;
 }): DeferHeight {
   // The head's 6 under it and the empty line's 22 above it are one margin (as the title's 16 is, with no head).
-  const head = ARK_HEAD[grid.head];
-  if (!grid.present) return fixed(HEAD + (head ? head - 6 + 16 : 0) + EMPTY);
+  if (!grid.present)
+    return byWidth((width) => {
+      const head = arkHead(grid.head, width);
+      return px(HEAD + (head ? head - 6 + 16 : 0) + EMPTY);
+    });
   // A grid has its points and willpower beside the title: under it below 360, where that line is kept.
   return byWidth((width) =>
     px(
       (small(width) ? HEAD_TWO_LINES : HEAD) +
-        head +
+        arkHead(grid.head, width) +
         (grid.effects ? rows(grid.effects, 20.2, 6) + 14 : 0) +
         (grid.slots ? grid.slots * 59 : EMPTY) +
         (grid.detail && grid.slots ? 8 + 44 : 0),

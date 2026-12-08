@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 import { STAGGER_MANY, STAGGER_MISSING, STAGGER_OLD, counts, read, staggerSkills } from "./state.mjs";
 import { ARK_UNREAD, ARMOR_GATE_NAMES, ARM_GUARD_UNREAD, AVATAR_NAME, AVATAR_ONE_PIECE, AVATAR_ONE_PIECE_ROWS, AVATAR_ROWS, AVATAR_UNREAD, AVATAR_UNREAD_ROWS, ESTHER_WEAPON, GEM_SWAP, GUARDED, GUARDED_EFFICIENCY, GUARD_CODE, GUARD_TEXT, KARMA_NAMES, MANY_GEMS, ROLE_ROSTER, TWO_PART_NAMES, TWO_TREES, UPGRADE_WEAPON, guardedArkReal, withAdvancedGear, withArkSimulator, withGemSwap, withKarma, withManyGems, withSampleGear, withSimulatorGear, withTwoPart, withTwoTrees, withUpgradeWeapon } from "./gear.mjs";
+/** #2470: 상세 with the ark grid efficiency line at its longest text (a two-digit total, so a three-digit Lv). */
+const ARK_LONG_TEXT = "아크효율긴값";
 
 /** Segment 'search' of the mock's handler (moved as is from tests/mock-backend.mjs). */
 export async function search({ url, send }) {
@@ -219,7 +221,7 @@ export async function search({ url, send }) {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "역할판정불가" || name === "서포터옛응답" || name === "점수순서서폿" || name === "코어단계서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
+  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "역할판정불가" || name === "서포터옛응답" || name === "점수순서서폿" || name === "코어단계서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === ARK_LONG_TEXT || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -517,6 +519,8 @@ export async function search({ url, send }) {
           { name: "아군 공격 강화", level: 40, inGamePercent: 1.9, percent: 1.27 },
         ],
       };
+    // The longest the line can be for a total under 83.33%: +74.07% (Lv 888.84), 젬 옵션 +68.88% · 코어 포인트 +5.19%.
+    if (name === ARK_LONG_TEXT) d.arkGridEfficiency.real = { ...d.arkGridEfficiency.real, percent: 74.07, optionsPercent: 68.88, pointsPercent: 5.19 };
     // 대세 빌드 비교 (M26): a 블레이드 against the mock class builds above —
     // the most chosen engraving set, enlightenment 98 (second), 특화 on top,
     // no 치명 on the bracelet, damage gems without the most chosen level.
