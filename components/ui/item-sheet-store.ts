@@ -49,19 +49,57 @@ export const serverSheetState = () => EMPTY;
 // outside, the item leaving) steps back off that entry, but only while it is still the current one, so no empty
 // entry is left and a page the user has meanwhile moved to is never left. A tap on another item through the backdrop
 // keeps the entry for that item's sheet (no second one).
+//
+// Stepping back is not at once (#2528): history.back() only queues the move, and its popstate comes a task or more
+// later. A sheet opened in between (a quick tap on another item) waits for it before adding its own entry, so that
+// popstate is known as the step off the old entry and does not close the new sheet.
+//
+// Moving to another page with the sheet open (the router, no reload) leaves the sheet's entry under the new page: it
+// is no longer the current one, so it cannot be stepped off. It has the same address as the entry below it, so
+// arriving on it would show the same page again and take one more Back. It is passed over in the direction the user
+// came from: from another page (Back) on to the one below, from the same page (Forward) on to the one above.
 const HISTORY_KEY = "itemSheet";
 let historyKey = 0;
 /** The entry this sheet added is in history (not yet stepped off). */
 let owned = false;
 /** A tap on another item is closing this sheet to open that one. */
 let switching = false;
+/** history.back() was called to step off the sheet's entry, and its popstate has not come yet. */
+let leaving = false;
+/** A sheet opened while leaving: its entry is added when that popstate comes. */
+let entryWaits = false;
+/** Entries left under another page (see above), by their key. */
+const stale = new Set<number>();
+/** The page's path as last seen, to tell where a popstate came from. */
+let seenPath = "";
 const onSheetEntry = () => owned && window.history.state?.[HISTORY_KEY] === historyKey;
+const pushEntry = () =>
+  // The current state is kept (the router's own entry data), so the router sees the same page.
+  window.history.pushState({ ...window.history.state, [HISTORY_KEY]: historyKey }, "", window.location.href);
 let listening = false;
 const listen = () => {
   if (listening) return;
   listening = true;
+  seenPath = window.location.pathname;
   window.addEventListener("popstate", () => {
-    if (!owned || window.history.state?.[HISTORY_KEY] === historyKey) return;
+    const from = seenPath;
+    seenPath = window.location.pathname;
+    const key = window.history.state?.[HISTORY_KEY];
+    if (leaving) {
+      // Our own step off the old entry has come: a sheet opened meanwhile adds its entry now.
+      leaving = false;
+      if (entryWaits) {
+        entryWaits = false;
+        pushEntry();
+      }
+      return;
+    }
+    if (typeof key === "number" && stale.has(key)) {
+      if (from !== seenPath) window.history.back();
+      else window.history.forward();
+      return;
+    }
+    if (!owned || key === historyKey) return;
     // Gone back from the sheet's entry: the sheet closes; the page stays (the entry below has the same address).
     owned = false;
     switching = false;
@@ -73,14 +111,25 @@ const addEntry = () => {
   listen();
   historyKey += 1;
   owned = true;
-  // The current state is kept (the router's own entry data), so the router sees the same page.
-  window.history.pushState({ ...window.history.state, [HISTORY_KEY]: historyKey }, "", window.location.href);
+  if (leaving) entryWaits = true;
+  else pushEntry();
 };
 const leaveEntry = () => {
   if (!owned || switching) return;
-  const current = onSheetEntry();
   owned = false;
-  if (current) window.history.back();
+  // Closed again before its entry was added: nothing to step off.
+  if (entryWaits) {
+    entryWaits = false;
+    return;
+  }
+  if (window.history.state?.[HISTORY_KEY] === historyKey) {
+    leaving = true;
+    window.history.back();
+  } else stale.add(historyKey);
+};
+/** The page moved (item-sheet-host.tsx): the path a later popstate comes from. */
+export const sheetPathSeen = () => {
+  if (listening) seenPath = window.location.pathname;
 };
 /** A tap through the backdrop on another item: this close keeps the history entry for that item's sheet. */
 export const sheetSwitching = () => {

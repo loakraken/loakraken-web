@@ -2,13 +2,13 @@
 
 import { Component, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { closeSheet, sheetState, sheetUnavailable, subscribeSheet } from "./item-sheet-store";
+import { closeSheet, sheetPathSeen, sheetState, sheetUnavailable, subscribeSheet } from "./item-sheet-store";
 import { loadItemSheet } from "./item-sheet-load";
 
 /**
  * The page's one item sheet, placed once in the root layout. Nothing (no code, no DOM) until a touch press on an item
- * asks for it; from then on it stays. Moving to another page closes it. Back closes only the sheet (its history entry,
- * item-sheet-store.ts).
+ * asks for it; from then on it stays. Moving to another page closes it (and tells the store the path, for an entry the
+ * move left behind). Back closes only the sheet (its history entry, item-sheet-store.ts).
  */
 export function ItemSheetHost() {
   const request = useSyncExternalStore(subscribeSheet, () => sheetState().request, () => null);
@@ -16,6 +16,7 @@ export function ItemSheetHost() {
   const path = usePathname();
   useEffect(() => {
     closeSheet();
+    sheetPathSeen();
   }, [path]);
   // Each request fetches the code until it has come (the fetch is shared while it runs). Not React.lazy: a lazy
   // component keeps a failed load for good. When the code does not come, the loader closes the sheet and the asking
