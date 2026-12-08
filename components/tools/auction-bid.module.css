@@ -96,6 +96,18 @@
 .partyInput {
   width: 100%;
 }
+/* A field's message line (#2565): every message it can show, hidden, and the live line in one grid cell, so the
+   line is as tall as the tallest message from the first frame. */
+.errorSlot {
+  display: grid;
+}
+.errorSlot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.errorSizer {
+  visibility: hidden;
+}
 .empty {
   color: var(--muted-foreground);
   font-size: var(--text-body);

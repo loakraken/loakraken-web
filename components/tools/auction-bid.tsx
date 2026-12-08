@@ -20,7 +20,9 @@ import {
 import {
   MAX_PARTY,
   MIN_PARTY,
+  PARTY_MESSAGE,
   PARTY_PRESETS,
+  PRICE_MESSAGES,
   calculateAuction,
   formatGold,
   formatSigned,
@@ -516,6 +518,32 @@ function Basis() {
   );
 }
 
+/** The line under the form when there is no result: what to enter (#2354, #2565). */
+const HINTS = {
+  price: "가격을 넣으면 인원에 맞는 입찰가를 계산해요.",
+  party: `인원을 ${MIN_PARTY}~${MAX_PARTY}명으로 고치면 계산해요.`,
+} as const;
+
+/**
+ * A field's message line, in the page from the start (#2565): one grid cell holds every message the field can show,
+ * hidden, and the live line over them. A message coming, changing or going moves nothing below (it used to come in
+ * as a new line and push the 파티 인원 group down 31px). The live line is always there, so it is read when it fills.
+ */
+function ErrorLine({ id, messages, error }: { id: string; messages: readonly string[]; error: string | null }) {
+  return (
+    <div className={styles.errorSlot}>
+      {messages.map((message) => (
+        <span key={message} className={`${quote.inputError} ${styles.errorSizer}`} aria-hidden="true">
+          {message}
+        </span>
+      ))}
+      <p id={id} className={quote.inputError} role="alert">
+        {error}
+      </p>
+    </div>
+  );
+}
+
 function AuctionContent({
   initialPrice,
   initialParty,
@@ -602,15 +630,7 @@ function AuctionContent({
                   />
                   <em aria-hidden="true">G</em>
                 </div>
-                {pError && (
-                  <p
-                    id={`${priceId}-error`}
-                    className={quote.inputError}
-                    role="alert"
-                  >
-                    {pError}
-                  </p>
-                )}
+                <ErrorLine id={`${priceId}-error`} messages={Object.values(PRICE_MESSAGES)} error={pError} />
               </div>
 
               <fieldset className={styles.party}>
@@ -666,25 +686,27 @@ function AuctionContent({
                     aria-invalid={!!cError}
                     aria-describedby={cError ? `${partyId}-error` : undefined}
                   />
-                  {cError && (
-                    <p
-                      id={`${partyId}-error`}
-                      className={quote.inputError}
-                      role="alert"
-                    >
-                      {cError}
-                    </p>
-                  )}
+                  <ErrorLine id={`${partyId}-error`} messages={[PARTY_MESSAGE]} error={cError} />
                 </div>
               </fieldset>
-              {/* Kept (hidden) once a result shows, so the result below does not move up (#2354). */}
-              {!pError && (
-                <p className={styles.empty} data-hidden={result ? "" : undefined} aria-hidden={result ? true : undefined}>
-                  {cError && price !== null
-                    ? `인원을 ${MIN_PARTY}~${MAX_PARTY}명으로 고치면 계산해요.`
-                    : "가격을 넣으면 인원에 맞는 입찰가를 계산해요."}
+              {/* Kept (hidden) once a result shows, so the result below does not move up (#2354), and while the
+                  price has a message (that message says what to fix; #2565: taking the line out moved the result).
+                  Both its texts are hidden sizers in its cell: where they wrap to different line counts, switching
+                  between them moves nothing below either. */}
+              <div className={styles.errorSlot}>
+                {Object.values(HINTS).map((hint) => (
+                  <span key={hint} className={`${styles.empty} ${styles.errorSizer}`} aria-hidden="true">
+                    {hint}
+                  </span>
+                ))}
+                <p
+                  className={styles.empty}
+                  data-hidden={result || pError ? "" : undefined}
+                  aria-hidden={result || pError ? true : undefined}
+                >
+                  {cError && price !== null && !pError ? HINTS.party : HINTS.price}
                 </p>
-              )}
+              </div>
             </form>
 
             <div className={styles.output} ref={output}>
