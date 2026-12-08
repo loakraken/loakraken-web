@@ -290,14 +290,15 @@ test.describe("터치 화면", () => {
   });
 
   test("390: 아래로 끌어 닫은 뒤 뒤로 가기는 바로 이전 페이지 @regression", async ({ page }) => {
-    // No slide: the sheet is where it stays as soon as it shows (transitions do not finish in the test browser).
-    await page.emulateMedia({ reducedMotion: "reduce" });
     const item = await fromPrivacy(page);
     const name = await cardName(item);
     await item.tap();
     const sheet = page.getByRole("dialog", { name });
     await expect(sheet).toBeVisible();
-    // A finger drags the sheet down from its handle area.
+    // Past the slide up, then a finger drags the sheet down from its handle area. A time, not a state: transitions do
+    // not finish in the test browser, so there is no end to wait for; and with reduced motion the drag did not always
+    // close the sheet (2 of 5 runs), unlike a real slide.
+    await page.waitForTimeout(600);
     const box = await sheet.boundingBox();
     const x = Math.round(box.x + box.width / 2);
     const y = Math.round(box.y + 12);

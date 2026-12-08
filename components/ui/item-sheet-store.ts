@@ -57,8 +57,13 @@ export const serverSheetState = () => EMPTY;
 // Moving to another page with the sheet open (the router, no reload) leaves the sheet's entry under the new page: it
 // is no longer the current one, so it cannot be stepped off. It has the same address as the entry below it, so
 // arriving on it would show the same page again and take one more Back. It is passed over in the direction the user
-// came from: from another page (Back) on to the one below, from the same page (Forward) on to the one above.
+// came from: from another page (Back) on to the one below, from the same page (Forward) on to the one above. The first
+// time it is passed over it is marked in its own state, so it is passed over again after the page has been loaded anew
+// (Back to a page of its own, then Forward, can load this page again with nothing kept). An entry left that way and
+// first reached after such a load is not known (one more Back, as before).
 const HISTORY_KEY = "itemSheet";
+const STALE_KEY = "itemSheetLeft";
+/** Unique per page load (an entry from an earlier load keeps its key). */
 let historyKey = 0;
 /** The entry this sheet added is in history (not yet stepped off). */
 let owned = false;
@@ -77,8 +82,13 @@ let pathBefore = "";
 let seenAt = 0;
 const pushEntry = () =>
   // The current state is kept (the router's own entry data), so the router sees the same page.
-  window.history.pushState({ ...window.history.state, [HISTORY_KEY]: historyKey }, "", window.location.href);
+  window.history.pushState(
+    { ...window.history.state, [HISTORY_KEY]: historyKey, [STALE_KEY]: false },
+    "",
+    window.location.href,
+  );
 let listening = false;
+/** Listens for Back and Forward from the host's first effect on, so a page loaded anew knows marked entries too. */
 const listen = () => {
   if (listening) return;
   listening = true;
@@ -100,7 +110,9 @@ const listen = () => {
       }
       return;
     }
-    if (typeof key === "number" && stale.has(key)) {
+    const marked = window.history.state?.[STALE_KEY] === true;
+    if (marked || (typeof key === "number" && stale.has(key))) {
+      if (!marked) window.history.replaceState({ ...window.history.state, [STALE_KEY]: true }, "", window.location.href);
       if (from !== seenPath) window.history.back();
       else window.history.forward();
       return;
@@ -115,7 +127,7 @@ const listen = () => {
 const addEntry = () => {
   if (owned || typeof window === "undefined") return;
   listen();
-  historyKey += 1;
+  historyKey = historyKey ? historyKey + 1 : Date.now();
   owned = true;
   if (leaving) entryWaits = true;
   else pushEntry();
@@ -133,9 +145,12 @@ const leaveEntry = () => {
     window.history.back();
   } else stale.add(historyKey);
 };
-/** The page moved (item-sheet-host.tsx): the path a later popstate comes from. */
+/** The host is up, or the page moved (item-sheet-host.tsx): the path a later popstate comes from. */
 export const sheetPathSeen = () => {
-  if (!listening) return;
+  if (!listening) {
+    listen();
+    return;
+  }
   pathBefore = seenPath;
   seenPath = window.location.pathname;
   seenAt = performance.now();
