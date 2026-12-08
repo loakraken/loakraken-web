@@ -4,6 +4,23 @@ import styles from "./home.module.css";
 /** A full list's rows (the backend gives 10 for both popular cards). */
 export const POPULAR_ROWS = 10;
 
+// The same rows every time: built once.
+const ROWS = Array.from({ length: POPULAR_ROWS }, (_, i) => (
+  <li key={i}>
+    <span className={styles.skeletonRow}>
+      <b className={styles.rank}>&nbsp;</b>
+      <span className={styles.recentName}>
+        <strong>
+          <SkeletonValue chars={8} />
+        </strong>
+        <small>
+          <SkeletonValue chars={10} />
+        </small>
+      </span>
+    </span>
+  </li>
+));
+
 /**
  * The first wait for a popular list (인기 검색 캐릭터, 인기 길드) when the first HTML came without it (the server's
  * ask ran out of time or failed, and the browser asks again): grey rows shaped like the list's own rows (rank, a name
@@ -18,21 +35,7 @@ export function PopularSkeleton({ label }: { label: string }) {
         {label}
       </p>
       <ol className={styles.popular} aria-hidden="true">
-        {Array.from({ length: POPULAR_ROWS }, (_, i) => (
-          <li key={i}>
-            <span className={styles.skeletonRow}>
-              <b className={styles.rank}>&nbsp;</b>
-              <span className={styles.recentName}>
-                <strong>
-                  <SkeletonValue chars={8} />
-                </strong>
-                <small>
-                  <SkeletonValue chars={10} />
-                </small>
-              </span>
-            </span>
-          </li>
-        ))}
+        {ROWS}
       </ol>
     </>
   );
