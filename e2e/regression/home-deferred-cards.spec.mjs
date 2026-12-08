@@ -160,7 +160,7 @@ for (const width of [320, 360, 768, 1440]) {
         } else {
           el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
           path = [];
-          for (let n = el; n && n !== root; n = n.parentElement) path.unshift([...n.parentElement.children].indexOf(n));
+          for (let n = el; n && n !== root; n = n.parentElement) path.unshift(n.parentElement ? [...n.parentElement.children].indexOf(n) : -1);
         }
         if (!el) return { y: Math.round(scrollY), path, found: false };
         const r = el.getBoundingClientRect();
@@ -176,7 +176,9 @@ for (const width of [320, 360, 768, 1440]) {
         };
       }, path);
     const before = await here();
-    expect(before.found && before.path.length > 0, "화면 가운데 요소가 홈 본문 안").toBe(true);
+    expect(before.found && before.path.length > 0 && !before.path.includes(-1), "화면 가운데 요소가 홈 본문 안").toBe(true);
+    expect(before.text, "화면 가운데 요소에 글이 있음").not.toBe("");
+    expect(before.onIt, "떠나기 전에도 그 요소의 가운데를 누르면 그 요소").toBe(true);
     // Pressed where it is (a click through the locator would first scroll to the footer, and the page would be left
     // from there).
     await page.evaluate(() => document.querySelector('footer a[href="/about"]').click());
