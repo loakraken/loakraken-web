@@ -137,7 +137,12 @@
    phones, 40px wider) comes on top. With it, each card holds about 90% of its smallest real height at 320-1440 (mock
    data, measured 12-07): a card drawn taller than its placeholder grows the page under what is on screen, which the
    browser keeps still (scroll anchoring), while one drawn shorter would shorten the page and, at its bottom, pull what
-   is on screen down. */
+   is on screen down.
+   How far the saving reaches (measured on /about, 12-08): Chrome draws a content-visibility: auto block that lies
+   within about 1.5 screens below the viewport before the first paint, so on a 900px-tall screen a block starting
+   less than about 2,250px down is drawn at once and saves nothing; only blocks past that reach are skipped. And the
+   last blocks before the page end are what a jump to the bottom shows: deferred, they grow under the reader there,
+   which is why the last cards below are always drawn. Start the next content-visibility idea from these two. */
 /* Only where the browser keeps what is on screen still while the page above it changes height (scroll anchoring,
    overflow-anchor; not Safari): elsewhere every card is drawn at once, as before (#2439 does the same). */
 @supports (overflow-anchor: auto) {
