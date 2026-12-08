@@ -223,7 +223,7 @@ jobs:
           # --shard 없이는 shard마다 blob 이름이 report.zip이라, 합칠 때 서로 덮어쓴다.
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
         # DIAG #2572: the auction shift spec and the column measures at 390/1280, no retries.
-        run: npx playwright test --project=desktop-1440 regression/auction-input-shift.spec.mjs regression/zz-2572-wide.spec.mjs --retries=0 --reporter=list,blob
+        run: npx playwright test --project=desktop-1440 regression/auction-input-shift.spec.mjs regression/auction-table-narrow.spec.mjs regression/auction-pick-row.spec.mjs regression/auction-facts-first-paint.spec.mjs smoke/auction.spec.mjs regression/zz-2572-wide.spec.mjs --retries=0 --reporter=list,blob
       - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
