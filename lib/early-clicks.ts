@@ -55,12 +55,20 @@ export function markCommitted(w: EarlyClickWindow = ownWindow()) {
   withoutCurrent(w);
 }
 
-/** Call once after the page woke (root effect): the remembered presses, in order. */
+/**
+ * Call once after the page woke (root effect): the remembered presses, in order. They are pressed once this round of
+ * effects is over, not inside it: effects run from the leaves up, so this one runs before the router's own (above it),
+ * which is where Next starts taking in an address a button writes (replaceState). Pressed here, a tab that keeps its
+ * pick in the address changed the address but not the page (#2571).
+ */
 export function replayEarlyClicks(w: EarlyClickWindow = ownWindow()) {
   w.__lkCommitted = true;
   w.__lkHydrated = true;
   withoutCurrent(w);
   const queue = w.__lkEarlyClicks ?? [];
   w.__lkEarlyClicks = undefined;
-  for (const { button } of queue) if (button.isConnected) button.click();
+  if (queue.length)
+    queueMicrotask(() => {
+      for (const { button } of queue) if (button.isConnected) button.click();
+    });
 }
