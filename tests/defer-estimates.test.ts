@@ -124,8 +124,24 @@ test("the layout steps: card record slots and rank boxes at 481, record count at
   const lines = (breakLine: boolean) => skillsHeight([{ tripods: true, breakLine }, { tripods: false, breakLine: false }]);
   near(at(lines(true)) - at(lines(false)), 17.1, "스킬 부위 파괴 줄 (한 줄에 하나)");
   near(at(lines(true), 600) - at(lines(false), 600), 17.1, "스킬 부위 파괴 줄 (한 줄에 둘)");
-  // The ark grid's only step is 360 (its title's second line below it): its ready head keeps its three lines on phones.
-  assert.deepEqual(Object.keys(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true }).steps ?? {}), ["360"]);
+  // The ark grid's steps: 360 (its title's second line below it), 430 and 636 (its ready head's rows, #2470).
+  assert.deepEqual(Object.keys(arkGridHeight({ present: true, head: "ready-series", effects: 5, slots: 6, detail: true }).steps ?? {}), ["360", "430", "636"]);
+});
+
+// #2470: the ready head keeps three rows below 430, two from 430 to 635, one from 636 (sized for its longest text, which
+// needs two rows from 412 and one from 614 on Windows). Measured with the efficiency line's min-height off, 320..699.
+test("ark grid: the ready head's rows by width (three below 430, two to 635, one from 636)", () => {
+  const grid = { present: true, effects: 5, slots: 6, detail: true } as const;
+  for (const head of ["ready", "ready-series"] as const) {
+    const height = arkGridHeight({ ...grid, head });
+    near(stepOff(height, 429, 430), -(76.3 - 55.2), `${head} 429 → 430`);
+    near(stepOff(height, 635, 636), -(55.2 - 32.6), `${head} 635 → 636`);
+    assert.equal(at(pick(height, 412), 412), at(pick(height, 429), 429), `${head}: 412 as 429 (three rows)`);
+    assert.equal(at(pick(height, 614), 614), at(pick(height, 635), 635), `${head}: 614 as 635 (two rows)`);
+  }
+  // A one-line head (not ready) does not change with the width.
+  assert.deepEqual(Object.keys(arkGridHeight({ ...grid, head: "line" }).steps ?? {}), ["360"]);
+  assert.deepEqual(arkGridHeight({ present: false, head: "line", effects: 0, slots: 0, detail: false }).steps, undefined);
 });
 
 /** The given height's change from one width to the next, the card art (vw) taken at the same width on both sides. */

@@ -20,10 +20,10 @@ const warmSiteFont = async (page) => {
 const DEFERRED = ["보석", "아크 그리드", "카드", "순위", "특성", "각인", "아크 패시브", "조회수", "스킬"];
 
 /**
- * Widths: both sides of every step (DEFER_STEPS in defer-estimates.ts: 353, 360, 384, 468, 481, 521, 552, 592, 636),
- * the smallest phones (320), common Android and iPhone widths (390, 412, 430), 640 and the last phone width (699).
+ * Widths: both sides of every step (DEFER_STEPS in defer-estimates.ts: 353, 360, 384, 430, 468, 481, 521, 552, 592,
+ * 636), the smallest phones (320), common Android and iPhone widths (390, 412, 430), 640 and the last phone width (699).
  */
-const WIDTHS = [320, 352, 353, 359, 360, 383, 384, 390, 412, 430, 467, 468, 480, 481, 520, 521, 551, 552, 591, 592, 635, 636, 640, 699];
+const WIDTHS = [320, 352, 353, 359, 360, 383, 384, 390, 412, 429, 430, 467, 468, 480, 481, 520, 521, 551, 552, 591, 592, 635, 636, 640, 699];
 
 /** Each deferred panel's height (border box) while it is not drawn yet, by title. A drawn one is left out. */
 const undrawnHeights = (page) =>
@@ -83,4 +83,35 @@ test.describe("캐릭터 미루기 패널 높이 @regression", () => {
         for (const { name, given, drawn, off } of rows)
           expect.soft(Math.abs(off), `${name}: 정해 둔 ${given}px, 그린 ${drawn}px`).toBeLessThanOrEqual(2);
       });
+
+  // #2470: the ark grid's efficiency line at its longest text (+74.07%, Lv 888.84; tests/mock/character-search.mjs
+  // ARK_LONG_TEXT) keeps the rows held for it on both sides of 430 and 636, so its panel is drawn as tall as given.
+  for (const width of [429, 430, 635, 636])
+    test(`아크 효율 긴 값 ${width}: 아크 그리드의 그리기 전 높이와 그린 높이가 2px 안이다`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 200 });
+      await warmSiteFont(page);
+      await gotoReady(page, characterPath("아크효율긴값"));
+      expect(await drawnFace(page), "사이트 글꼴로 그림").toBe("site");
+      const panel = page.locator('#character-main section[aria-label="아크 그리드"][data-defer]');
+      await expect(panel.getByText("Lv 888.84")).toBeAttached();
+      const before = (await undrawnHeights(page))["아크 그리드"];
+      expect(Number.isFinite(before), "그리기 전에 잼").toBe(true);
+      await page.addStyleTag({ content: "section[data-defer] { content-visibility: visible !important; }" });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const after = (await drawnHeights(page, ["아크 그리드"]))["아크 그리드"];
+      // The line itself takes no more rows than it holds (its own height is the held one).
+      const head = await panel.locator("p[data-ready]").evaluate((el) => {
+        const held = parseFloat(getComputedStyle(el).minHeight) || 0;
+        el.style.minHeight = "0px";
+        const own = el.getBoundingClientRect().height;
+        el.style.minHeight = "";
+        return { held, own: Math.round(own * 10) / 10 };
+      });
+      console.log(`[defer-drift] 아크효율긴값 ${width}: 아크 그리드 ${before}→${after}, 효율 줄 ${head.own} (잡아 둔 ${head.held})`);
+      expect.soft(Math.abs(after - before), `아크 그리드: 정해 둔 ${before}px, 그린 ${after}px`).toBeLessThanOrEqual(2);
+      expect.soft(head.own, "효율 줄이 잡아 둔 줄 수 안에 들어감").toBeLessThanOrEqual(head.held || 32.6 + 1);
+      // Right past a step the longest text fills the rows held: no blank row under it (#2470: 600-690 had one).
+      if (width === 430 || width === 636)
+        expect.soft(Math.max(0, head.held - head.own), "가장 긴 글에도 빈 줄 없음").toBeLessThan(2);
+    });
 });

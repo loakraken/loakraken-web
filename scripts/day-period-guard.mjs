@@ -4,8 +4,57 @@
 // (digits only) or uses lib/time/kst-clock.ts (오전 · 오후 from our own code).
 
 // lazyDateFormat (lib/time/lazy-format.ts) takes the same (locale, options) and builds the formatter on first use, so its
-// calls are read the same way: the options are checked where they are written.
-const CALL = /\bIntl\.DateTimeFormat\s*\(|\blazyDateFormat\s*\(|\.toLocale(?:Time)?String\s*\(/g;
+// calls are read the same way: the options are checked where they are written. Either one under another name in the
+// file (#2477: imported as, kept in a variable, taken out of Intl) is read the same way too (formatterAliases).
+
+const NAME = "[A-Za-z_$][\\w$]*";
+const GLOBAL = "(?:(?:globalThis|window|self)\\s*\\.\\s*)?";
+const escape = (name) => name.replace(/\$/g, "\\$");
+
+/**
+ * The names a file gives Intl.DateTimeFormat and lazyDateFormat other than their own (#2477): `import { lazyDateFormat
+ * as df }`, `const df = lazyDateFormat`, `const Fmt = Intl.DateTimeFormat`, `const { DateTimeFormat: Fmt } = Intl`.
+ * `exported`: such a name the file hands on (its calls in other files cannot be read here), at its offset.
+ */
+export function formatterAliases(src) {
+  const names = new Set();
+  const exported = [];
+  for (const m of src.matchAll(/\bimport\s*(?:type\s+)?\{([^}]*)\}/g))
+    for (const spec of m[1].split(",")) {
+      const alias = new RegExp(`^\\s*lazyDateFormat\\s+as\\s+(${NAME})\\s*$`).exec(spec);
+      if (alias) names.add(alias[1]);
+    }
+  // `const df = lazyDateFormat`, with or without a type (`const Fmt: typeof Intl.DateTimeFormat = Intl.DateTimeFormat`).
+  const kept = new RegExp(`(${NAME})\\s*(?::[^=;\\n]+)?=\\s*${GLOBAL}(?:Intl\\s*\\.\\s*DateTimeFormat|lazyDateFormat)\\b(?!\\s*[.(])`, "g");
+  for (const m of src.matchAll(kept)) names.add(m[1]);
+  const fromIntl = new RegExp(`\\{([^{}]*)\\}\\s*=\\s*${GLOBAL}Intl\\b`, "g");
+  for (const m of src.matchAll(fromIntl))
+    for (const spec of m[1].split(",")) {
+      const alias = new RegExp(`^\\s*DateTimeFormat\\s*:\\s*(${NAME})\\s*$`).exec(spec);
+      if (alias) names.add(alias[1]);
+    }
+  // Handed on: `export { lazyDateFormat as df }`, `export { Fmt }`, `export const Fmt = …`, `export default Fmt`.
+  for (const m of src.matchAll(/\bexport\s*(?:type\s+)?\{([^}]*)\}/g))
+    for (const spec of m[1].split(",")) {
+      const [own, as] = spec.trim().split(/\s+as\s+/);
+      if (own === "lazyDateFormat" && as) exported.push({ offset: m.index, name: as });
+      else if (names.has(own)) exported.push({ offset: m.index, name: as ?? own });
+    }
+  for (const name of names) {
+    const out = new RegExp(`\\bexport\\s+(?:(?:const|let|var)\\s+${escape(name)}\\s*=|default\\s+${escape(name)}\\s*[;\\n])`, "g");
+    for (const m of src.matchAll(out)) exported.push({ offset: m.index, name });
+  }
+  return { names: [...names], exported };
+}
+
+/** A formatter call (Intl.DateTimeFormat, DateTimeFormat taken out of Intl, lazyDateFormat, their names in the file) or a toLocale…String call. */
+const callPattern = (names) => {
+  const own = names.map((name) => `(?<![\\w$.])${escape(name)}`);
+  return new RegExp(
+    `(?<fmt>(?:(?:\\bIntl\\s*\\.\\s*)?\\bDateTimeFormat|\\blazyDateFormat${own.map((n) => `|${n}`).join("")})\\s*\\()|(?<locale>\\.toLocale(?:Time)?String\\s*\\()`,
+    "g",
+  );
+};
 
 /** The text of a call from its opening parenthesis to the matching close (strings and nesting skipped). */
 function callText(src, open) {
@@ -63,17 +112,23 @@ const H23 = (text) => /\bhourCycle\s*:\s*["'`]h23["'`]/.test(text) || /\bhour12\
  */
 export function twelveHourClocks(src) {
   const found = [];
-  CALL.lastIndex = 0;
+  const aliases = formatterAliases(src);
+  // A name handed on to other files: its calls there are not read (#2477).
+  for (const { offset, name } of aliases.exported) {
+    const text = src.slice(offset).split("\n")[0].replace(/\s+/g, " ").slice(0, 120);
+    found.push({ offset, text, why: `formatter handed on as ${name}` });
+  }
+  const CALL = callPattern(aliases.names);
   let m;
   while ((m = CALL.exec(src))) {
     const call = callText(src, m.index + m[0].length - 1);
     const text = (m[0] + call.slice(1)).replace(/\s+/g, " ").slice(0, 120);
     const push = (why) => found.push({ offset: m.index, text, why });
-    if (m[0].includes("toLocaleTimeString")) {
+    if (m.groups.locale?.includes("toLocaleTimeString")) {
       push("toLocaleTimeString");
       continue;
     }
-    if (m[0].includes("DateTimeFormat") || m[0].includes("lazyDateFormat")) {
+    if (m.groups.fmt) {
       const options = topLevelArgs(call)[1];
       if (options !== undefined && !options.startsWith("{")) {
         push("options not written out");

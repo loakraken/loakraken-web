@@ -284,13 +284,17 @@ export async function rankingsStats({ url, send }) {
       const fixes = fixesOf(q);
       if (fixes.count > 3) return send({ code: "INVALID_REQUEST", message: "", data: null }, 400);
       if (fixes.unknown) return send({ code: "STATS_UNKNOWN_FIX", message: "", data: null }, 400);
-      const ready = className === "블레이드";
+      // 이부블레이드: 블레이드 on the 2부 data (api (8)): the answer lists its three combat stats (combatStats), and a fix on a
+      // stat 2부 removed matches no one, as the api counts it.
+      const era2 = className === "이부블레이드";
+      const goneFix = era2 && [q.get("fixTopStat"), ...q.getAll("fixBracelet")].some((v) => ["제압", "인내", "숙련"].includes(v));
+      const ready = className === "블레이드" || era2;
       // 블레이드 · 버스트 · 7일: the chosen engraving is short of 30 (every section empty),
       // the class engravings still come from the whole class sample.
       const small = ready && engraving === "버스트" && days === 7;
-      const full = ready && !small;
+      const full = ready && !small && !goneFix;
       const sample = Math.round(
-        (small ? 20 : ready ? (engraving === "잔재된 기운" ? 640 : engraving ? 240 : 880) * (days === 7 ? 0.5 : 1) : 12) *
+        (goneFix ? 0 : small ? 20 : ready ? (engraving === "잔재된 기운" ? 640 : engraving ? 240 : 880) * (days === 7 ? 0.5 : 1) : 12) *
           0.4 ** fixes.count,
       );
       const cell = (name, n, known) => ({ name, count: n, share: Math.round((n / known) * 10000) / 100 });
@@ -319,6 +323,7 @@ export async function rankingsStats({ url, send }) {
         classPopulation: ready ? 2480 : 25,
         minCell: 5,
         braceletItemLevelMin: 1680,
+        ...(era2 ? { combatStats: ["치명", "특화", "신속"] } : {}),
         classEngravingStatus: ready ? "READY" : "COLLECTING",
         definitions: {
           classEngravings: "직업 각인별 인원. 직업 각인 필터와 무관하게 직업 전체 표본",
