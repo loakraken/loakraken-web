@@ -20,8 +20,9 @@ test("아이템 시트: 누르면 그 카드가 시트에 열리고 그대로, �
   await page.waitForTimeout(400);
   await expect(sheet).toBeVisible();
   await expect(item(page)).toHaveAttribute("aria-expanded", "true");
-  // No popover beside the item as well.
+  // The sheet, not the popover (a popover has a side; WebKit's click after a tap says "mouse", #2479), and no popover beside it.
   await expect(page.locator("[data-slot=item-tooltip]")).toHaveCount(1);
+  await expect(page.locator("[data-slot=item-tooltip][data-side]")).toHaveCount(0);
 
   // Above the sheet, on the backdrop (the top of the screen has no item under it).
   await page.touchscreen.tap(195, 24);
@@ -48,6 +49,7 @@ test("아이템 시트: 뒤로 가기는 시트만 닫고, 한 번 더 뒤로 �
 
   await item(page).tap();
   await expect(sheet).toBeVisible();
+  await expect(page.locator("[data-slot=item-tooltip][data-side]")).toHaveCount(0);
   await back();
   await expect(sheet).toHaveCount(0);
   await expect(item(page)).toHaveAttribute("aria-expanded", "false");
