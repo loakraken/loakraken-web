@@ -138,7 +138,7 @@ const SIZE = calculateAuction(HELD, 8);
 const SIZE_BID = formatGold(HELD);
 const SIZE_SHARE = `1인 ${formatGold(HELD)}`;
 // The card's two lines, each one text node (the words after a number are not a node of their own that moves
-// when the digits change), and each held by the same line with every number at 7 digits (#2354).
+// when the digits change), and each held by the same line with every number at 8 digits (#2354, #2358).
 const noteText = (useMyself: string) =>
   `판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 ${useMyself}까지.`;
 const altText = (bid: string, profit: string) => `남기고 싶다면 선점 ${bid} · 팔면 ${profit} 남아요`;
