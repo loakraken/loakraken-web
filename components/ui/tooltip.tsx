@@ -188,6 +188,7 @@ function TooltipTrigger({
     // The trigger as Base UI draws it while closed: a button with its trigger mark, nothing else of its own.
     return (
       <button
+        type="button"
         data-slot="tooltip-trigger"
         id={id}
         data-trigger-disabled={disabled ? "" : undefined}
