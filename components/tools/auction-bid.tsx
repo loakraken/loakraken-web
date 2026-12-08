@@ -20,7 +20,9 @@ import {
 import {
   MAX_PARTY,
   MIN_PARTY,
+  PARTY_MESSAGE,
   PARTY_PRESETS,
+  PRICE_MESSAGES,
   calculateAuction,
   formatGold,
   formatSigned,
@@ -128,19 +130,36 @@ function useCopy() {
 
 // Worked example for the empty state (same formula as the result).
 const EXAMPLE = calculateAuction(100_000, 8);
-// Hidden sizers (#2354): the result's boxes are drawn from the first frame as wide and tall as a 7-digit result
-// (prices up to about 11,000,000), each stacked in one grid cell with what shows, so a price coming in, or its
-// digits changing, never moves the card, the columns or what is below.
-const SIZE = calculateAuction(9_999_999, 8);
-const SIZE_BID = formatGold(9_999_999);
-const SIZE_SHARE = `1인 ${formatGold(9_999_999)}`;
+// Hidden sizers (#2354, #2358): the result's boxes are drawn from the first frame as wide and tall as an 8-digit
+// result (any price up to the cap, 99,999,999: #2573), each stacked in one grid cell with what shows, so a price coming in, or
+// its digits changing, never moves the card, the columns or what is below.
+const HELD = 99_999_999;
+const SIZE = calculateAuction(HELD, 8);
+const SIZE_BID = formatGold(HELD);
+const SIZE_SHARE = `1인 ${formatGold(HELD)}`;
+// The sale profit and the use-it-yourself loss are 7 digits at most up to that price (about 7,600,000 and 4,400,000).
+const SIZE_PROFIT = formatSigned(9_999_999);
+const SIZE_LOSS = formatSigned(-9_999_999);
+// No one string of digits is the widest at every size. The numbers are tabular-nums, but on Linux each digit's width
+// is rounded to a whole pixel on its own, and which digit comes out widest depends on the type size: at 320/360 '9'
+// was ('+5,835,893G' drew 1px wider than a sizer of that result's own digits), at 390/1280 '2', '4', '5' and '7' were
+// 2–4px wider than '9' (CI: the profit column grew 4px when the result came). So each column holds one sizer per digit
+// (0000…, 1111…, …, 9999…, same sign and words): any number of that many digits is at most as wide as the widest of
+// them (its width is the sum of its digits'), whatever the font and size. The column's width is the most of all its
+// rows, so the ten are in one row per column (the first; the loss row for its words) and the rest keep the 9s one.
+const DIGITS = [..."0123456789"];
+const eachDigit = (text: string) => DIGITS.map((d) => text.replace(/9/g, d));
+const SIZE_BIDS = eachDigit(SIZE_BID);
+const SIZE_SHARES = eachDigit(formatGold(HELD)).map((t) => `1인 ${t}`);
+const SIZE_PROFITS = eachDigit(SIZE_PROFIT);
+const SIZE_LOSSES = eachDigit(SIZE_LOSS);
 // The card's two lines, each one text node (the words after a number are not a node of their own that moves
-// when the digits change), and each held by the same line with every number at 7 digits (#2354).
+// when the digits change), and each held by the same line with every number at 8 digits (#2354, #2358).
 const noteText = (useMyself: string) =>
   `판매 손익 분기 · 이보다 높게 부르면 팔아도 손해예요. 직접 쓸 거라면 ${useMyself}까지.`;
 const altText = (bid: string, profit: string) => `남기고 싶다면 선점 ${bid} · 팔면 ${profit} 남아요`;
 const SIZE_NOTE = noteText(SIZE_BID);
-const SIZE_ALT = altText(SIZE_BID, formatSigned(9_999_999));
+const SIZE_ALT = altText(SIZE_BID, formatSigned(HELD));
 
 /**
  * 모션 목록(경매): when a result settles — the inputs rest for 300ms — its
@@ -167,7 +186,7 @@ function useSettleFade(key: string, root: React.RefObject<HTMLElement | null>) {
 }
 
 /**
- * One line of the card on its own hidden 7-digit sizer: a longer number that wraps the line to one more row grows
+ * One line of the card on its own hidden 8-digit sizer: a longer number that wraps the line to one more row grows
  * nothing, so the line below does not move either (#2354).
  */
 function HeldLine({ className, size, text }: { className: string; size: string; text: string }) {
@@ -192,7 +211,7 @@ function PickAnswer({
   onCopy?: () => void;
 }) {
   const preempt = result.strategies.find((item) => item.id === "preempt");
-  // The number on a hidden 7-digit sizer, held at its right end next to the icon: the button and the icon stay
+  // The number on a hidden 8-digit sizer, held at its right end next to the icon: the button and the icon stay
   // put while the digits change (#2354).
   const figure = (
     <>
@@ -244,7 +263,7 @@ function BidPick({ result }: { result: AuctionResult | null }) {
           추천
         </span>
       </p>
-      {/* The empty state, a 7-digit answer and the answer in one grid cell, only one shown (#2354). */}
+      {/* The empty state, an 8-digit answer and the answer in one grid cell, only one shown (#2354). */}
       <div className={styles.pickStack}>
         <div data-hidden={result ? "" : undefined} aria-hidden={result ? true : undefined}>
           <p className={styles.pickEmpty}>
@@ -363,6 +382,8 @@ function Strategies({ result }: { result: AuctionResult | null }) {
             const row = rows?.find((r) => r.id === id) ?? null;
             const text = STRATEGY_COPY[id];
             const done = copied?.id === id;
+            // The row that holds each column's ten digit sizers (SIZE_BIDS); the others keep the 9s one.
+            const first = id === ids[0];
             return (
               <tr
                 key={id}
@@ -383,13 +404,15 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   <span className={styles.strategyNote}>{text.note}</span>
                 </th>
                 <td className={styles.num}>
-                  {/* Each number sits on a hidden 7-digit sizer (SIZE), and before a result the button's box
+                  {/* Each number sits on a hidden 8-digit sizer (SIZE), and before a result the button's box
                       and the 1인 line are held: the row and the columns keep their size (#2354). */}
                   <span className={styles.stack}>
-                    <span className={`${styles.copy} ${styles.copyEmpty}`} data-hidden="" aria-hidden="true">
-                      <span className={`${styles.bid} ${styles.anchor}`}>{SIZE_BID}</span>
-                      <Copy size={14} aria-hidden="true" />
-                    </span>
+                    {(first ? SIZE_BIDS : [SIZE_BID]).map((size) => (
+                      <span key={size} className={`${styles.copy} ${styles.copyEmpty}`} data-hidden="" aria-hidden="true">
+                        <span className={`${styles.bid} ${styles.anchor}`}>{size}</span>
+                        <Copy size={14} aria-hidden="true" />
+                      </span>
+                    ))}
                     {row ? (
                       <button
                         type="button"
@@ -414,9 +437,11 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                     )}
                   </span>
                   <span className={styles.stack}>
-                    <span className={`${styles.share} ${styles.anchor}`} data-hidden="" aria-hidden="true">
-                      {SIZE_SHARE}
-                    </span>
+                    {(first ? SIZE_SHARES : [SIZE_SHARE]).map((size) => (
+                      <span key={size} className={`${styles.share} ${styles.anchor}`} data-hidden="" aria-hidden="true">
+                        {size}
+                      </span>
+                    ))}
                     <span className={`${styles.share} ${styles.anchor}`} aria-hidden={row ? undefined : true}>
                       {row ? `1인 ${formatGold(row.share)}` : "\u00a0"}
                     </span>
@@ -429,16 +454,18 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   data-sign={row ? Math.sign(row.saleProfit) : ""}
                 >
                   <span className={styles.stack}>
-                    <span className={styles.anchor} data-hidden="" aria-hidden="true">
-                      {id === "useMyself" ? (
-                        <>
-                          {formatSigned(SIZE.breakEven - SIZE.useMyself)}
-                          <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>
-                        </>
-                      ) : (
-                        formatSigned(SIZE.breakEven - SIZE.strategies[0].bid)
-                      )}
-                    </span>
+                    {id === "useMyself"
+                      ? SIZE_LOSSES.map((size) => (
+                          <span key={size} className={styles.anchor} data-hidden="" aria-hidden="true">
+                            {size}
+                            <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>
+                          </span>
+                        ))
+                      : (first ? SIZE_PROFITS : [SIZE_PROFIT]).map((size) => (
+                          <span key={size} className={styles.anchor} data-hidden="" aria-hidden="true">
+                            {size}
+                          </span>
+                        ))}
                     <span className={styles.anchor}>
                       {row ? formatSigned(row.saleProfit) : "—"}
                       {row && row.saleProfit < 0 && <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>}
@@ -512,6 +539,32 @@ function Basis() {
         </li>
       </ul>
     </details>
+  );
+}
+
+/** The line under the form when there is no result: what to enter (#2354, #2565). */
+const HINTS = {
+  price: "가격을 넣으면 인원에 맞는 입찰가를 계산해요.",
+  party: `인원을 ${MIN_PARTY}~${MAX_PARTY}명으로 고치면 계산해요.`,
+} as const;
+
+/**
+ * A field's message line, in the page from the start (#2565): one grid cell holds every message the field can show,
+ * hidden, and the live line over them. A message coming, changing or going moves nothing below (it used to come in
+ * as a new line and push the 파티 인원 group down 31px). The live line is always there, so it is read when it fills.
+ */
+function ErrorLine({ id, messages, error }: { id: string; messages: readonly string[]; error: string | null }) {
+  return (
+    <div className={styles.errorSlot}>
+      {messages.map((message) => (
+        <span key={message} className={`${quote.inputError} ${styles.errorSizer}`} aria-hidden="true">
+          {message}
+        </span>
+      ))}
+      <p id={id} className={quote.inputError} role="alert">
+        {error}
+      </p>
+    </div>
   );
 }
 
@@ -601,15 +654,7 @@ function AuctionContent({
                   />
                   <em aria-hidden="true">G</em>
                 </div>
-                {pError && (
-                  <p
-                    id={`${priceId}-error`}
-                    className={quote.inputError}
-                    role="alert"
-                  >
-                    {pError}
-                  </p>
-                )}
+                <ErrorLine id={`${priceId}-error`} messages={Object.values(PRICE_MESSAGES)} error={pError} />
               </div>
 
               <fieldset className={styles.party}>
@@ -665,25 +710,27 @@ function AuctionContent({
                     aria-invalid={!!cError}
                     aria-describedby={cError ? `${partyId}-error` : undefined}
                   />
-                  {cError && (
-                    <p
-                      id={`${partyId}-error`}
-                      className={quote.inputError}
-                      role="alert"
-                    >
-                      {cError}
-                    </p>
-                  )}
+                  <ErrorLine id={`${partyId}-error`} messages={[PARTY_MESSAGE]} error={cError} />
                 </div>
               </fieldset>
-              {/* Kept (hidden) once a result shows, so the result below does not move up (#2354). */}
-              {!pError && (
-                <p className={styles.empty} data-hidden={result ? "" : undefined} aria-hidden={result ? true : undefined}>
-                  {cError && price !== null
-                    ? `인원을 ${MIN_PARTY}~${MAX_PARTY}명으로 고치면 계산해요.`
-                    : "가격을 넣으면 인원에 맞는 입찰가를 계산해요."}
+              {/* Kept (hidden) once a result shows, so the result below does not move up (#2354), and while the
+                  price has a message (that message says what to fix; #2565: taking the line out moved the result).
+                  Both its texts are hidden sizers in its cell: where they wrap to different line counts, switching
+                  between them moves nothing below either. */}
+              <div className={styles.errorSlot}>
+                {Object.values(HINTS).map((hint) => (
+                  <span key={hint} className={`${styles.empty} ${styles.errorSizer}`} aria-hidden="true">
+                    {hint}
+                  </span>
+                ))}
+                <p
+                  className={styles.empty}
+                  data-hidden={result || pError ? "" : undefined}
+                  aria-hidden={result || pError ? true : undefined}
+                >
+                  {cError && price !== null && !pError ? HINTS.party : HINTS.price}
                 </p>
-              )}
+              </div>
             </form>
 
             <div className={styles.output} ref={output}>

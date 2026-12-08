@@ -40,6 +40,21 @@ function useImagePhase(src: string | null) {
   return [phase, { ref, onLoad, onError }] as const;
 }
 
+// An icon or a card draws the same while its image loads and once it has loaded; only a failed image changes it. With
+// the whole phase, every one of them (77 on a character page) ran again right after hydration only to note "loaded".
+// The element's own state is read on mount for the same reason as above.
+function useImageFailed(src: string | null) {
+  const [failed, setFailed] = useState(false);
+  const ref = useCallback(
+    (image: HTMLImageElement | null) => {
+      if (src && image?.complete && image.naturalWidth === 0) setFailed(true);
+    },
+    [src],
+  );
+  const onError = useCallback(() => setFailed(true), []);
+  return [failed, { ref, onError }] as const;
+}
+
 export function GameIcon({
   src,
   grade,
@@ -58,8 +73,7 @@ export function GameIcon({
   keep?: boolean;
 }) {
   const safe = safeGameImage(src);
-  const [phase, bind] = useImagePhase(safe);
-  const failed = phase === "failed";
+  const [failed, bind] = useImageFailed(safe);
   const grading = gradeKey(grade);
   // Without an image or a grade the tile would be an empty placeholder; omit it (unless it is all a button has).
   if ((!safe || failed) && grading === "unknown" && !keep) return null;
@@ -193,14 +207,14 @@ export function CardArt({
   awakeTotal: number | null;
 }) {
   const safe = safeGameImage(src);
-  const [phase, bind] = useImagePhase(safe);
+  const [failed, bind] = useImageFailed(safe);
   const known = awakeCount != null && awakeCount >= 0;
   const total =
     awakeTotal != null && awakeTotal > 0 ? Math.min(awakeTotal, 10) : 5;
   return (
     <figure className={styles.card} data-grade={gradeKey(grade)}>
       <div className={styles.cardFrame}>
-        {safe && phase !== "failed" ? (
+        {safe && !failed ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             {...bind}

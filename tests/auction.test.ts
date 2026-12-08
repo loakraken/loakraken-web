@@ -104,10 +104,20 @@ test("tiny and huge prices stay whole and finite", () => {
   assert.equal(one.breakEven, 0);
   assert.equal(one.useMyself, 0);
   const big = calculateAuction(MAX_PRICE, 8);
-  assert.equal(big.fee, 50_000_000);
-  // ⌊950,000,000 × 7 ÷ 7.95⌋, kept whole by the ×20 arithmetic.
-  assert.equal(big.breakEven, 836_477_987);
+  assert.equal(big.fee, 5_000_000);
+  // ⌊94,999,999 × 7 ÷ 7.95⌋, kept whole by the ×20 arithmetic.
+  assert.equal(big.breakEven, 83_647_797);
   for (const s of big.strategies) assert.ok(Number.isSafeInteger(s.bid));
+  // #2573: at the highest price, for every party size, the numbers stay inside the bid table's held boxes (#2358):
+  // bids and shares 8 digits at most (highest bid 96,828,045 at 30), sale profit and the use-it-yourself loss 7.
+  for (let party = 2; party <= 30; party++) {
+    const at = calculateAuction(MAX_PRICE, party);
+    for (const s of at.strategies) {
+      assert.ok(s.bid < 100_000_000 && s.share < 100_000_000, `${party}: ${s.bid} / ${s.share}`);
+      assert.ok(Math.abs(s.saleProfit) < 10_000_000, `${party}: ${s.saleProfit}`);
+    }
+    assert.ok(Math.abs(at.breakEven - at.useMyself) < 10_000_000, `${party}: loss`);
+  }
   // 1 gold or less pays no fee (official guide "거래소", E36).
   assert.equal(marketFee(1), 0);
   assert.equal(marketFee(2), 1);
@@ -125,8 +135,11 @@ test("price input accepts commas and rejects junk, zero, and overflow", () => {
   assert.ok(Number.isNaN(parseGold("1.5")));
   assert.equal(priceError(""), null);
   assert.equal(priceError("0"), "1골드 이상 입력해 주세요.");
+  // #2573: 8 digits at most, so a bid stays inside the table's 8-digit held boxes.
+  assert.equal(priceError("99,999,999"), null);
+  assert.equal(priceError("100000000"), "99,999,999골드 이하로 입력해 주세요.");
   assert.equal(priceError(String(MAX_PRICE)), null);
-  assert.equal(priceError(String(MAX_PRICE + 1)), "10억 골드 이하로 입력해 주세요.");
+  assert.equal(priceError(String(MAX_PRICE + 1)), "99,999,999골드 이하로 입력해 주세요.");
   assert.equal(priceError("abc"), "숫자만 입력해 주세요.");
 });
 

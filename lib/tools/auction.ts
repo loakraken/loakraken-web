@@ -31,7 +31,11 @@ export const MARKET_FEE_PERCENT = 5;
 export const MARKET_FEE_FREE_UPTO = 1;
 export const MIN_PARTY = 2;
 export const MAX_PARTY = 30;
-export const MAX_PRICE = 1_000_000_000;
+/**
+ * Our own bound, not a game limit (#2573): 8 digits at most, so the highest bid (about 96,800,000 for 30 players) stays
+ * inside the bid table's 8-digit held boxes (#2358) and nothing moves when a bid grows. It was 1,000,000,000.
+ */
+export const MAX_PRICE = 99_999_999;
 /** Taken from the whole winning bid before it is shared (official notice 2025-07-23). */
 export const SHARE_FEE_PERCENT = 5;
 /** In twentieths, the fee is whole: a bid shares 19/20 of itself (1/20 = 5%). */
@@ -148,18 +152,27 @@ export function parseGold(text: string): number | null {
   return Number(digits);
 }
 
+/** Every message the price field can show: the page holds the line at the size of the longest one (#2565). */
+export const PRICE_MESSAGES = {
+  notNumber: "숫자만 입력해 주세요.",
+  tooLow: "1골드 이상 입력해 주세요.",
+  tooHigh: "99,999,999골드 이하로 입력해 주세요.",
+} as const;
+
+/** The party field's one message. */
+export const PARTY_MESSAGE = `${MIN_PARTY}~${MAX_PARTY}명 사이로 입력해 주세요.`;
+
 export function priceError(text: string): string | null {
   const value = parseGold(text);
   if (value === null) return null;
-  if (Number.isNaN(value)) return "숫자만 입력해 주세요.";
-  if (value < 1) return "1골드 이상 입력해 주세요.";
-  if (value > MAX_PRICE) return "10억 골드 이하로 입력해 주세요.";
+  if (Number.isNaN(value)) return PRICE_MESSAGES.notNumber;
+  if (value < 1) return PRICE_MESSAGES.tooLow;
+  if (value > MAX_PRICE) return PRICE_MESSAGES.tooHigh;
   return null;
 }
 
 export function partyError(value: number): string | null {
-  if (!Number.isInteger(value) || value < MIN_PARTY || value > MAX_PARTY)
-    return `${MIN_PARTY}~${MAX_PARTY}명 사이로 입력해 주세요.`;
+  if (!Number.isInteger(value) || value < MIN_PARTY || value > MAX_PARTY) return PARTY_MESSAGE;
   return null;
 }
 

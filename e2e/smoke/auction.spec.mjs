@@ -82,14 +82,15 @@ test.describe("경매 입찰가 @smoke", () => {
       await customParty(page).fill(value);
       await expect(page.getByRole("alert").filter({ hasText: "2~30명 사이로 입력해 주세요." })).toBeVisible();
       await expect(customParty(page)).toHaveAttribute("aria-invalid", "true");
-      await expect(page.getByText("인원을 2~30명으로 고치면 계산해요.")).toBeVisible();
+      // The shown hint line, not its hidden sizer of the same words.
+      await expect(page.locator("form p").filter({ hasText: "인원을 2~30명으로 고치면 계산해요." })).toBeVisible();
     });
   }
 
   const PRICE_ERRORS = [
     ["12a", "숫자만 입력해 주세요."],
     ["0", "1골드 이상 입력해 주세요."],
-    ["1000000001", "10억 골드 이하로 입력해 주세요."],
+    ["100000000", "99,999,999골드 이하로 입력해 주세요."],
   ];
   for (const [value, message] of PRICE_ERRORS) {
     test(`가격 '${value}'은 '${message}'`, async ({ page }) => {

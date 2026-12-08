@@ -145,12 +145,40 @@ for (const width of [320, 360, 768, 1440]) {
     const middle = Math.round((await bottom(page)) / 2);
     for (let y = stride; y < middle; y += stride) await step(page, y);
     await step(page, middle);
-    const here = () =>
-      page.evaluate(() => {
-        const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
-        return { y: Math.round(scrollY), text: el?.textContent?.trim().slice(0, 30) ?? "", top: Math.round(el?.getBoundingClientRect().top ?? 0) };
-      });
+    // #2578: the element at the screen's centre before leaving, kept by its path from #home-main (Back draws the page
+    // again, so it is a new node). After Back the same path is read: its top (±1px) and text, and a probe at its own
+    // centre must land on it. Probing the screen's centre again flipped on a sub-pixel landing when that point was an
+    // element's edge (Linux CI, 360: y 450 = the popular card's head row bottom, 410 + 40; 3 of 20 with every box and
+    // the head row's height the same and no layout shift).
+    const here = (path) =>
+      page.evaluate((path) => {
+        const root = document.querySelector("#home-main");
+        let el;
+        if (path) {
+          el = root;
+          for (const i of path) el = el?.children[i];
+        } else {
+          el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+          path = [];
+          for (let n = el; n && n !== root; n = n.parentElement) path.unshift(n.parentElement ? [...n.parentElement.children].indexOf(n) : -1);
+        }
+        if (!el) return { y: Math.round(scrollY), path, found: false };
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return {
+          y: Math.round(scrollY),
+          path,
+          found: true,
+          text: el.textContent?.trim().slice(0, 30) ?? "",
+          // In the page (the scroll position is checked on its own, within 8px).
+          top: Math.round((r.top + scrollY) * 10) / 10,
+          onIt: !!hit && el.contains(hit),
+        };
+      }, path);
     const before = await here();
+    expect(before.found && before.path.length > 0 && !before.path.includes(-1), "화면 가운데 요소가 홈 본문 안").toBe(true);
+    expect(before.text, "화면 가운데 요소에 글이 있음").not.toBe("");
+    expect(before.onIt, "떠나기 전에도 그 요소의 가운데를 누르면 그 요소").toBe(true);
     // Pressed where it is (a click through the locator would first scroll to the footer, and the page would be left
     // from there).
     await page.evaluate(() => document.querySelector('footer a[href="/about"]').click());
@@ -159,10 +187,13 @@ for (const width of [320, 360, 768, 1440]) {
     await expect(page.locator("#home-main")).toBeVisible();
     const mark = await shiftMark(page);
     await page.waitForTimeout(800);
-    const after = await here();
+    const after = await here(before.path);
     console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
     expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(8);
+    expect(after.found, "화면 가운데 있던 요소가 같은 자리에 다시 있음").toBe(true);
     expect(after.text, "화면 가운데 내용").toBe(before.text);
+    expect(Math.abs(after.top - before.top), "화면 가운데 요소의 페이지 안 위치").toBeLessThanOrEqual(1);
+    expect(after.onIt, "그 요소의 가운데를 누르면 그 요소").toBe(true);
     const shift = await shiftsSince(page, mark);
     expect(shift.all, `돌아온 뒤 흔들림 (${shift.moved})`).toBe(0);
   });
