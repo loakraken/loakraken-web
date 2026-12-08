@@ -3,7 +3,7 @@
 // Motion state shared by the landing parts, without motion/react: the home
 // hero uses it on its own (route budget), /about wraps it in LazyMotion.
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { MOTION_STORAGE_KEY } from "@/components/ui/theme-toggle";
 
 /**
@@ -70,8 +70,10 @@ export function MotionScope({ children }: { children: ReactNode }) {
   const paused = useSyncExternalStore(subscribePaused, getPaused, getServerPaused);
   const enabled = !reduced && visible;
   const looping = enabled && !paused;
+  // One value while the flags stay: a new object each render ran every reader again (and what each drew inline).
+  const value = useMemo(() => ({ enabled, looping, paused, togglePaused }), [enabled, looping, paused]);
   return (
-    <MotionContext.Provider value={{ enabled, looping, paused, togglePaused }}>
+    <MotionContext.Provider value={value}>
       <div data-motion={enabled ? "on" : "off"} data-loop={looping ? "on" : "off"}>{children}</div>
     </MotionContext.Provider>
   );

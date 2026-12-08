@@ -131,18 +131,28 @@ function useCopy() {
 // Worked example for the empty state (same formula as the result).
 const EXAMPLE = calculateAuction(100_000, 8);
 // Hidden sizers (#2354, #2358): the result's boxes are drawn from the first frame as wide and tall as an 8-digit
-// result (prices up to about 110,000,000), each stacked in one grid cell with what shows, so a price coming in, or
+// result (any price up to the cap, 99,999,999: #2573), each stacked in one grid cell with what shows, so a price coming in, or
 // its digits changing, never moves the card, the columns or what is below.
 const HELD = 99_999_999;
 const SIZE = calculateAuction(HELD, 8);
 const SIZE_BID = formatGold(HELD);
 const SIZE_SHARE = `1인 ${formatGold(HELD)}`;
 // The sale profit and the use-it-yourself loss are 7 digits at most up to that price (about 7,600,000 and 4,400,000).
-// Their sizers are all 9s, as the bid's are, not one result's own digits: the numbers are tabular-nums, but on Linux
-// each digit's width is rounded to a whole pixel on its own, so '1' and '7' come out 1px narrower than '9' and a
-// result's '+5,835,893G' drew 1px wider than the sizer '+7,604,346G' (CI, 320 and 360: the columns moved 1px).
 const SIZE_PROFIT = formatSigned(9_999_999);
 const SIZE_LOSS = formatSigned(-9_999_999);
+// No one string of digits is the widest at every size. The numbers are tabular-nums, but on Linux each digit's width
+// is rounded to a whole pixel on its own, and which digit comes out widest depends on the type size: at 320/360 '9'
+// was ('+5,835,893G' drew 1px wider than a sizer of that result's own digits), at 390/1280 '2', '4', '5' and '7' were
+// 2–4px wider than '9' (CI: the profit column grew 4px when the result came). So each column holds one sizer per digit
+// (0000…, 1111…, …, 9999…, same sign and words): any number of that many digits is at most as wide as the widest of
+// them (its width is the sum of its digits'), whatever the font and size. The column's width is the most of all its
+// rows, so the ten are in one row per column (the first; the loss row for its words) and the rest keep the 9s one.
+const DIGITS = [..."0123456789"];
+const eachDigit = (text: string) => DIGITS.map((d) => text.replace(/9/g, d));
+const SIZE_BIDS = eachDigit(SIZE_BID);
+const SIZE_SHARES = eachDigit(formatGold(HELD)).map((t) => `1인 ${t}`);
+const SIZE_PROFITS = eachDigit(SIZE_PROFIT);
+const SIZE_LOSSES = eachDigit(SIZE_LOSS);
 // The card's two lines, each one text node (the words after a number are not a node of their own that moves
 // when the digits change), and each held by the same line with every number at 8 digits (#2354, #2358).
 const noteText = (useMyself: string) =>
@@ -372,6 +382,8 @@ function Strategies({ result }: { result: AuctionResult | null }) {
             const row = rows?.find((r) => r.id === id) ?? null;
             const text = STRATEGY_COPY[id];
             const done = copied?.id === id;
+            // The row that holds each column's ten digit sizers (SIZE_BIDS); the others keep the 9s one.
+            const first = id === ids[0];
             return (
               <tr
                 key={id}
@@ -395,10 +407,12 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   {/* Each number sits on a hidden 8-digit sizer (SIZE), and before a result the button's box
                       and the 1인 line are held: the row and the columns keep their size (#2354). */}
                   <span className={styles.stack}>
-                    <span className={`${styles.copy} ${styles.copyEmpty}`} data-hidden="" aria-hidden="true">
-                      <span className={`${styles.bid} ${styles.anchor}`}>{SIZE_BID}</span>
-                      <Copy size={14} aria-hidden="true" />
-                    </span>
+                    {(first ? SIZE_BIDS : [SIZE_BID]).map((size) => (
+                      <span key={size} className={`${styles.copy} ${styles.copyEmpty}`} data-hidden="" aria-hidden="true">
+                        <span className={`${styles.bid} ${styles.anchor}`}>{size}</span>
+                        <Copy size={14} aria-hidden="true" />
+                      </span>
+                    ))}
                     {row ? (
                       <button
                         type="button"
@@ -423,9 +437,11 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                     )}
                   </span>
                   <span className={styles.stack}>
-                    <span className={`${styles.share} ${styles.anchor}`} data-hidden="" aria-hidden="true">
-                      {SIZE_SHARE}
-                    </span>
+                    {(first ? SIZE_SHARES : [SIZE_SHARE]).map((size) => (
+                      <span key={size} className={`${styles.share} ${styles.anchor}`} data-hidden="" aria-hidden="true">
+                        {size}
+                      </span>
+                    ))}
                     <span className={`${styles.share} ${styles.anchor}`} aria-hidden={row ? undefined : true}>
                       {row ? `1인 ${formatGold(row.share)}` : "\u00a0"}
                     </span>
@@ -438,16 +454,18 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   data-sign={row ? Math.sign(row.saleProfit) : ""}
                 >
                   <span className={styles.stack}>
-                    <span className={styles.anchor} data-hidden="" aria-hidden="true">
-                      {id === "useMyself" ? (
-                        <>
-                          {SIZE_LOSS}
-                          <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>
-                        </>
-                      ) : (
-                        SIZE_PROFIT
-                      )}
-                    </span>
+                    {id === "useMyself"
+                      ? SIZE_LOSSES.map((size) => (
+                          <span key={size} className={styles.anchor} data-hidden="" aria-hidden="true">
+                            {size}
+                            <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>
+                          </span>
+                        ))
+                      : (first ? SIZE_PROFITS : [SIZE_PROFIT]).map((size) => (
+                          <span key={size} className={styles.anchor} data-hidden="" aria-hidden="true">
+                            {size}
+                          </span>
+                        ))}
                     <span className={styles.anchor}>
                       {row ? formatSigned(row.saleProfit) : "—"}
                       {row && row.saleProfit < 0 && <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>}
