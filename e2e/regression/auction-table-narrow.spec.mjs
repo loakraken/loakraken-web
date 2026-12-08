@@ -1,7 +1,8 @@
 // 회귀(web #1176): 경매 입찰가 계산의 입찰가 표가 휴대폰 폭에서 화면을 넘지 않고, 칸의 글이 칸 밖으로 나가지 않는다.
 // 전략 칸(이름 · 추천 · 도움말)이 한 줄로만 놓여 표의 가장 좁은 폭이 295px이었고, 320에서는 표가 결과 칸 전체를
 // 화면 밖(문서 폭 347)으로 밀었다. 지금은 좁을 때 그 줄이 다음 줄로 내려간다. 7자리 입찰가(#2346)는 359px 이하에서
-// 입찰가 단추의 복사 표시를 숨겨 맞춘다: 단추 이름은 그대로 '… 복사', 누름 자리 44px, 표 위 안내 줄도 그대로.
+// 입찰가 단추의 복사 표시를 숨겨 맞춘다: 단추 이름은 그대로 '… 복사', 누름 자리 44px, 표 위 안내 줄도 그대로. 8자리 입찰가(#2358)는 389px 이하에서
+// 입찰가 숫자를 한 단계 작게, '손해'를 숫자 아래로 내려 맞춘다. 모든 숫자는 잘리거나 줄바꿈 없이 다 보인다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
@@ -34,15 +35,17 @@ const measure = (page) =>
       }
       return { text: cell.textContent.trim().slice(0, 20), over: Math.round(over * 10) / 10 };
     });
-    // Every number shows whole (#2358): no element in a number cell cut (scrollWidth past clientWidth) or ending in an
-    // ellipsis, and no number broken over two lines.
+    // Every number shows whole (#2358): no element in a number cell that clips (overflow not visible) holding more than
+    // its box (scrollWidth past clientWidth) or ending in an ellipsis, and no number broken over two lines. Only
+    // clipping boxes are asked: on phones a bid button's scrollWidth counts its unseen 44px touch area (hit-44's
+    // ::after), 1-2px past the box on develop too, while nothing drawn goes past (text past its cell is 'cut' above).
     const whole = [];
     for (const td of table.querySelectorAll("tbody td")) {
       for (const el of [td, ...td.querySelectorAll("*")]) {
         if (hidden(el, table)) continue;
         const st = getComputedStyle(el);
         if (st.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth) whole.push(`줄임표 ${el.textContent.trim()}`);
-        if (st.display !== "inline" && el.clientWidth && el.scrollWidth > el.clientWidth + 0.5)
+        if (st.overflowX !== "visible" && el.clientWidth && el.scrollWidth > el.clientWidth)
           whole.push(`잘림 ${el.textContent.trim()} ${el.scrollWidth}>${el.clientWidth}`);
       }
       const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);

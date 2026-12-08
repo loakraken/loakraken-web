@@ -447,15 +447,16 @@
     padding-left: 6px;
   }
 }
-/* An 8-digit bid ('83,642,000G') and its profit, held from the first frame (#2358), need about 10px more than the
-   table has at 360 and below: every number in the table goes one type step down here, for every value (so nothing
-   changes size when the digits grow). The 1인 line is already at the smallest step and stays. */
+/* An 8-digit bid ('83,642,000G') and its profit, held from the first frame (#2358), passed the table's room at 360
+   and below (305 of 296px at 360, 265 of 256px at 320). Here, for every value (the hidden sizers take the same
+   form, so nothing changes size when the digits grow): the bid goes one type step down (the 1인 line under it is
+   already at the smallest), and '손해' goes under its number, which in the 내가 쓸 때 row set the profit column. */
 @media (max-width: 389px) {
   .table .bid {
     font-size: var(--text-meta);
   }
-  .table td[data-sign] {
-    font-size: var(--text-body);
+  .table .loss {
+    display: block;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -520,7 +521,7 @@
   margin-top: var(--space-1);
   font-size: var(--text-caption);
 }
-/* Even digits, so the hidden 7-digit answer holds room for any 7-digit one (#2354). */
+/* Even digits, so the hidden 8-digit answer holds room for any answer up to 8 digits (#2354, #2358). */
 .pickNote,
 .pickAlt {
   font-variant-numeric: tabular-nums;

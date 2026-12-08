@@ -168,7 +168,7 @@ function useSettleFade(key: string, root: React.RefObject<HTMLElement | null>) {
 }
 
 /**
- * One line of the card on its own hidden 7-digit sizer: a longer number that wraps the line to one more row grows
+ * One line of the card on its own hidden 8-digit sizer: a longer number that wraps the line to one more row grows
  * nothing, so the line below does not move either (#2354).
  */
 function HeldLine({ className, size, text }: { className: string; size: string; text: string }) {
@@ -193,7 +193,7 @@ function PickAnswer({
   onCopy?: () => void;
 }) {
   const preempt = result.strategies.find((item) => item.id === "preempt");
-  // The number on a hidden 7-digit sizer, held at its right end next to the icon: the button and the icon stay
+  // The number on a hidden 8-digit sizer, held at its right end next to the icon: the button and the icon stay
   // put while the digits change (#2354).
   const figure = (
     <>
@@ -245,7 +245,7 @@ function BidPick({ result }: { result: AuctionResult | null }) {
           추천
         </span>
       </p>
-      {/* The empty state, a 7-digit answer and the answer in one grid cell, only one shown (#2354). */}
+      {/* The empty state, an 8-digit answer and the answer in one grid cell, only one shown (#2354). */}
       <div className={styles.pickStack}>
         <div data-hidden={result ? "" : undefined} aria-hidden={result ? true : undefined}>
           <p className={styles.pickEmpty}>
@@ -384,7 +384,7 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                   <span className={styles.strategyNote}>{text.note}</span>
                 </th>
                 <td className={styles.num}>
-                  {/* Each number sits on a hidden 7-digit sizer (SIZE), and before a result the button's box
+                  {/* Each number sits on a hidden 8-digit sizer (SIZE), and before a result the button's box
                       and the 1인 line are held: the row and the columns keep their size (#2354). */}
                   <span className={styles.stack}>
                     <span className={`${styles.copy} ${styles.copyEmpty}`} data-hidden="" aria-hidden="true">
