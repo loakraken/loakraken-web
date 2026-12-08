@@ -120,10 +120,9 @@ test("터치 뒤 마우스가 들어오면 마우스 올림으로 열리고 벗�
 test("키보드 초점으로 열리고 Escape로 닫힌다 @regression", async ({ page }) => {
   await gotoReady(page, characterPath("상세"));
   await page.keyboard.press("Shift");
-  const focusVisible = await term(page).evaluate((el) => {
-    el.focus();
-    return el.matches(":focus-visible");
-  });
+  await term(page).evaluate((el) => el.focus());
+  // Looked up again: a tooltip mounted on first use puts its trigger in place of the plain one, with the focus.
+  const focusVisible = await term(page).evaluate((el) => el === document.activeElement && el.matches(":focus-visible"));
   expect(focusVisible, "키보드 초점").toBe(true);
   await expectStaysOpen(page);
   await page.keyboard.press("Escape");
