@@ -5,6 +5,8 @@ import { Dialog } from "@base-ui/react/dialog"
 import { cn } from "cn"
 import { ResultPanel, optionId } from "@/components/ui/bencho/result-panel"
 import { CommandField } from "@/components/ui/command-field"
+import { PartBoundary } from "@/components/ui/part-boundary"
+import { reloadable } from "@/components/ui/reloadable"
 import { SEARCH_HINT, SearchTabs, useSearchResults } from "@/components/ui/search-results"
 
 // The dialog half of the global search (command-search.tsx loads this file
@@ -18,8 +20,10 @@ import { SEARCH_HINT, SearchTabs, useSearchResults } from "@/components/ui/searc
 // The field keeps focus as a combobox; ↑↓ move, Enter opens, Shift+Enter
 // toggles a character's favourite (including the typed name on the lookup
 // row), Esc closes (the dialog's own).
-const LiquidPill = React.lazy(() =>
-  import("@/components/ui/bencho/liquid-pill").then((m) => ({ default: m.LiquidPill }))
+// Decoration only: when its code does not come, the plain field stays (no line), and the next open asks again (#2540).
+const LiquidPill = reloadable(
+  () => import("@/components/ui/bencho/liquid-pill").then((m) => ({ default: m.LiquidPill })),
+  (load) => React.lazy(load)
 )
 
 /** Runs `run` when the page is idle (or after `timeout` ms at the latest). */
@@ -119,9 +123,11 @@ function CommandSearchDialog({
               panel hangs straight under the whole bar. */}
           <div className="relative grid h-14 w-full place-items-center">
             {liquid && (
-              <React.Suspense fallback={null}>
-                <LiquidPill onShown={onDrawn} />
-              </React.Suspense>
+              <PartBoundary part="검색 창 물방울 바탕">
+                <React.Suspense fallback={null}>
+                  <LiquidPill onShown={onDrawn} />
+                </React.Suspense>
+              </PartBoundary>
             )}
             <CommandField
               liquid={drawn}
