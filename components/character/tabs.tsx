@@ -155,11 +155,15 @@ const noSubscribe = () => () => {};
  * try is a new lazy component with a new import (the chunk is asked for again).
  * `eager`: the same code through next/dynamic without a loading state, so no Suspense of its own, for the tab drawn with
  * the page (the server HTML and its hydration). Its chunk is still named in the server HTML (preloaded), and hydration
- * of the part around it waits for that chunk while the server's HTML stays on screen. Only the error boundary is around
- * it: a chunk that does not come goes the usual way (one more try, then the tab's own line), never the page's error.
- * A chunk that fails during hydration makes React draw the nearest Suspense boundary above it again on the client (the
- * whole character view, or the whole root when the page has none above it), not only the tab; it still ends in the
- * tab's own line.
+ * of the part around it waits for that chunk while the server's HTML stays on screen.
+ * The tab's own chunk failing during hydration never reaches the boundary around `eager`: React draws the nearest
+ * Suspense boundary above it again on the client (the whole character view, or the whole root when the page has none
+ * above it), the tab then mounts as a client mount and takes the lazy path below, whose boundary ends it in the tab's own
+ * line (#2533).
+ * The boundary around `eager` is for what fails inside the tab once the page has woken, while the tab drawn with the
+ * page is still up: a chunk of the tab's own loaded later (the 스펙업 guide, the simulator: next/dynamic without server
+ * rendering) or an error in the tab's body. It keeps that to the tab (one more try, then its line); without it the error
+ * would take the whole character view down (#2535).
  */
 function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>, eager: ComponentType<P>) {
   const First = dynamic(load, { loading: TabCodeLoading });
