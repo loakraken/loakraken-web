@@ -868,8 +868,8 @@
   font-weight: 400;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 104.24%;
-  ascent-override: 91.14%;
-  descent-override: 23.02%;
+  ascent-override: 91.3419%;
+  descent-override: 23.14%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -878,8 +878,8 @@
   font-weight: 700;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 102.46%;
-  ascent-override: 92.72%;
-  descent-override: 23.42%;
+  ascent-override: 92.9288%;
+  descent-override: 23.542%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -888,8 +888,8 @@
   font-weight: 400;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 84.58%;
-  ascent-override: 112.32%;
-  descent-override: 28.38%;
+  ascent-override: 112.5737%;
+  descent-override: 28.5187%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -898,8 +898,8 @@
   font-weight: 700;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 83.89%;
-  ascent-override: 113.24%;
-  descent-override: 28.61%;
+  ascent-override: 113.4996%;
+  descent-override: 28.7532%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -908,8 +908,8 @@
   font-weight: 400;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 90.53%;
-  ascent-override: 104.94%;
-  descent-override: 26.51%;
+  ascent-override: 105.1749%;
+  descent-override: 26.6443%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -918,8 +918,8 @@
   font-weight: 700;
   unicode-range: U+0000-02FF, U+2000-2BFF;
   size-adjust: 86.17%;
-  ascent-override: 110.25%;
-  descent-override: 27.85%;
+  ascent-override: 110.4965%;
+  descent-override: 27.9924%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -928,8 +928,8 @@
   font-weight: 400;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 85.72%;
-  ascent-override: 110.83%;
-  descent-override: 28%;
+  ascent-override: 111.0766%;
+  descent-override: 28.1394%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -938,8 +938,8 @@
   font-weight: 700;
   unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF;
   size-adjust: 85.01%;
-  ascent-override: 111.75%;
-  descent-override: 28.23%;
+  ascent-override: 112.0043%;
+  descent-override: 28.3744%;
   line-gap-override: 0%;
 }
 :root {
