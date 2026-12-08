@@ -28,6 +28,8 @@ export const GAME_UPDATE_COPY = {
     title: "아직 계산하지 않아요",
     text: "게임 업데이트로 재련 규칙이 바뀌어 아직 계산하지 않아요.",
   },
+  /** The top summary's line when only 상급 stopped on it: left out of the total, and no '다시 계산' to point at. */
+  refiningAdvancedLeftOut: "상급 재련은 빠졌어요(게임 업데이트로 아직 계산 안 함)",
   /** 원정대 영수증, one member (status UNAVAILABLE + unavailableReasonCode): the row's short word, then its sentence. */
   receiptRow: "업데이트로 계산 안 함",
   receiptRowText: "게임 업데이트로 정보가 바뀌어 아직 이 캐릭터의 재련 비용을 계산하지 않아요.",

@@ -28,6 +28,7 @@ import {
 } from "@/lib/market/model";
 import { RefiningQueryError, postRefiningPlan } from "@/lib/refining/client";
 import { refreshEvery, retryLabel } from "@/lib/api/rate-limit";
+import { GAME_UPDATE_COPY } from "@/lib/api/game-update";
 import { oneOfCodec, useUrlState, writeUrlParam, type UrlCodec } from "@/lib/tools/url-state";
 import { ChangeMark, UpdateAnnouncer, useChangedCells } from "@/components/ui/changed-cells";
 import { useRateLimit } from "@/lib/api/use-rate-limit";
@@ -575,7 +576,12 @@ function TopSummary({
             : `상급 재련 ${formatCount(advanced.total?.bandCount ?? 0)}구간`}
         </span>
         {/* (web #1955) The total is the 일반 part alone after a 상급 failure: said here too. */}
-        {advanced.failure && <span className={styles.topLine}>상급 재련은 빠졌어요(아래에서 다시 계산)</span>}
+        {advanced.failure && (
+          <span className={styles.topLine}>
+            {/* None to press on the 2부 rules (422): left out, and why. */}
+            {refiningRetryable(advanced.failure) ? "상급 재련은 빠졌어요(아래에서 다시 계산)" : GAME_UPDATE_COPY.refiningAdvancedLeftOut}
+          </span>
+        )}
         <a className={styles.topLine} href="#estimate-heading">
           재료와 부위별 내역
         </a>
@@ -1039,7 +1045,10 @@ function RefiningContent({
               목표까지 예상 비용 <span className={styles.topMode}>{MODES.find((m) => m.id === mode)?.label}</span>
             </p>
             {failure ? (
-              <p className={styles.topNote}>계산하지 못했어요. 아래 결과에서 다시 시도할 수 있어요.</p>
+              <p className={styles.topNote}>
+                {/* The 2부 rules (422): the reason, never a retry that brings the same answer. */}
+                {refiningRetryable(failure) ? "계산하지 못했어요. 아래 결과에서 다시 시도할 수 있어요." : GAME_UPDATE_COPY.refining.text}
+              </p>
             ) : complete ? (
               <TopSummary plans={plans} mode={mode} basis={basis} owned={owned} advanced={advanced} />
             ) : (
