@@ -76,6 +76,8 @@ test("1280: 처음 온 키보드 초점으로 열리고 초점 · 초점 표시�
   });
   expect(steps, "용어 앞의 초점 자리").toBeGreaterThan(0);
   for (let i = 0; i < steps; i++) await page.keyboard.press("Tab");
+  // A term passed on the way closes as focus leaves it; its closing panel goes once the fade is over.
+  await expect(page.locator("[data-slot=tooltip-content][data-closed]"), "지나간 용어의 설명이 닫힘").toHaveCount(0);
   await expectStaysOpen(page);
   await expect(mounted(page), "초점이 지나간 용어에만 붙음").toHaveCount(steps);
   // The trigger that took over has focus, shown as keyboard focus.
