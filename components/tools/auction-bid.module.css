@@ -453,11 +453,11 @@
   .table .copy svg {
     display: none;
   }
-  /* The cards' sides 20 → 16px: 8px more for the table at 320 (#2358, below). */
+  /* The cards' sides 20 → 16px: 8px more for the table at 320 (#2358, below). The pick card's own rule comes later
+     in this file, so it has its own block after it. */
   .inputs,
   .summary,
-  .strategies,
-  .pick {
+  .strategies {
     padding-inline: 16px;
   }
 }
@@ -503,6 +503,12 @@
   border: 1.5px solid var(--primary);
   border-radius: var(--radius-xl);
   background: var(--card);
+}
+/* The same 16px sides as the other three cards at 320 (#2358, above): after .pick, which would win otherwise. */
+@media (max-width: 359px) {
+  .pick {
+    padding-inline: 16px;
+  }
 }
 .pickLabel {
   display: flex;
