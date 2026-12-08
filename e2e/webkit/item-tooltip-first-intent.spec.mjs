@@ -7,6 +7,8 @@ import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs"
 
 const triggers = (page) => page.locator("[data-slot=item-tooltip-trigger]:visible");
 const byName = (page, label) => page.getByRole("button", { name: label, exact: true });
+// The same item by its label attribute: under the open sheet (modal) the page is out of the accessibility tree.
+const itemNamed = (page, label) => page.locator(`[data-slot=item-tooltip-trigger][aria-label="${label}"]`);
 
 /** An item's box, its row's and the next row's, in page coordinates (scrolling does not change them). */
 const around = (trigger) =>
@@ -39,8 +41,8 @@ for (const width of [320, 390])
     await page.waitForTimeout(400);
     await expect(sheet).toBeVisible();
     await expect(page.locator("[data-slot=item-tooltip][data-side]")).toHaveCount(0);
-    await expect(byName(page, label)).toHaveAttribute("aria-expanded", "true");
-    expect(await around(byName(page, label)), "시트가 열린 뒤 자리").toEqual(before);
+    await expect(itemNamed(page, label)).toHaveAttribute("aria-expanded", "true");
+    expect(await around(itemNamed(page, label)), "시트가 열린 뒤 자리").toEqual(before);
     // Only the tapped item took a popover.
     await expect(page.locator("[data-slot=item-tooltip-trigger][id]")).toHaveCount(1);
 

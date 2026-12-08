@@ -7,6 +7,8 @@ import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 const triggers = (page) => page.locator("[data-slot=item-tooltip-trigger]:visible");
 const cards = (page) => page.locator("[data-slot=item-tooltip][data-open]");
 const byName = (page, label) => page.getByRole("button", { name: label, exact: true });
+// The same item by its label attribute: under an open sheet (modal) the page is out of the accessibility tree.
+const itemNamed = (page, label) => page.locator(`[data-slot=item-tooltip-trigger][aria-label="${label}"]`);
 
 /**
  * What a reader and the layout see of a trigger: its attributes (without Base UI's own id), its content and its box.
@@ -144,8 +146,8 @@ for (const width of [320, 360]) {
       expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
       // The sheet, not a popover beside the item.
       await expect(page.locator("[data-slot=item-tooltip][data-side]")).toHaveCount(0);
-      await expect(byName(page, label)).toHaveAttribute("aria-expanded", "true");
-      expect(await around(byName(page, label)), "시트가 열린 뒤 아이템 · 그 줄 · 다음 줄 자리").toEqual(before);
+      await expect(itemNamed(page, label)).toHaveAttribute("aria-expanded", "true");
+      expect(await around(itemNamed(page, label)), "시트가 열린 뒤 아이템 · 그 줄 · 다음 줄 자리").toEqual(before);
     });
   });
 
