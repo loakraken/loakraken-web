@@ -108,9 +108,16 @@ test("tiny and huge prices stay whole and finite", () => {
   // ⌊94,999,999 × 7 ÷ 7.95⌋, kept whole by the ×20 arithmetic.
   assert.equal(big.breakEven, 83_647_797);
   for (const s of big.strategies) assert.ok(Number.isSafeInteger(s.bid));
-  // #2573: at the highest price every bid is 8 digits at most (the bid table holds 8-digit boxes).
-  for (const party of [2, 4, 8, 16, 30])
-    for (const s of calculateAuction(MAX_PRICE, party).strategies) assert.ok(s.bid < 100_000_000, `${party}: ${s.bid}`);
+  // #2573: at the highest price, for every party size, the numbers stay inside the bid table's held boxes (#2358):
+  // bids and shares 8 digits at most (highest bid 96,828,045 at 30), sale profit and the use-it-yourself loss 7.
+  for (let party = 2; party <= 30; party++) {
+    const at = calculateAuction(MAX_PRICE, party);
+    for (const s of at.strategies) {
+      assert.ok(s.bid < 100_000_000 && s.share < 100_000_000, `${party}: ${s.bid} / ${s.share}`);
+      assert.ok(Math.abs(s.saleProfit) < 10_000_000, `${party}: ${s.saleProfit}`);
+    }
+    assert.ok(Math.abs(at.breakEven - at.useMyself) < 10_000_000, `${party}: loss`);
+  }
   // 1 gold or less pays no fee (official guide "거래소", E36).
   assert.equal(marketFee(1), 0);
   assert.equal(marketFee(2), 1);
