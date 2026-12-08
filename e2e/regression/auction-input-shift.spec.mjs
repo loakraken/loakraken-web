@@ -51,7 +51,10 @@ for (const price of ["100000", "10000000"])
       await expect(pick.getByRole("button", { name: /^추천 입찰 상한 [\d,]+G 복사$/ })).toHaveCount(1);
       await expect(page.locator("main table tbody").getByRole("button", { name: /입찰가 [\d,]+G 복사$/ })).toHaveCount(6);
       // The shown hint line (its held texts are hidden sizers with the same words).
-      await expect(page.locator("form p").filter({ hasText: "가격을 넣으면 인원에 맞는 입찰가를 계산해요." })).toBeHidden();
+      // Counted first: toBeHidden alone also passes when nothing matches (a changed text would pass unseen).
+      const hint = page.locator("form p").filter({ hasText: "가격을 넣으면 인원에 맞는 입찰가를 계산해요." });
+      await expect(hint).toHaveCount(1);
+      await expect(hint).toBeHidden();
     });
 
 // Typing again on a filled form changes the digit count (8 people: 선점 76,042G → 760,433G, or → 7,604,343G). The
@@ -124,7 +127,9 @@ const STEPS = [
   { what: "가격 지움", box: PRICE, text: "", message: null },
   { what: "가격 'abc'(빈 칸에서)", box: PRICE, text: "abc", message: "숫자만 입력해 주세요." },
   { what: "가격 0", box: PRICE, text: "0", message: "1골드 이상 입력해 주세요." },
-  { what: "가격 2000000000", box: PRICE, text: "2000000000", message: "10억 골드 이하로 입력해 주세요." },
+  // #2573: the price stops at 99,999,999, so a bid never reaches 9 digits (the held boxes are 8 digits wide).
+  { what: "가격 100000000", box: PRICE, text: "100000000", message: "99,999,999골드 이하로 입력해 주세요." },
+  { what: "가격 2000000000", box: PRICE, text: "2000000000", message: "99,999,999골드 이하로 입력해 주세요." },
   { what: "가격 87500", box: PRICE, text: "87500", message: null, result: true },
   { what: "인원 직접 입력 1", box: "직접 입력", text: "1", message: /명 사이로 입력해 주세요\.$/ },
   { what: "인원 직접 입력 지움", box: "직접 입력", text: "", message: null, result: true },

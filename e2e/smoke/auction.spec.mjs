@@ -90,7 +90,7 @@ test.describe("경매 입찰가 @smoke", () => {
   const PRICE_ERRORS = [
     ["12a", "숫자만 입력해 주세요."],
     ["0", "1골드 이상 입력해 주세요."],
-    ["1000000001", "10억 골드 이하로 입력해 주세요."],
+    ["100000000", "99,999,999골드 이하로 입력해 주세요."],
   ];
   for (const [value, message] of PRICE_ERRORS) {
     test(`가격 '${value}'은 '${message}'`, async ({ page }) => {
