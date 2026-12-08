@@ -165,6 +165,18 @@
   .deferred > .column > [aria-labelledby="popular-guilds-heading"] {
     contain-intrinsic-block-size: auto 550px;
   }
+  /* One line in place of the list (data-short: loading, failed, still counting, nothing to show): the heights above
+     would be far over the card, which then shortens the page when drawn and pulls the scroll position back (#2493).
+     Inside heights then, at 360 and 1440 alike (mock, 12-08): 인기 길드 142, 인기 검색 126, 시세 87; about 90% here. */
+  .deferred > .column > [aria-labelledby="popular-guilds-heading"][data-short] {
+    contain-intrinsic-block-size: auto 128px;
+  }
+  .deferred > .column > [aria-labelledby="popular-heading"][data-short] {
+    contain-intrinsic-block-size: auto 112px;
+  }
+  .deferred > .column > [aria-labelledby="market-heading"][data-short] {
+    contain-intrinsic-block-size: auto 78px;
+  }
   @media (max-width: 600px) {
     /* The schedule's rows wrap on phones (below): 860-918px at 320-360. */
     .deferred > .column > [aria-labelledby="schedule-heading"] {
@@ -181,7 +193,8 @@
     content-visibility: visible;
   }
   /* A load that puts the page back at a place further down (reload, back/forward, an address with #): the browser
-     restores that place while the page is still coming in, so every card is drawn at once, as before (app/page.tsx). */
+     restores that place while the page is still coming in, so every card is drawn at once, as before (the root
+     layout's script, lib/home/defer-script.ts). */
   :root[data-home-defer="off"] .deferred > .column > * {
     content-visibility: visible;
   }

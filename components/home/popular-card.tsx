@@ -37,9 +37,12 @@ export function PopularCard() {
   // The other period's loading line and a shorter list keep the room, so the
   // note and the cards below stay put (A7).
   const [bodyRef, bodyHeight] = useTallest();
+  // One line in place of the list (loading, failed, still counting): the room held for the card while it waits to be
+  // drawn is the short one (home.module.css data-short, #2493).
+  const listed = !!data && data.sampleStatus !== "COLLECTING" && data.items.length > 0;
 
   return (
-    <section className={styles.panel} aria-labelledby="popular-heading">
+    <section className={styles.panel} aria-labelledby="popular-heading" data-short={!listed || undefined}>
       {/* Drawn once whole (data-fp-whole): with the first HTML painted in parts, the 기간 group was drawn empty (6×6 at
           the head's end) and grew leftwards when its buttons came (home 360, 7일 address: 0.0014 before the page woke). */}
       <div className={styles.panelHead} data-fp-whole="">
