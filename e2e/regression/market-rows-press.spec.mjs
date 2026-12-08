@@ -22,9 +22,16 @@ for (const width of WIDTHS.filter((w) => w > 420 && w !== 901 && w !== 1024))
         const control = controls.nth(i);
         if ((await control.getAttribute("aria-pressed")) === "true") continue;
         const name = `${group}/${(await control.textContent()).trim()}`;
-        const shift = await shiftsDuring(page, () => control.click());
+        // Measured until the new board has landed, not for a fixed time from the press: the press took (the control
+        // reads pressed, so a dead button fails here) and the rows for it are drawn (the kept previous rows are marked
+        // busy, which ROWS leaves out). The settle then catches what lands right after them.
+        const shift = await shiftsDuring(page, async () => {
+          await control.click();
+          await expect(control, `${name} 눌림`).toHaveAttribute("aria-pressed", "true");
+          await expect(page.locator(`${BOARD} ul[aria-busy]`)).toHaveCount(0);
+          await expect(rows.first()).toBeVisible();
+        });
         if (shift.all > 0) moved.push(`${name}: ${shift.all} (${shift.moved})`);
-        await expect(rows.first()).toBeVisible();
         const hs = await rows.evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().height)));
         if (new Set(hs).size !== 1 || hs[0] > 100) moved.push(`${name}: 줄 높이 ${[...new Set(hs)]}`);
       }
