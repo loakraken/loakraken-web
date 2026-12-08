@@ -78,13 +78,18 @@ const CHUNK = /\/_next\/static\/chunks\/[^?]+\.js(\?|$)/;
 // How a chunk names another chunk it may load (the chunk lists in the bundler's loaders).
 const CHUNK_REF = /static\/chunks\/[\w~.-]+\.js/g;
 
+// Text only the 스펙업 tab's own module carries, and text only its guide's module (spec-up-guide, a chunk of its own the
+// tab loads on the client once the page has woken) carries.
+const SPEC_UP_TAB_TEXT = "스펙업 가이드를 준비하고 있어요";
+const GUIDE_TEXT = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌어";
+
 /**
- * The paths of the chunks that carry the 스펙업 tab's code (its text). The tab's module is in more than one chunk (the
- * one named in the server HTML, and others asked for only when a try fails or when the tab is opened later), so waiting
- * for what a page asks for misses some on a busy runner. Instead: the chunks a page opened by the tab's address asks
- * for, then every chunk they name, and so on; each one read once with the context's own requests, outside any route.
+ * The paths of the chunks that carry `text`. The 스펙업 tab's module is in more than one chunk (the one named in the
+ * server HTML, and others asked for only when a try fails or when the tab is opened later), so waiting for what a page
+ * asks for misses some on a busy runner. Instead: the chunks a page opened by the tab's address asks for, then every
+ * chunk they name, and so on; each one read once with the context's own requests, outside any route.
  */
-async function specUpChunks(page) {
+async function chunksWith(page, text, atLeast) {
   const scout = await page.context().newPage();
   const asked = new Set();
   scout.on("request", (request) => CHUNK.test(request.url()) && asked.add(new URL(request.url()).pathname));
@@ -97,7 +102,7 @@ async function specUpChunks(page) {
   while (queue.length) {
     const path = queue.shift();
     const body = await (await page.request.get(path)).text();
-    if (body.includes("스펙업 가이드를 준비하고 있어요")) blocked.add(path);
+    if (body.includes(text)) blocked.add(path);
     for (const [ref] of body.matchAll(CHUNK_REF)) {
       const next = `/_next/${ref}`;
       if (seen.has(next)) continue;
@@ -105,10 +110,21 @@ async function specUpChunks(page) {
       queue.push(next);
     }
   }
-  // At least the chunk named in the server HTML and the one the tab's own import asks for.
-  expect(blocked.size, `스펙업 탭 코드가 든 청크 (살펴본 청크 ${seen.size}개 중)`).toBeGreaterThan(1);
+  expect(blocked.size, `'${text}'가 든 청크 (살펴본 청크 ${seen.size}개 중)`).toBeGreaterThanOrEqual(atLeast);
   return blocked;
 }
+// The tab's own chunks: at least the one named in the server HTML and the one the tab's own import asks for.
+const specUpChunks = (page) => chunksWith(page, SPEC_UP_TAB_TEXT, 2);
+
+// Console errors other than the blocked chunks' own (logged on purpose).
+function unexpectedErrors(page) {
+  const errors = [];
+  const expected = /ChunkLoadError|Failed to load chunk|Failed to load resource|net::ERR_FAILED/;
+  page.on("console", (m) => m.type() === "error" && !fixtureIgnoresConsole(m) && !expected.test(m.text()) && errors.push(m.text()));
+  page.on("pageerror", (e) => !expected.test(String(e)) && errors.push(String(e)));
+  return errors;
+}
+
 /**
  * Runs `open` with the 스펙업 tab's chunks failing, checks the tab's own line, then lets them come and retries. Only those
  * chunks are routed: found first on pages of their own (specUpChunks), so the route holds no other request and reads no
@@ -117,10 +133,7 @@ async function specUpChunks(page) {
  */
 async function failThenRetry(page, open) {
   const blocked = await specUpChunks(page);
-  const errors = [];
-  const expected = /ChunkLoadError|Failed to load chunk|Failed to load resource|net::ERR_FAILED/;
-  page.on("console", (m) => m.type() === "error" && !fixtureIgnoresConsole(m) && !expected.test(m.text()) && errors.push(m.text()));
-  page.on("pageerror", (e) => !expected.test(String(e)) && errors.push(String(e)));
+  const errors = unexpectedErrors(page);
   const state = { block: true };
   await page.route(
     (url) => blocked.has(url.pathname),
@@ -159,5 +172,25 @@ test.describe("탭 코드가 오지 않을 때", () => {
   // blocked: with one let through, the retry draws the whole tab and no line ever shows.
   test("주소로 연 탭: 코드가 곧바로 실패해도 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다 @regression", async ({ page }) => {
     await failThenRetry(page, () => page.goto(characterPath(NAME, "specup")));
+  });
+
+  // The tab drawn with the page, once the page has woken: a chunk of the tab's own loaded only then (its guide) fails.
+  // The boundary around the tab drawn with the page keeps that to the tab: its line and buttons, the tab list and the rest
+  // of the page stay (#2535; without that boundary the whole character view went).
+  test("주소로 연 탭: 깨어난 뒤 그 탭 안의 코드(가이드)가 오지 않아도 그 탭만 안내, 탭 목록과 페이지는 그대로 @regression", async ({ page }) => {
+    const blocked = await chunksWith(page, GUIDE_TEXT, 1);
+    const errors = unexpectedErrors(page);
+    await page.route(
+      (url) => blocked.has(url.pathname),
+      (route) => route.abort("failed"),
+    );
+    await page.goto(characterPath(NAME, "specup"));
+    await expect(failed(page)).toBeVisible({ timeout: 15_000 });
+    await expect(tabs(page)).toBeVisible();
+    await expect(tabs(page).getByRole("link", { name: "스펙업" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("Application error")).toHaveCount(0);
+    await expect(failed(page).getByRole("button")).toHaveText(["다시 불러오기", "새로고침"]);
+    expect(errors, "예상한 것 말고 다른 콘솔 오류가 없어야 한다").toEqual([]);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });

@@ -19,24 +19,54 @@ async function openHome(page, width, hash = "") {
 }
 
 // One step: scroll to y at once and let the first frame after it be drawn (cards near the screen are laid out in it).
-// Then note the element in the middle of the screen, wait two more frames and a moment, and read how far that element
-// moved on screen (what a reader sees) and how far the scroll position was corrected since the scroll (jump). A
-// position cut back because the page got shorter at its bottom (clamped) is logged apart from a correction.
+// Then note the element in the middle of the screen, wait until every deferred card on screen has been drawn (not
+// skipped by content-visibility: a stillness counted before that could end before the drawing moved anything), and then
+// until the element and the scroll position have held still for STILL frames in a row (#2493: a fixed wait could read
+// before a card was drawn on a slow runner); both within WAIT_MS. `drawn` false is a result too, which check() fails.
+// Read how far that element moved on screen (what a reader sees) and how far the scroll position was corrected since
+// the scroll (jump). A position cut back because the page got shorter at its bottom (clamped) is logged apart from a
+// correction. Never still within WAIT_MS is a result too: `settled` false, which check() fails.
+// The deferred cards (home.module.css .deferred > .column > *). content-visibility skips a card's contents, not the card:
+// whether it has been drawn is asked of its first child.
+const DEFERRED_CARDS = "[class*='deferred'] > [class*='column'] > *";
+const STILL = 5;
+const WAIT_MS = 3000;
 const step = (page, y) =>
-  page.evaluate(async (target) => {
-    const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    window.scrollTo({ top: target, behavior: "instant" });
-    const asked = scrollY;
-    await frames();
-    const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
-    const before = el?.getBoundingClientRect().top ?? 0;
-    await frames();
-    await new Promise((done) => setTimeout(done, 150));
-    const after = el?.isConnected ? el.getBoundingClientRect().top : before;
-    const max = document.documentElement.scrollHeight - innerHeight;
-    const clamped = scrollY < asked && Math.abs(scrollY - max) < 1;
-    return { y: Math.round(asked), jump: Math.round(scrollY - asked), clamped, moved: Math.round(after - before) };
-  }, y);
+  page.evaluate(
+    async ({ target, still, waitMs, selector }) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+      window.scrollTo({ top: target, behavior: "instant" });
+      const asked = scrollY;
+      await frame();
+      await frame();
+      const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+      const top = () => (el?.isConnected ? el.getBoundingClientRect().top : null);
+      const before = top() ?? 0;
+      const start = performance.now();
+      const cards = [...document.querySelectorAll(selector)];
+      const onScreen = (card) => {
+        const box = card.getBoundingClientRect();
+        return box.bottom > 0 && box.top < innerHeight;
+      };
+      const undrawn = () => cards.some((card) => onScreen(card) && !(card.firstElementChild ?? card).checkVisibility({ contentVisibilityAuto: true }));
+      let waited = 0;
+      for (; undrawn() && performance.now() - start < waitMs; waited++) await frame();
+      const drawn = !undrawn();
+      let last = `${top()} ${scrollY}`;
+      let held = 0;
+      while (held < still && performance.now() - start < waitMs) {
+        await frame();
+        const now = `${top()} ${scrollY}`;
+        held = now === last ? held + 1 : 0;
+        last = now;
+      }
+      const after = top() ?? before;
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const clamped = scrollY < asked && Math.abs(scrollY - max) < 1;
+      return { y: Math.round(asked), jump: Math.round(scrollY - asked), clamped, moved: Math.round(after - before), cards: cards.length, drawn, waited, settled: held >= still };
+    },
+    { target: y, still: STILL, waitMs: WAIT_MS, selector: DEFERRED_CARDS },
+  );
 
 const bottom = (page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 const screen = (page) => page.evaluate(() => innerHeight);
@@ -48,10 +78,26 @@ const PULLED_BACK = -8;
 function check(steps, name) {
   const moved = steps.filter((s) => Math.abs(s.moved) > 1);
   const jumps = steps.filter((s) => s.jump > MAX_JUMP || s.jump < PULLED_BACK);
-  console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(${s.clamped ? "clamped" : "jump"} ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ")}`);
+  const undrawn = steps.filter((s) => !s.drawn);
+  const restless = steps.filter((s) => !s.settled);
+  console.log(`${name}: ${steps.map((s) => `${s.y}${s.jump ? `(${s.clamped ? "clamped" : "jump"} ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}${s.waited ? `(drawn +${s.waited}f)` : ""}`).join(" ")}`);
+  expect(steps.filter((s) => !s.cards), `${name}: 미루는 카드를 찾지 못한 걸음`).toEqual([]);
+  expect(undrawn, `${name}: ${WAIT_MS}ms 안에 화면의 카드가 그려지지 않은 걸음`).toEqual([]);
+  expect(restless, `${name}: ${WAIT_MS}ms 안에 ${STILL}프레임 동안 멈추지 않은 걸음`).toEqual([]);
   expect(moved, `${name}: 화면 가운데 요소가 움직인 걸음`).toEqual([]);
   expect(jumps, `${name}: 스크롤 위치가 ${MAX_JUMP}px 넘게 밀리거나 ${-PULLED_BACK}px 넘게 당겨진 걸음`).toEqual([]);
 }
+
+// The draw check in step() can tell: at 360 the cards run far below the first screen, and at the top those are not
+// drawn yet. (At 1440 the page is short enough that every card is drawn at once.)
+test("360: 걸음의 그림 확인이 아직 그리지 않은 카드를 가려낸다 @regression", async ({ page }) => {
+  await openHome(page, 360);
+  const undrawn = await page.evaluate(
+    (selector) => [...document.querySelectorAll(selector)].filter((card) => !(card.firstElementChild ?? card).checkVisibility({ contentVisibilityAuto: true })).length,
+    DEFERRED_CARDS,
+  );
+  expect(undrawn, "맨 위에서 아직 그리지 않은 카드").toBeGreaterThan(0);
+});
 
 for (const width of [320, 360, 768, 1440]) {
   test(`${width}: 홈을 위→아래, 맨 아래→위로 스크롤해도 화면이 밀리거나 스크롤 위치가 튀지 않는다 @regression`, async ({ page }) => {
@@ -132,7 +178,7 @@ for (const width of [320, 360, 768, 1440]) {
     await page.reload();
     await page.waitForFunction(() => window.__lkHydrated);
     await page.waitForTimeout(800);
-    // A reload draws every card at once (app/page.tsx), as before this change.
+    // A reload draws every card at once (the root layout's script, lib/home/defer-script.ts), as before this change.
     await expect(page.locator("html")).toHaveAttribute("data-home-defer", "off");
     const after = await page.evaluate(() => Math.round(scrollY));
     console.log(`새로고침: ${before} -> ${after}`);
@@ -141,3 +187,27 @@ for (const width of [320, 360, 768, 1440]) {
     expect(shift.all, `새로고침 첫 로드 흔들림 (${shift.moved})`).toBe(0);
   });
 }
+
+// #2493 3: the deferral script is the root layout's, on a first load of the home only. A move inside the site to the
+// home renders no script tag in the page: React does not run one it renders on the client (dev mode warned about it),
+// and the home mounted after such a move does not defer its cards anyway (home.tsx).
+// The script tags themselves: Next's page data (self.__next_f scripts) carries the same text as a string, not a tag.
+const deferScripts = (page) =>
+  page.evaluate(
+    () => [...document.scripts].filter((s) => s.textContent.includes("data-home-defer") && !s.textContent.includes("__next_f")).length,
+  );
+
+test("홈 첫 로드에는 카드 미루기 스크립트가 하나 있고, 다른 페이지에서 홈으로 옮겨 오면 페이지 안에 스크립트가 생기지 않는다 @regression", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => window.__lkHydrated);
+  expect(await deferScripts(page), "홈 첫 로드의 스크립트 수").toBe(1);
+
+  await page.goto("/about");
+  await page.waitForFunction(() => window.__lkHydrated);
+  expect(await deferScripts(page), "소개 첫 로드의 스크립트 수").toBe(0);
+  // The site's own home link (in-app move: the root layout stays).
+  await page.evaluate(() => document.querySelector('header a[href="/"]').click());
+  await expect(page.locator("#home-main")).toBeVisible();
+  expect(await deferScripts(page), "홈으로 옮겨 온 뒤의 스크립트 수").toBe(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-home-defer");
+});

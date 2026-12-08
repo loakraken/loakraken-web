@@ -183,7 +183,9 @@ function MarketSummary() {
   const limit = useRateLimit(query.error);
   const items = query.data?.data.items.slice(0, 6) ?? [];
   return (
-    <section className={styles.panel} aria-labelledby="market-heading">
+    // data-short: one line in place of the list (loading, failed), so the room held for it while it waits to be drawn
+    // is the short one (home.module.css, #2493).
+    <section className={styles.panel} aria-labelledby="market-heading" data-short={!items.length || undefined}>
       <div className={styles.panelHead}>
         <h2 id="market-heading">재련 재료 시세</h2>
         <Link href="/market" className={styles.more}>
@@ -244,6 +246,9 @@ export function HomeDashboard({
   // Cards are laid out when they come near the screen only on the page as first served (the server's HTML, before the
   // page woke). On a move inside the site, Back included, the router puts the scroll position back while the cards
   // mount, and a card still at its placeholder height would move what is on screen.
+  // Decided once, at this component's first mount, from whether the page has woken (window.__lkHydrated). That holds
+  // only while nothing above it waits: a Suspense or loading boundary put above the home would mount it after the page
+  // woke, even on the first load, and the cards would no longer be deferred there (#2493). Move the decision with it.
   const [deferred] = useState(() => typeof window === "undefined" || !(window as { __lkHydrated?: boolean }).__lkHydrated);
   return (
     <div className={styles.page}>
