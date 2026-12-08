@@ -109,6 +109,53 @@ for (const { to, label, preempt, widths } of REFILLS)
     expect(await lines(), "추천 카드 설명 줄의 y · 높이").toEqual(linesBefore);
   });
 
+// #2565: a price that is not a number (or out of range) shows its message under the price field. That message used to
+// come in as a new line and push the 파티 인원 group down 31px (CLS 0.0163 at 390 when the value changes without a key,
+// as a paste from the menu or a phone's word bar does). The message line now has its place from the start, as does the
+// party field's own message, so neither the group nor the result column moves on any of these changes.
+const STEPS = [
+  // 7 digits: the bids stay inside the held 7-digit number boxes (#2354); an 8-digit bid is wider (not this case).
+  { what: "가격 9999999", box: PRICE, text: "9999999", message: null },
+  { what: "가격 'abc'", box: PRICE, text: "abc", message: "숫자만 입력해 주세요." },
+  { what: "가격 지움", box: PRICE, text: "", message: null },
+  { what: "가격 'abc'(빈 칸에서)", box: PRICE, text: "abc", message: "숫자만 입력해 주세요." },
+  { what: "가격 0", box: PRICE, text: "0", message: "1골드 이상 입력해 주세요." },
+  { what: "가격 2000000000", box: PRICE, text: "2000000000", message: "10억 골드 이하로 입력해 주세요." },
+  { what: "가격 87500", box: PRICE, text: "87500", message: null },
+  { what: "인원 직접 입력 1", box: "직접 입력", text: "1", message: /명 사이로 입력해 주세요\.$/ },
+  { what: "인원 직접 입력 지움", box: "직접 입력", text: "", message: null },
+];
+for (const width of [320, 390, 1280])
+  test(`경매 입찰가: 잘못된 가격 · 인원의 안내가 나와도 파티 인원 · 결과 자리 그대로, 흔들림 0 @${width} @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await watchShifts(page);
+    await gotoReady(page, "/tools/auction");
+    const party = page.getByRole("group", { name: "파티 인원" });
+    const output = page.getByRole("region", { name: "이 값까지 입찰하세요" });
+    const place = async () => {
+      const box = (locator) =>
+        locator.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.x + scrollX, r.y + scrollY, r.width, r.height].map(Math.round).join(",");
+        });
+      return { party: await box(party), output: await box(output) };
+    };
+    const before = await place();
+    for (const step of STEPS) {
+      const field = page.getByRole("textbox", { name: step.box });
+      const shift = await shiftsDuring(
+        page,
+        async () => {
+          await field.fill(step.text);
+          if (step.message) await expect(page.getByRole("alert").filter({ hasText: step.message })).toBeVisible();
+          else await expect(field).not.toHaveAttribute("aria-invalid", "true");
+        },
+        700,
+      );
+      expect(shift.all, `${step.what}: 흔들림 (${shift.moved})`).toBe(0);
+      expect(await place(), `${step.what}: 파티 인원 · 추천 카드 자리`).toEqual(before);
+    }
+  });
 
 // CI #2362 (stats sweep, 360): a first HTML cut inside the table drew it wider than the finished table, and with CI's
 // faces wider than its column, so the page's column grew 5px and the summary above moved when the rest came. Local
