@@ -23,6 +23,9 @@ for (const width of [360, 1280])
     expect(html).toContain("게임 업데이트로 없어진 제압 고정은 뺐어요");
     expect(html).toContain("원한 고정 풀기");
     expect(html).not.toContain("주력 제압 고정 풀기");
+    // Counted, not the empty sample: the sections' tie note is there, the no-sample line is not.
+    expect(html).toContain("치명→특화→신속 순으로 골랐어요");
+    expect(html).not.toContain("아직 이 직업의 표본이 없어요");
     await gotoReady(page, link);
     await expect(page).not.toHaveURL(/fixTopStat=/);
     await expect(page).toHaveURL(/fixEngraving=/);
