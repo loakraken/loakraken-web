@@ -137,6 +137,12 @@ const HELD = 99_999_999;
 const SIZE = calculateAuction(HELD, 8);
 const SIZE_BID = formatGold(HELD);
 const SIZE_SHARE = `1인 ${formatGold(HELD)}`;
+// The sale profit and the use-it-yourself loss are 7 digits at most up to that price (about 7,600,000 and 4,400,000).
+// Their sizers are all 9s, as the bid's are, not one result's own digits: the numbers are tabular-nums, but on Linux
+// each digit's width is rounded to a whole pixel on its own, so '1' and '7' come out 1px narrower than '9' and a
+// result's '+5,835,893G' drew 1px wider than the sizer '+7,604,346G' (CI, 320 and 360: the columns moved 1px).
+const SIZE_PROFIT = formatSigned(9_999_999);
+const SIZE_LOSS = formatSigned(-9_999_999);
 // The card's two lines, each one text node (the words after a number are not a node of their own that moves
 // when the digits change), and each held by the same line with every number at 8 digits (#2354, #2358).
 const noteText = (useMyself: string) =>
@@ -435,11 +441,11 @@ function Strategies({ result }: { result: AuctionResult | null }) {
                     <span className={styles.anchor} data-hidden="" aria-hidden="true">
                       {id === "useMyself" ? (
                         <>
-                          {formatSigned(SIZE.breakEven - SIZE.useMyself)}
+                          {SIZE_LOSS}
                           <span className={`${styles.loss} ${styles.anchor}`}> 손해</span>
                         </>
                       ) : (
-                        formatSigned(SIZE.breakEven - SIZE.strategies[0].bid)
+                        SIZE_PROFIT
                       )}
                     </span>
                     <span className={styles.anchor}>
