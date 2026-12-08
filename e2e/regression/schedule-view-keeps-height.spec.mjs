@@ -136,7 +136,7 @@ for (const [clock, pin] of DAYS)
       // board is already free and as tall as it ends up. Let go late (a frame or more) or not at all, it is still kept there.
       const scroll = await page.evaluate(() => Math.round(scrollY));
       const resized = await resizeAndRecord(page, board, width + 30);
-      await expect(board).not.toHaveAttribute("data-kept");
+      await expect(board, `${label}: 폭을 바꿨는데 지킨 높이를 놓지 않음`).not.toHaveAttribute("data-kept");
       console.log(`${label}: 폭 바꾼 첫 프레임 ${JSON.stringify(resized.first)} / 끝 높이 ${resized.settled}`);
       expect(resized.first.kept, `${label}: 폭 바꾼 첫 프레임에 아직 지킨 높이`).toBe(false);
       expect(resized.first.height, `${label}: 폭 바꾼 첫 프레임의 일정판 높이가 끝 높이와 다름`).toBe(resized.settled);
@@ -164,7 +164,7 @@ const rectText = (r) => (r ? `${r.x},${r.y} ${r.w}x${r.h}` : "없음");
 /** A 1px width round trip, waited out (the release a kept board has; a no-op on one that keeps nothing). */
 async function roundTrip(page, board, width) {
   await page.setViewportSize({ width: width + 1, height: SCREEN });
-  await expect(board).not.toHaveAttribute("data-kept");
+  await expect(board, "1px 폭 왕복에 지킨 높이를 놓지 않음").not.toHaveAttribute("data-kept");
   await page.setViewportSize({ width, height: SCREEN });
   await page.waitForTimeout(300);
 }
