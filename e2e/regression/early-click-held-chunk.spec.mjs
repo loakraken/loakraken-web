@@ -12,13 +12,27 @@ async function holdRosterChunk(page) {
   const held = new Promise((r) => (release = r));
   const urls = [];
   await page.route("**/_next/static/chunks/*.js", async (route) => {
-    const response = await route.fetch();
-    const body = await response.text();
+    let response;
+    let body;
+    // A fetched answer can be let go before it is read (seen 1 in 20): fetch it again once, then pass the request on.
+    for (let tries = 0; body === undefined && tries < 2; tries++) {
+      try {
+        response = await route.fetch();
+        body = await response.text();
+      } catch {
+        body = undefined;
+      }
+    }
+    if (body === undefined) {
+      await route.continue().catch(() => {});
+      return;
+    }
     if (body.includes(TAB_CODE)) {
       urls.push(route.request().url());
       await held;
     }
-    await route.fulfill({ response, body });
+    // Sent as plain bytes, not as the fetched answer: that one may be let go while the chunk is held.
+    await route.fulfill({ status: response.status(), headers: response.headers(), body }).catch(() => {});
   });
   return { release: () => release(), urls };
 }
