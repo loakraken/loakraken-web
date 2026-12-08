@@ -154,11 +154,10 @@ test.describe("탭 코드가 오지 않을 때", () => {
     });
   });
 
-  // The tab drawn with the page (opened by its address): its code is named in the server HTML. When that chunk fails
-  // fast (at once here, as offline or a 404 right after a deploy), the tab stays as the server's HTML with no line and no
-  // retry (2 of 3 tries; 1 of 5 with the failure 500ms late; still 2 of 5 when it waits for hydration to start). #2532
-  // makes this pass; until then it is listed here, not run.
-  test.fixme("주소로 연 탭(#2532): 코드가 곧바로 실패해도 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다 @regression", async ({ page }) => {
+  // The tab drawn with the page (opened by its address): its code is named in the server HTML, and here it fails at once,
+  // before the page has woken (as offline or a 404 right after a deploy). Every chunk with the tab's code has to be
+  // blocked: with one let through, the retry draws the whole tab and no line ever shows.
+  test("주소로 연 탭: 코드가 곧바로 실패해도 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다 @regression", async ({ page }) => {
     await failThenRetry(page, () => page.goto(characterPath(NAME, "specup")));
   });
 });
