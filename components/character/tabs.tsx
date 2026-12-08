@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, createContext, lazy, memo, Suspense, type ComponentType, type ErrorInfo, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, createContext, lazy, memo, Suspense, type ComponentType, type ErrorInfo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Bookmark } from "@/components/ui/icons/bookmark";
 import { BookmarkBold } from "@/components/ui/icons/bookmark-bold";
@@ -185,23 +185,30 @@ function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>, eager:
       refocus: false,
       Body: loaded ?? First,
     }));
-    const retry = (focusInside: boolean) =>
-      setTried((now) => ({ attempt: now.attempt + 1, refocus: focusInside, Body: fresh() }));
-    const { attempt, refocus, Body } = tried;
-    const Eager = eager;
-    if (withPage && attempt === 0)
+    const retry = useCallback(
+      (focusInside: boolean) => setTried((now) => ({ attempt: now.attempt + 1, refocus: focusInside, Body: fresh() })),
+      [],
+    );
+    // The same element while the props and the try are the same. Right after hydration React renders this again on its
+    // own (clientMount above: the server value differs), and a new <Eager {...props} /> then ran the whole tab again in
+    // the task that ends hydration (study step 3: ~75 ms at CPU x4 in a profiling build). The same element is skipped.
+    return useMemo(() => {
+      const { attempt, refocus, Body } = tried;
+      const Eager = eager;
+      if (withPage && attempt === 0)
+        return (
+          <TabCodeBoundary key={attempt} attempt={attempt} refocus={refocus} onRetry={retry}>
+            <Eager {...props} />
+          </TabCodeBoundary>
+        );
       return (
         <TabCodeBoundary key={attempt} attempt={attempt} refocus={refocus} onRetry={retry}>
-          <Eager {...props} />
+          <Suspense fallback={<TabCodeLoading />}>
+            <Body {...props} />
+          </Suspense>
         </TabCodeBoundary>
       );
-    return (
-      <TabCodeBoundary key={attempt} attempt={attempt} refocus={refocus} onRetry={retry}>
-        <Suspense fallback={<TabCodeLoading />}>
-          <Body {...props} />
-        </Suspense>
-      </TabCodeBoundary>
-    );
+    }, [props, tried, withPage, retry]);
   }
   return LazyTab;
 }
