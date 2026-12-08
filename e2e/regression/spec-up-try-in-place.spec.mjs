@@ -14,7 +14,9 @@ for (const width of [320, 1280])
     await page.setViewportSize({ width, height: 900 });
     await gotoReady(page, `${characterPath(fresh(), "specup")}&sort=EFFICIENCY`);
     const table = page.getByRole("table", { name: /스펙업 후보/ });
-    const link = table.getByRole("link", { name: /시뮬레이터에서 적용해 보기$/ }).first();
+    // The quality row (투구 품질 95 → 100): its part is in this mock character's simulator, so the change is sent. The
+    // list's first gem row names a slot this character's simulator does not have (no change, nothing to ask).
+    const link = table.getByRole("link", { name: /품질.*시뮬레이터에서 적용해 보기$/ }).first();
     await expect(link).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "캐릭터 정보 탭" });
     // The tab bar itself, held: the same node after the move means the character view was kept, not made anew.
