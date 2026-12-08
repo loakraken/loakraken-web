@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -8,7 +8,7 @@ import {
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { failureOf, isRateLimitCode } from "@/lib/api/rate-limit";
-import { replayEarlyClicks } from "@/lib/early-clicks";
+import { markCommitted, replayEarlyClicks } from "@/lib/early-clicks";
 import { listenForOpenTabs } from "@/lib/multi-search/share";
 
 export default function Providers({
@@ -30,6 +30,8 @@ export default function Providers({
           }),
   );
 
+  // At the page's commit: from here a press is React's own, so the early-click recorder stops (#2571).
+  useLayoutEffect(markCommitted, []);
   // Runs after the whole page hydrated: taps made before that count now.
   useEffect(replayEarlyClicks, []);
   // Every page: the open tabs of the site share the last multi-search list.
