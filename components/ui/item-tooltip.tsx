@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { createPortal } from "react-dom"
+import { createPortal, flushSync } from "react-dom"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { chromeBottom } from "@/components/ui/chrome-bottom"
@@ -21,6 +21,9 @@ import { ITEM_TIP_FACE as FACE, ITEM_TIP_SCROLL as SCROLL } from "./item-tooltip
 // time, never while drawing: every item is the same popover on the server and
 // in the first client render, so hydration on a phone redraws nothing (before,
 // each item switched to a sheet of its own right after hydration).
+//
+// Until it is first asked for, an item is a plain button with the trigger's own
+// markup, and no Popover is mounted for it (see ItemTooltip below).
 //
 // <ItemTooltip>
 //   <ItemTooltipTrigger aria-label="+19 운명의 전율 머리장식 상세">…</ItemTooltipTrigger>
@@ -132,18 +135,111 @@ function useBelowChrome(open: boolean, close: () => void) {
   return { setTrigger, top, trigger }
 }
 
-function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: PopoverPrimitive.Root.Props) {
-  const [innerOpen, setInnerOpen] = React.useState(defaultOpen ?? false)
-  const shown = open ?? innerOpen
+// --- Plain until first asked for --------------------------------------------
+//
+// A Base UI Popover for every item, mounted while the page hydrates, was most of
+// the character page's own blocking time on a phone (study 12-08, 360 px, CPU
+// x4). So an item is drawn as a plain button with the trigger's own markup
+// (same element, attributes and size) until the first intent: a mouse or pen
+// coming onto it, or a press (click, tap, Enter, Space). Its Popover mounts
+// then, at once, and that intent is passed on to it: a pointer already resting
+// on the item waits the hover delay from there, a press opens it. Mounting draws
+// the trigger's button anew, so focus on it is put back. Focus alone does not
+// mount it (claiming the one card needs no Popover), so Tab stays cheap.
+
+type Replay =
+  /** The pointer came onto the item: Base UI's hover starts from its own mouseenter. */
+  | { hover: true; x: number; y: number }
+  /** A press: the same click, on the trigger that is now there. */
+  | { hover: false; init: PointerEventInit; focus: boolean }
+
+const PlainContext = React.createContext<{
+  arm: (replay: Replay | null) => void
+  notePointer: (pointerType: string | null) => void
+  claim: (source: Element | null) => void
+  setElement: (element: HTMLElement | null) => void
+} | null>(null)
+
+function ItemTooltip({
+  open,
+  defaultOpen,
+  children,
+  ...props
+}: Omit<PopoverPrimitive.Root.Props, "children"> & { children?: React.ReactNode }) {
+  const [armed, setArmed] = React.useState(Boolean(open ?? defaultOpen))
+  // Opened from outside before any intent: the Popover mounts, and stays.
+  if (open && !armed) setArmed(true)
   const id = React.useId()
-  // This item's card goes to the page's sheet: set by a touch press (read at
-  // press time), never while drawing, so the first client render is the server's.
-  const [sheet, setSheet] = React.useState(false)
   const pointer = React.useRef<string | null>(null)
   const notePointer = React.useCallback((pointerType: string | null) => {
     pointer.current = pointerType
     if (pointerType === "touch") void loadItemSheet().catch(() => undefined)
   }, [])
+  const element = React.useRef<HTMLElement | null>(null)
+  const setElement = React.useCallback((node: HTMLElement | null) => {
+    element.current = node
+  }, [])
+  const claim = React.useCallback((source: Element | null) => claimCard({ id, source }), [id])
+  const replay = React.useRef<Replay | null>(null)
+  const arm = React.useCallback((next: Replay | null) => {
+    replay.current = next
+    // Now, inside the event: whatever the user does next reaches the Popover's trigger.
+    flushSync(() => setArmed(true))
+  }, [])
+  // After the Popover and its trigger have set up (their effects run before this one).
+  React.useEffect(() => {
+    const next = replay.current
+    replay.current = null
+    const node = element.current
+    if (!armed || !next || !node?.isConnected) return
+    if (next.hover) {
+      node.dispatchEvent(new MouseEvent("mouseenter", { clientX: next.x, clientY: next.y }))
+      node.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientX: next.x, clientY: next.y }))
+      return
+    }
+    if (next.focus) node.focus({ preventScroll: true, focusVisible: next.init.detail === 0 } as FocusOptions)
+    // WebKit's click has no pointer type: the one noted when the press began.
+    const init = { ...next.init, pointerType: next.init.pointerType || (next.init.detail ? (pointer.current ?? "") : "") }
+    node.dispatchEvent(typeof PointerEvent === "function" ? new PointerEvent("click", init) : new MouseEvent("click", init))
+  }, [armed])
+  const plain = React.useMemo(
+    () => (armed ? null : { arm, notePointer, claim, setElement }),
+    [armed, arm, notePointer, claim, setElement]
+  )
+  return (
+    <PlainContext.Provider value={plain}>
+      {armed ? (
+        <LiveItemTooltip {...props} open={open} defaultOpen={defaultOpen} id={id} pointer={pointer} notePointer={notePointer} setElement={setElement}>
+          {children}
+        </LiveItemTooltip>
+      ) : (
+        children
+      )}
+    </PlainContext.Provider>
+  )
+}
+
+function LiveItemTooltip({
+  open,
+  defaultOpen,
+  onOpenChange,
+  children,
+  id,
+  pointer,
+  notePointer,
+  setElement,
+  ...props
+}: PopoverPrimitive.Root.Props & {
+  id: string
+  pointer: React.RefObject<string | null>
+  notePointer: (pointerType: string | null) => void
+  setElement: (element: HTMLElement | null) => void
+}) {
+  const [innerOpen, setInnerOpen] = React.useState(defaultOpen ?? false)
+  const shown = open ?? innerOpen
+  // This item's card goes to the page's sheet: set by a touch press (read at
+  // press time), never while drawing, so the first client render is the server's.
+  const [sheet, setSheet] = React.useState(false)
   // Only the item the sheet shows reads anything new from it.
   const slot = React.useSyncExternalStore(
     subscribeSheet,
@@ -223,7 +319,18 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
   }, [sheetOpen])
   const claim = React.useCallback((source: Element | null) => claimCard({ id, source }), [id])
   const returnFocus = React.useCallback(() => !takenOver.current, [])
-  const anchor = React.useMemo(() => ({ ...below, claim, returnFocus }), [below, claim, returnFocus])
+  const setBelowTrigger = below.setTrigger
+  const setTrigger = React.useCallback(
+    (node: HTMLElement | null) => {
+      setBelowTrigger(node)
+      setElement(node)
+    },
+    [setBelowTrigger, setElement]
+  )
+  const anchor = React.useMemo(
+    () => ({ top: below.top, setTrigger, claim, returnFocus }),
+    [below.top, setTrigger, claim, returnFocus]
+  )
   const sheetContext = React.useMemo(() => ({ slot, sheetOpen, notePointer, id }), [slot, sheetOpen, notePointer, id])
   return (
     <SheetContext.Provider value={sheetContext}>
@@ -241,16 +348,84 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
  * keeps it open. The card does not follow the pointer. On touch a tap opens
  * the sheet. */
 /** `openOnHover={false}` for a trigger that should open on a press only (a list row). */
-function ItemTooltipTrigger({ className, openOnHover = true, ...props }: PopoverPrimitive.Trigger.Props) {
+function ItemTooltipTrigger({
+  className,
+  openOnHover = true,
+  delay = 180,
+  closeDelay = 100,
+  ...props
+}: React.ComponentProps<"button"> & { openOnHover?: boolean; delay?: number; closeDelay?: number }) {
+  const plain = React.useContext(PlainContext)
   const { setTrigger, claim } = React.useContext(AnchorContext)
   const { notePointer, sheetOpen } = React.useContext(SheetContext)
+  if (plain) {
+    const { arm, setElement } = plain
+    // The trigger as Base UI draws it while closed (PopoverTrigger: a button, aria-haspopup, aria-expanded, its
+    // click-trigger mark), so nothing moves or reads differently when it takes over.
+    return (
+      <button
+        type="button"
+        data-slot="item-tooltip-trigger"
+        data-base-ui-click-trigger=""
+        aria-haspopup="dialog"
+        aria-expanded={false}
+        className={cn("cursor-default", className)}
+        {...props}
+        ref={setElement}
+        onPointerEnter={(event) => {
+          props.onPointerEnter?.(event)
+          if (event.pointerType !== "mouse" && event.pointerType !== "pen") return
+          arm(openOnHover ? { hover: true, x: event.clientX, y: event.clientY } : null)
+        }}
+        onPointerDown={(event) => {
+          plain.notePointer(event.pointerType || null)
+          props.onPointerDown?.(event)
+        }}
+        onKeyDown={(event) => {
+          plain.notePointer(null)
+          props.onKeyDown?.(event)
+        }}
+        onFocus={(event) => {
+          plain.claim(event.currentTarget)
+          props.onFocus?.(event)
+        }}
+        onClick={(event) => {
+          // This click reaches the page once: as the same click on the trigger that takes over (the caller's
+          // onClick runs there too).
+          event.stopPropagation()
+          const native = event.nativeEvent
+          arm({
+            hover: false,
+            focus: document.activeElement === event.currentTarget,
+            init: {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              detail: event.detail,
+              button: event.button,
+              buttons: event.buttons,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              screenX: event.screenX,
+              screenY: event.screenY,
+              ctrlKey: event.ctrlKey,
+              shiftKey: event.shiftKey,
+              altKey: event.altKey,
+              metaKey: event.metaKey,
+              pointerType: "pointerType" in native ? (native as PointerEvent).pointerType : "",
+            },
+          })
+        }}
+      />
+    )
+  }
   return (
     <PopoverPrimitive.Trigger
       data-slot="item-tooltip-trigger"
       ref={setTrigger}
       openOnHover={openOnHover}
-      delay={180}
-      closeDelay={100}
+      delay={delay}
+      closeDelay={closeDelay}
       className={cn("cursor-default", className)}
       {...props}
       // The sheet is this item's card too: the item reads as expanded while it is open.
@@ -289,6 +464,7 @@ function ItemTooltipContent({
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+  const plain = React.useContext(PlainContext)
   const { top, returnFocus } = React.useContext(AnchorContext)
   const { slot, id } = React.useContext(SheetContext)
   // The page's sheet shows this item: the card goes into it, still inside this
@@ -297,6 +473,8 @@ function ItemTooltipContent({
   React.useLayoutEffect(() => {
     if (slot) setSheetLabel(id, label)
   }, [slot, id, label])
+  // Not asked for yet: no Popover, nothing to draw.
+  if (plain) return null
   if (slot) return createPortal(children, slot)
   return (
     <PopoverPrimitive.Portal>
