@@ -254,7 +254,17 @@ test.describe("터치 화면", () => {
   test("390: 닫자마자 다른 아이템을 열어도(뒤로 가기가 늦게 와도) 그 시트는 열린 채, 기록 항목은 하나 @regression", async ({ page }) => {
     await page.addInitScript(() => {
       const back = history.back.bind(history);
-      history.back = () => setTimeout(back, 1500);
+      window.__heldBacks = 0;
+      window.__popsAfterHeld = 0;
+      history.back = () =>
+        setTimeout(() => {
+          window.__heldBacks += 1;
+          back();
+        }, 1500);
+      // Capture, added before the page's own listeners: counts the popstate of a held step back once it comes.
+      addEventListener("popstate", () => {
+        if (window.__heldBacks) window.__popsAfterHeld += 1;
+      }, true);
     });
     const item = await fromPrivacy(page);
     const url = page.url();
@@ -267,8 +277,8 @@ test.describe("터치 화면", () => {
     await next.tap();
     const sheet = page.getByRole("dialog", { name: await cardName(next) });
     await expect(sheet).toBeVisible();
-    // Past the held step back.
-    await page.waitForTimeout(2000);
+    // The held step back has come (its popstate has been handled).
+    await expect.poll(() => page.evaluate(() => window.__popsAfterHeld), "늦게 온 뒤로 가기").toBe(1);
     await expect(sheet, "늦게 온 뒤로 가기 뒤에도 열린 시트").toBeVisible();
     expect(page.url()).toBe(url);
     expect(await page.evaluate(() => history.length), "시트의 기록 항목 하나").toBe(entries + 1);
@@ -280,13 +290,14 @@ test.describe("터치 화면", () => {
   });
 
   test("390: 아래로 끌어 닫은 뒤 뒤로 가기는 바로 이전 페이지 @regression", async ({ page }) => {
+    // No slide: the sheet is where it stays as soon as it shows (transitions do not finish in the test browser).
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const item = await fromPrivacy(page);
     const name = await cardName(item);
     await item.tap();
     const sheet = page.getByRole("dialog", { name });
     await expect(sheet).toBeVisible();
-    // Past the slide up, then a finger drags the sheet down from its handle area.
-    await page.waitForTimeout(600);
+    // A finger drags the sheet down from its handle area.
     const box = await sheet.boundingBox();
     const x = Math.round(box.x + box.width / 2);
     const y = Math.round(box.y + 12);

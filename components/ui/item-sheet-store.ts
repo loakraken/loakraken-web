@@ -72,6 +72,9 @@ let entryWaits = false;
 const stale = new Set<number>();
 /** The page's path as last seen, to tell where a popstate came from. */
 let seenPath = "";
+/** The path seen before that, and when `seenPath` was noted by the host (0: by the popstate listener itself). */
+let pathBefore = "";
+let seenAt = 0;
 const pushEntry = () =>
   // The current state is kept (the router's own entry data), so the router sees the same page.
   window.history.pushState({ ...window.history.state, [HISTORY_KEY]: historyKey }, "", window.location.href);
@@ -80,11 +83,13 @@ const listen = () => {
   if (listening) return;
   listening = true;
   seenPath = window.location.pathname;
-  // Capture, so this runs before the router's own listener: that one draws the page it comes to at once, and the
-  // host's path effect then notes the new path before `from` is read (the skip went the wrong way).
-  window.addEventListener("popstate", () => {
-    const from = seenPath;
+  window.addEventListener("popstate", (event) => {
+    // The router's listener was added first and runs first: it draws the page it comes to at once, and the host's path
+    // effect notes that new path before this runs (the skip went the wrong way). A path noted after this popstate
+    // began is the one it comes to; it came from the path before.
+    const from = seenAt > event.timeStamp ? pathBefore : seenPath;
     seenPath = window.location.pathname;
+    seenAt = 0;
     const key = window.history.state?.[HISTORY_KEY];
     if (leaving) {
       // Our own step off the old entry has come: a sheet opened meanwhile adds its entry now.
@@ -105,7 +110,7 @@ const listen = () => {
     owned = false;
     switching = false;
     if (state.open) set({ open: false });
-  }, true);
+  });
 };
 const addEntry = () => {
   if (owned || typeof window === "undefined") return;
@@ -130,7 +135,10 @@ const leaveEntry = () => {
 };
 /** The page moved (item-sheet-host.tsx): the path a later popstate comes from. */
 export const sheetPathSeen = () => {
-  if (listening) seenPath = window.location.pathname;
+  if (!listening) return;
+  pathBefore = seenPath;
+  seenPath = window.location.pathname;
+  seenAt = performance.now();
 };
 /** A tap through the backdrop on another item: this close keeps the history entry for that item's sheet. */
 export const sheetSwitching = () => {
