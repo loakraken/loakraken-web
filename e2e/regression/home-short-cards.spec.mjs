@@ -34,7 +34,7 @@ test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
   for (const width of [360, 1440])
     for (const card of CARDS)
       for (const state of STATES)
-        test(`${width} ${card.name} ${state.name}: 미리 잡은 높이가 그린 높이보다 크지 않다`, async ({ page, request }) => {
+        test(`${width} ${card.name} ${state.name}: 미리 잡은 높이가 그린 안쪽 높이보다 크지 않다`, async ({ page, request }) => {
           // The server's own ask fails once (its first HTML then has no list); the browser's ask is this state's.
           expect((await request.post(`${MOCK}/__fail`, { data: { path: card.backend, status: 502, times: 1 } })).ok()).toBe(true);
           await page.route(card.browser, (route) => (route.request().method() === "GET" ? state.answer(route) : route.continue()));
@@ -52,10 +52,16 @@ test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
           // Drawn: brought to the screen, then its own height.
           await section.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
           await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-          const drawn = await section.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+          // The held height stands for the inside of the card (its padding and border are drawn around it either way), so
+          // it is compared with the inside height.
+          const drawn = await section.evaluate((el) => {
+            const s = getComputedStyle(el);
+            const edges = ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((sum, k) => sum + parseFloat(s[k]), 0);
+            return Math.floor(el.getBoundingClientRect().height - edges);
+          });
           const label = `${width} ${card.name} ${state.name}`;
-          console.log(`${label}: 미리 잡은 높이 ${held.value} (${held.visibility}) / 그린 높이 ${drawn}`);
+          console.log(`${label}: 미리 잡은 높이 ${held.value} (${held.visibility}) / 그린 안쪽 높이 ${drawn}`);
           // Only a card that waits to be drawn holds a height; one drawn at once (content-visibility visible) has none to check.
-          if (held.visibility === "auto") expect(held.px ?? 0, `${label}: 미리 잡은 높이가 그린 높이(${drawn})보다 큼`).toBeLessThanOrEqual(drawn);
+          if (held.visibility === "auto") expect(held.px ?? 0, `${label}: 미리 잡은 높이가 그린 안쪽 높이(${drawn})보다 큼`).toBeLessThanOrEqual(drawn);
         });
 });
