@@ -26,11 +26,13 @@ async function openHome(page, width, hash = "") {
 // Read how far that element moved on screen (what a reader sees) and how far the scroll position was corrected since
 // the scroll (jump). A position cut back because the page got shorter at its bottom (clamped) is logged apart from a
 // correction. Never still within WAIT_MS is a result too: `settled` false, which check() fails.
+// The deferred cards (home.module.css .deferred > .column > *).
+const DEFERRED_CARDS = "[class*='deferred'] > [class*='column'] > *";
 const STILL = 5;
 const WAIT_MS = 3000;
 const step = (page, y) =>
   page.evaluate(
-    async ({ target, still, waitMs }) => {
+    async ({ target, still, waitMs, selector }) => {
       const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
       window.scrollTo({ top: target, behavior: "instant" });
       const asked = scrollY;
@@ -40,7 +42,7 @@ const step = (page, y) =>
       const top = () => (el?.isConnected ? el.getBoundingClientRect().top : null);
       const before = top() ?? 0;
       const start = performance.now();
-      const cards = [...document.querySelectorAll("[class*='deferred'] > [class*='column'] > *")];
+      const cards = [...document.querySelectorAll(selector)];
       const onScreen = (card) => {
         const box = card.getBoundingClientRect();
         return box.bottom > 0 && box.top < innerHeight;
@@ -62,7 +64,7 @@ const step = (page, y) =>
       const clamped = scrollY < asked && Math.abs(scrollY - max) < 1;
       return { y: Math.round(asked), jump: Math.round(scrollY - asked), clamped, moved: Math.round(after - before), cards: cards.length, drawn, waited, settled: held >= still };
     },
-    { target: y, still: STILL, waitMs: WAIT_MS },
+    { target: y, still: STILL, waitMs: WAIT_MS, selector: DEFERRED_CARDS },
   );
 
 const bottom = (page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
@@ -89,6 +91,12 @@ for (const width of [320, 360, 768, 1440]) {
   test(`${width}: 홈을 위→아래, 맨 아래→위로 스크롤해도 화면이 밀리거나 스크롤 위치가 튀지 않는다 @regression`, async ({ page }) => {
     await watchShifts(page);
     await openHome(page, width);
+    // The draw check in step() can tell: at the top, the cards far below are not drawn yet.
+    const undrawnAtTop = await page.evaluate(
+      (selector) => [...document.querySelectorAll(selector)].filter((card) => !card.checkVisibility({ contentVisibilityAuto: true })).length,
+      DEFERRED_CARDS,
+    );
+    expect(undrawnAtTop, "맨 위에서 아직 그리지 않은 카드").toBeGreaterThan(0);
     let mark = await shiftMark(page);
     const stride = Math.round((await screen(page)) * 0.7);
     const down = [];
