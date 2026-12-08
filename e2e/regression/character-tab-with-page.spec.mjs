@@ -85,7 +85,8 @@ const GUIDE_TEXT = "이 단계에서 크라켄 점수가 보는 빌드가 바뀌
 
 // Text only the 시뮬레이터 tab's own module carries, text only its simulator's module (combat-power, a chunk of its own
 // the tab loads on the client once the page has woken) carries, and the simulator drawn.
-const SIMULATOR_TAB_TEXT = "시뮬레이터를 준비하고 있어요";
+// (Not its loading line: the simulator's module has the same line for its own wait.)
+const SIMULATOR_TAB_TEXT = "값을 바꾸면 전투력이 얼마나 바뀌는지 항목별로 바로 계산해요.";
 const SIMULATOR_TEXT = "아래에서 값을 바꾸면 바로 다시 계산해요.";
 const simulatorDrawn = (page) => page.locator("#cp-cores");
 
