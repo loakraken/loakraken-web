@@ -88,16 +88,21 @@ function check(steps, name) {
   expect(jumps, `${name}: 스크롤 위치가 ${MAX_JUMP}px 넘게 밀리거나 ${-PULLED_BACK}px 넘게 당겨진 걸음`).toEqual([]);
 }
 
+// The draw check in step() can tell: at 360 the cards run far below the first screen, and at the top those are not
+// drawn yet. (At 1440 the page is short enough that every card is drawn at once.)
+test("360: 걸음의 그림 확인이 아직 그리지 않은 카드를 가려낸다 @regression", async ({ page }) => {
+  await openHome(page, 360);
+  const undrawn = await page.evaluate(
+    (selector) => [...document.querySelectorAll(selector)].filter((card) => !(card.firstElementChild ?? card).checkVisibility({ contentVisibilityAuto: true })).length,
+    DEFERRED_CARDS,
+  );
+  expect(undrawn, "맨 위에서 아직 그리지 않은 카드").toBeGreaterThan(0);
+});
+
 for (const width of [320, 360, 768, 1440]) {
   test(`${width}: 홈을 위→아래, 맨 아래→위로 스크롤해도 화면이 밀리거나 스크롤 위치가 튀지 않는다 @regression`, async ({ page }) => {
     await watchShifts(page);
     await openHome(page, width);
-    // The draw check in step() can tell: at the top, the cards far below are not drawn yet.
-    const undrawnAtTop = await page.evaluate(
-      (selector) => [...document.querySelectorAll(selector)].filter((card) => !(card.firstElementChild ?? card).checkVisibility({ contentVisibilityAuto: true })).length,
-      DEFERRED_CARDS,
-    );
-    expect(undrawnAtTop, "맨 위에서 아직 그리지 않은 카드").toBeGreaterThan(0);
     let mark = await shiftMark(page);
     const stride = Math.round((await screen(page)) * 0.7);
     const down = [];
