@@ -57,6 +57,8 @@ const CASES = [
   ...["light", "dark"].flatMap((theme) => [320, 360, 390, 1280].map((width) => ({ theme, width, price: "100000" }))),
   // A 7-digit bid ('8,364,779G') widens the bid column (#2346).
   ...[320, 360, 390].map((width) => ({ theme: "light", width, price: "10000000" })),
+  // An 8-digit bid (item price 99,999,999 → about 83,600,000G) passed the screen at 320 (#2358).
+  ...["light", "dark"].flatMap((theme) => [320, 360, 390].map((width) => ({ theme, width, price: "99999999" }))),
 ];
 
 for (const { theme, width, price } of CASES)

@@ -7,7 +7,8 @@ import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 
 const PRICE = "아이템 가격 (거래소 최저가)";
 
-for (const price of ["100000", "10000000"])
+// An 8-digit bid (item price 99,999,999 → about 83,600,000G) too (#2358): the held boxes are 8 digits wide.
+for (const price of ["100000", "10000000", "99999999"])
   for (const width of [320, 360, 390, 1280])
     test(`경매 입찰가: 가격 ${price} 입력에 흔들림 0 @${width} @regression`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
