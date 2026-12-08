@@ -5,14 +5,19 @@ import { test, expect, gotoReady } from "../support/fixtures.mjs";
 
 const address = (page) => new URL(page.url()).searchParams;
 
+// The widths QA saw it at (390, 1280) are set here, so one project is enough.
+test.beforeEach(() => test.skip(test.info().project.name !== "desktop-1440", "너비는 시험 안에서 정한다"));
+
+for (const width of [390, 1280])
 for (const { board, open, field, value, param } of [
   { board: "캐릭터", open: "/rankings", field: { role: "textbox", name: "아이템 레벨 이상" }, value: "1680", param: "itemLevelMin" },
   { board: "팔찌", open: "/rankings?type=bracelets", field: { role: "textbox", name: "아이템 레벨 이상" }, value: "1680", param: "itemLevelMin" },
   { board: "길드", open: "/rankings?type=guilds", field: { role: "searchbox", name: "길드 찾기" }, value: "길드", param: "guild" },
 ])
-  test(`${board} 랭킹: 값을 넣고 적용 전에 원정대를 누르면 원정대로 간다 @regression`, async ({ page }) => {
+  test(`${width}: ${board} 랭킹: 값을 넣고 적용 전에 원정대를 누르면 원정대로 간다 @regression`, async ({ page }) => {
     // The page's timers move only when the test moves them, and the move to 원정대 is held until the late apply has
     // had its time: the order QA saw at ~250 ms (click, then the apply while the move is on its way) on every run.
+    await page.setViewportSize({ width, height: 900 });
     await page.clock.install();
     await gotoReady(page, open);
     let release;
