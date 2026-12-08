@@ -842,7 +842,7 @@
           },
           "topStats": {
             "$ref": "#/components/schemas/ClassBuildTopStatSection",
-            "description": "주력 전투 특성 top-1(6종, 합 100%)"
+            "description": "주력 전투 특성 top-1(combatStats 중 하나, 합 100%)"
           },
           "braceletStats": {
             "$ref": "#/components/schemas/ClassBuildBraceletSection",

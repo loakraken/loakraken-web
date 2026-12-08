@@ -124,7 +124,7 @@ export interface components {
             arkPassivePoints: components["schemas"]["ClassBuildArkPassivePoints"];
             gems: components["schemas"]["ClassBuildGems"];
             cardSets: components["schemas"]["ClassBuildCardSection"];
-            /** @description 주력 전투 특성 top-1(6종, 합 100%) */
+            /** @description 주력 전투 특성 top-1(combatStats 중 하나, 합 100%) */
             topStats: components["schemas"]["ClassBuildTopStatSection"];
             /** @description 팔찌에 그 전투 특성 줄이 있는 캐릭터 수(여러 특성에 셈, 합이 100%를 넘음) */
             braceletStats: components["schemas"]["ClassBuildBraceletSection"];
