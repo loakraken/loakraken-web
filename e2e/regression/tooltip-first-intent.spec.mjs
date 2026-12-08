@@ -115,6 +115,19 @@ test("1280 시세 갱신: 처음 클릭 한 번에 한 번 다시 받음 @regres
   await refreshOnce(page, (button) => button.click());
 });
 
+// A trigger that has focus before it is mounted (reached before the page woke, or focused by a script): its own key
+// press is not lost to the swap, and focus stays on it.
+for (const [key, name] of [["Enter", "Enter"], [" ", "Space"]])
+  test(`1280 시세 갱신: 붙기 전에 초점이 와 있던 버튼에서 ${name} 한 번에 한 번 다시 받고, 초점은 그대로 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const button = await refreshOnce(page, async (button) => {
+      await button.evaluate((el) => el.focus({ focusVisible: false }));
+      await expect(mounted(page), "초점만으로는 붙지 않음").toHaveCount(0);
+      await page.keyboard.press(key);
+    });
+    expect(await button.evaluate((el) => el === document.activeElement), "초점은 시세 갱신 버튼에").toBe(true);
+  });
+
 /** The market board, past the 30 s rest after its data came; `press` the refresh button once: exactly one more request. */
 async function refreshOnce(page, press) {
   const api = /\/api\/markets\/board$/;
@@ -134,4 +147,5 @@ async function refreshOnce(page, press) {
   await expect.poll(() => asked.length, { message: "누른 뒤 다시 받음" }).toBe(first + 1);
   await page.waitForTimeout(800);
   expect(asked.length, "한 번 눌러 한 번").toBe(first + 1);
+  return button;
 }

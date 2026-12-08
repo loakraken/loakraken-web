@@ -134,6 +134,7 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
 const TRIGGER_ONLY = ["render", "handle", "payload", "delay", "closeOnClick", "closeDelay"] as const
 
 function TooltipTrigger({
+  ref,
   onPointerDownCapture,
   onPointerOverCapture,
   onPointerCancel,
@@ -147,6 +148,15 @@ function TooltipTrigger({
   // tooltip as usual on a touch-and-mouse device.
   const touched = useRef(false)
   const setElement = touch?.setElement
+  // The Root's hold on its trigger, and a caller's own ref, on whichever button is drawn.
+  const setRefs = useCallback(
+    (node: HTMLButtonElement | null) => {
+      setElement?.(node)
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [setElement, ref]
+  )
   if (touch && !touch.armed) {
     const { disabled, id, className, style, ...rest } = props
     const element: Record<string, unknown> = { ...rest }
@@ -163,7 +173,7 @@ function TooltipTrigger({
         className={typeof className === "function" ? className(closed) : className}
         style={(typeof style === "function" ? style(closed) : style) as CSSProperties | undefined}
         {...(element as ComponentProps<"button">)}
-        ref={setElement}
+        ref={setRefs}
         // The handlers given are Base UI's; the events here are the button's own (nothing calls its extra method).
         onPointerDownCapture={(event) => {
           touched.current = event.pointerType === "touch"
@@ -202,7 +212,7 @@ function TooltipTrigger({
   return (
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"
-      ref={setElement}
+      ref={setRefs}
       // Capture phase: marked before Base UI's own handlers on this button react to the same event.
       onPointerDownCapture={(event) => {
         touched.current = event.pointerType === "touch"
