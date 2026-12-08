@@ -134,7 +134,7 @@ export function StatsTab({ data }: { data: Character }) {
         <HeldHistoryPanels
           line={(i) =>
             i === 0 && (
-              <p className={styles.muted} role="status">
+              <p className={`${styles.muted} ${styles.orbLine}`} role="status">
                 <InlineOrb /> 기록을 불러오고 있어요.
               </p>
             )
@@ -307,7 +307,7 @@ function RankHistorySection({ data }: { data: Character }) {
         {query.isPending
           ? held((i) =>
               i === 0 && (
-                <p className={styles.muted} role="status">
+                <p className={`${styles.muted} ${styles.orbLine}`} role="status">
                   <InlineOrb /> 순위 기록을 불러오고 있어요.
                 </p>
               ),
@@ -396,7 +396,7 @@ function TitleRecordPanel({ name }: { name: string }) {
       </p>
       {waiting ? (
         <ProblemRoom subject="칭호 기록을">
-          <p className={styles.muted} role="status">
+          <p className={`${styles.muted} ${styles.orbLine}`} role="status">
             <InlineOrb /> 칭호 기록을 불러오고 있어요.
           </p>
         </ProblemRoom>
