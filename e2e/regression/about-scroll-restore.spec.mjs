@@ -58,7 +58,24 @@ const here = (page) =>
     return { y: Math.round(scrollY), text: el?.textContent?.trim().slice(0, 30) ?? "" };
   });
 
+// What the browser may keep the place by and was moving when the page was left: elements on screen with an animation
+// running, none of them or their parents out of anchoring (overflow-anchor: none), each with its translateY. Logged with
+// every return and put in the failure message, so a run that comes back off names the element it came back by from the
+// log alone (#2512: the looping line, 45~54px at 320). Empty on a good run.
+const movingAnchors = (page) =>
+  page.evaluate(() =>
+    [...new Set(document.getAnimations().map((a) => a.effect?.target).filter(Boolean))]
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        if (box.height === 0 || box.bottom <= 0 || box.top >= innerHeight) return false;
+        for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).overflowAnchor === "none") return false;
+        return true;
+      })
+      .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} y${Math.round(new DOMMatrix(getComputedStyle(el).transform).m42)}`),
+  );
+
 async function reloadBack(page, before) {
+  const moving = await movingAnchors(page);
   await page.reload();
   await page.waitForFunction(() => window.__lkHydrated);
   // Waited for while the browser puts the page back; then it must be the same place (2px for rounding), not near it:
@@ -66,8 +83,8 @@ async function reloadBack(page, before) {
   await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "스크롤 위치" }).toBeGreaterThanOrEqual(before - 2);
   await entrancesDone(page);
   const after = await page.evaluate(() => Math.round(scrollY));
-  console.log(`새로고침: ${before} -> ${after}`);
-  expect(Math.abs(after - before), "스크롤 위치").toBeLessThanOrEqual(2);
+  console.log(`새로고침: ${before} -> ${after} 움직이던 후보 ${JSON.stringify(moving)}`);
+  expect(Math.abs(after - before), `스크롤 위치 (움직이던 후보: ${moving.join(", ") || "없음"})`).toBeLessThanOrEqual(2);
   const shift = await shiftsSince(page);
   expect(shift.all, `새로고침 첫 로드 흔들림 (${shift.moved})`).toBe(0);
 }
@@ -97,6 +114,7 @@ for (const width of [320, 360, 768, 1440]) {
     await toMiddle(page);
     await entrancesDone(page);
     const before = await here(page);
+    const moving = await movingAnchors(page);
     // Pressed where it is (a locator click would first scroll to the footer, and the page would be left from there).
     await page.evaluate(() => document.querySelector('footer a[href="/"]').click());
     await expect(page).toHaveURL(/\/$/);
@@ -106,8 +124,8 @@ for (const width of [320, 360, 768, 1440]) {
     // The blocks play their entrance again when the page is drawn anew; compared once they rest.
     await entrancesDone(page);
     const after = await here(page);
-    console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
-    expect(Math.abs(after.y - before.y), "스크롤 위치").toBeLessThanOrEqual(2);
+    console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)} 움직이던 후보 ${JSON.stringify(moving)}`);
+    expect(Math.abs(after.y - before.y), `스크롤 위치 (움직이던 후보: ${moving.join(", ") || "없음"})`).toBeLessThanOrEqual(2);
     expect(after.text, "화면 가운데 내용").toBe(before.text);
   });
 }
