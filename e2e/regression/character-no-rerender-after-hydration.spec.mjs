@@ -1,8 +1,9 @@
 // 캐릭터 페이지를 열 때, 서버가 그린 탭은 깨어난(hydration) 뒤 한 번 더 그려지지 않는다(캐릭터 페이지 첫 렌더 연구 3단계).
 // 깨어난 직후 서버와 브라우저의 값이 다른 상태(움직임 설정, 처음 그린 탭인지)를 React가 맞추며 한 번 더 그리는데, 그때
-// 탭 안의 부품까지 모두 다시 그려 깨어나는 일을 끝내는 긴 작업이 길어졌다(4배 느린 CPU에서 약 75ms, 프로파일 빌드).
-// React 개발 도구 자리(빈 훅)를 페이지보다 먼저 두면, React가 커밋마다 그 훅을 부른다. 깨어난 커밋 바로 다음 커밋에서
-// 탭 본문(탭 코드 경계 아래) 부품 중 실제로 다시 그린 것을 센다.
+// 탭 코드 전체를 다시 돌려 깨어나는 일을 끝내는 긴 작업이 길어졌다(4배 느린 CPU에서 약 75ms, 프로파일 빌드). 탭 안의
+// 아이콘과 카드 그림도 깨어나자마자 "그림을 다 받았다"는 것만 적으려고 하나씩 다시 그려졌다(한 화면에 77개).
+// React 개발 도구 자리(빈 훅)를 페이지보다 먼저 두면, React가 커밋마다 그 훅을 부른다. 깨어난 커밋과 같은 작업 안에서
+// 이어진 커밋마다 탭 코드가 다시 돌았는지, 아이콘 · 카드 그림 부품이 몇 개 다시 그려졌는지 적는다.
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
 
 const HOOK = () => {
@@ -11,6 +12,16 @@ const HOOK = () => {
   // Function, class, forwardRef, memo, simple memo: the fibers that run code when they render.
   const COMPONENT = new Set([0, 1, 11, 14, 15]);
   const PERFORMED_WORK = 1;
+  const ran = (fiber) => !previous.has(fiber) && (fiber.flags & PERFORMED_WORK) !== 0;
+  // Commits in one task share a number: a message posted at a task's first commit is handled only after that task (and
+  // React's own next task is posted later than it), so it marks where the task ends.
+  let task = 0;
+  let open = false;
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    open = false;
+    task += 1;
+  };
   window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     isDisabled: false,
     supportsFiber: true,
@@ -26,12 +37,17 @@ const HOOK = () => {
     onCommitFiberUnmount() {},
     setStrictMode() {},
     onCommitFiberRoot(_id, root) {
-      // The tab body: what the tab's code boundary (the first class component under the panel's content) renders.
+      if (!open) {
+        open = true;
+        channel.port2.postMessage(0);
+      }
+      // The tab's code: the first component the tab's code boundary (the first class component under the panel's
+      // content) renders. An image part: a component whose own element holds the picture (an icon, a card).
       const content = document.getElementById("character-tab-heading")?.nextElementSibling ?? null;
       const seen = new WeakSet();
-      const names = [];
-      let rendered = 0;
-      // [fiber, 0 = outside the panel content, 1 = inside it, 2 = below the tab's code boundary]
+      let tab = null;
+      let images = 0;
+      // [fiber, 0 = outside the panel content, 1 = inside it, 2 = below the tab's code boundary, 3 = below the tab's code]
       const stack = [[root.current, 0]];
       while (stack.length) {
         const [fiber, where] = stack.pop();
@@ -39,16 +55,18 @@ const HOOK = () => {
         let next = where;
         if (where === 0 && fiber.tag === 5 && content && fiber.stateNode === content) next = 1;
         else if (where === 1 && fiber.tag === 1) next = 2;
-        // A fiber that ran this commit is a new object since the last commit (its alternate) marked PerformedWork;
-        // one that bailed out has no PerformedWork, and one never visited is the same object as before.
-        if (where === 2 && COMPONENT.has(fiber.tag) && !previous.has(fiber) && (fiber.flags & PERFORMED_WORK) !== 0) {
-          rendered += 1;
-          if (names.length < 12) names.push(fiber.type?.displayName ?? fiber.type?.name ?? fiber.type?.render?.name ?? String(fiber.tag));
+        else if (where === 2 && COMPONENT.has(fiber.tag)) {
+          tab = ran(fiber);
+          next = 3;
+        }
+        if (where === 3 && COMPONENT.has(fiber.tag) && fiber.child?.tag === 5 && ran(fiber)) {
+          const own = fiber.child.stateNode;
+          if (own instanceof Element && own.querySelector(":scope > img, :scope > * > img")) images += 1;
         }
         for (let child = fiber.child; child; child = child.sibling) stack.push([child, next]);
       }
       previous = seen;
-      commits.push({ t: Math.round(performance.now()), rendered, names, panel: !!content });
+      commits.push({ t: Math.round(performance.now()), task, tab, images });
     },
   };
 };
@@ -58,14 +76,17 @@ for (const width of [360, 1280])
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(HOOK);
     await page.goto(characterPath("상세"), { waitUntil: "load" });
-    // The hydration commit, then (develop) the pass right after it: both come before the page goes quiet.
     await expect.poll(() => page.evaluate(() => window.__commits.length)).toBeGreaterThan(0);
     await page.waitForLoadState("networkidle");
     const commits = await page.evaluate(() => window.__commits);
-    expect(commits[0].panel, "깨어날 때 탭이 그려져 있음").toBe(true);
-    // Every commit within the hydration task's reach (300 ms after the hydration commit): the tab body runs no code.
-    const soon = commits.slice(1).filter((c) => c.t - commits[0].t < 300);
-    expect(soon.map((c) => c.rendered), `깨어난 뒤 탭 본문이 다시 그린 부품 수 (${JSON.stringify(soon)})`).toEqual(soon.map(() => 0));
+    const [hydration, ...rest] = commits;
+    expect(hydration.tab, "깨어날 때 탭 코드가 그려짐").toBe(true);
+    expect(hydration.images, "깨어날 때 아이콘 · 카드 그림이 그려짐").toBeGreaterThan(0);
+    // The commits that end hydration in the same task: neither the tab's code nor an icon or a card runs again there.
+    const same = rest.filter((c) => c.task === hydration.task);
+    const detail = JSON.stringify(commits.slice(0, 8));
+    expect(same.filter((c) => c.tab).length, `깨어난 뒤 탭 코드가 다시 돈 커밋 수 (${detail})`).toBe(0);
+    expect(same.reduce((n, c) => n + c.images, 0), `깨어난 뒤 다시 그린 아이콘 · 카드 그림 수 (${detail})`).toBe(0);
   });
 
 // The motion flags behind that pass still work as before: with the page reported hidden, a newly shown tab panel does
