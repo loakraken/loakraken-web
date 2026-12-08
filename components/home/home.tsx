@@ -183,7 +183,7 @@ function MarketSummary() {
   const limit = useRateLimit(query.error);
   const items = query.data?.data.items.slice(0, 6) ?? [];
   return (
-    // data-short: one line in place of the list (loading, failed), so the room held for it while it waits to be drawn
+    // data-short: one line in place of the list (loading, empty, failed), so the room held for it while it waits to be drawn
     // is the short one (home.module.css, #2493).
     <section className={styles.panel} aria-labelledby="market-heading" data-short={!items.length || undefined}>
       <div className={styles.panelHead}>
@@ -198,7 +198,10 @@ function MarketSummary() {
             ? "시세를 불러오고 있어요…"
             : limit.limited
               ? countdownText(limit.seconds)
-              : "시세를 불러오지 못했어요."}
+              : // An answer with no items is not a failure (#2539): the market page's own empty line.
+                query.data
+                ? "아직 수집된 시세가 없어요."
+                : "시세를 불러오지 못했어요."}
         </p>
       ) : (
         <ul className={styles.market}>
