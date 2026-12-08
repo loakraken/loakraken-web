@@ -7,8 +7,8 @@ import { loadItemSheet } from "./item-sheet-load";
 
 /**
  * The page's one item sheet, placed once in the root layout. Nothing (no code, no DOM) until a touch press on an item
- * asks for it; from then on it stays. Moving to another page closes it (no history entry of its own: the back gesture
- * is not handled yet).
+ * asks for it; from then on it stays. Moving to another page closes it. Back closes only the sheet (its history entry,
+ * item-sheet-store.ts).
  */
 export function ItemSheetHost() {
   const request = useSyncExternalStore(subscribeSheet, () => sheetState().request, () => null);

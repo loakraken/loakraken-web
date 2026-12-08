@@ -10,6 +10,8 @@ import {
   setSheetSlot,
   sheetReturnFocus,
   sheetState,
+  sheetSwitchDone,
+  sheetSwitching,
   subscribeSheet,
 } from "./item-sheet-store"
 import { ITEM_TIP_FACE, ITEM_TIP_SCROLL } from "./item-tooltip-face"
@@ -23,11 +25,17 @@ function openItemUnder(event: React.PointerEvent<HTMLElement>) {
     .map((element) => element.closest<HTMLElement>('[data-slot="item-tooltip-trigger"]'))
     .find((element): element is HTMLElement => element != null)
   if (!item) return
+  // The sheet's history entry stays for that item's sheet (Back still closes only the sheet, #2479).
+  sheetSwitching()
   // After this sheet has closed and the page is no longer inert.
   const open = (tries: number) =>
     requestAnimationFrame(() => {
       if (item.closest("[inert]") && tries > 0) open(tries - 1)
-      else item.click()
+      else {
+        item.click()
+        // The item asks for the sheet from an effect: checked once React has run it.
+        requestAnimationFrame(() => requestAnimationFrame(sheetSwitchDone))
+      }
     })
   open(30)
 }
