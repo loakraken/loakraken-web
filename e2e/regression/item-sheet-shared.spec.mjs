@@ -334,6 +334,9 @@ test.describe("터치 화면", () => {
     await page.evaluate(() => history.forward());
     await expect(page).toHaveURL(url);
     await settled("앞으로 가기 한 번: 이 페이지 자신의 기록 항목");
+    // Coming from a page loaded on its own, this page can be loaded anew: Forward again once it is up (as gotoReady),
+    // or nothing on the page listens yet.
+    await page.waitForLoadState("networkidle");
     await page.evaluate(() => history.forward());
     await expect(page, "앞으로 가기 두 번에 옮겨 간 페이지").toHaveURL(/\/contact$/);
   });
