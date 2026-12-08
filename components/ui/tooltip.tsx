@@ -29,6 +29,29 @@ type TouchToggle = {
 }
 const TouchToggleContext = createContext<TouchToggle | null>(null)
 
+// Keyboard: a key press mounts every plain tooltip waiting on the page, at once and before the key's own action (Tab
+// moves focus after keydown). Focus then lands on Base UI's trigger and opens it as focus does; swapping a button that
+// already has focus would drop focus for a moment. Typing in a field does not mount them; Tab out of it does. One
+// listener for the page, added with the first plain tooltip.
+const armOnKey = new Set<() => void>()
+let keyListening = false
+function listenForKeys() {
+  if (keyListening) return
+  keyListening = true
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (!armOnKey.size) return
+      const target = event.target instanceof Element ? event.target : null
+      if (event.key !== "Tab" && target?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return
+      const waiting = [...armOnKey]
+      armOnKey.clear()
+      flushSync(() => waiting.forEach((mount) => mount()))
+    },
+    true
+  )
+}
+
 function TooltipProvider({
   delay = 0,
   ...props
@@ -55,35 +78,43 @@ function Tooltip({ open, defaultOpen, onOpenChange, ...props }: TooltipPrimitive
     element.current = node
   }, [])
   const pending = useRef<Arm | null>(null)
-  // Whether the plain button had focus when it armed, and shown as such (null: it did not). Read before the swap: the
-  // removed node takes focus with it, and nothing fires blur for that.
-  const focusedAtArm = useRef<boolean | null>(null)
   const arm = useCallback(
     (how: Arm) => {
       pending.current = how
+      // Whether the plain button has focus, and shown as such. Read before the swap: the removed node takes focus with
+      // it, and nothing fires blur for that.
       const node = element.current
-      focusedAtArm.current = node && node === document.activeElement ? node.matches(":focus-visible") : null
+      const keep = node && node === document.activeElement ? node.matches(":focus-visible") : null
       // Now, inside the event: what the user does next reaches Base UI's trigger.
       flushSync(() => {
         setArmed(true)
         if (how.tap && !controlled) setOwn(true)
       })
+      // The trigger that took its place has focus at once, shown as it was (keyboard focus opens it, as focus does).
+      const now = element.current
+      const active = document.activeElement
+      if (keep !== null && now && now !== node && (!active || active === document.body))
+        now.focus({ preventScroll: true, focusVisible: keep } as FocusOptions)
     },
     [controlled]
   )
-  // After the Root and its trigger have set up (their effects run before this one).
+  // After the Root and its trigger have set up (their effects run before this one): Base UI's hover starts from its own
+  // mouseenter (a provider delay of 0 opens it then).
   useEffect(() => {
     const how = pending.current
     pending.current = null
-    const keep = focusedAtArm.current
-    focusedAtArm.current = null
     const node = element.current
-    if (!armed || !how || !node?.isConnected) return
-    // Focused before: the trigger that took its place has it, shown as it was. Keyboard focus opens it from here.
-    const active = document.activeElement
-    if (keep !== null && (!active || active === document.body)) node.focus({ preventScroll: true, focusVisible: keep } as FocusOptions)
-    // Base UI's hover starts from its own mouseenter (a provider delay of 0 opens it then).
-    if (how.hover) node.dispatchEvent(new MouseEvent("mouseenter", { clientX: how.hover.x, clientY: how.hover.y }))
+    if (armed && how?.hover && node?.isConnected) node.dispatchEvent(new MouseEvent("mouseenter", { clientX: how.hover.x, clientY: how.hover.y }))
+  }, [armed])
+  // Keyboard: the first key press mounts every plain tooltip on the page, before focus moves (see armOnKey).
+  useEffect(() => {
+    if (armed) return
+    const mount = () => setArmed(true)
+    armOnKey.add(mount)
+    listenForKeys()
+    return () => {
+      armOnKey.delete(mount)
+    }
   }, [armed])
   // The touch taps' own pointerdown and click, marked by the trigger before Base UI sees them: Base UI's press-close for
   // one of them is left to the tap's toggle. Known by the event itself, not by time (web #2001).
