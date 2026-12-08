@@ -2,7 +2,7 @@
 // 전략 칸(이름 · 추천 · 도움말)이 한 줄로만 놓여 표의 가장 좁은 폭이 295px이었고, 320에서는 표가 결과 칸 전체를
 // 화면 밖(문서 폭 347)으로 밀었다. 지금은 좁을 때 그 줄이 다음 줄로 내려간다. 7자리 입찰가(#2346)는 359px 이하에서
 // 입찰가 단추의 복사 표시를 숨겨 맞춘다: 단추 이름은 그대로 '… 복사', 누름 자리 44px, 표 위 안내 줄도 그대로. 8자리 입찰가(#2358)는 389px 이하에서
-// 입찰가 숫자를 한 단계 작게, '손해'를 숫자 아래로 내려 맞춘다. 모든 숫자는 잘리거나 줄바꿈 없이 다 보인다.
+// 입찰가 · 손익 숫자를 한 단계 작게, 단추 · 칸 여백을 좁게, 320에서는 카드 옆 여백도 4px씩 줄여 맞춘다. 모든 숫자는 잘리거나 줄바꿈 없이 다 보인다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
@@ -62,7 +62,7 @@ const measure = (page) =>
     const row = table.querySelector("tbody tr");
     const sizes = {
       bid: px(row.querySelector("button span[data-figure]")),
-      share: px([...row.querySelectorAll("td span")].find((s) => s.textContent.startsWith("1인") && !hidden(s, table))),
+      share: px(row.querySelector("td span[class*='share']:not([data-hidden])")),
       profit: px(row.querySelector("td[data-sign]")),
     };
     const card = table.closest("section");
