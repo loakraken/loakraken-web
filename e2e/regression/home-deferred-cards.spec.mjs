@@ -26,7 +26,8 @@ async function openHome(page, width, hash = "") {
 // Read how far that element moved on screen (what a reader sees) and how far the scroll position was corrected since
 // the scroll (jump). A position cut back because the page got shorter at its bottom (clamped) is logged apart from a
 // correction. Never still within WAIT_MS is a result too: `settled` false, which check() fails.
-// The deferred cards (home.module.css .deferred > .column > *).
+// The deferred cards (home.module.css .deferred > .column > *). content-visibility skips a card's contents, not the card:
+// whether it has been drawn is asked of its first child.
 const DEFERRED_CARDS = "[class*='deferred'] > [class*='column'] > *";
 const STILL = 5;
 const WAIT_MS = 3000;
@@ -47,7 +48,7 @@ const step = (page, y) =>
         const box = card.getBoundingClientRect();
         return box.bottom > 0 && box.top < innerHeight;
       };
-      const undrawn = () => cards.some((card) => onScreen(card) && !card.checkVisibility({ contentVisibilityAuto: true }));
+      const undrawn = () => cards.some((card) => onScreen(card) && !(card.firstElementChild ?? card).checkVisibility({ contentVisibilityAuto: true }));
       let waited = 0;
       for (; undrawn() && performance.now() - start < waitMs; waited++) await frame();
       const drawn = !undrawn();
@@ -93,7 +94,7 @@ for (const width of [320, 360, 768, 1440]) {
     await openHome(page, width);
     // The draw check in step() can tell: at the top, the cards far below are not drawn yet.
     const undrawnAtTop = await page.evaluate(
-      (selector) => [...document.querySelectorAll(selector)].filter((card) => !card.checkVisibility({ contentVisibilityAuto: true })).length,
+      (selector) => [...document.querySelectorAll(selector)].filter((card) => !(card.firstElementChild ?? card).checkVisibility({ contentVisibilityAuto: true })).length,
       DEFERRED_CARDS,
     );
     expect(undrawnAtTop, "맨 위에서 아직 그리지 않은 카드").toBeGreaterThan(0);
