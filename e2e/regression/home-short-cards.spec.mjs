@@ -4,7 +4,7 @@
 // 한 줄만 보이는 짧은 상태(불러오는 중 · 실패 · 아직 집계 중)에서는 실제가 그보다 훨씬 작았다. 세 상태를 만들고, 카드를
 // 그리기 전의 미리 잡은 높이와 그린 뒤의 실제 높이를 견준다.
 // 서버의 첫 조회는 목 실패 장치(POST /__fail)로 실패시킨다: 그래야 브라우저가 다시 묻고, 그 답을 이 시험이 정한다. 실패
-// 예약은 목 전체가 공유하므로 이 파일은 isolated 프로젝트에서 차례로 돌고, 끝날 때마다 예약을 지운다.
+// 예약은 목 전체가 공유하므로 이 파일은 isolated 프로젝트(워커 하나)에서 차례로 돌고, 끝날 때마다 예약을 지운다.
 import { test, expect } from "../support/fixtures.mjs";
 
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
@@ -37,7 +37,8 @@ const STATES = [
 ];
 
 test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
-  test.describe.configure({ mode: "serial" });
+  // One after another (the isolated project: one worker, not parallel), and a failure does not stop the rest: each
+  // case is measured.
   test.afterEach(async ({ request }) => {
     await request.delete(`${MOCK}/__fail`);
   });
