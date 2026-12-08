@@ -174,6 +174,37 @@ test.describe("터치 화면", () => {
   // Back on a phone closes only the sheet (#2479): the sheet adds one history entry for the same address, Back from it
   // closes the sheet, and any other close takes that entry away again. The page before is a real one (/privacy).
   const back = (page) => page.evaluate(() => history.back());
+  /**
+   * A finger drags the open sheet down from its handle area, once the sheet is in place: the same top two frames
+   * running. Read sooner, its box is where its slide starts (below the screen), and the finger misses it (#2544).
+   */
+  const dragDown = async (page, sheet) => {
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          let last = null;
+          const check = () => {
+            const top = document.querySelector('[role="dialog"]').getBoundingClientRect().top;
+            if (top === last) done();
+            else {
+              last = top;
+              requestAnimationFrame(check);
+            }
+          };
+          requestAnimationFrame(check);
+        }),
+    );
+    const box = await sheet.boundingBox();
+    expect(box.y + box.height, "화면 안의 시트").toBeLessThanOrEqual(page.viewportSize().height);
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + 12);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at == null ? [] : [{ x, y: at }] });
+    await touch("touchStart", y);
+    for (let step = 1; step <= 12; step++) await touch("touchMove", y + step * 30);
+    await touch("touchEnd");
+    await cdp.detach();
+  };
   const fromPrivacy = async (page) => {
     await gotoReady(page, "/privacy");
     await gotoReady(page, characterPath("상세", "combat"));
@@ -305,18 +336,7 @@ test.describe("터치 화면", () => {
     await item.tap();
     const sheet = page.getByRole("dialog", { name });
     await expect(sheet).toBeVisible();
-    // Past the slide up, then a finger drags the sheet down from its handle area. A time, not a state: transitions do
-    // not finish in the test browser, so there is no end to wait for. Read sooner, the box is where the sheet starts
-    // its slide (below the screen), and the finger misses it (#2544).
-    await page.waitForTimeout(600);
-    const box = await sheet.boundingBox();
-    const x = Math.round(box.x + box.width / 2);
-    const y = Math.round(box.y + 12);
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at == null ? [] : [{ x, y: at }] });
-    await touch("touchStart", y);
-    for (let step = 1; step <= 12; step++) await touch("touchMove", y + step * 30);
-    await touch("touchEnd");
+    await dragDown(page, sheet);
     await expect(sheet).toHaveCount(0);
     await back(page);
     await expect(page).toHaveURL(/\/privacy$/);
@@ -327,37 +347,13 @@ test.describe("터치 화면", () => {
   test("390: 움직임 줄이기에서도 아래로 끌면 시트가 닫힘(세 번) @regression", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await gotoReady(page, characterPath("상세", "combat"));
-    const cdp = await page.context().newCDPSession(page);
     for (let run = 0; run < 3; run++) {
       const item = triggers(page).nth(run);
       await item.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 160));
       await item.tap();
       const sheet = page.getByRole("dialog", { name: await cardName(item) });
       await expect(sheet).toBeVisible();
-      // In place: the same top two frames running.
-      await page.evaluate(
-        () =>
-          new Promise((done) => {
-            let last = null;
-            const check = () => {
-              const top = document.querySelector('[role="dialog"]').getBoundingClientRect().top;
-              if (top === last) done();
-              else {
-                last = top;
-                requestAnimationFrame(check);
-              }
-            };
-            requestAnimationFrame(check);
-          }),
-      );
-      const box = await sheet.boundingBox();
-      expect(box.y + box.height, "화면 안의 시트").toBeLessThanOrEqual(844);
-      const x = Math.round(box.x + box.width / 2);
-      const y = Math.round(box.y + 12);
-      const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at == null ? [] : [{ x, y: at }] });
-      await touch("touchStart", y);
-      for (let step = 1; step <= 12; step++) await touch("touchMove", y + step * 30);
-      await touch("touchEnd");
+      await dragDown(page, sheet);
       await expect(page.getByRole("dialog"), `${run + 1}번째 끌기`).toHaveCount(0);
     }
   });
