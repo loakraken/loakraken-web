@@ -79,6 +79,9 @@ test("day-period guard: a formatter under another name in the file is read the s
   assert.deepEqual(why(`const Fmt: typeof Intl.DateTimeFormat = Intl.DateTimeFormat;\nnew Fmt("ko-KR", { hour: "numeric" })`), hour);
   assert.deepEqual(why(`const df = lazyDateFormat;\ndf("ko-KR", { hour: "numeric" })`), hour);
   assert.deepEqual(why(`const { DateTimeFormat: Fmt } = Intl;\nnew Fmt("ko-KR", { hour: "numeric" })`), hour);
+  // An import list over several lines, and a name with $ in it.
+  assert.deepEqual(why(`import {\n  kstDay,\n  lazyDateFormat as df,\n} from "@/lib/time/lazy-format";\nexport const t = df("ko-KR", {\n  hour: "numeric",\n});`), hour);
+  assert.deepEqual(why(`const $fmt = Intl.DateTimeFormat;\nnew $fmt("ko-KR", { hour: "numeric" });`), hour);
   // Taken out of Intl under its own name, or called on another name for Intl.
   assert.deepEqual(why(`const { DateTimeFormat } = Intl;\nnew DateTimeFormat("ko-KR", { hour: "numeric" })`), hour);
   assert.deepEqual(why(`const I = Intl;\nnew I.DateTimeFormat("ko-KR", { hour: "numeric" })`), hour);
