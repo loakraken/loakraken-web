@@ -71,7 +71,12 @@ const movingAnchors = (page) =>
         for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).overflowAnchor === "none") return false;
         return true;
       })
-      .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} y${Math.round(new DOMMatrix(getComputedStyle(el).transform).m42)}`),
+      .map((el) => {
+        const name = (n) => `${n.tagName.toLowerCase()}${[...n.classList].map((c) => `.${c}`).join("")}`;
+        // An element with no class of its own (the looping line's <i>) is named with its parent's.
+        const label = el.classList.length ? name(el) : `${name(el.parentElement)} > ${name(el)}`;
+        return `${label} y${Math.round(new DOMMatrix(getComputedStyle(el).transform).m42)}`;
+      }),
   );
 
 async function reloadBack(page, before) {
