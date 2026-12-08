@@ -103,12 +103,14 @@ for (const { to, label, preempt, widths } of REFILLS)
       await box.fill(to);
       await expect(page.locator("main table tbody").getByRole("button", { name: `선점 입찰가 ${preempt} 복사` })).toBeVisible();
     });
-    if (process.env.SHOTS_DIR && to === "9999999")
-      await pick.screenshot({ path: `${process.env.SHOTS_DIR}/auction-input-shift-refill-${to}-${width}.png` });
     expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
     expect(await cells(), "표 칸 · 단추의 x · 폭").toEqual(before);
     expect(await card(), "추천 카드 자리 · 크기").toEqual(cardBefore);
     expect(await lines(), "추천 카드 설명 줄의 y · 높이").toEqual(linesBefore);
+    // After the boxes are read: a screenshot scrolls a card that ends below the window into view (19px at 320 and
+    // 360), which read as the card moving.
+    if (process.env.SHOTS_DIR && to === "9999999")
+      await pick.screenshot({ path: `${process.env.SHOTS_DIR}/auction-input-shift-refill-${to}-${width}.png` });
   });
 
 // #2565: a price that is not a number (or out of range) shows its message under the price field. That message used to
