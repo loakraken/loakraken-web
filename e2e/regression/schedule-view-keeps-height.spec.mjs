@@ -165,11 +165,11 @@ for (const [clock, pin] of DAYS)
     });
 
 // A reflow Chrome does report, on two pages that end the same (code review P2 #2521): after the resize, both pages get
-// the same nudge in a later frame, the board 24px down (it runs past the bottom of the screen at these widths, so its
+// the same nudge in a later frame, the board down (it runs past the bottom of the screen at these widths, not at 768, so its
 // reported rect is cut at the screen's edge) and a heading's text 12px in (a Text source, whose rect is the text's own).
 // Nothing ends anywhere the other page does not, so nothing is counted; and both kinds of source were reported, so the
 // comparison really ran on them (the CI diag of #2519 logged no shift at all).
-for (const width of [320, 768])
+for (const width of [320, 360])
   test(`@A7 /schedule 폭을 바꾼 뒤 두 쪽이 같게 움직이면 화면 밖까지 긴 상자와 글자도 세지 않는다 @${width} @regression`, async ({ page }) => {
     const pin = (p) => pinScheduleDay(p);
     const { chips, board, press, toTop } = await open(page, pin, width);
