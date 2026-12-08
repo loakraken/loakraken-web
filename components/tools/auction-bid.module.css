@@ -397,7 +397,9 @@
   .facts {
     grid-template-columns: 1fr 1fr;
   }
-  .facts div:last-child {
+  /* The third item (1인 분배금) by its place, not as the last one: a first HTML that stops inside the second made the
+     second the last for a moment, drawn across the row, then moved to the right column (#2369). */
+  .facts > div:nth-child(3) {
     grid-column: 1 / -1;
   }
   .headValue {
