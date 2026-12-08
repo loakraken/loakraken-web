@@ -31,7 +31,11 @@ export const MARKET_FEE_PERCENT = 5;
 export const MARKET_FEE_FREE_UPTO = 1;
 export const MIN_PARTY = 2;
 export const MAX_PARTY = 30;
-export const MAX_PRICE = 1_000_000_000;
+/**
+ * Our own bound, not a game limit (#2573): 8 digits at most, so the highest bid (about 96,800,000 for 30 players) stays
+ * inside the bid table's 8-digit held boxes (#2358) and nothing moves when a bid grows. It was 1,000,000,000.
+ */
+export const MAX_PRICE = 99_999_999;
 /** Taken from the whole winning bid before it is shared (official notice 2025-07-23). */
 export const SHARE_FEE_PERCENT = 5;
 /** In twentieths, the fee is whole: a bid shares 19/20 of itself (1/20 = 5%). */
@@ -152,7 +156,7 @@ export function parseGold(text: string): number | null {
 export const PRICE_MESSAGES = {
   notNumber: "숫자만 입력해 주세요.",
   tooLow: "1골드 이상 입력해 주세요.",
-  tooHigh: "10억 골드 이하로 입력해 주세요.",
+  tooHigh: "99,999,999골드 이하로 입력해 주세요.",
 } as const;
 
 /** The party field's one message. */
