@@ -115,15 +115,15 @@ for (const { to, label, preempt, widths } of REFILLS)
 // party field's own message, so neither the group nor the result column moves on any of these changes.
 const STEPS = [
   // 7 digits: the bids stay inside the held 7-digit number boxes (#2354); an 8-digit bid is wider (not this case).
-  { what: "가격 9999999", box: PRICE, text: "9999999", message: null },
+  { what: "가격 9999999", box: PRICE, text: "9999999", message: null, result: true },
   { what: "가격 'abc'", box: PRICE, text: "abc", message: "숫자만 입력해 주세요." },
   { what: "가격 지움", box: PRICE, text: "", message: null },
   { what: "가격 'abc'(빈 칸에서)", box: PRICE, text: "abc", message: "숫자만 입력해 주세요." },
   { what: "가격 0", box: PRICE, text: "0", message: "1골드 이상 입력해 주세요." },
   { what: "가격 2000000000", box: PRICE, text: "2000000000", message: "10억 골드 이하로 입력해 주세요." },
-  { what: "가격 87500", box: PRICE, text: "87500", message: null },
+  { what: "가격 87500", box: PRICE, text: "87500", message: null, result: true },
   { what: "인원 직접 입력 1", box: "직접 입력", text: "1", message: /명 사이로 입력해 주세요\.$/ },
-  { what: "인원 직접 입력 지움", box: "직접 입력", text: "", message: null },
+  { what: "인원 직접 입력 지움", box: "직접 입력", text: "", message: null, result: true },
 ];
 for (const width of [320, 390, 1280])
   test(`경매 입찰가: 잘못된 가격 · 인원의 안내가 나와도 파티 인원 · 결과 자리 그대로, 흔들림 0 @${width} @regression`, async ({ page }) => {
@@ -149,6 +149,8 @@ for (const width of [320, 390, 1280])
           await field.fill(step.text);
           if (step.message) await expect(page.getByRole("alert").filter({ hasText: step.message })).toBeVisible();
           else await expect(field).not.toHaveAttribute("aria-invalid", "true");
+          // A step that leads to a result is measured until that result is drawn (the chosen row of the bid table).
+          if (step.result) await expect(page.locator("tbody tr[data-pick]")).toHaveCount(1);
         },
         700,
       );
