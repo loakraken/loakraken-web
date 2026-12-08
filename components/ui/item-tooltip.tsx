@@ -148,8 +148,13 @@ function useBelowChrome(open: boolean, close: () => void) {
 // mount it (claiming the one card needs no Popover), so Tab stays cheap.
 
 type Replay =
-  /** The pointer came onto the item: Base UI's hover starts from its own mouseenter. */
-  | { hover: true; x: number; y: number }
+  /**
+   * The pointer came onto the item (`from`: the plain button it came onto). Base UI's hover starts from its own
+   * mouseenter and opens once the pointer rests after a move, so only a real move is passed on: the browser may
+   * still deliver this input's mousemove to the plain button. An enter with no move (the page scrolled under a
+   * resting pointer) opens nothing, as before.
+   */
+  | { hover: true; x: number; y: number; from: HTMLElement }
   /** A press: the same click, on the trigger that is now there. */
   | { hover: false; init: PointerEventInit; focus: boolean }
 
@@ -194,7 +199,15 @@ function ItemTooltip({
     if (!armed || !next || !node?.isConnected) return
     if (next.hover) {
       node.dispatchEvent(new MouseEvent("mouseenter", { clientX: next.x, clientY: next.y }))
-      node.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientX: next.x, clientY: next.y }))
+      next.from.addEventListener(
+        "mousemove",
+        (event) => {
+          if (!node.isConnected) return
+          const { clientX, clientY, screenX, screenY } = event
+          node.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientX, clientY, screenX, screenY }))
+        },
+        { once: true }
+      )
       return
     }
     if (next.focus) node.focus({ preventScroll: true, focusVisible: next.init.detail === 0 } as FocusOptions)
@@ -360,8 +373,8 @@ function ItemTooltipTrigger({
   const { notePointer, sheetOpen } = React.useContext(SheetContext)
   if (plain) {
     const { arm, setElement } = plain
-    // The trigger as Base UI draws it while closed (PopoverTrigger: a button, aria-haspopup, aria-expanded, its
-    // click-trigger mark), so nothing moves or reads differently when it takes over.
+    // The trigger as Base UI draws it while closed (PopoverTrigger: a button, tabindex 0, aria-haspopup,
+    // aria-expanded, its click-trigger mark), so nothing moves or reads differently when it takes over.
     return (
       <button
         type="button"
@@ -369,13 +382,14 @@ function ItemTooltipTrigger({
         data-base-ui-click-trigger=""
         aria-haspopup="dialog"
         aria-expanded={false}
+        tabIndex={0}
         className={cn("cursor-default", className)}
         {...props}
         ref={setElement}
         onPointerEnter={(event) => {
           props.onPointerEnter?.(event)
           if (event.pointerType !== "mouse" && event.pointerType !== "pen") return
-          arm(openOnHover ? { hover: true, x: event.clientX, y: event.clientY } : null)
+          arm(openOnHover ? { hover: true, x: event.clientX, y: event.clientY, from: event.currentTarget } : null)
         }}
         onPointerDown={(event) => {
           plain.notePointer(event.pointerType || null)

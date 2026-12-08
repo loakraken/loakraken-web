@@ -7,28 +7,36 @@ const triggers = (page) => page.locator("[data-slot=item-tooltip-trigger]:visibl
 const cards = (page) => page.locator("[data-slot=item-tooltip][data-open]");
 const byName = (page, label) => page.getByRole("button", { name: label, exact: true });
 
-/** What a reader and the layout see of a trigger: attributes (without Base UI's own id), its content, its box. */
+/**
+ * What a reader and the layout see of a trigger: its attributes (without Base UI's own id), its content and its box.
+ * The content is compared element by element with each style as the browser reads it: the server writes
+ * `--icon-size:44px` and a client render `--icon-size: 44px;`, the same style.
+ */
 const snapshot = (trigger) =>
   trigger.evaluate((el) => {
     const r = el.getBoundingClientRect();
+    const attrs = (node) =>
+      [...node.attributes]
+        .filter((a) => node !== el || a.name !== "id")
+        .map((a) => (a.name === "style" ? `style=${node.style.cssText}` : `${a.name}=${a.value}`))
+        .sort();
     return {
-      attributes: [...el.attributes]
-        .filter((a) => a.name !== "id")
-        .map((a) => `${a.name}=${a.value}`)
-        .sort(),
-      html: el.innerHTML,
+      attributes: attrs(el),
+      content: [...el.querySelectorAll("*")].map((node) => `${node.tagName} ${attrs(node).join(" ")}`),
+      text: el.textContent,
       box: [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100),
     };
   });
 
-/** Every item's box and its row's box, to see that nothing round an item moves when its popover comes. */
-const layout = (page) =>
-  page.locator("[data-slot=item-tooltip-trigger]").evaluateAll((els) =>
-    els.map((el) => {
-      const a = el.getBoundingClientRect();
-      const b = (el.parentElement ?? el).getBoundingClientRect();
-      return [a.x, a.y, a.width, a.height, b.x, b.y, b.width, b.height].map((v) => Math.round(v * 100) / 100).join(",");
-    }),
+/** An item's box, its row's and the next row's, in page coordinates (scrolling does not change them). */
+const around = (trigger) =>
+  trigger.evaluate((el) =>
+    [el, el.parentElement, el.parentElement?.nextElementSibling]
+      .filter(Boolean)
+      .map((node) => {
+        const r = node.getBoundingClientRect();
+        return [r.x + scrollX, r.y + scrollY, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(",");
+      }),
   );
 
 /** The pointer onto the middle of `locator` in one move, after checking that nothing covers that point. */
@@ -114,20 +122,20 @@ for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await gotoReady(page, characterPath("상세", "combat"));
     await expect(triggers(page).first()).toBeVisible();
-    const before = await layout(page);
     const count = Math.min(8, await triggers(page).count());
     for (let i = 0; i < count; i++) {
       const trigger = triggers(page).nth(i);
+      const label = await trigger.getAttribute("aria-label");
       await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const before = await around(trigger);
       // Focus first (no popover), then Enter: the popover mounts and opens; Escape closes it.
       await trigger.focus();
       await page.keyboard.press("Enter");
       await expect(cards(page)).toHaveCount(1);
       await page.keyboard.press("Escape");
       await expect(cards(page)).toHaveCount(0);
+      expect(await around(trigger), `${label}: 팝오버가 붙은 뒤 자리`).toEqual(before);
     }
-    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator("[data-slot=item-tooltip-trigger][id]")).toHaveCount(count);
-    expect(await layout(page)).toEqual(before);
   });
 }
