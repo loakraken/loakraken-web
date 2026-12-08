@@ -10,20 +10,25 @@ import { positionOf } from "@/lib/character/detail";
 import { fetchSpecUp, listBusyRetry, seatRetryDelay } from "@/lib/spec-up/client";
 import { DEFAULT_SORT, specUpLead, specUpQuery } from "@/lib/spec-up/model";
 import { parseFree } from "@/lib/spec-up/free-currencies";
+import { reloadable } from "@/components/ui/reloadable";
 import { Panel } from "./panel";
 import { SpecUpPathEnabled } from "./tabs";
 import styles from "./detail.module.css";
 
 const loadGuide = () => import("./spec-up-guide");
 
-const Guide = dynamic(() => loadGuide(), {
-  ssr: false,
-  loading: () => (
-    <p className={styles.specUpLoading} role="status">
-      스펙업 가이드를 준비하고 있어요…
-    </p>
-  ),
-});
+// The guide's code is its own chunk, loaded once the page is up. Its failure reaches the tab's line, and a retry there
+// asks for that code again (reloadable, #2536).
+const Guide = reloadable(loadGuide, (load) =>
+  dynamic(load, {
+    ssr: false,
+    loading: () => (
+      <p className={styles.specUpLoading} role="status">
+        스펙업 가이드를 준비하고 있어요…
+      </p>
+    ),
+  }),
+);
 
 
 export function SpecUpTab({ data }: { data: Character }) {
@@ -48,8 +53,10 @@ export function SpecUpTab({ data }: { data: Character }) {
   // the lead and the guide never wait for it.
   const params = useSearchParams();
   const [free] = useState(() => parseFree(params.get("free")));
+  // Asks for the guide's code beside the list. A failure here is left to the guide's own load, which asks again and
+  // brings it to the tab's line (not an unhandled rejection, #2536).
   useEffect(() => {
-    void loadGuide();
+    loadGuide().catch(() => {});
   }, []);
   const list = useQuery({
     queryKey: specUpQuery(data.characterName, data.fetchedAt, firstSort, cooldown, free),

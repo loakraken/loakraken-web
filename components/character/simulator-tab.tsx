@@ -9,20 +9,24 @@ import { useSearchParams } from "next/navigation";
 import { useContext } from "react";
 import { readTryPath } from "@/lib/spec-up/model";
 import type { Character } from "@/lib/character/model";
+import { reloadable } from "@/components/ui/reloadable";
 import { Panel } from "./panel";
 import { ArmorSimEnabled, CharacterEfficiencyEnabled, GemSimEnabled, KarmaSimEnabled } from "./tabs";
 import styles from "./detail.module.css";
 
-const Simulator = dynamic(
+// The simulator's code is its own chunk, loaded once the page is up. Its failure reaches the tab's line, and a retry
+// there asks for that code again (reloadable, #2536).
+const Simulator = reloadable(
   () => import("@/components/tools/combat-power").then((mod) => mod.CombatPowerSimulator),
-  {
-    ssr: false,
-    loading: () => (
-      <p className={styles.simulatorLoading} role="status">
-        시뮬레이터를 준비하고 있어요…
-      </p>
-    ),
-  },
+  (load) =>
+    dynamic(load, {
+      ssr: false,
+      loading: () => (
+        <p className={styles.simulatorLoading} role="status">
+          시뮬레이터를 준비하고 있어요…
+        </p>
+      ),
+    }),
 );
 
 export function SimulatorTab({ data }: { data: Character }) {
