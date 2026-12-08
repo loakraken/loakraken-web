@@ -3,7 +3,7 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { InfoCircle } from "@/components/ui/icons/info-circle";
-import { InlineOrb } from "@/components/landing/orb";
+import { OrbLine } from "@/components/ui/orb-line";
 import { type Character } from "@/lib/character/model";
 import { fetchHistory, fetchRankHistory, fetchTitles } from "@/lib/character/client";
 import { METRICS, historySummary, shortDate, stepSeries } from "@/lib/character/history";
@@ -134,9 +134,9 @@ export function StatsTab({ data }: { data: Character }) {
         <HeldHistoryPanels
           line={(i) =>
             i === 0 && (
-              <p className={`${styles.muted} ${styles.orbLine}`} role="status">
-                <InlineOrb /> 기록을 불러오고 있어요.
-              </p>
+              <OrbLine className={styles.muted}>
+                기록을 불러오고 있어요.
+              </OrbLine>
             )
           }
         />
@@ -307,9 +307,9 @@ function RankHistorySection({ data }: { data: Character }) {
         {query.isPending
           ? held((i) =>
               i === 0 && (
-                <p className={`${styles.muted} ${styles.orbLine}`} role="status">
-                  <InlineOrb /> 순위 기록을 불러오고 있어요.
-                </p>
+                <OrbLine className={styles.muted}>
+                  순위 기록을 불러오고 있어요.
+                </OrbLine>
               ),
             )
           : query.isError
@@ -396,9 +396,9 @@ function TitleRecordPanel({ name }: { name: string }) {
       </p>
       {waiting ? (
         <ProblemRoom subject="칭호 기록을">
-          <p className={`${styles.muted} ${styles.orbLine}`} role="status">
-            <InlineOrb /> 칭호 기록을 불러오고 있어요.
-          </p>
+          <OrbLine className={styles.muted}>
+            칭호 기록을 불러오고 있어요.
+          </OrbLine>
         </ProblemRoom>
       ) : titles.isError ? (
         <ProblemRoom subject="칭호 기록을">

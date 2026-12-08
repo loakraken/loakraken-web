@@ -1541,12 +1541,6 @@
   width: 100%;
   text-align: center;
 }
-/* A loading line led by the orb (a 20px block) over one line of text: both lines' height from its start tag. The first
-   HTML can stop right after the orb's drawing; the line was then the orb alone and grew a line when its text came,
-   which moved it up 10px in the centred chart box (#2546). */
-.orbLine {
-  min-height: calc(20px + 1lh);
-}
 .problem strong {
   display: block;
   font-size: 14px;

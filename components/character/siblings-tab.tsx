@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowRight } from "@/components/ui/icons/arrow-right";
 import { InfoCircle } from "@/components/ui/icons/info-circle";
-import { InlineOrb } from "@/components/landing/orb";
+import { OrbLine } from "@/components/ui/orb-line";
 import { relativeAgo } from "@/lib/character/detail";
 import { characterNameError, normalizeCharacterName, type Character } from "@/lib/character/model";
 import { fetchRosterPower, fetchSiblings, fetchTitles } from "@/lib/character/client";
@@ -392,9 +392,9 @@ function RosterTitlesPanel({ name }: { name: string }) {
       </p>
       {query.isPending || (sharesOn && shares.isPending) ? (
         <ProblemRoom subject="칭호 기록을">
-          <p className={styles.muted} role="status">
-            <InlineOrb /> 칭호 기록을 불러오고 있어요.
-          </p>
+          <OrbLine className={styles.muted}>
+            칭호 기록을 불러오고 있어요.
+          </OrbLine>
         </ProblemRoom>
       ) : query.isError ? (
         <ProblemRoom subject="칭호 기록을">
@@ -544,9 +544,9 @@ function RosterCharacters({ data }: { data: Character }) {
       {query.isPending ? (
         <Panel title="원정대" wide>
           <ProblemRoom subject="원정대를">
-            <p className={styles.muted} role="status">
-              <InlineOrb /> 원정대를 불러오고 있어요.
-            </p>
+            <OrbLine className={styles.muted}>
+              원정대를 불러오고 있어요.
+            </OrbLine>
           </ProblemRoom>
         </Panel>
       ) : query.isError ? (
