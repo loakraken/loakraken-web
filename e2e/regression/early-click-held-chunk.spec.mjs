@@ -37,12 +37,27 @@ async function holdRosterChunk(page) {
   return { release: () => release(), urls };
 }
 
-/** React has attached to the page (its root is made) but the page has not woken: its root waits for the held chunk. */
-async function attachedNotAwake(page) {
+/** React has attached to the page (its root is made) and asked for the held chunk, and the page has not woken. */
+async function attachedNotAwake(page, hold) {
   await page.waitForFunction(() => Object.keys(document).some((k) => k.startsWith("__reactContainer")));
-  // Give the root time to reach the held chunk: it must still be asleep then.
-  await page.waitForTimeout(500);
+  await expect.poll(() => hold.urls.length, { message: "원정대 탭 조각을 잡아 둠" }).toBeGreaterThan(0);
   expect(await page.evaluate(() => !!window.__lkHydrated), "깨어나기 전").toBe(false);
+}
+
+/** Every click on the favourite toggle, by whom: the person (trusted) or the replay (script). */
+async function countStarClicks(page) {
+  await page.addInitScript(() => {
+    window.__starClicks = [];
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (e.target instanceof Element && e.target.closest("button[aria-pressed]")?.getAttribute("aria-label")?.startsWith("즐겨찾기"))
+          window.__starClicks.push(e.isTrusted ? "person" : "script");
+      },
+      true,
+    );
+  });
+  return () => page.evaluate(() => window.__starClicks);
 }
 
 for (const width of [320, 1280])
@@ -52,8 +67,7 @@ for (const width of [320, 1280])
     await page.goto(characterPath("상세", "siblings"), { waitUntil: "commit" });
     const tab = page.getByRole("tab", { name: "칭호", exact: true });
     await tab.waitFor();
-    await attachedNotAwake(page);
-    expect(hold.urls.length, "원정대 탭 조각을 잡아 둠").toBeGreaterThan(0);
+    await attachedNotAwake(page, hold);
     await tab.click();
     hold.release();
     await page.waitForFunction(() => window.__lkHydrated);
@@ -66,28 +80,29 @@ for (const width of [320, 1280])
 test("즐겨찾기: 조각이 늦게 오는 동안 한 번 누르면 깨어난 뒤 켜짐(두 번 눌리지 않음) @320 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   const hold = await holdRosterChunk(page);
+  const clicks = await countStarClicks(page);
   await page.goto(characterPath("상세", "siblings"), { waitUntil: "commit" });
   const star = page.getByRole("button", { name: "즐겨찾기", exact: true });
   await star.waitFor();
-  await attachedNotAwake(page);
+  await attachedNotAwake(page, hold);
   await star.click();
   hold.release();
   await page.waitForFunction(() => window.__lkHydrated);
   const on = page.getByRole("button", { name: "즐겨찾기 해제", exact: true });
   await expect(on).toHaveAttribute("aria-pressed", "true");
-  // Still on a moment later (no second, late press).
-  await page.waitForTimeout(500);
-  await expect(on).toHaveAttribute("aria-pressed", "true");
+  // The person's press, then one replay of it (the queue is emptied as the page wakes, so no later one can come).
+  expect(await clicks(), "즐겨찾기 누름").toEqual(["person", "script"]);
 });
 
 test("즐겨찾기: 깨어난 뒤 한 번 누르면 한 번만 바뀜 @320 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
+  const clicks = await countStarClicks(page);
   await page.goto(characterPath("상세", "siblings"));
   await page.waitForFunction(() => window.__lkHydrated);
   await page.getByRole("button", { name: "즐겨찾기", exact: true }).click();
   const on = page.getByRole("button", { name: "즐겨찾기 해제", exact: true });
   await expect(on).toHaveAttribute("aria-pressed", "true");
-  await page.waitForTimeout(500);
-  await expect(on).toHaveAttribute("aria-pressed", "true");
+  // Only the person's press: nothing is remembered once the page woke, so nothing is replayed.
+  expect(await clicks(), "즐겨찾기 누름").toEqual(["person"]);
   expect(await page.evaluate(() => (window.__lkEarlyClicks ?? []).length), "깨어난 뒤 기억한 누름").toBe(0);
 });
