@@ -72,7 +72,6 @@ let entryWaits = false;
 const stale = new Set<number>();
 /** The page's path as last seen, to tell where a popstate came from. */
 let seenPath = "";
-const onSheetEntry = () => owned && window.history.state?.[HISTORY_KEY] === historyKey;
 const pushEntry = () =>
   // The current state is kept (the router's own entry data), so the router sees the same page.
   window.history.pushState({ ...window.history.state, [HISTORY_KEY]: historyKey }, "", window.location.href);
@@ -81,6 +80,8 @@ const listen = () => {
   if (listening) return;
   listening = true;
   seenPath = window.location.pathname;
+  // Capture, so this runs before the router's own listener: that one draws the page it comes to at once, and the
+  // host's path effect then notes the new path before `from` is read (the skip went the wrong way).
   window.addEventListener("popstate", () => {
     const from = seenPath;
     seenPath = window.location.pathname;
@@ -104,7 +105,7 @@ const listen = () => {
     owned = false;
     switching = false;
     if (state.open) set({ open: false });
-  });
+  }, true);
 };
 const addEntry = () => {
   if (owned || typeof window === "undefined") return;
