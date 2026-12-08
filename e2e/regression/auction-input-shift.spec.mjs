@@ -1,13 +1,14 @@
 // 회귀(web #2354): 경매 입찰가 계산에 가격을 넣어도 화면이 흔들리지 않는다. 고치기 전에는 입력 칸 아래 안내 줄(40px)이
 // 사라지며 결과가 위로 올라가고, 입찰가 표의 행이 45 → 80px로 커지고, 추천 카드의 줄이 내려가고, 넓은 화면에서는 숫자 칸
-// 폭이 바뀌었다. 지금은 처음부터 그 자리를 잡아 둔다: 안내 줄은 숨겨도 자리를 지키고, 표 · 추천 카드는 7자리 결과
-// 크기의 숨은 자리 잡이 위에 그린다. 7자리 입찰가(아이템 가격 10,000,000)까지 같은 자리 안이다.
+// 폭이 바뀌었다. 지금은 처음부터 그 자리를 잡아 둔다: 안내 줄은 숨겨도 자리를 지키고, 표 · 추천 카드는 8자리 결과
+// 크기의 숨은 자리 잡이 위에 그린다(#2358, 전에는 7자리). 8자리 입찰가(아이템 가격 99,999,999)까지 같은 자리 안이다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 
 const PRICE = "아이템 가격 (거래소 최저가)";
 
-for (const price of ["100000", "10000000"])
+// An 8-digit bid (item price 99,999,999 → about 83,600,000G) too (#2358): the held boxes are 8 digits wide.
+for (const price of ["100000", "10000000", "99999999"])
   for (const width of [320, 360, 390, 1280])
     test(`경매 입찰가: 가격 ${price} 입력에 흔들림 0 @${width} @regression`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -105,12 +106,14 @@ for (const { to, label, preempt, widths } of REFILLS)
       await box.fill(to);
       await expect(page.locator("main table tbody").getByRole("button", { name: `선점 입찰가 ${preempt} 복사` })).toBeVisible();
     });
-    if (process.env.SHOTS_DIR && to === "9999999")
-      await pick.screenshot({ path: `${process.env.SHOTS_DIR}/auction-input-shift-refill-${to}-${width}.png` });
     expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
     expect(await cells(), "표 칸 · 단추의 x · 폭").toEqual(before);
     expect(await card(), "추천 카드 자리 · 크기").toEqual(cardBefore);
     expect(await lines(), "추천 카드 설명 줄의 y · 높이").toEqual(linesBefore);
+    // After the boxes are read: a screenshot scrolls a card that ends below the window into view (19px at 320 and
+    // 360), which read as the card moving.
+    if (process.env.SHOTS_DIR && to === "9999999")
+      await pick.screenshot({ path: `${process.env.SHOTS_DIR}/auction-input-shift-refill-${to}-${width}.png` });
   });
 
 // #2565: a price that is not a number (or out of range) shows its message under the price field. That message used to

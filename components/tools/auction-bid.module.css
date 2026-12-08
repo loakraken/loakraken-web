@@ -441,7 +441,8 @@
    its name says so, the line above the table says so, and the status line
    under it reports the copy. That alone left no room to spare (263 of 263px
    at 320), and the CI fonts drew it 4px wider, so the bid button and the
-   number cells also give up 20px of padding here (243 of 257px). */
+   number cells also gave up 20px of padding (243 of 257px; from 389px down
+   since #2358, below). */
 @media (max-width: 359px) {
   /* Two 7-digit break-evens side by side ('8,364,150G' · '8,804,402G') needed
      296.72 of 296px at 320 and widened every card by a fraction (#2354): one
@@ -451,6 +452,24 @@
   }
   .table .copy svg {
     display: none;
+  }
+  /* The cards' sides 20 → 16px: 8px more for the table at 320 (#2358, below). The pick card's own rule comes later
+     in this file, so it has its own block after it. */
+  .inputs,
+  .summary,
+  .strategies {
+    padding-inline: 16px;
+  }
+}
+/* An 8-digit bid ('83,642,000G') and its profit, held from the first frame (#2358), passed the table's room at 360
+   and below (305 of 296px at 360, 265 of 256px at 320). Here, for every value (the hidden sizers are the same
+   numbers, so nothing changes size when the digits grow): the bid and the profit go one type step down (the 1인
+   line under the bid is already at the smallest), and the bid buttons and number cells take the narrower padding
+   359px and below had (#2346). At 320 the cards also give 8px to their contents (above). */
+@media (max-width: 389px) {
+  .table .bid,
+  .table td[data-sign] {
+    font-size: var(--text-meta);
   }
   .table .copy {
     padding: 0 6px;
@@ -484,6 +503,12 @@
   border: 1.5px solid var(--primary);
   border-radius: var(--radius-xl);
   background: var(--card);
+}
+/* The same 16px sides as the other three cards at 320 (#2358, above): after .pick, which would win otherwise. */
+@media (max-width: 359px) {
+  .pick {
+    padding-inline: 16px;
+  }
 }
 .pickLabel {
   display: flex;
@@ -521,7 +546,7 @@
   margin-top: var(--space-1);
   font-size: var(--text-caption);
 }
-/* Even digits, so the hidden 7-digit answer holds room for any 7-digit one (#2354). */
+/* Even digits, so the hidden 8-digit answer holds room for any answer up to 8 digits (#2354, #2358). */
 .pickNote,
 .pickAlt {
   font-variant-numeric: tabular-nums;
