@@ -82,7 +82,8 @@ test.describe("경매 입찰가 @smoke", () => {
       await customParty(page).fill(value);
       await expect(page.getByRole("alert").filter({ hasText: "2~30명 사이로 입력해 주세요." })).toBeVisible();
       await expect(customParty(page)).toHaveAttribute("aria-invalid", "true");
-      await expect(page.getByText("인원을 2~30명으로 고치면 계산해요.")).toBeVisible();
+      // The shown hint line, not its hidden sizer of the same words.
+      await expect(page.locator("form p").filter({ hasText: "인원을 2~30명으로 고치면 계산해요." })).toBeVisible();
     });
   }
 
