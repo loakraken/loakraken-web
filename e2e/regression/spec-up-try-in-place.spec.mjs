@@ -14,9 +14,9 @@ for (const width of [320, 1280])
     await page.setViewportSize({ width, height: 900 });
     await gotoReady(page, `${characterPath(fresh(), "specup")}&sort=EFFICIENCY`);
     const table = page.getByRole("table", { name: /스펙업 후보/ });
-    // The quality row (투구 품질 95 → 100): its part is in this mock character's simulator, so the change is sent. The
-    // list's first gem row names a slot this character's simulator does not have (no change, nothing to ask).
-    const link = table.getByRole("link", { name: /품질.*시뮬레이터에서 적용해 보기$/ }).first();
+    // Any row: this test is about the move, not the answer (the mock's generic list names parts this mock character's
+    // simulator does not hold, so it asks nothing; spec-up-core-rows covers the request).
+    const link = table.getByRole("link", { name: /시뮬레이터에서 적용해 보기$/ }).first();
     await expect(link).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "캐릭터 정보 탭" });
     // The tab bar itself, held: the same node after the move means the character view was kept, not made anew.
@@ -27,12 +27,14 @@ for (const width of [320, 1280])
       const h = r.headers();
       if ((r.isNavigationRequest() || h.rsc) && !h["next-router-prefetch"]) renders.push(r.url());
     });
-    const asked = page.waitForRequest((r) => r.url().includes("/api/combat-power/simulate") && r.method() === "POST");
     // Pressed where the list put it (below the first screen at 320): the simulator must still start at the top.
     await link.click();
-    expect((await asked).postDataJSON().changes, "그 줄의 바꾸기 하나").toHaveLength(1);
     await expect(page).toHaveURL(/\?tab=simulator&try=/);
     await expect(tabs.getByRole("link", { name: "시뮬레이터", exact: true })).toHaveAttribute("aria-current", "page");
+    // The simulator is up with the row's change in its history (초기화 open), both ways.
+    const reset = page.getByRole("toolbar", { name: "입력 기록" }).getByRole("button", { name: "초기화" });
+    await expect(reset).toBeVisible();
+    await expect(reset).not.toHaveAttribute("aria-disabled", "true");
     expect.soft(await bar.evaluate((el) => el.isConnected), "캐릭터 화면이 새로 만들어짐").toBe(true);
     expect.soft(await page.evaluate(() => window.scrollY), "시뮬레이터는 맨 위에서 시작").toBe(0);
     expect.soft(renders, "서버가 페이지를 다시 그림").toEqual([]);
