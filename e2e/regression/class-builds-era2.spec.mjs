@@ -57,3 +57,14 @@ test("목록이 없는 지금(1부) 응답은 그대로: 제압 고정은 남고
   await expect(bar(page)).not.toContainText("게임 업데이트로");
   await expect(section(page, "주력 전투 특성")).toContainText("치명→특화→신속→제압→인내→숙련 순으로 골랐어요");
 });
+
+// The page wrote two fixes of one kind as one key twice, and the first HTML read only keys that came once: a shared link
+// lost both, while the address still named them.
+test("링크의 같은 종류 고정 둘(각인 둘·팔찌 둘)은 첫 화면부터 모두 남는다 @regression", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const kept = ["원한 고정 풀기", "아드레날린 고정 풀기", "팔찌 특화 고정 풀기"];
+  await gotoReady(page, `${BLADE}?fixEngraving=${encodeURIComponent("원한")}&fixEngraving=${encodeURIComponent("아드레날린")}&fixBracelet=${encodeURIComponent("특화")}`);
+  for (const name of kept) await expect(bar(page).getByRole("button", { name })).toBeVisible();
+  await gotoReady(page, `${BLADE}?fixBracelet=${encodeURIComponent("치명")}&fixBracelet=${encodeURIComponent("특화")}`);
+  for (const name of ["팔찌 치명 고정 풀기", "팔찌 특화 고정 풀기"]) await expect(bar(page).getByRole("button", { name })).toBeVisible();
+});

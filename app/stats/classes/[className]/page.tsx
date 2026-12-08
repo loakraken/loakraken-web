@@ -33,7 +33,8 @@ export default async function ClassBuildsPage({ params, searchParams }: Props) {
   const className = decodeURIComponent((await params).className);
   const raw = await searchParams;
   const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(raw)) if (typeof value === "string") search.set(key, value);
+  // A key may come more than once (two engraving or bracelet fixes, as the page writes them): keep every value.
+  for (const [key, value] of Object.entries(raw)) for (const one of [value ?? []].flat()) search.append(key, one);
   const removed = webRemovedKinds();
   const query = parseClassBuildsQuery(className, search, removed);
   if (!query) notFound();
