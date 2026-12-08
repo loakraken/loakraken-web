@@ -88,17 +88,20 @@ const movingAnchors = (page) =>
       }),
   );
 
+// The failure message of every place check: the candidates above, so a failed poll names them too.
+const place = (moving) => `스크롤 위치 (움직이던 후보: ${moving.join(", ") || "없음"})`;
+
 async function reloadBack(page, before) {
   const moving = await movingAnchors(page);
   await page.reload();
   await page.waitForFunction(() => window.__lkHydrated);
   // Waited for while the browser puts the page back; then it must be the same place (2px for rounding), not near it:
   // the rise it went wrong by is 20px and fades out, so a looser bound only passes late reloads.
-  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "스크롤 위치" }).toBeGreaterThanOrEqual(before - 2);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: place(moving) }).toBeGreaterThanOrEqual(before - 2);
   await entrancesDone(page);
   const after = await page.evaluate(() => Math.round(scrollY));
   console.log(`새로고침: ${before} -> ${after} 움직이던 후보 ${JSON.stringify(moving)}`);
-  expect(Math.abs(after - before), `스크롤 위치 (움직이던 후보: ${moving.join(", ") || "없음"})`).toBeLessThanOrEqual(2);
+  expect(Math.abs(after - before), place(moving)).toBeLessThanOrEqual(2);
   const shift = await shiftsSince(page);
   expect(shift.all, `새로고침 첫 로드 흔들림 (${shift.moved})`).toBe(0);
 }
@@ -134,12 +137,12 @@ for (const width of [320, 360, 768, 1440]) {
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await expect(page.locator("#preview-heading")).toBeAttached();
-    await expect.poll(async () => (await here(page)).y, { message: "스크롤 위치" }).toBeGreaterThanOrEqual(before.y - 2);
+    await expect.poll(async () => (await here(page)).y, { message: place(moving) }).toBeGreaterThanOrEqual(before.y - 2);
     // The blocks play their entrance again when the page is drawn anew; compared once they rest.
     await entrancesDone(page);
     const after = await here(page);
     console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)} 움직이던 후보 ${JSON.stringify(moving)}`);
-    expect(Math.abs(after.y - before.y), `스크롤 위치 (움직이던 후보: ${moving.join(", ") || "없음"})`).toBeLessThanOrEqual(2);
+    expect(Math.abs(after.y - before.y), place(moving)).toBeLessThanOrEqual(2);
     expect(after.text, "화면 가운데 내용").toBe(before.text);
   });
 }
