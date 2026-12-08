@@ -35,15 +35,42 @@ const under = (page) =>
   });
 const seen = (r) => !!r && r.top < SCREEN && r.bottom > 0;
 
-/** /schedule pinned (`pin`) at `width`, settled, with the view chips scrolled near the top of the screen. */
+// Whether the page draws its text in the site's own face (Kraken Sans), not the system one. The face is display
+// "optional": a page whose file came after the short block period keeps the system face for its whole life, and its
+// text wraps differently, so two pages compared rect for rect must both have it (code review P3 #2521).
+const ownFace = (page) =>
+  page.evaluate(() => {
+    const width = (family) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font-size:20px;font-family:${family}`;
+      probe.textContent = "일정 보기 ABC 0123";
+      document.body.append(probe);
+      const w = probe.getBoundingClientRect().width;
+      probe.remove();
+      return w;
+    };
+    return width("var(--font-kraken), monospace") !== width("monospace");
+  });
+
+/** /schedule pinned (`pin`) at `width`, settled, in the site's own face, with the view chips scrolled near the top. */
 async function open(page, pin, width) {
   const pinned = await pin(page);
   await page.setViewportSize({ width, height: SCREEN });
   await watchShifts(page);
-  await gotoReady(page, "/schedule");
-  // The pinned day's answer in (before it the board is the server's copy of the real day), then settled.
-  await pinned.answered;
-  await page.waitForTimeout(500);
+  for (let load = 1; ; load++) {
+    // The pinned day's answer in (before it the board is the server's copy of the real day), then settled.
+    const answered = load === 1 ? pinned.answered : page.waitForResponse((r) => r.url().includes("/api/home/schedule") && r.url().includes(`date=${pinned.date}`));
+    if (load === 1) await gotoReady(page, "/schedule");
+    else {
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+    }
+    await answered;
+    await page.waitForTimeout(500);
+    if (await ownFace(page)) break;
+    // Load again: a miss is a slow first fetch of the file, and the next load usually has it within the block period.
+    expect(load, "세 번 열어도 사이트 글꼴로 그리지 않음").toBeLessThan(3);
+  }
   const chips = page.getByRole("group", { name: "일정 보기" });
   // The board: the official groups' and 내 일정's common parent.
   const mine = page.locator("section[aria-labelledby='my-schedule-heading']");
@@ -65,14 +92,14 @@ async function open(page, pin, width) {
     // The view is in before anything is read (codex P3 #2495).
     await expect(chip).toHaveAttribute("aria-pressed", "true");
     const after = await under(page);
-    console.log(`${label} ${name}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+    const moved = `${label} ${name}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`;
     // What is under the board stays put on the screen. Read from the boxes, not only the layout-shift entries: a
     // block coming up from below the screen into it was not always reported as a shift (develop, 1139 → 387 at 360
     // with a shift of 0 here, while the a7 sweep's run caught it).
-    expect(after.scroll, `${name}: 스크롤 위치`).toBe(before.scroll);
+    expect(after.scroll, `${moved}: 스크롤 위치`).toBe(before.scroll);
     for (const key of ["side", "last"])
       if (seen(before[key]) || seen(after[key]))
-        expect(after[key].top, `${name}: ${key === "side" ? "옆 칸" : "맨 아래 칸"}이 화면에서 움직임`).toBe(before[key].top);
+        expect(after[key].top, `${moved}: ${key === "side" ? "옆 칸" : "맨 아래 칸"}이 화면에서 움직임`).toBe(before[key].top);
     // The side column keeps its own height: the kept board does not stretch its grid row (align-items: start).
     expect((await box(aside)).height, `${name}: 옆 칸 높이 그대로`).toBe(asideHeight);
     return shift;
@@ -105,7 +132,6 @@ for (const [clock, pin] of DAYS)
       const empty = mine.getByText("아직 내 일정이 없어요.", { exact: false });
       await expect(empty).toBeVisible();
       const kept = await board.getAttribute("data-kept");
-      console.log(`${label}: 일정판 data-kept ${kept === null ? "없음(줄지 않음)" : "있음"}`);
       if (kept !== null) {
         const [b, m] = [await box(board), await box(mine)];
         expect(m.bottom, "내 일정 칸이 지킨 자리 끝까지").toBe(b.bottom);
@@ -125,41 +151,98 @@ for (const [clock, pin] of DAYS)
       }
 
       // 전체 ↔ 내 일정 directly: 내 일정 stays and the official groups above it go or come back, so the 내 일정 block
-      // itself may move with them (the view asked for). Logged; what is under the board never moves (press checks it).
+      // itself may move with them (the view asked for). What is under the board never moves (press checks it).
+      const direct = [];
       for (const name of ["내 일정", "전체"]) {
         const shift = await press(name, label);
-        console.log(`${label}: 전체↔내 일정 ${name}: 흔들림 ${shift.all} (${shift.moved})`);
+        direct.push(`${name} ${shift.all}`);
         expect(shift.moved, `${name}: 옆 칸이 움직임`).not.toContain("aside");
       }
 
-      // A width change lets go of the kept height before the next frame: in the first frame after the resize event the
-      // board is already free and as tall as it ends up. Let go late (a frame or more) or not at all, it is still kept there.
-      const scroll = await page.evaluate(() => Math.round(scrollY));
-      const resized = await resizeAndRecord(page, board, width + 30);
-      await expect(board, `${label}: 폭을 바꿨는데 지킨 높이를 놓지 않음`).not.toHaveAttribute("data-kept");
-      console.log(`${label}: 폭 바꾼 첫 프레임 ${JSON.stringify(resized.first)} / 끝 높이 ${resized.settled}`);
-      expect(resized.first.kept, `${label}: 폭 바꾼 첫 프레임에 아직 지킨 높이`).toBe(false);
-      expect(resized.first.height, `${label}: 폭 바꾼 첫 프레임의 일정판 높이가 끝 높이와 다름`).toBe(resized.settled);
-
-      // What a resize moves is mostly the browser's own reflow for the new width, and Chrome reports that reflow as a
-      // shift only some of the time (#2513: the same boxes, on a page that kept nothing as well, in about 3 of 100
-      // runs). So a shift is not counted by its score: each moved box is held against the same box on a page that kept
-      // nothing (the same pin, width, presses and resize history, scrolled to the same place), after the same resize.
-      // A box that ends where that page puts it is the reflow; one that ends anywhere else is counted. The board and
-      // what is under it must end where that page has them too.
-      const baseline = await resizedWithoutKept(page, pin, width, scroll, [...resized.shifts.map((s) => s.path), ...resized.blocks.map((b) => b.path)]);
-      const off = (a, b) => !a || !b || ["x", "y", "w", "h"].some((k) => Math.abs(a[k] - b[k]) > 1);
-      const counted = resized.shifts.filter((s) => off(s.now, baseline.rects[s.path]));
-      for (const [who, list] of [["이 브랜치", resized.shifts], ["지킨 자리 없음", baseline.shifts]])
-        for (const s of list)
-          console.log(`${label}: 폭 바꿈 ${who} ${s.name} ${rectText(s.prev)}→${rectText(s.now)} (resize 뒤 ${s.after}ms, 점수 ${s.v})${who === "이 브랜치" ? (counted.includes(s) ? " 셈: 지킨 자리 없는 쪽과 다른 자리" : ` 안 셈: 지킨 자리 없는 쪽도 ${rectText(baseline.rects[s.path])}`) : ""}`);
-      expect(counted.map((s) => `${s.name} ${rectText(s.now)} / 지킨 자리 없음 ${rectText(baseline.rects[s.path])}`), `${label}: 폭 바꿈에 지킨 자리 없는 쪽과 다른 자리로 간 상자`).toEqual([]);
-      expect(baseline.scroll, `${label}: 폭 바꾼 뒤 스크롤`).toBe(resized.scroll);
-      for (const block of resized.blocks)
-        expect(rectText(block.rect), `${label}: 폭 바꾼 뒤 ${block.name} 자리`).toBe(rectText(baseline.rects[block.path]));
+      const resized = await widthChange(page, pin, board, width, label);
+      // One line per green run (code review P3 #2521); the details are in the failure messages.
+      console.log(`${label}: data-kept ${kept === null ? "없음" : "있음"}, 전체↔내 일정 흔들림 ${direct.join(" / ")}, ${resized.summary}`);
     });
 
+// A reflow Chrome does report, on two pages that end the same (code review P2 #2521): after the resize, both pages get
+// the same nudge in a later frame, the board 24px down (it runs past the bottom of the screen at these widths, so its
+// reported rect is cut at the screen's edge) and a heading's text 12px in (a Text source, whose rect is the text's own).
+// Nothing ends anywhere the other page does not, so nothing is counted; and both kinds of source were reported, so the
+// comparison really ran on them (the CI diag of #2519 logged no shift at all).
+for (const width of [320, 768])
+  test(`@A7 /schedule 폭을 바꾼 뒤 두 쪽이 같게 움직이면 화면 밖까지 긴 상자와 글자도 세지 않는다 @${width} @regression`, async ({ page }) => {
+    const pin = (p) => pinScheduleDay(p);
+    const { chips, board, press, toTop } = await open(page, pin, width);
+    const label = `같게 움직임 @${width}`;
+    await roundTrip(page, board, width);
+    await toTop();
+    await chips.getByRole("button", { name: "전체", exact: true }).click();
+    for (const name of ["공식", "내 일정", "공식", "전체", "내 일정", "전체"]) await press(name, label);
+    const resized = await widthChange(page, pin, board, width, label, nudge);
+    const past = resized.shifts.filter((s) => !s.text && s.settled && s.settled.y + s.settled.h > SCREEN && s.now.h < s.settled.h);
+    const text = resized.shifts.filter((s) => s.text);
+    console.log(`${label}: ${resized.summary}, 화면 밖까지 긴 상자 ${past.map((s) => s.name).join(" ") || "없음"}, 글자 ${text.map((s) => s.name).join(" ") || "없음"}`);
+    expect(past.length, `${label}: 화면 아래로 넘치는 상자의 흔들림이 기록되지 않음 (${resized.all})`).toBeGreaterThan(0);
+    expect(text.length, `${label}: 글자의 흔들림이 기록되지 않음 (${resized.all})`).toBeGreaterThan(0);
+  });
+
+/** The nudge of the leg above, in the page: the board down, then a heading's text in, each in a frame of its own. */
+async function nudge(page) {
+  await page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const board = document.querySelector("section[aria-labelledby='my-schedule-heading']").parentElement;
+    // Nothing on the screen is held still by the browser (scroll anchoring): the move is a shift on both pages.
+    document.documentElement.style.overflowAnchor = "none";
+    board.style.marginTop = "24px";
+    await frame();
+    board.querySelector("h3").style.textIndent = "12px";
+    await frame();
+  });
+}
+
 const rectText = (r) => (r ? `${r.x},${r.y} ${r.w}x${r.h}` : "없음");
+
+/**
+ * The width change (+30px) at the end of a test, checked. It lets go of the kept height before the next frame: in the
+ * first frame after the resize event the board is already free and as tall as it ends up (let go late, a frame or more,
+ * or not at all, it is still kept there). And nothing ends anywhere a page that kept nothing puts it.
+ *
+ * What a resize moves is mostly the browser's own reflow for the new width, and Chrome reports that reflow as a shift
+ * only some of the time (#2513: the same boxes, on a page that kept nothing as well, in about 3 of 100 runs). So a
+ * shift is not counted by its score: each moved box or text is held against the same box or text on a page that kept
+ * nothing (the same pin, width, presses and resize history, scrolled to the same place), after the same resize, and
+ * like with like: both settled, both whole (an element's box, a text's own rect), never the reported rect, which is
+ * cut at the screen's edge (code review P2 #2521). One that ends where that page puts it is the reflow; one that ends
+ * anywhere else is counted. The board and what is under it must end where that page has them too.
+ * `nudge(page)`, if given, runs on both pages 300ms after the resize.
+ */
+async function widthChange(page, pin, board, width, label, nudge) {
+  const scroll = await page.evaluate(() => Math.round(scrollY));
+  const resized = await resizeAndRecord(page, board, width + 30, nudge);
+  await expect(board, `${label}: 폭을 바꿨는데 지킨 높이를 놓지 않음`).not.toHaveAttribute("data-kept");
+  const first = `첫 프레임 ${JSON.stringify(resized.first)} / 끝 높이 ${resized.settled}`;
+  expect(resized.first.kept, `${label}: 폭 바꾼 첫 프레임에 아직 지킨 높이 (${first})`).toBe(false);
+  expect(resized.first.height, `${label}: 폭 바꾼 첫 프레임의 일정판 높이가 끝 높이와 다름 (${first})`).toBe(resized.settled);
+
+  const baseline = await resizedWithoutKept(page, pin, width, scroll, [...resized.shifts.map((s) => s.key), ...resized.blocks.map((b) => b.key)], nudge);
+  const off = (a, b) => !a || !b || ["x", "y", "w", "h"].some((k) => Math.abs(a[k] - b[k]) > 1);
+  const counted = resized.shifts.filter((s) => off(s.settled, baseline.rects[s.key]));
+  const line = (s) => `${s.name} ${rectText(s.prev)}→${rectText(s.now)} 끝 ${rectText(s.settled)} (resize 뒤 ${s.after}ms, 점수 ${s.v})`;
+  const all = [
+    ...resized.shifts.map((s) => `이 쪽 ${line(s)} / 지킨 자리 없는 쪽 끝 ${rectText(baseline.rects[s.key])}`),
+    ...baseline.shifts.map((s) => `지킨 자리 없는 쪽 ${line(s)}`),
+  ].join("; ");
+  for (const s of counted) console.log(`${label}: 셈 ${line(s)} / 지킨 자리 없는 쪽 끝 ${rectText(baseline.rects[s.key])}`);
+  expect(counted.map((s) => `${s.name} 끝 ${rectText(s.settled)} / 지킨 자리 없는 쪽 끝 ${rectText(baseline.rects[s.key])}`), `${label}: 폭 바꿈에 지킨 자리 없는 쪽과 다른 자리로 간 상자 (${all})`).toEqual([]);
+  expect(baseline.scroll, `${label}: 폭 바꾼 뒤 스크롤`).toBe(resized.scroll);
+  for (const block of resized.blocks)
+    expect(rectText(block.rect), `${label}: 폭 바꾼 뒤 ${block.name} 자리 (${all})`).toBe(rectText(baseline.rects[block.key]));
+  return {
+    shifts: resized.shifts,
+    all,
+    summary: `폭 바꿈 ${first}, 흔들림 이 쪽 ${resized.shifts.length} / 지킨 자리 없는 쪽 ${baseline.shifts.length}, 셈 0`,
+  };
+}
 
 /** A 1px width round trip, waited out (the release a kept board has; a no-op on one that keeps nothing). */
 async function roundTrip(page, board, width) {
@@ -171,31 +254,56 @@ async function roundTrip(page, board, width) {
 
 /**
  * Resizes to `to` and records: the board in the first frame after the resize event (kept or not, height), its height
- * once settled, every layout shift from the resize on (the moved element's path from body, its box before and after
- * in screen coordinates, the time against the resize event, the score), the scroll, and the boxes of the board, the
- * side column and the page's last block once settled.
+ * once settled, every layout shift source from the resize on (the moved node's key, see below; the rect Chrome
+ * reported before and after, in screen coordinates; the node's whole rect once settled; the time against the resize
+ * event; the score), the scroll, and the boxes of the board, the side column and the page's last block once settled.
+ * A node's key is its element's path from body, plus `~` and its index among the element's child nodes for a text;
+ * its whole rect is the element's box, or a text's own rect (a Range over it). Reported rects are cut at the screen's
+ * edge, so they are logged, never compared. `nudge(page)`, if given, runs 300ms after the resize.
  */
-async function resizeAndRecord(page, board, to) {
+async function resizeAndRecord(page, board, to, nudge) {
   await board.evaluate((el) => {
     const path = (node) => {
       const parts = [];
       for (let n = node; n && n !== document.body; n = n.parentElement) parts.unshift([...n.parentElement.children].indexOf(n));
       return parts.join("/");
     };
+    const text = (node) => node.nodeType === Node.TEXT_NODE;
+    const key = (node) => (text(node) ? `${path(node.parentElement)}~${[...node.parentElement.childNodes].indexOf(node)}` : path(node));
     const rect = (r) => (r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null);
-    const name = (node) => `${node.tagName.toLowerCase()}${typeof node.className === "string" && node.className ? `.${node.className.split(" ")[0]}` : ""}`;
-    const log = (window.__resized = { at: null, first: null, shifts: [] });
-    window.__lkPath = path;
-    window.__lkRect = rect;
-    window.__lkName = name;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries())
-        for (const s of entry.sources ?? []) {
-          const node = s.node && (s.node.nodeType === 1 ? s.node : s.node.parentElement);
-          if (!node) continue;
-          log.shifts.push({ t: entry.startTime, v: +entry.value.toFixed(4), path: path(node), name: `${node.parentElement ? `${name(node.parentElement)}>` : ""}${name(node)}`, prev: rect(s.previousRect), now: rect(s.currentRect) });
-        }
-    }).observe({ type: "layout-shift" });
+    const whole = (node) => {
+      if (!node?.isConnected) return null;
+      if (!text(node)) return rect(node.getBoundingClientRect());
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return rect(range.getBoundingClientRect());
+    };
+    const find = (key) => {
+      const [elementPath, textIndex] = key.split("~");
+      let node = document.body;
+      for (const i of elementPath.split("/").filter(Boolean)) node = node?.children[Number(i)];
+      return textIndex === undefined ? node : node?.childNodes[Number(textIndex)];
+    };
+    const name = (node) => {
+      const element = text(node) ? node.parentElement : node;
+      const own = `${element.tagName.toLowerCase()}${typeof element.className === "string" && element.className ? `.${element.className.split(" ")[0]}` : ""}`;
+      return text(node) ? `${own}>"${node.textContent.trim().slice(0, 12)}"` : `${element.parentElement ? `${name(element.parentElement)}>` : ""}${own}`;
+    };
+    const log = (window.__resized = { at: null, first: null, sources: [] });
+    Object.assign(window, { __lkKey: key, __lkWhole: whole, __lkFind: find });
+    const take = (entries) => {
+      for (const entry of entries)
+        for (const s of entry.sources ?? [])
+          if (s.node) log.sources.push({ t: entry.startTime, v: +entry.value.toFixed(4), node: s.node, prev: rect(s.previousRect), now: rect(s.currentRect) });
+    };
+    const observer = new PerformanceObserver((list) => take(list.getEntries()));
+    observer.observe({ type: "layout-shift" });
+    // Drained before the snapshot: an entry not yet delivered is not lost (code review P3 #2521).
+    log.drain = () => {
+      take(observer.takeRecords());
+      observer.disconnect();
+      return log.sources.map((s) => ({ t: s.t, v: s.v, prev: s.prev, now: s.now, key: key(s.node), name: name(s.node), text: text(s.node), settled: whole(s.node) }));
+    };
     window.addEventListener(
       "resize",
       (event) => {
@@ -206,9 +314,12 @@ async function resizeAndRecord(page, board, to) {
     );
   });
   await page.setViewportSize({ width: to, height: SCREEN });
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(300);
+  if (nudge) await nudge(page);
+  await page.waitForTimeout(900);
   return board.evaluate((el) => {
     const log = window.__resized;
+    const sources = log.drain();
     const last = [...document.body.children].filter((c) => c instanceof HTMLElement && c.offsetHeight > 0).at(-1);
     const blocks = [
       ["일정판", el],
@@ -216,12 +327,12 @@ async function resizeAndRecord(page, board, to) {
       ["맨 아래 칸", last],
     ]
       .filter(([, node]) => node)
-      .map(([name, node]) => ({ name, path: window.__lkPath(node), rect: window.__lkRect(node.getBoundingClientRect()) }));
+      .map(([name, node]) => ({ name, key: window.__lkKey(node), rect: window.__lkWhole(node) }));
     return {
       first: log.first,
       settled: Math.round(el.getBoundingClientRect().height),
       scroll: Math.round(scrollY),
-      shifts: log.shifts.filter((s) => s.t >= log.at - 1).map((s) => ({ ...s, after: Math.round(s.t - log.at) })),
+      shifts: sources.filter((s) => s.t >= log.at - 1).map((s) => ({ ...s, after: Math.round(s.t - log.at) })),
       blocks,
     };
   });
@@ -230,9 +341,10 @@ async function resizeAndRecord(page, board, to) {
 /**
  * The same resize on a board that kept nothing: a second page with the same pin, width, presses and resize history as
  * the test (its 1px round trip comes after the presses and lets its kept height go), scrolled to `scroll` and resized
- * to width + 30. Returns its shifts (as resizeAndRecord) and, once settled, the box of each element at `paths`.
+ * to width + 30 (with the same `nudge`). Returns its shifts (as resizeAndRecord) and, once settled, the whole rect of
+ * the node at each of `keys` (as resizeAndRecord's).
  */
-async function resizedWithoutKept(page, pin, width, scroll, paths) {
+async function resizedWithoutKept(page, pin, width, scroll, keys, nudge) {
   const other = await page.context().newPage();
   try {
     const { chips, board, press } = await open(other, pin, width);
@@ -243,18 +355,8 @@ async function resizedWithoutKept(page, pin, width, scroll, paths) {
     await expect.poll(() => other.evaluate(() => Math.round(scrollY))).toBe(scroll);
     await other.waitForTimeout(500);
     await expect(board).not.toHaveAttribute("data-kept");
-    const { shifts, scroll: after } = await resizeAndRecord(other, board, width + 30);
-    const rects = await other.evaluate(
-      (paths) =>
-        Object.fromEntries(
-          paths.map((p) => {
-            let node = document.body;
-            for (const i of p.split("/").filter(Boolean)) node = node?.children[Number(i)];
-            return [p, node ? window.__lkRect(node.getBoundingClientRect()) : null];
-          }),
-        ),
-      paths,
-    );
+    const { shifts, scroll: after } = await resizeAndRecord(other, board, width + 30, nudge);
+    const rects = await other.evaluate((keys) => Object.fromEntries(keys.map((key) => [key, window.__lkWhole(window.__lkFind(key))])), keys);
     return { shifts, scroll: after, rects };
   } finally {
     await other.close();
@@ -289,7 +391,6 @@ for (const width of [360, 1440])
     await expect(mine.getByText("긴 내 일정 48", { exact: true })).toBeVisible();
     // The case is real: 내 일정 alone is taller than the screen.
     const tall = (await box(mine)).height;
-    console.log(`${label}: 내 일정 높이 ${tall}`);
     expect(tall, "내 일정이 화면보다 길다").toBeGreaterThan(SCREEN * 1.5);
     await toTop();
 
@@ -307,7 +408,7 @@ for (const width of [360, 1440])
         blank: Math.round(b.bottom - parseFloat(getComputedStyle(el).paddingBottom) - end),
       };
     });
-    console.log(`${label}: 공식으로 바꾼 뒤 ${JSON.stringify(room)}`);
+    console.log(`${label}: 내 일정 높이 ${tall}, 공식으로 바꾼 뒤 ${JSON.stringify(room)}`);
     expect(room.kept, "지킨 높이는 화면 안의 부분만").toBeLessThanOrEqual(SCREEN);
     // Room under the official list (if any) ends on the screen: no blank below it.
     if (room.blank > 2) expect(room.bottom, "공식 목록 아래 빈칸이 화면 밖까지").toBeLessThanOrEqual(SCREEN);
