@@ -40,6 +40,17 @@ const toMiddle = (page, { atOnce = false } = {}) =>
     return Math.round(scrollY);
   }, atOnce);
 
+// How many entrances are rising now (a transform transition running): the reload right after the scroll is only the
+// case it is about while one is.
+const risingNow = (page) =>
+  page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition && /transform|translate/.test(a.transitionProperty) && a.playState === "running")
+        .length,
+  );
+
 // Every entrance on screen has finished: no CSS transition for 10 frames in a row (an entrance starts a frame or two
 // after its block mounts; the looping animations keep running and do not count).
 const entrancesDone = (page) =>
@@ -59,9 +70,9 @@ const here = (page) =>
   });
 
 // What the browser may keep the place by and was moving when the page was left: elements on screen with an animation
-// or transition moving them, none of them or their parents out of anchoring (overflow-anchor: none), each with its translateY. Logged with
-// every return and put in the failure message, so a run that comes back off names the element it came back by from the
-// log alone (#2512: the looping line, 45~54px at 320). Empty on a good run.
+// or transition moving them, none of them or their parents out of anchoring (overflow-anchor: none), each with its
+// translateY. Put in the failure message of every place check (a passing run logs nothing), so a run that comes back off
+// names the element it came back by from the CI log alone (#2512: the looping line, 45~54px at 320).
 const movingAnchors = (page) =>
   page.evaluate(() =>
     [
@@ -100,7 +111,6 @@ async function reloadBack(page, before) {
   await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: place(moving) }).toBeGreaterThanOrEqual(before - 2);
   await entrancesDone(page);
   const after = await page.evaluate(() => Math.round(scrollY));
-  console.log(`새로고침: ${before} -> ${after} 움직이던 후보 ${JSON.stringify(moving)}`);
   expect(Math.abs(after - before), place(moving)).toBeLessThanOrEqual(2);
   const shift = await shiftsSince(page);
   expect(shift.all, `새로고침 첫 로드 흔들림 (${shift.moved})`).toBe(0);
@@ -111,7 +121,9 @@ for (const width of [320, 360, 768, 1440]) {
     await watchShifts(page);
     await openAbout(page, width);
     // At once: the blocks that just came in are still rising.
-    await reloadBack(page, await toMiddle(page, { atOnce: true }));
+    const before = await toMiddle(page, { atOnce: true });
+    expect(await risingNow(page), "새로고침 때 올라오는 중인 블록").toBeGreaterThan(0);
+    await reloadBack(page, before);
   });
 
   test(`${width}: 소개 중간에서 다 나타난 뒤 새로고침해도 그 자리로 돌아온다 @regression`, async ({ page }) => {
@@ -141,7 +153,6 @@ for (const width of [320, 360, 768, 1440]) {
     // The blocks play their entrance again when the page is drawn anew; compared once they rest.
     await entrancesDone(page);
     const after = await here(page);
-    console.log(`뒤로 가기: ${JSON.stringify(before)} -> ${JSON.stringify(after)} 움직이던 후보 ${JSON.stringify(moving)}`);
     expect(Math.abs(after.y - before.y), place(moving)).toBeLessThanOrEqual(2);
     expect(after.text, "화면 가운데 내용").toBe(before.text);
   });
