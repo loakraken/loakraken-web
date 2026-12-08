@@ -168,12 +168,13 @@ function ItemTooltip({ open, defaultOpen, onOpenChange, children, ...props }: Po
     if (!next && sheet) return
     if (next) {
       takenOver.current = false
-      // Hover is a mouse; a press says its own pointer type when its event has
-      // one, else the press noted on the trigger; a key press goes by the device.
+      // Hover is a mouse; a press goes by the pointer noted when it began on the
+      // trigger, else by its own event's pointer type; a key press goes by the
+      // device. The noted one first: WebKit's click after a tap says "mouse" (#2479).
       const { reason, event } = (details ?? {}) as { reason?: string; event?: Event }
       const own = event && "pointerType" in event ? (event as PointerEvent).pointerType || null : null
       // The sheet's code failed to come last time: the popover (this press fetches it again for the next one).
-      setSheet(reason === "trigger-press" && touchPress(own ?? pointer.current) && !unavailable)
+      setSheet(reason === "trigger-press" && touchPress(pointer.current ?? own) && !unavailable)
     }
     if (open === undefined) setInnerOpen(next)
     onOpenChange?.(next, details)

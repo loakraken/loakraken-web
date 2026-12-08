@@ -74,32 +74,90 @@ for (const width of [320, 360, 390])
     expect(all, `흔들림 (${moved})`).toBe(0);
   });
 
-test.describe("주소로 연 탭의 코드가 오지 않을 때", () => {
-  // The blocked chunk logs on purpose; every other console error still fails (below).
+const CHUNK = /\/_next\/static\/chunks\/[^?]+\.js(\?|$)/;
+// How a chunk names another chunk it may load (the chunk lists in the bundler's loaders).
+const CHUNK_REF = /static\/chunks\/[\w~.-]+\.js/g;
+
+/**
+ * The paths of the chunks that carry the 스펙업 tab's code (its text). The tab's module is in more than one chunk (the
+ * one named in the server HTML, and others asked for only when a try fails or when the tab is opened later), so waiting
+ * for what a page asks for misses some on a busy runner. Instead: the chunks a page opened by the tab's address asks
+ * for, then every chunk they name, and so on; each one read once with the context's own requests, outside any route.
+ */
+async function specUpChunks(page) {
+  const scout = await page.context().newPage();
+  const asked = new Set();
+  scout.on("request", (request) => CHUNK.test(request.url()) && asked.add(new URL(request.url()).pathname));
+  await scout.goto(characterPath(NAME, "specup"));
+  await expect(pathTable(scout)).toBeVisible();
+  await scout.close();
+  const queue = [...asked];
+  const seen = new Set(queue);
+  const blocked = new Set();
+  while (queue.length) {
+    const path = queue.shift();
+    const body = await (await page.request.get(path)).text();
+    if (body.includes("스펙업 가이드를 준비하고 있어요")) blocked.add(path);
+    for (const [ref] of body.matchAll(CHUNK_REF)) {
+      const next = `/_next/${ref}`;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+  // At least the chunk named in the server HTML and the one the tab's own import asks for.
+  expect(blocked.size, `스펙업 탭 코드가 든 청크 (살펴본 청크 ${seen.size}개 중)`).toBeGreaterThan(1);
+  return blocked;
+}
+/**
+ * Runs `open` with the 스펙업 tab's chunks failing, checks the tab's own line, then lets them come and retries. Only those
+ * chunks are routed: found first on pages of their own (specUpChunks), so the route holds no other request and reads no
+ * body (#2530: reading every chunk in the route, one still being read as the test ended threw 'Response has been
+ * disposed', and a busy runner waited on all of them).
+ */
+async function failThenRetry(page, open) {
+  const blocked = await specUpChunks(page);
+  const errors = [];
+  const expected = /ChunkLoadError|Failed to load chunk|Failed to load resource|net::ERR_FAILED/;
+  page.on("console", (m) => m.type() === "error" && !fixtureIgnoresConsole(m) && !expected.test(m.text()) && errors.push(m.text()));
+  page.on("pageerror", (e) => !expected.test(String(e)) && errors.push(String(e)));
+  const state = { block: true };
+  await page.route(
+    (url) => blocked.has(url.pathname),
+    (route) => (state.block ? route.abort("failed") : route.continue()),
+  );
+  await open();
+  await expect(failed(page)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Application error")).toHaveCount(0);
+  await expect(tabs(page)).toBeVisible();
+  await expect(failed(page).getByRole("button")).toHaveText(["다시 불러오기", "새로고침"]);
+  state.block = false;
+  await page.getByRole("button", { name: "다시 불러오기" }).click();
+  await expect(page.getByText(DEALER_LEAD)).toHaveCount(1, { timeout: 15_000 });
+  await expect(failed(page)).toHaveCount(0);
+  expect(errors, "예상한 것 말고 다른 콘솔 오류가 없어야 한다").toEqual([]);
+  // A chunk asked for as the page closes is not this test's business.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+}
+
+test.describe("탭 코드가 오지 않을 때", () => {
+  // The blocked chunks log on purpose; every other console error still fails (failThenRetry).
   test.use({ allowConsoleErrors: true });
 
-  test("페이지 오류가 아니라 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다 @regression", async ({ page }) => {
-    const errors = [];
-    const expected = /ChunkLoadError|Failed to load chunk|Failed to load resource|net::ERR_FAILED/;
-    page.on("console", (m) => m.type() === "error" && !fixtureIgnoresConsole(m) && !expected.test(m.text()) && errors.push(m.text()));
-    page.on("pageerror", (e) => !expected.test(String(e)) && errors.push(String(e)));
-    // Only the 스펙업 tab's own chunk fails (found by its text); every other script comes.
-    const state = { block: true };
-    await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-      const response = await route.fetch();
-      const body = await response.text();
-      if (state.block && body.includes("스펙업 가이드를 준비하고 있어요")) return route.abort("failed");
-      return route.fulfill({ response, body });
+  // A tab opened after the page is up (its own click, once the page has woken): the tab's code is asked for then, and
+  // its failure always reaches the tab.
+  test("나중에 연 탭: 페이지 오류가 아니라 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다 @regression", async ({ page }) => {
+    await failThenRetry(page, async () => {
+      await page.goto(characterPath(NAME));
+      await page.waitForFunction(() => window.__lkHydrated);
+      await tabs(page).getByRole("link", { name: "스펙업" }).click();
     });
-    await page.goto(characterPath(NAME, "specup"));
-    await expect(failed(page)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Application error")).toHaveCount(0);
-    await expect(tabs(page)).toBeVisible();
-    await expect(failed(page).getByRole("button")).toHaveText(["다시 불러오기", "새로고침"]);
-    state.block = false;
-    await page.getByRole("button", { name: "다시 불러오기" }).click();
-    await expect(page.getByText(DEALER_LEAD)).toHaveCount(1, { timeout: 15_000 });
-    await expect(failed(page)).toHaveCount(0);
-    expect(errors, "예상한 것 말고 다른 콘솔 오류가 없어야 한다").toEqual([]);
+  });
+
+  // The tab drawn with the page (opened by its address): its code is named in the server HTML, and here it fails at once,
+  // before the page has woken (as offline or a 404 right after a deploy). Every chunk with the tab's code has to be
+  // blocked: with one let through, the retry draws the whole tab and no line ever shows.
+  test("주소로 연 탭: 코드가 곧바로 실패해도 그 탭만 안내와 '다시 불러오기', 연결이 돌아오면 그 탭을 그린다 @regression", async ({ page }) => {
+    await failThenRetry(page, () => page.goto(characterPath(NAME, "specup")));
   });
 });
