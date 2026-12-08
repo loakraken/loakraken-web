@@ -115,7 +115,8 @@ for (const { to, label, preempt, widths } of REFILLS)
 // as a paste from the menu or a phone's word bar does). The message line now has its place from the start, as does the
 // party field's own message, so neither the group nor the result column moves on any of these changes. The hint under the
 // form ('가격을 넣으면 …' or '인원을 …명으로 고치면 …') holds both its texts too: where the two wrap to different line counts
-// (a phone width), the party step switching them would move the result below.
+// (a phone width), the party step switching them would move the result below. With this site's fonts they differ at 280–310
+// (the price text on two lines, the party text on one), hence 300; from 320 up they match here, but faces differ by system.
 const STEPS = [
   // 7 digits: the bids stay inside the held 7-digit number boxes (#2354); an 8-digit bid is wider (not this case).
   { what: "가격 9999999", box: PRICE, text: "9999999", message: null, result: true },
@@ -128,7 +129,7 @@ const STEPS = [
   { what: "인원 직접 입력 1", box: "직접 입력", text: "1", message: /명 사이로 입력해 주세요\.$/ },
   { what: "인원 직접 입력 지움", box: "직접 입력", text: "", message: null, result: true },
 ];
-for (const width of [320, 360, 390, 1280])
+for (const width of [300, 320, 360, 390, 1280])
   test(`경매 입찰가: 잘못된 가격 · 인원의 안내가 나와도 파티 인원 · 결과 자리 그대로, 흔들림 0 @${width} @regression`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
