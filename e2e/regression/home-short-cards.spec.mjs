@@ -10,11 +10,11 @@ import { test, expect } from "../support/fixtures.mjs";
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
 
 // `counts`: the card has a still-counting state (sampleStatus COLLECTING). `empty`: its line for an answer with no rows
-// (the market card has no line of its own for that and shows its failure line).
+// (the market card's is the market page's own, not its failure line: #2539).
 const CARDS = [
   { name: "인기 길드", heading: "popular-guilds-heading", backend: "/api/v1/guilds/popular", browser: "**/api/guilds/popular?*", counts: true, empty: /아직 순위를 집계하고 있어요/ },
   { name: "인기 검색 캐릭터", heading: "popular-heading", backend: "/api/v1/characters/popular", browser: "**/api/characters/popular?*", counts: true, empty: /아직 순위를 집계하고 있어요/ },
-  { name: "재련 재료 시세", heading: "market-heading", backend: "/api/v1/markets/board", browser: "**/api/markets/board?*", counts: false, empty: /시세를 불러오지 못했어요/ },
+  { name: "재련 재료 시세", heading: "market-heading", backend: "/api/v1/markets/board", browser: "**/api/markets/board?*", counts: false, empty: /아직 수집된 시세가 없어요/ },
 ];
 
 // The real answer, with its data changed: the shape stays the site's own ({ ok, envelope: { code, message, data } }).
