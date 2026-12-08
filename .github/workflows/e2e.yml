@@ -156,7 +156,8 @@ jobs:
         # shard 수는 이 목록 하나로 정한다(전체 수는 strategy.job-total). 같은 PR에서 4개 12분 12초, 6개 8분 43초였고
         # 3분 넘게 줄어 6개로 둔다(#1180). 한 번에 job 8개(build·shard 6·serial)를 쓰므로 계정의 동시 job 한도(20)를
         # api CI·다른 PR과 나눠 쓴다는 점을 염두에 둔다.
-        shard: [1, 2, 3, 4, 5, 6]
+        # DIAG #2578 (not for merge): one runner, the home cards spec + its Back diag only.
+        shard: [1]
     env:
       # build job의 standalone 빌드를 쓴다(e2e/support/standalone-server.mjs가 다시 빌드하지 않음).
       E2E_SKIP_BUILD: "1"
@@ -215,19 +216,14 @@ jobs:
       # 검사가 한 번 더 잡는다.
       - name: Plan shard files by measured time
         working-directory: e2e
-        run: |
-          npx playwright test --project=desktop-1440 --project=tablet-768 --project=mobile-390 --list --reporter=json > shard-list.json
-          npx playwright test --project=isolated --project=solo --no-deps --list --reporter=json > serial-list.json
-          node shard-plan.mjs --verify shard-list.json serial-list.json ${{ strategy.job-total }}
-          node shard-plan.mjs shard-list.json ${{ matrix.shard }} ${{ strategy.job-total }} > shard-files.txt
-          # 이 shard가 도는 파일(느린 shard를 볼 때 무엇이 들었는지 바로 보이게).
-          cat shard-files.txt
+        run: echo "DIAG #2578 - no plan"
       - name: Run E2E shard
         working-directory: e2e
         env:
           # --shard 없이는 shard마다 blob 이름이 report.zip이라, 합칠 때 서로 덮어쓴다.
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
-        run: npx playwright test --project=desktop-1440 --project=tablet-768 --project=mobile-390 $(cat shard-files.txt) --reporter=list,blob
+        # DIAG #2572: the auction shift spec and the column measures at 390/1280, no retries.
+        run: npx playwright test --project=desktop-1440 regression/auction-input-shift.spec.mjs regression/zz-2572-wide.spec.mjs --retries=0 --reporter=list,blob
       - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -247,6 +243,7 @@ jobs:
 
   serial:
     needs: build
+    if: false # DIAG #2578
     name: e2e isolated·solo·perf
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -403,7 +400,7 @@ jobs:
     # 건너뛰지 않고 돌아 아래 첫 단계에서 실패한다(건너뛴 필수 검사는 통과로 쳐서, 그런 때를 건너뜀으로 숨기면 안 된다).
     # 그래서 !cancelled()가 아니라 always()다: 취소된 실행에서도 이 job은 뜬다.
     # 판정이 비었거나 'false'가 아닌 다른 값이면 돈다(머리말).
-    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false') }}
+    if: false # DIAG #2578
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -487,7 +484,7 @@ jobs:
     needs: [changes, build, shard, serial]
     # changes가 분명히 '글만 바뀜'(false)이라 할 때만 건너뛴다. 빈 판정은 돈다. changes가 실패하면 돌아서 아래 마지막
     # 단계에서 실패한다.
-    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false')
+    if: false # DIAG #2578
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
