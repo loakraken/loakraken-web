@@ -187,7 +187,16 @@ export function RankingsView({
           <p>LOAKraken이 확인한 캐릭터를 {metricLabel} 순으로 보여줘요.</p>
           {filling && <EraFillingNote what="순위" />}
         </section>
-        {types.length > 1 && <RankingTypeTabs value="character" types={types} />}
+        {types.length > 1 && (
+          <RankingTypeTabs
+            value="character"
+            types={types}
+            onLeave={() => {
+              clearTimeout(levelTimer.current);
+              clearTimeout(guildTimer.current);
+            }}
+          />
+        )}
 
         <form data-fp-whole="" className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="랭킹 조건">
           <span className={styles.segment} role="group" aria-label="기준">

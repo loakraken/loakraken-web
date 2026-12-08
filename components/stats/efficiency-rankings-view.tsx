@@ -132,7 +132,7 @@ export function EfficiencyRankingsView({
           <p>{kind === "bracelets" ? "팔찌 효율이 높은 순으로 보여줘요." : "아크 그리드 젬 효율이 높은 순으로 보여줘요."}</p>
           {filling && <EraFillingNote what="순위" />}
         </section>
-        {types.length > 1 && <RankingTypeTabs value={kind} types={types} />}
+        {types.length > 1 && <RankingTypeTabs value={kind} types={types} onLeave={() => clearTimeout(levelTimer.current)} />}
 
         <form data-fp-whole="" className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="랭킹 조건">
           <label htmlFor={ids.server}>

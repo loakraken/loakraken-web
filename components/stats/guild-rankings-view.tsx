@@ -131,7 +131,7 @@ export function GuildRankingsView({
           <p key={query.sort}>LOAKraken이 확인한 길드원으로 길드를 묶어 {sortLabel} 순으로 보여줘요.</p>
           {filling && <EraFillingNote what="순위" />}
         </section>
-        <RankingTypeTabs value="guilds" types={types} />
+        <RankingTypeTabs value="guilds" types={types} onLeave={() => clearTimeout(guildTimer.current)} />
 
         <form data-fp-whole="" className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="길드 랭킹 조건">
           <span className={styles.segment} role="group" aria-label="기준">
