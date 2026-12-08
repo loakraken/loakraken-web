@@ -3,8 +3,7 @@
 import * as React from "react"
 import { cn } from "cn"
 import { SearchNormal } from "@/components/ui/icons/search-normal"
-import { PartBoundary } from "@/components/ui/part-boundary"
-import { reloadable } from "@/components/ui/reloadable"
+import { PartBoundary, lazyPart } from "@/components/ui/part-boundary"
 
 // Global character search: a header button, or Ctrl K / ⌘K, opens Bencho's
 // command bar in a dialog. Only the button and the listener ship with every
@@ -24,7 +23,7 @@ function openCharacterSearch(from?: HTMLElement | null) {
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: from ?? null }))
 }
 // A load that failed is not kept: the next open asks for the code again (#2540).
-const CommandSearchDialog = reloadable(load, (load) => React.lazy(load))
+const CommandSearchDialog = lazyPart(load)
 const noop = () => () => {}
 
 function CommandSearch({ className }: { className?: string }) {
@@ -136,9 +135,7 @@ function CommandSearch({ className }: { className?: string }) {
             setFailed(true)
           }}
         >
-          <React.Suspense fallback={null}>
-            <CommandSearchDialog open={open} onOpenChange={setOpen} returnFocus={returnTo === "button" ? button : returnTo === "opener" ? opener : undefined} />
-          </React.Suspense>
+          <CommandSearchDialog open={open} onOpenChange={setOpen} returnFocus={returnTo === "button" ? button : returnTo === "opener" ? opener : undefined} />
         </PartBoundary>
       )}
       {/* Where the dialog opens (its top and width), over the page: nothing below moves. */}

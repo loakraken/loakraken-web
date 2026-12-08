@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Suspense,
-  lazy,
   memo,
   useCallback,
   useContext,
@@ -59,13 +57,12 @@ import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { BotNote } from "@/components/bot/bot-note";
 import { startNavPending } from "@/components/site/nav-pending";
-import { reloadable } from "@/components/ui/reloadable";
-import { PartBoundary } from "@/components/ui/part-boundary";
+import { PartBoundary, lazyPart } from "@/components/ui/part-boundary";
 
 // The header search's result panel under this box (#1113), loaded on the
 // first focus so the page's first JS does not grow. When its code does not
 // come, the field stays a plain search and the next focus asks again (#2540).
-const SearchDropdown = reloadable(() => import("@/components/ui/search-dropdown"), (load) => lazy(load));
+const SearchDropdown = lazyPart(() => import("@/components/ui/search-dropdown"));
 
 function SearchBox({ name }: { name: string }) {
   const router = useRouter();
@@ -168,24 +165,22 @@ function SearchBox({ name }: { name: string }) {
             setActiveId(undefined);
           }}
         >
-          <Suspense fallback={null}>
-            <SearchDropdown
-              open={open && !moving}
-              text={value === name ? "" : value}
-              rawText={value}
-              panelId={panelId}
-              onLeave={() => {
-                setOpen(false);
-                setMoving(true);
-              }}
-              onEscape={() => {
-                setOpen(false);
-                input.current?.focus();
-              }}
-              bindKeys={bindKeys}
-              onActiveId={setActiveId}
-            />
-          </Suspense>
+          <SearchDropdown
+            open={open && !moving}
+            text={value === name ? "" : value}
+            rawText={value}
+            panelId={panelId}
+            onLeave={() => {
+              setOpen(false);
+              setMoving(true);
+            }}
+            onEscape={() => {
+              setOpen(false);
+              input.current?.focus();
+            }}
+            bindKeys={bindKeys}
+            onActiveId={setActiveId}
+          />
         </PartBoundary>
       )}
       {error && (

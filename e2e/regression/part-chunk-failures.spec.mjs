@@ -41,6 +41,8 @@ async function scoutChunks(page, { open, trigger, until }) {
   if (until) await until(scout);
   else await scout.waitForLoadState("networkidle");
   const part = new Set(asked.slice(from).filter((p) => !before.has(p)));
+  // Same context as the test's page: what the scout saved (a roster) must not be there when the test opens the page.
+  await scout.evaluate(() => localStorage.clear());
   await scout.close();
   expect(part.size, "이 부분이 받는 스크립트가 있어야 한다").toBeGreaterThan(0);
   return part;
@@ -98,7 +100,10 @@ const headerSearch = (page) => page.getByRole("banner").getByRole("button", { na
 const searchDialog = (page) => page.getByRole("dialog", { name: "캐릭터 검색" });
 const searchFailed = (page) => page.getByRole("alert").filter({ hasText: "검색 창을 열지 못했어요. 다시 누르면 다시 불러와요." });
 
-/** The dialog's scripts, then the liquid surface's (asked for once the dialog is up and the page idle). */
+/**
+ * The scripts the dialog asks for (its own and the liquid surface's, which it asks for once it is up and the page
+ * idle), and among them the liquid surface's: those that hold its class name (liquid-pill.tsx, 'cmd-liquid').
+ */
 async function scoutSearch(page) {
   const scout = await page.context().newPage();
   const asked = [];
@@ -109,13 +114,13 @@ async function scoutSearch(page) {
   const from = asked.length;
   await headerSearch(scout).click();
   await searchDialog(scout).waitFor();
-  const opened = asked.length;
   await scout.keyboard.type("가");
-  await scout.waitForLoadState("networkidle");
-  await scout.waitForTimeout(1_000);
+  await expect(scout.locator(".cmd-liquid")).toBeAttached();
   await scout.close();
-  const dialog = new Set(asked.slice(from, opened).filter((p) => !before.has(p)));
-  const liquid = new Set(asked.slice(opened).filter((p) => !before.has(p) && !dialog.has(p)));
+  const all = [...new Set(asked.slice(from).filter((p) => !before.has(p)))];
+  const liquid = new Set();
+  for (const path of all) if ((await (await page.request.get(path)).text()).includes("cmd-liquid")) liquid.add(path);
+  const dialog = new Set(all.filter((p) => !liquid.has(p)));
   expect(dialog.size, "검색 창 스크립트").toBeGreaterThan(0);
   expect(liquid.size, "물방울 바탕 스크립트").toBeGreaterThan(0);
   return { dialog, liquid };
