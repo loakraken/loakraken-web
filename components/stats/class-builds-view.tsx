@@ -585,7 +585,13 @@ function FixBar({
     bar.current?.focus({ preventScroll: true });
   };
   return (
-    // Wider than the line: scrolls sideways (OverflowRow: ‹ › on a mouse, drag).
+    <>
+      {/* Read out when a stat fix is taken away after the answer comes (the bar itself is not live: every chip change
+          would be read). Out of the flow, so the bar's one line does not move. */}
+      <p className={styles.srOnly} role="status">
+        {gone.length ? goneStatsText(gone) : ""}
+      </p>
+      {/* Wider than the line: scrolls sideways (OverflowRow: ‹ › on a mouse, drag). */}
     <OverflowRow>
       <div ref={bar} className={own.fixBar} role="group" aria-label="고정한 세팅" tabIndex={-1}>
         {/* Drawn anew for each set of fixes: chips sliding over to fill a freed
@@ -622,6 +628,7 @@ function FixBar({
         </span>
       </div>
     </OverflowRow>
+    </>
   );
 }
 

@@ -21,6 +21,8 @@ for (const width of [360, 1280])
     await expect(page).not.toHaveURL(/fixTopStat=/);
     await expect(page).toHaveURL(/fixEngraving=/);
     await expect(bar(page)).toContainText("게임 업데이트로 없어진 제압 고정은 뺐어요");
+    // Read out too: it comes after the answer, and the bar is not a live region.
+    await expect(page.getByRole("status").filter({ hasText: "게임 업데이트로 없어진 제압 고정은 뺐어요" })).toHaveCount(1);
     await expect(bar(page).getByRole("button", { name: "원한 고정 풀기" })).toBeVisible();
     // Asked again without it, and the sections are counted (not an empty sample).
     await expect.poll(() => urls.some((url) => url.searchParams.has("fixEngraving") && !url.searchParams.has("fixTopStat"))).toBe(true);
