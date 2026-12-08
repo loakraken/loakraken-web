@@ -171,6 +171,83 @@ test.describe("터치 화면", () => {
     await expect(page.getByRole("dialog", { name })).toBeVisible();
   });
 
+  // Back on a phone closes only the sheet (#2479): the sheet adds one history entry for the same address, Back from it
+  // closes the sheet, and any other close takes that entry away again. The page before is a real one (/privacy).
+  const back = (page) => page.evaluate(() => history.back());
+  const fromPrivacy = async (page) => {
+    await gotoReady(page, "/privacy");
+    await gotoReady(page, characterPath("상세", "combat"));
+    const item = triggers(page).nth(0);
+    await item.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 160));
+    return item;
+  };
+
+  test("390: 뒤로 가기는 시트만 닫고(주소 · 화면 그대로, 초점은 그 아이템), 한 번 더 뒤로 가면 이전 페이지 @regression", async ({ page }) => {
+    const item = await fromPrivacy(page);
+    const url = page.url();
+    const name = await cardName(item);
+    const entries = await page.evaluate(() => history.length);
+    await item.tap();
+    const sheet = page.getByRole("dialog", { name });
+    await expect(sheet).toBeVisible();
+    expect(await page.evaluate(() => history.length), "시트가 더한 기록 항목").toBe(entries + 1);
+    const scrolled = await page.evaluate(() => window.scrollY);
+    await back(page);
+    await expect(sheet).toHaveCount(0);
+    await expect(item).toHaveAttribute("aria-expanded", "false");
+    await expect(item, "닫은 뒤 초점").toBeFocused();
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => window.scrollY), "뒤로 가기 뒤 스크롤").toBe(scrolled);
+    // Opens again, and Back closes it again.
+    await item.tap();
+    await expect(sheet).toBeVisible();
+    await back(page);
+    await expect(sheet).toHaveCount(0);
+    expect(page.url()).toBe(url);
+    await back(page);
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+
+  test("390: Escape로 닫은 뒤 뒤로 가기는 바로 이전 페이지(빈 기록 항목 없음) @regression", async ({ page }) => {
+    const item = await fromPrivacy(page);
+    const name = await cardName(item);
+    await item.tap();
+    await expect(page.getByRole("dialog", { name })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(item).toBeFocused();
+    await back(page);
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+
+  test("390: 시트 뒤 다른 아이템을 눌러 바꿔도 기록 항목은 하나: 뒤로 가기 한 번에 시트가 닫힌다 @regression", async ({ page }) => {
+    const item = await fromPrivacy(page);
+    const url = page.url();
+    const entries = await page.evaluate(() => history.length);
+    await item.tap();
+    await expect(page.getByRole("dialog", { name: await cardName(item) })).toBeVisible();
+    // Another item above the sheet, on the backdrop.
+    const other = await page.evaluate((first) => {
+      const top = document.querySelector('[role="dialog"]').getBoundingClientRect().top;
+      const items = [...document.querySelectorAll('[data-slot="item-tooltip-trigger"]')].filter((el) => {
+        const box = el.getBoundingClientRect();
+        return el.getAttribute("aria-label") !== first && box.width > 0 && box.top > 8 && box.bottom < top - 8;
+      });
+      const box = items[0]?.getBoundingClientRect();
+      return box && { x: box.x + box.width / 2, y: box.y + box.height / 2, label: items[0].getAttribute("aria-label") };
+    }, await item.getAttribute("aria-label"));
+    expect(other, "시트 위에 보이는 다른 아이템").toBeTruthy();
+    await page.touchscreen.tap(other.x, other.y);
+    const switched = page.getByRole("dialog", { name: other.label.replace(/ 상세 보기$/, "") });
+    await expect(switched).toBeVisible();
+    expect(await page.evaluate(() => history.length), "바꾼 뒤에도 기록 항목 하나").toBe(entries + 1);
+    await back(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(page.url()).toBe(url);
+    await back(page);
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+
   test("390: 시트가 열린 채 다른 페이지로 가면 시트는 닫힌다 @regression", async ({ page }) => {
     await gotoReady(page, characterPath("상세", "combat"));
     const item = triggers(page).nth(0);
@@ -189,6 +266,9 @@ test.describe("터치 화면", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // The next page's items (none here) aside, the page is not left behind a backdrop.
     await expect(page.locator("[data-slot=item-tooltip]")).toHaveCount(0);
+    // The sheet closing with the move does not step back: the page the user moved to stays.
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/\/privacy$/);
   });
 });
 

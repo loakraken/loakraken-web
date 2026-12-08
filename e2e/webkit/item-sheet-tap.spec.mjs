@@ -33,3 +33,31 @@ test("아이템 시트: 누르면 그 카드가 시트에 열리고 그대로, �
   await item(page).tap();
   await expect(page.getByRole("dialog", { name })).toBeVisible();
 });
+
+// Back closes only the sheet (#2479); a tap outside leaves no history entry behind.
+test("아이템 시트: 뒤로 가기는 시트만 닫고, 한 번 더 뒤로 가면 이전 페이지, 바깥을 눌러 닫은 뒤 뒤로 가기는 바로 이전 페이지 @webkit", async ({
+  page,
+}) => {
+  const back = () => page.evaluate(() => history.back());
+  await gotoReady(page, "/privacy");
+  await gotoReady(page, characterPath("상세"));
+  const url = page.url();
+  await item(page).evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 200));
+  const name = await cardName(item(page));
+  const sheet = page.getByRole("dialog", { name });
+
+  await item(page).tap();
+  await expect(sheet).toBeVisible();
+  await back();
+  await expect(sheet).toHaveCount(0);
+  await expect(item(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(item(page)).toBeFocused();
+  expect(page.url()).toBe(url);
+
+  await item(page).tap();
+  await expect(sheet).toBeVisible();
+  await page.touchscreen.tap(195, 24);
+  await expect(sheet).toHaveCount(0);
+  await back();
+  await expect(page).toHaveURL(/\/privacy$/);
+});
