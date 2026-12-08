@@ -2,6 +2,7 @@
 // 보통 버튼이다. 처음 마우스를 올리거나 누르거나 Enter · Space를 친 그 한 번으로 카드가 열려야 하고(첫 동작을 잃지 않음),
 // 버튼이 바뀌어도 이름 · 역할 · 속성 · 크기와 둘레의 자리가 그대로여야 한다. 휴대폰의 탭은 item-sheet-shared가 본다.
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
+import { shiftsDuring, watchShifts } from "../support/shifts.mjs";
 
 const triggers = (page) => page.locator("[data-slot=item-tooltip-trigger]:visible");
 const cards = (page) => page.locator("[data-slot=item-tooltip][data-open]");
@@ -116,6 +117,56 @@ test("1280: 처음 누른 클릭으로 카드가 고정되고(올린 것과 같�
   await byName(page, label).click();
   await expect(cards(page)).toHaveCount(0);
 });
+
+/** No popover is mounted on the page yet: the first press starts from the plain button (Base UI ids what it mounts). */
+async function expectPlain(page) {
+  await expect(page.locator("[data-slot=item-tooltip-trigger][id]"), "팝오버가 붙은 아이템").toHaveCount(0);
+  await expect(page.locator("[data-slot=item-tooltip]"), "그려진 카드").toHaveCount(0);
+}
+
+// The first press on a phone width: the press that mounts the popover moves nothing, whether it is a finger (the
+// item sheet) or a mouse (the popover beside the item). The shift log counts every shift, also those right after input.
+for (const width of [320, 360]) {
+  test.describe(`${width} 터치`, () => {
+    test.use({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
+    test(`${width}: 처음 탭은 보통 버튼에서 시작해 한 번에 시트가 열리고, 흔들림 0 @regression`, async ({ page }) => {
+      await watchShifts(page);
+      await gotoReady(page, characterPath("상세", "combat"));
+      const item = triggers(page).nth(0);
+      await item.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 160));
+      const label = await item.getAttribute("aria-label");
+      await expectPlain(page);
+      const before = await around(item);
+      const shift = await shiftsDuring(page, async () => {
+        await item.tap();
+        await expect(page.getByRole("dialog", { name: label.replace(/ 상세 보기$/, "") })).toBeVisible();
+      });
+      expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
+      // The sheet, not a popover beside the item.
+      await expect(page.locator("[data-slot=item-tooltip][data-side]")).toHaveCount(0);
+      await expect(byName(page, label)).toHaveAttribute("aria-expanded", "true");
+      expect(await around(byName(page, label)), "시트가 열린 뒤 아이템 · 그 줄 · 다음 줄 자리").toEqual(before);
+    });
+  });
+
+  test(`${width}: 처음 누른 클릭(마우스)으로 카드가 열리고, 흔들림 0 @regression`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await watchShifts(page);
+    await gotoReady(page, characterPath("상세", "combat"));
+    const item = triggers(page).nth(0);
+    await item.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const label = await item.getAttribute("aria-label");
+    await expectPlain(page);
+    const before = await around(item);
+    const shift = await shiftsDuring(page, async () => {
+      await item.click();
+      await expect(cards(page)).toHaveCount(1);
+    });
+    expect(shift.all, `흔들림 (${shift.moved})`).toBe(0);
+    await expect(cards(page)).toHaveAttribute("aria-label", label.replace(/ 상세 보기$/, ""));
+    expect(await around(byName(page, label)), "카드가 열린 뒤 아이템 · 그 줄 · 다음 줄 자리").toEqual(before);
+  });
+}
 
 for (const width of [320, 1280]) {
   test(`${width}: 아이템마다 팝오버가 붙어도 아이템과 그 줄의 자리 · 크기는 그대로 @regression`, async ({ page }) => {
