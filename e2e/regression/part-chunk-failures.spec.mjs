@@ -270,6 +270,13 @@ for (const width of [320, 360])
     await page.waitForTimeout(300);
     await noQuietShift(page, mark);
     await pageKept(page);
+    // A keyboard retry that fails again: the button goes with the try and the focus with it, so it comes back to the
+    // new button (the user did not move on meanwhile).
+    await checklistLine.getByRole("button", { name: "다시 불러오기" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(checklistLine).toHaveCount(0);
+    await expect(checklistLine).toBeVisible({ timeout: 10_000 });
+    await expect(checklistLine.getByRole("button", { name: "다시 불러오기" })).toBeFocused();
     await release();
     await checklistLine.getByRole("button", { name: "다시 불러오기" }).click();
     await expect(card.getByRole("checkbox", { name: "전체 완료" })).toBeVisible();

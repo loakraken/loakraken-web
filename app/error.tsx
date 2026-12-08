@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
+import { cn } from "cn";
 import { SiteHeader } from "@/components/site/site-header";
-import { Button } from "@/components/ui/button";
 import { isChunkError } from "@/lib/character/tab-errors";
+
+// The site's pill buttons (ui/button, md) as plain classes: this file ships with every page, and the Base UI button
+// and its variant helper are on no other part of that shared path (#2560). 44px tall; the focus ring is the global
+// :focus-visible rule, as for ui/button.
+const pill =
+  "inline-flex h-11 shrink-0 items-center justify-center rounded-full px-[22px] text-(length:--text-body) font-semibold whitespace-nowrap select-none transition-[background-color,border-color,color,transform,scale] duration-(--duration-fast) ease-(--ease-out) active:scale-(--press-scale)";
+const primary = "bg-primary text-primary-foreground pointer-fine:hover:bg-primary-hover";
+const outline = "border border-faint text-foreground pointer-fine:hover:bg-hover-surface";
 
 /**
  * A page that failed (web #2540), in place of Next's own English screen, which took the header too. The header stays.
@@ -29,10 +37,14 @@ export default function PageError({ error, retry }: { error: unknown; retry: () 
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
-          {!chunk && <Button onClick={() => retry()}>다시 시도</Button>}
-          <Button variant={chunk ? "primary" : "outline"} onClick={() => window.location.reload()}>
+          {!chunk && (
+            <button type="button" className={cn(pill, primary)} onClick={() => retry()}>
+              다시 시도
+            </button>
+          )}
+          <button type="button" className={cn(pill, chunk ? primary : outline)} onClick={() => window.location.reload()}>
             새로고침
-          </Button>
+          </button>
         </div>
       </main>
     </>
