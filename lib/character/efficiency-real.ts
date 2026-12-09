@@ -8,9 +8,13 @@ import type { Character } from "./model";
 type ArkGridReal = NonNullable<NonNullable<Character["arkGridEfficiency"]>["real"]>;
 type BraceletReal = NonNullable<NonNullable<Character["braceletEfficiency"]>["real"]>;
 
+// One formatter for every percent and level here: toLocaleString with options builds a new ICU formatter on each call,
+// and these run for every option line on each render (most of a 51-83 ms task on the combat-power load at 360 / CPU
+// x4, web profiling 12-10). The same locale and options give the same text (tests/efficiency-real-format.test.ts).
+export const twoDecimals = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /** "+4.67%": two decimals as sent (the backend has already cut them). */
-export const realPercent = (value: number) =>
-  `+${value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+export const realPercent = (value: number) => `+${twoDecimals.format(value)}%`;
 const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value);
 
 export type ArkGridRealView =
@@ -57,10 +61,7 @@ export type ArkGridRealView =
  */
 export const BOSS_LEVELS_PER_PERCENT = 12;
 export const bossLevel = (percent: number) =>
-  (Math.round(percent * BOSS_LEVELS_PER_PERCENT * 100) / 100).toLocaleString("ko-KR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  twoDecimals.format(Math.round(percent * BOSS_LEVELS_PER_PERCENT * 100) / 100);
 /** In a supporter's 보스 피해 환산 place: their percent is on the supporter score (no Lv). */
 export const SUPPORT_SCORE_NOTE = "서포터 점수 기준";
 /** What 아크 그리드 효율 is, by role: damage for a dealer, the supporter score for a supporter (the term's tooltip). */

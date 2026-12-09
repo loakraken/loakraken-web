@@ -1563,19 +1563,21 @@ export function CombatPowerSimulator({
   );
   const gemSwaps = useDebounced(swaps);
   // 아크 그리드 효율 and its 보스 피해 환산 Lv (X2), as the character page shows them (CHARACTER_EFFICIENCY on).
-  const arkView = arkGridRealView(
-    efficiency ? data?.arkGridEfficiency?.real : null,
-    !!data?.loadout.arkGrid && data.loadout.arkGrid.slots.length > 0,
-    // The Lv is the dealer scale: only a known dealer gets it (a supporter's percent is on their supporter score,
-    // 계산 검증 11-30 18:43; an unknown role gets none, codex P3 on #2069).
-    !data || positionOf(data) !== "DEALER",
-  );
-  const ark =
-    arkView.state === "ready"
+  // Worked out once per character answer, not on every render (each edit re-renders this view).
+  const ark = useMemo(() => {
+    const arkView = arkGridRealView(
+      efficiency ? data?.arkGridEfficiency?.real : null,
+      !!data?.loadout.arkGrid && data.loadout.arkGrid.slots.length > 0,
+      // The Lv is the dealer scale: only a known dealer gets it (a supporter's percent is on their supporter score,
+      // 계산 검증 11-30 18:43; an unknown role gets none, codex P3 on #2069).
+      !data || positionOf(data) !== "DEALER",
+    );
+    return arkView.state === "ready"
       ? { total: arkView.total, bossLevel: arkView.bossLevel, supporter: !!data && positionOf(data) === "SUPPORT" }
       : arkView.state === "held"
         ? ("held" as const)
         : null;
+  }, [efficiency, data]);
   // Same changes → same key → no new request (PM-프론트 18:49).
   const simulation = useQuery({
     queryKey: ["combat-power", name, data?.fetchedAt, debounced],
