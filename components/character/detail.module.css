@@ -365,6 +365,8 @@
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
 }
+/* zz #1109 bite: the 성향 line wraps at 320 */
+@media (max-width: 340px) { .itemText small.avatarTendency { max-width: 7em; } }
 /* 문장·심볼 pictures, a fixed 24px each, then any name as text. */
 .itemText small.decorations {
   display: flex;
