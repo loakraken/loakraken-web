@@ -80,14 +80,24 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
         await expect.poll(() => asked.length, { message: "브라우저가 두 목록을 다시 물음" }).toBe(CARDS.length);
         // The reader comes down to the cards: where one card ends and the other starts, in the middle of the screen, so a
         // good part of both is on screen (#2592: with the popular card's head at the top, the guild card had only 44px on
-        // CI's screen at 360, and a little more height above it left it out of view before any list came).
-        await sections[1].evaluate((el) =>
-          window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2, behavior: "instant" }),
-        );
+        // CI's screen at 360). The cards are drawn only when they come near the screen (content-visibility, until then a
+        // placeholder height): the first jump is measured on placeholders, and drawing the card at the top of the screen
+        // pushes the rest down. So jump, let the cards draw, and jump again from the drawn page until nothing moves.
         const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
-        await frames();
+        const middle = () =>
+          sections[1].evaluate((el) => {
+            const off = el.getBoundingClientRect().top - window.innerHeight / 2;
+            if (Math.abs(off) > 1) window.scrollTo({ top: window.scrollY + off, behavior: "instant" });
+            return Math.round(off);
+          });
+        const jumps = [];
+        for (let i = 0; i < 5; i++) {
+          jumps.push(await middle());
+          await frames();
+          if (Math.abs(jumps.at(-1)) <= 1) break;
+        }
         // Where things are, for a failure message: the scroll, the page's room to scroll, both cards, and the fonts.
-        const where = await page.evaluate(() => {
+        const where = await page.evaluate((jumps) => {
           const box = (sel) => {
             const r = document.querySelector(sel)?.getBoundingClientRect();
             return r ? `${Math.round(r.top)}..${Math.round(r.bottom)}` : null;
@@ -98,8 +108,9 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
             popular: box("section[aria-labelledby='popular-heading']"),
             guilds: box("section[aria-labelledby='popular-guilds-heading']"),
             fonts: document.fonts?.status,
+            jumps,
           };
-        });
+        }, jumps);
         for (const section of sections) await expect(section, `카드가 화면 안 ${JSON.stringify(where)}`).toBeInViewport();
         const from = await page.evaluate(() => window.__lkShifts.length);
         open();
