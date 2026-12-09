@@ -1,6 +1,7 @@
 // 회귀(사용자 11-02): 아바타 탭에 아바타마다 성향(지성·담력·매력·친절) 점수, 맨 위에 장착한 아바타의 성향 합계.
 // 합계는 아바타 몫만이고 캐릭터 전체 성향(내실 탭)이 아님을 밝힌다. 성향이 없는 아바타(이동 효과)는 줄이 없다.
-// 서버에서 함께 그려져 흔들림 0, 좁은 화면에서도 넘침 없음.
+// 서버에서 함께 그려져 흔들림 0, 좁은 화면에서도 넘침 없음. 320~1280 · 라이트 · 다크에서 성향 줄은 한 줄로, 잘리지 않고,
+// 배경과 4.5:1 이상 대비된다(#1109; 기능은 #1307에서 들어감).
 import { test, expect, characterPath, gotoReady, expectNoHorizontalOverflow, CONTRACT_FAILURE } from "../support/fixtures.mjs";
 import { shiftsSince, watchShifts } from "../support/shifts.mjs";
 
@@ -8,8 +9,82 @@ const panelOf = (page, title) =>
   // The innermost section with that heading (an outer wrapper section would hold every panel).
   page.locator("section", { has: page.getByRole("heading", { name: title, exact: true }) }).last();
 
-for (const width of [1280, 360])
-  test(`${width}: 아바타 성향 합계와 아바타별 성향 줄 @regression`, async ({ page }) => {
+const TENDENCY = /^(지성|담력|매력|친절) \d+( · (지성|담력|매력|친절) \d+)*$/;
+
+/**
+ * Every 성향 line in the list: its text, whether it wraps (more than one line box), whether it is cut (its text
+ * wider than its box, or its box past the row's right edge), and its contrast with the first opaque background
+ * above it (WCAG AA 4.5:1 for 12px text).
+ */
+async function tendencyLines(list) {
+  return list.locator("li small").evaluateAll((els, source) => {
+    const pattern = new RegExp(source);
+    const parse = (c) => {
+      const m = c.match(/rgba?\(([^)]+)\)/);
+      if (!m) return null;
+      const [r, g, b, a = 1] = m[1]
+        .split(/[ ,/]+/)
+        .filter(Boolean)
+        .map(Number);
+      return { r, g, b, a };
+    };
+    const lum = ({ r, g, b }) => {
+      const f = (v) =>
+        (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    return els
+      .filter((el) => pattern.test(el.textContent.trim()))
+      .map((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const tops = new Set(
+          [...range.getClientRects()].map((r) => Math.round(r.top)),
+        );
+        const box = el.getBoundingClientRect();
+        const row = el.closest("li").getBoundingClientRect();
+        let node = el;
+        let bg = null;
+        while (node && !bg) {
+          const c = parse(getComputedStyle(node).backgroundColor);
+          if (c && c.a >= 0.95) bg = c;
+          node = node.parentElement;
+        }
+        bg ??= { r: 255, g: 255, b: 255 };
+        const [hi, lo] = [lum(parse(getComputedStyle(el).color)), lum(bg)].sort(
+          (x, y) => y - x,
+        );
+        return {
+          text: el.textContent.trim(),
+          lines: tops.size,
+          cut:
+            el.scrollWidth > el.clientWidth + 1 ||
+            box.right > row.right + 0.5 ||
+            box.width < 1,
+          contrast: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100,
+        };
+      });
+  }, TENDENCY.source);
+}
+
+async function expectTendencyLinesFit(list, label) {
+  const lines = await tendencyLines(list);
+  expect(lines.length, `${label}: 성향 줄이 하나도 없음`).toBeGreaterThan(0);
+  for (const line of lines) {
+    expect(line.lines, `${label}: "${line.text}" 줄바꿈`).toBe(1);
+    expect(line.cut, `${label}: "${line.text}" 잘림`).toBe(false);
+    expect(
+      line.contrast,
+      `${label}: "${line.text}" 대비`,
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+}
+
+const CASES = ["light", "dark"].flatMap((scheme) => [1280, 390, 360, 320].map((width) => [width, scheme]));
+
+for (const [width, scheme] of CASES)
+  test(`${width} ${scheme}: 아바타 성향 합계와 아바타별 성향 줄 @regression`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width, height: 900 });
     await watchShifts(page);
     await gotoReady(page, characterPath("상세", "avatars"));
@@ -38,6 +113,7 @@ for (const width of [1280, 360])
     await expect(row("합성 상의 덧입기").locator("small").first()).toHaveText("상의 덧입기");
     // No 성향 line where the avatar gives none.
     await expect(row("합성 이동 효과").locator("small")).toHaveText(["이동 효과"]);
+    await expectTendencyLinesFit(list, `${width} ${scheme}`);
     // The panel sits above the list (first in the column).
     const order = await page.evaluate(() =>
       [...document.querySelectorAll("h2, h3")].map((h) => h.textContent?.trim()).filter((t) => t === "아바타 성향" || t === "아바타 목록"),
@@ -75,6 +151,56 @@ test("혼자 착용한 IsInner=false 아바타는 기본 칸으로 표시하고 
   // The card's body is in (its 기본 효과) before the absence is read, so a half-drawn card cannot pass it.
   await expect(card).toContainText("민첩 +1.00%");
   await expect(card).not.toContainText("덧입기 칸에 착용 중");
+});
+
+// #1109: the avatars of one saved real response as the api returned them (names neutral, the rest as is). Each
+// row's 성향 line is that avatar's 성향 line in its official tooltip, word for word; the total is the worn base
+// pieces only (the four 덧입기 are overlay true) and has no 친절 because no base piece gives one.
+test("실제 응답 모양: 아바타마다 툴팁의 성향 줄 그대로, 합계는 덧입기 빼고 @regression", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await watchShifts(page);
+  await gotoReady(page, characterPath("아바타실제모양", "avatars"));
+  const totals = panelOf(page, "아바타 성향");
+  await expect(totals.locator("dt")).toHaveText(["지성", "담력", "매력"]);
+  await expect(totals.locator("dd")).toHaveText(["+20", "+40", "+50"]);
+  const list = panelOf(page, "아바타 목록");
+  const expected = [
+    ["실제모양 무기", "매력 20"],
+    ["실제모양 머리", "담력 20"],
+    ["실제모양 상의", "담력 10 · 매력 15"],
+    ["실제모양 하의", "지성 5 · 담력 10 · 매력 10"],
+    ["실제모양 악기", "지성 10"],
+    ["실제모양 얼굴1", "매력 5"],
+    ["실제모양 얼굴2", "지성 5"],
+    ["실제모양 무기 덧입기", "담력 10 · 매력 5"],
+    ["실제모양 머리 덧입기", "매력 10 · 친절 5"],
+    ["실제모양 상의 덧입기", "담력 5 · 친절 15"],
+    ["실제모양 하의 덧입기", "지성 5 · 담력 10 · 매력 5"],
+  ];
+  for (const [name, line] of expected)
+    await expect(
+      list
+        .locator("li")
+        .filter({ hasText: name })
+        .first()
+        .locator("small")
+        .filter({ hasText: TENDENCY }),
+      name,
+    ).toHaveText(line);
+  await expect(
+    list
+      .locator("li")
+      .filter({ hasText: "실제모양 이동 효과" })
+      .locator("small"),
+  ).toHaveText(["이동 효과"]);
+  await expectTendencyLinesFit(list, "실제 응답 모양 320");
+  expect((await tendencyLines(list)).length).toBe(expected.length);
+  await page.waitForTimeout(500);
+  const { all, moved } = await shiftsSince(page);
+  expect(all, `흔들림 (${moved})`).toBe(0);
+  await expectNoHorizontalOverflow(page);
 });
 
 // Every avatar sends an empty tendencies list (required since api #1167) and no overlay field (an api
