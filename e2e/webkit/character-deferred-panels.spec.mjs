@@ -42,6 +42,11 @@ for (const width of [320, 390])
     await page.waitForLoadState("networkidle");
     const anchoring = await page.evaluate(() => CSS.supports("overflow-anchor", "auto"));
     test.info().annotations.push({ type: "anchoring", description: String(anchoring) });
+    // 희소's given heights are its own (defer-estimates), so a panel drawn late keeps its height and nothing would move
+    // even without anchoring. Make every waiting panel's given height wrong (200px, as for a character the estimate
+    // misses), so a panel drawn on the way up really changes height and only anchoring can hold the 각인 panel.
+    // Without anchoring no panel waits (no content-visibility), and this rule does nothing.
+    await page.addStyleTag({ content: "#character-main section[data-defer] { contain-intrinsic-block-size: 200px !important; }" });
     const box = () =>
       page.evaluate((name) => {
         const panel = document.querySelector(`#character-main section[aria-label="${name}"]`);
