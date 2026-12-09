@@ -114,7 +114,14 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
     await page.addInitScript((css) => {
       const style = document.createElement("style");
       style.textContent = css;
-      document.documentElement.append(style);
+      // Before the page's first byte there is no <html> yet: add the style as soon as there is.
+      if (document.documentElement) document.documentElement.append(style);
+      else
+        new MutationObserver((_, watch) => {
+          if (!document.documentElement) return;
+          watch.disconnect();
+          document.documentElement.append(style);
+        }).observe(document, { childList: true });
     }, ONLY_POPULAR_WAITS);
   });
   test.afterEach(async ({ page, request }) => {
