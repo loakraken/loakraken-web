@@ -8,6 +8,7 @@ import {
   planShards,
   specFilesOnDisk,
 } from "../e2e/shard-plan.mjs";
+import { fileTimes, meanTimes } from "../e2e/shard-times-from-log.mjs";
 
 const times: Record<string, [number, number]> = JSON.parse(
   readFileSync(new URL("../e2e/shard-times.json", import.meta.url), "utf8"),
@@ -15,7 +16,8 @@ const times: Record<string, [number, number]> = JSON.parse(
 
 test("every file lands on exactly one shard and the measured run balances within 5%", () => {
   const counts = new Map(Object.entries(times).map(([file, [, tests]]) => [file, tests]));
-  const plan = planShards(counts, times, 6);
+  // The CI shard count (e2e.yml, matrix.shard).
+  const plan = planShards(counts, times, 8);
   const placed = plan.flatMap((shard) => shard.files);
   assert.equal(placed.length, counts.size);
   assert.deepEqual([...placed].sort(), [...counts.keys()].sort());
@@ -92,4 +94,22 @@ test("specFilesOnDisk finds the spec files under smoke/ and regression/", () => 
   assert.ok(files.includes("regression/a7-controls.spec.mjs"));
   assert.ok(files.includes("smoke/market.spec.mjs"));
   assert.ok(files.every((file) => /^(smoke|regression)\/.+\.spec\.mjs$/.test(file)));
+});
+
+test("a run's log gives each file's summed time and test count, from the shard jobs' lines only", () => {
+  const log = [
+    "e2e shard 3/8\tRun E2E shard\t2026-12-09T05:00:00Z   ✓   1 [desktop-1440] › regression/a.spec.mjs:10:3 › 하나 (1.5s)",
+    "e2e shard 3/8\tRun E2E shard\t2026-12-09T05:00:01Z   ✘   2 [mobile-390] › regression/a.spec.mjs:20:3 › 둘 (250ms)",
+    "e2e shard 10/12\tRun E2E shard\t2026-12-09T05:00:02Z   ✓   3 [tablet-768] › smoke/b.spec.mjs:5:1 › 셋 (1.2m)",
+    "e2e isolated·solo·perf\tRun isolated and solo\t2026-12-09T05:00:03Z   ✓   4 [isolated] › regression/c.spec.mjs:1:1 › 넷 (9s)",
+  ].join("\n");
+  assert.deepEqual(fileTimes(log), { "regression/a.spec.mjs": [1750, 2], "smoke/b.spec.mjs": [72000, 1] });
+});
+
+test("several runs give each file its mean over the runs that ran it", () => {
+  const runs = [
+    { "a.spec.mjs": [1000, 4] as [number, number], "b.spec.mjs": [500, 1] as [number, number] },
+    { "a.spec.mjs": [3000, 4] as [number, number] },
+  ];
+  assert.deepEqual(meanTimes(runs), { "a.spec.mjs": [2000, 4], "b.spec.mjs": [500, 1] });
 });

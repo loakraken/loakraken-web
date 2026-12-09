@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "@/components/ui/icons/chevron-right";
@@ -184,9 +184,7 @@ function MarketSummary() {
   const limit = useRateLimit(query.error);
   const items = query.data?.data.items.slice(0, 6) ?? [];
   return (
-    // data-short: one line in place of the list (loading, empty, failed), so the room held for it while it waits to be drawn
-    // is the short one (home.module.css, #2493).
-    <section className={styles.panel} aria-labelledby="market-heading" data-short={!items.length || undefined}>
+    <section className={styles.panel} aria-labelledby="market-heading">
       <div className={styles.panelHead}>
         <h2 id="market-heading">재련 재료 시세</h2>
         <Link href="/market" className={styles.more}>
@@ -205,7 +203,8 @@ function MarketSummary() {
                 : "시세를 불러오지 못했어요."}
         </p>
       ) : (
-        <ul className={styles.market}>
+        // --rows: the list's held height while it waits to be drawn (home.module.css .deferred .market, #2596).
+        <ul className={styles.market} style={{ "--rows": items.length } as CSSProperties}>
           {items.map((item) => {
             const change = changeLabel(item.changeDay);
             const icon = safeGameImage(item.icon);
