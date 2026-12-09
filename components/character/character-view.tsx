@@ -56,6 +56,7 @@ import styles from "./character.module.css";
 import { RATE_LIMITED } from "@/lib/api/rate-limit";
 import { RateLimitNote } from "@/components/site/rate-limit-note";
 import { BotNote } from "@/components/bot/bot-note";
+import { WokeReplay } from "@/components/woke-replay";
 import { startNavPending } from "@/components/site/nav-pending";
 import { PartBoundary, lazyPart } from "@/components/ui/part-boundary";
 
@@ -300,11 +301,14 @@ function CharacterContent({
   initialError,
   renderedAt,
   byok = false,
+  late = false,
 }: {
   name: string;
   initialError?: QueryFailure;
   renderedAt: number;
   byok?: boolean;
+  /** This view streamed in after the first HTML (the loading-screen path): it wakes on its own, after the page (#2576). */
+  late?: boolean;
 }) {
   const tab = tabOf(
     useSearchParams().get("tab"),
@@ -409,7 +413,8 @@ function CharacterContent({
   }, [seen?.name, seen?.itemLevel, seen?.combatPower, seen?.image]);
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-lk-late={late ? "" : undefined}>
+      {late && <WokeReplay />}
       <a className={styles.skip} href="#character-main">
         본문으로 건너뛰기
       </a>
@@ -582,6 +587,8 @@ export function CharacterView({
   simRemovedKinds?: readonly SimRemovable[];
   /** Parts the server asked for that were not in when the page went out; their answers follow (handed-parts.tsx). */
   handed?: HandedParts;
+  /** Streamed in after the first HTML, after the loading screen (#2576): see CharacterContent. */
+  late?: boolean;
 }) {
   // Kept per load: a refresh or same-name navigation (same key) brings new parts and gets a new take (takeFor).
   const [held, setHeld] = useState(() => takeFor(undefined, handed));

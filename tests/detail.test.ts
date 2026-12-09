@@ -126,14 +126,14 @@ test("only invested skills count for part break and counter (backend guidance)",
     // one is unknown, so they stay out of the default list, even when levelled.
     skill({ name: "각성", skillType: 100 }),
     skill({ name: "초각성기", skillType: 101, level: 10, rune: { name: "속행", icon: null, grade: "영웅", effect: null } }),
-    // 초각성 스킬 (1) follows the normal rule: Lv.1 without anything is out, invested is in.
-    skill({ name: "초각성 Lv1", skillType: 1 }),
-    skill({ name: "초각성 스킬", skillType: 1, level: 12 }),
+    // SkillType 1 (no name of its own, #1107) follows the normal rule: Lv.1 without anything is out, invested is in.
+    skill({ name: "코드1 Lv1", skillType: 1 }),
+    skill({ name: "코드1 사용", skillType: 1, level: 12 }),
     skill({ name: "모름", skillType: 7 }),
   ];
   assert.deepEqual(
     activeSkills(skills).map((item) => item.name),
-    ["사용", "카운터", "트포", "초각성 스킬"],
+    ["사용", "카운터", "트포", "코드1 사용"],
   );
   const summary = skillSummary(skills);
   assert.equal(summary.partBreakCount, 1);
