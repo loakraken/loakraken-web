@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "@/components/ui/icons/chevron-right";
@@ -23,6 +23,7 @@ import { useNow } from "./clock";
 import { RecentCard } from "./recent-card";
 import { PopularCard } from "./popular-card";
 import { PopularGuilds } from "@/components/stats/popular-guilds";
+import type { PopularShape } from "@/lib/home/popular-shape";
 import { ServerCard } from "./server-card";
 import { PillTab, PillTabs, PillTabsPanel } from "@/components/ui/pill-tabs";
 import { QuickMenu } from "./quick-menu";
@@ -183,9 +184,7 @@ function MarketSummary() {
   const limit = useRateLimit(query.error);
   const items = query.data?.data.items.slice(0, 6) ?? [];
   return (
-    // data-short: one line in place of the list (loading, empty, failed), so the room held for it while it waits to be drawn
-    // is the short one (home.module.css, #2493).
-    <section className={styles.panel} aria-labelledby="market-heading" data-short={!items.length || undefined}>
+    <section className={styles.panel} aria-labelledby="market-heading">
       <div className={styles.panelHead}>
         <h2 id="market-heading">재련 재료 시세</h2>
         <Link href="/market" className={styles.more}>
@@ -204,7 +203,8 @@ function MarketSummary() {
                 : "시세를 불러오지 못했어요."}
         </p>
       ) : (
-        <ul className={styles.market}>
+        // --rows: the list's held height while it waits to be drawn (home.module.css .deferred .market, #2596).
+        <ul className={styles.market} style={{ "--rows": items.length } as CSSProperties}>
           {items.map((item) => {
             const change = changeLabel(item.changeDay);
             const icon = safeGameImage(item.icon);
@@ -239,8 +239,11 @@ export function HomeDashboard({
   renderedAt,
   popularGuilds = false,
   updates = [],
+  waitShapes,
 }: {
   renderedAt?: number;
+  /** What the two popular cards hold while they wait, when the first HTML came without their list (#2593). */
+  waitShapes?: { popular: PopularShape | null; guilds: PopularShape | null };
   /** The newest LOAKraken 개발자 노트 entries (N47), read on the server with the page. */
   updates?: readonly HomeUpdate[];
   /** POPULAR_GUILDS on this deployment: the 인기 길드 card under the popular characters. */
@@ -277,9 +280,9 @@ export function HomeDashboard({
           </div>
           <aside className={styles.column} aria-label="공지와 이벤트">
             <RecentCard />
-            <PopularCard />
+            <PopularCard waitShape={waitShapes?.popular} />
             {/* Outside the guild ranking too, on its own switch (api #582). */}
-            {popularGuilds && <PopularGuilds holdRows />}
+            {popularGuilds && <PopularGuilds holdRows waitShape={waitShapes?.guilds} />}
             <NewsPanels renderedAt={renderedAt} />
             <UpdatesCard updates={updates} />
             <ServerCard />

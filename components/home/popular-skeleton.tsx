@@ -1,9 +1,7 @@
 import type { CSSProperties } from "react";
 import { SkeletonValue } from "@/components/ui/skeleton";
+import { POPULAR_ROWS, type PopularShape } from "@/lib/home/popular-shape";
 import styles from "./home.module.css";
-
-/** A full list's rows (the backend gives 10 for both popular cards). */
-export const POPULAR_ROWS = 10;
 
 // The same rows every time: built once.
 const ROWS = Array.from({ length: POPULAR_ROWS }, (_, i) => (
@@ -28,16 +26,28 @@ const ROWS = Array.from({ length: POPULAR_ROWS }, (_, i) => (
  * line and a small line), so the card is already as tall as a full list. A reader who has scrolled down to the card
  * then sees nothing below it move when the list comes (#2581). The text is for screen readers, like the market
  * board's loading rows.
+ *
+ * `shape`: how the list looked the last time the server had it (lib/home/popular-shape-memory.ts, #2593). As many grey
+ * rows as it drew, or one grey line where the still-counting line goes, so a shorter list leaves no empty room either.
+ * Unknown (null): a full list.
  */
-export function PopularSkeleton({ label }: { label: string }) {
+export function PopularSkeleton({ label, shape = null }: { label: string; shape?: PopularShape | null }) {
+  const rows = shape?.status === "LIST" ? shape.rows : POPULAR_ROWS;
   return (
     <>
       <p className={styles.srOnly} role="status">
         {label}
       </p>
-      <ol className={styles.popular} aria-hidden="true" style={{ "--rows": POPULAR_ROWS } as CSSProperties}>
-        {ROWS}
-      </ol>
+      {shape?.status === "COLLECTING" ? (
+        // The still-counting line's own paragraph, one line of grey in place of its words.
+        <p className={styles.muted} aria-hidden="true">
+          <SkeletonValue chars={14} />
+        </p>
+      ) : (
+        <ol className={styles.popular} aria-hidden="true" style={{ "--rows": rows } as CSSProperties}>
+          {rows === POPULAR_ROWS ? ROWS : ROWS.slice(0, rows)}
+        </ol>
+      )}
     </>
   );
 }

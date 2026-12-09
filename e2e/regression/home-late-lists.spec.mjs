@@ -5,8 +5,11 @@
 // - 평소 줄 수(10줄): 화면 안의 흔들림(layout-shift)이 0.
 // - 줄이 적을 때(4줄) · 빈 목록(0줄, 집계 중 줄): 카드 안에 큰 빈 공간이 남지 않음(목록 자리가 목록 높이 그대로). 이때의
 //   흔들림은 재어 출력만 한다(자리 표시 10줄이 줄어드는 만큼: PR 본문의 표).
+// - 기억한 모양(#2593): 서버가 그 전에 받은 목록이 4줄 · 0줄이었으면, 카드는 그 모양(회색 4줄, 회색 한 줄)으로 기다린다.
+//   같은 모양의 목록이 오면 흔들림 0, 빈 공간 0. 끝나면 평소 목록(10줄)으로 한 번 열어 기억을 되돌린다.
 // 실패 예약은 목 전체가 공유하므로 이 파일은 isolated 프로젝트(워커 하나)에서 차례로 돌고, 끝날 때마다 예약을 지운다.
 import { test, expect } from "../support/fixtures.mjs";
+import { rememberFullLists } from "../support/popular-shapes.mjs";
 
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
 
@@ -28,17 +31,40 @@ const CASES = [
   { name: "줄이 적을 때", rows: 4 },
   // No row with enough views of its own: the card shows its still-counting line (the skeleton's worst case).
   { name: "빈 목록", rows: 0 },
+  // The server's render had this shape before (#2593): the card waits holding it.
+  { name: "기억한 4줄", rows: 4, taught: true },
+  { name: "기억한 빈 목록", rows: 0, taught: true },
 ];
 
+// The home's server render gets `rows` rows for both lists once (the mock's planned size), so it remembers that shape
+// (lib/home/popular-shape-memory.ts); the first HTML then has the lists, drawn so.
+const teach = async (page, request, rows) => {
+  for (const card of CARDS)
+    expect((await request.post(`${MOCK}/__rows`, { data: { path: card.backend, rows, times: 1 } })).ok()).toBe(true);
+  await page.goto("/");
+  await page.waitForFunction(() => window.__lkHydrated);
+  for (const card of CARDS) {
+    const section = page.locator(`section[aria-labelledby='${card.heading}']`);
+    if (rows) await expect(section.getByRole("listitem"), `${card.name}: 서버가 ${rows}줄을 받음`).toHaveCount(rows);
+    else await expect(section.getByText(/아직 순위를 집계하고 있어요/), `${card.name}: 서버가 집계 중을 받음`).toBeAttached();
+  }
+};
+let taught = false;
+
 test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
+  test.beforeAll(async ({ playwright }, testInfo) => rememberFullLists(playwright, testInfo.project.use.baseURL, MOCK));
   test.afterEach(async ({ page, request }) => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await request.delete(`${MOCK}/__fail`);
+    await request.delete(`${MOCK}/__rows`);
+    // The server remembers what it last had: a full list again, for whatever runs next.
+    if (taught) await teach(page, request, 10);
+    taught = false;
   });
 
   for (const width of [320, 360, 1280])
     for (const c of CASES)
-      test(`${width} ${c.name}: 화면에 둔 두 카드에 목록이 늦게 와도 ${c.rows === 10 ? "화면 안은 움직이지 않는다" : "빈 공간이 남지 않는다"}`, async ({ page, request }) => {
+      test(`${width} ${c.name}: 화면에 둔 두 카드에 목록이 늦게 와도 ${c.taught ? "화면 안은 움직이지 않고 빈 공간도 남지 않는다" : c.rows === 10 ? "화면 안은 움직이지 않는다" : "빈 공간이 남지 않는다"}`, async ({ page, request }) => {
         // Every layout shift from the start, with the boxes that moved (no input in this test, so all count).
         await page.addInitScript(() => {
           window.__lkShifts = [];
@@ -55,6 +81,10 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
               });
           }).observe({ type: "layout-shift", buffered: true });
         });
+        if (c.taught) {
+          taught = true;
+          await teach(page, request, c.rows);
+        }
         // The server's own asks fail once (its first HTML then has no list); the browser's asks wait here, then get the
         // real answer with this case's row count.
         let open;
@@ -77,6 +107,10 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
         await page.waitForFunction(() => window.__lkHydrated);
         const sections = CARDS.map((card) => page.locator(`section[aria-labelledby='${card.heading}']`));
         for (const section of sections) await expect(section.getByText(/순위를 불러오고 있어요/)).toBeAttached();
+        // What the cards hold while they wait: the remembered shape, else a full list's grey rows.
+        for (const section of sections)
+          if (c.taught && !c.rows) await expect(section.locator("p[aria-hidden='true'] [data-slot='skeleton-value']")).toHaveCount(1);
+          else await expect(section.locator("ol[aria-hidden='true'] li")).toHaveCount(c.taught ? c.rows : 10);
         await expect.poll(() => asked.length, { message: "브라우저가 두 목록을 다시 물음" }).toBe(CARDS.length);
         // The reader comes down to the cards: where one card ends and the other starts, in the middle of the screen, so a
         // good part of both is on screen (#2592: with the popular card's head at the top, the guild card had only 44px on
@@ -135,7 +169,7 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
         );
         console.log(`[late-lists] ${width} ${c.name}: 흔들림 ${total.toFixed(4)}, 빈 공간 ${rooms.join("/")}px ${JSON.stringify(shifts)}`);
         for (const [i, room] of rooms.entries()) expect(room, `${width} ${c.name}: ${CARDS[i].name} 목록 아래 빈 공간`).toBeLessThanOrEqual(1);
-        if (c.rows === 10)
+        if (c.rows === 10 || c.taught)
           expect(total, `${width}: 목록이 온 뒤 화면 안의 흔들림 (${shifts.flatMap((s) => s.moved).join(", ")})`).toBe(0);
       });
 });

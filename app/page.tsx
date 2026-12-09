@@ -13,6 +13,7 @@ import { devNotesNow } from "@/lib/dev-notes/files";
 import { getDevNoteList } from "@/lib/dev-notes/server";
 import { latestUpdates } from "@/lib/home/updates";
 import { watchPrefetch } from "@/lib/home/prefetch-miss";
+import { shapeToHold } from "@/lib/home/popular-shape-memory";
 
 // Schedule and notices change through the day; render per request so the
 // first HTML already carries them (the backend caches 30 / 10 minutes).
@@ -57,6 +58,12 @@ export default async function Home({
   if (market.ok) client.setQueryData(["home-market"], market.envelope, { updatedAt: fetchedAt });
   if (servers.ok) client.setQueryData(["stats", "servers", {}], servers.envelope, { updatedAt: fetchedAt });
   if (guilds?.ok) client.setQueryData(["popular-guilds", guildPeriod, null], guilds.envelope, { updatedAt: fetchedAt });
+  // A popular list that came is remembered by its shape (row count, or still counting); one that did not sends its card
+  // out holding the last shape known, so the list comes into the room held for it (#2593).
+  const waitShapes = {
+    popular: shapeToHold("popular", popular),
+    guilds: guilds ? shapeToHold(`popular-guilds:${guildPeriod}`, guilds) : null,
+  };
   // The card deferral script is the root layout's (lib/home/defer-script.ts): rendered here, a move inside the site to
   // the home made React meet a script tag it would not run (#2493).
   return (
@@ -64,7 +71,7 @@ export default async function Home({
       {/* The site and its Korean name for search engines, in the first HTML (home only). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(siteJsonLd(siteUrl())) }} />
       {/* LOAKraken 업데이트 (N47): our own notes, files on this server — no call, in the first HTML. */}
-      <HomeDashboard renderedAt={fetchedAt} popularGuilds={popularGuilds} updates={latestUpdates(getDevNoteList(), devNotesNow(fetchedAt))} />
+      <HomeDashboard renderedAt={fetchedAt} popularGuilds={popularGuilds} waitShapes={waitShapes} updates={latestUpdates(getDevNoteList(), devNotesNow(fetchedAt))} />
     </HydrationBoundary>
   );
 }
