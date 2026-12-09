@@ -23,6 +23,7 @@ import { useNow } from "./clock";
 import { RecentCard } from "./recent-card";
 import { PopularCard } from "./popular-card";
 import { PopularGuilds } from "@/components/stats/popular-guilds";
+import type { PopularShape } from "@/lib/home/popular-shape";
 import { ServerCard } from "./server-card";
 import { PillTab, PillTabs, PillTabsPanel } from "@/components/ui/pill-tabs";
 import { QuickMenu } from "./quick-menu";
@@ -238,8 +239,11 @@ export function HomeDashboard({
   renderedAt,
   popularGuilds = false,
   updates = [],
+  waitShapes,
 }: {
   renderedAt?: number;
+  /** What the two popular cards hold while they wait, when the first HTML came without their list (#2593). */
+  waitShapes?: { popular: PopularShape | null; guilds: PopularShape | null };
   /** The newest LOAKraken 개발자 노트 entries (N47), read on the server with the page. */
   updates?: readonly HomeUpdate[];
   /** POPULAR_GUILDS on this deployment: the 인기 길드 card under the popular characters. */
@@ -276,9 +280,9 @@ export function HomeDashboard({
           </div>
           <aside className={styles.column} aria-label="공지와 이벤트">
             <RecentCard />
-            <PopularCard />
+            <PopularCard waitShape={waitShapes?.popular} />
             {/* Outside the guild ranking too, on its own switch (api #582). */}
-            {popularGuilds && <PopularGuilds holdRows />}
+            {popularGuilds && <PopularGuilds holdRows waitShape={waitShapes?.guilds} />}
             <NewsPanels renderedAt={renderedAt} />
             <UpdatesCard updates={updates} />
             <ServerCard />

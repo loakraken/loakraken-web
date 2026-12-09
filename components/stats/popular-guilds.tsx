@@ -15,6 +15,7 @@ import {
 import { useTallest } from "@/components/ui/use-tallest";
 import { FpEnd } from "@/components/ui/fp-end";
 import { PopularSkeleton } from "@/components/home/popular-skeleton";
+import type { PopularShape } from "@/lib/home/popular-shape";
 import home from "@/components/home/home.module.css";
 import styles from "./popular-guilds.module.css";
 
@@ -22,9 +23,18 @@ import styles from "./popular-guilds.module.css";
  * 인기 길드 (api #467, checklist M21) under the guild ranking: rank, guild and
  * server for the ranking's server choice, last 24 hours or 7 days. The views
  * behind the order stay hidden (like the popular characters); the line under
- * the list says what is counted. holdRows (the home): the first wait shows a full list's grey rows (#2581).
+ * the list says what is counted. holdRows (the home): the first wait shows a full list's grey rows (#2581), or the
+ * list's last shape the server knew (waitShape, #2593).
  */
-export function PopularGuilds({ server, holdRows = false }: { server?: string; holdRows?: boolean }) {
+export function PopularGuilds({
+  server,
+  holdRows = false,
+  waitShape = null,
+}: {
+  server?: string;
+  holdRows?: boolean;
+  waitShape?: PopularShape | null;
+}) {
   // The period rides in the address (?guildPeriod=7d), so a reload keeps it;
   // the page fetched that period for the first HTML.
   const params = useSearchParams();
@@ -69,7 +79,7 @@ export function PopularGuilds({ server, holdRows = false }: { server?: string; h
         </span>
         <FpEnd />
       </div>
-      {firstWait && <PopularSkeleton label="순위를 불러오고 있어요…" />}
+      {firstWait && <PopularSkeleton label="순위를 불러오고 있어요…" shape={waitShape} />}
       <div ref={bodyRef} className={home.listBody} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
         {firstWait ? null : query.isPending ? (
           <p className={home.muted}>순위를 불러오고 있어요…</p>

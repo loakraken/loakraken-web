@@ -9,6 +9,7 @@
 // 서버의 첫 조회는 목 실패 장치(POST /__fail)로 실패시킨다: 그래야 브라우저가 다시 묻고, 그 답을 이 시험이 정한다. 실패
 // 예약은 목 전체가 공유하므로 이 파일은 isolated 프로젝트(워커 하나)에서 차례로 돌고, 끝날 때마다 예약을 지운다.
 import { test, expect } from "../support/fixtures.mjs";
+import { rememberFullLists } from "../support/popular-shapes.mjs";
 
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
 
@@ -40,6 +41,7 @@ const STATES = [
 ];
 
 test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
+  test.beforeAll(async ({ playwright }, testInfo) => rememberFullLists(playwright, testInfo.project.use.baseURL, MOCK));
   // One after another (the isolated project: one worker, not parallel), and a failure does not stop the rest: each
   // case is measured.
   test.afterEach(async ({ page, request }) => {
