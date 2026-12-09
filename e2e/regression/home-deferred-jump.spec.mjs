@@ -226,6 +226,10 @@ test.describe("홈 320, CPU 6배 느리게: 인기 카드로 건너뛰어도 그
         const heights = () => above.map((el) => el.getBoundingClientRect().height);
         const before = heights();
         const waitingAbove = skipped(above);
+        // The recent-search card right before the jump: whether it may wait to be drawn, and whether it still does.
+        const recent = document.querySelector("section[aria-labelledby='recent-heading']");
+        const recentMayWait = getComputedStyle(recent).contentVisibility === "auto";
+        const recentWaiting = !recent.firstElementChild.checkVisibility({ contentVisibilityAuto: true });
         const at = below.getBoundingClientRect().top + scrollY;
         const asked = Math.round(card.getBoundingClientRect().top + scrollY + 20);
         window.scrollTo({ top: asked, behavior: "instant" });
@@ -236,6 +240,8 @@ test.describe("홈 320, CPU 6배 느리게: 인기 카드로 건너뛰어도 그
         const round = (v) => Math.round(v * 10) / 10;
         return {
           waitingAbove,
+          recentMayWait,
+          recentWaiting,
           drawn: !skipped(above) && !skipped([card]),
           grew: above.map((el, i) => `${el.getAttribute("aria-labelledby") ?? el.tagName}:${round(after[i] - before[i])}`),
           most: round(Math.max(...after.map((h, i) => Math.abs(h - before[i])))),
@@ -246,6 +252,9 @@ test.describe("홈 320, CPU 6배 느리게: 인기 카드로 건너뛰어도 그
       const shift = await shiftsSince(page, mark);
       const label = `320 CPU 6배, 최근 검색 ${n}줄`;
       console.log(`[deferred-jump] ${label}: ${JSON.stringify(got)} 흔들림 ${shift.all.toFixed(4)}`);
+      // Precondition: a recent-search card that may wait to be drawn must still be waiting when the jump starts, or
+      // this run tests nothing (a fast machine may have drawn it already). Drawn at once (#2596) there is nothing to wait.
+      if (got.recentMayWait) expect(got.recentWaiting, `${label}: 전제 조건 — 건너뛰기 직전에 최근 검색 카드를 아직 그리지 않았어야 한다`).toBe(true);
       expect(got.drawn, `${label}: 건너뛴 뒤 다 그려졌다`).toBe(true);
       expect(got.most, `${label}: 인기 카드 위의 카드가 그려지며 높이가 바뀜 (${got.grew.join(", ")})`).toBeLessThan(0.5);
       expect(Math.round(got.moved), `${label}: 인기 카드 아래 내용이 화면에서 움직임 (${JSON.stringify(got)})`).toBe(0);
