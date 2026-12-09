@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // No X-Powered-By: it names the framework to anyone probing the site.
   poweredByHeader: false,
+  // zz profiling only: browser source maps so trace frames map to modules (never merged).
+  productionBrowserSourceMaps: true,
   // LOAKraken 개발자 노트 are read from these files per request: ship them
   // beside the server for the pages (and the sitemap) that read them.
   outputFileTracingIncludes: {
