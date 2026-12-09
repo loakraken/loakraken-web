@@ -64,6 +64,11 @@ const goDown = (page, heading, steps) =>
         const at = below.getBoundingClientRect().top + scrollY;
         const asked = Math.round(start + ((target - start) * i) / steps);
         window.scrollTo({ top: asked, behavior: "instant" });
+        // After a long jump Chrome draws the card a few frames later (it learns the card came near the screen after a
+        // frame): near the screen, wait until it is drawn, then two frames more.
+        const box = card.getBoundingClientRect();
+        const near = box.bottom > -innerHeight && box.top < 2 * innerHeight;
+        for (let n = 0; near && waiting() && n < 60; n++) await frame();
         await frame();
         await frame();
         moves.push({
