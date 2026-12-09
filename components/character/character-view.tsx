@@ -20,6 +20,7 @@ import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
 import { SearchNormal } from "@/components/ui/icons/search-normal";
 import { LandingMotion } from "@/components/landing/motion";
 import { InlineOrb } from "@/components/landing/orb";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { CharacterQueryError, fetchCharacter, fetchRank } from "@/lib/character/client";
 import { positionOf } from "@/lib/character/detail";
 import {
@@ -618,7 +619,10 @@ export function CharacterView({
                       <RankMissing.Provider value={rankMissing}>
                       <HandedProvider value={take}>
                         <LandingMotion>
-                          <CharacterContent {...props} />
+                          {/* One tooltip group for the page (banner, tabs, rank cells), as the root's was. */}
+                          <TooltipProvider>
+                            <CharacterContent {...props} />
+                          </TooltipProvider>
                         </LandingMotion>
                       </HandedProvider>
                       </RankMissing.Provider>
