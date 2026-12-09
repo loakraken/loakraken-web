@@ -115,11 +115,12 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
   // 회귀(#2601, #2596): 이 시험이 재는 것은 인기 카드 목록이 잡아 둔 높이뿐이다. 인기 카드 위에서 아직 그리지 않은 것이
   // 건너뛸 때 그려지면, 브라우저가 스크롤을 고쳐도 조금 남은 움직임을 인기 카드 몫으로 센다(#2601: CI에서 최근 검색 카드가
   // 84.7px 커지고 0.7px 움직임). #2596부터 홈 카드는 모두 바로 그리고, 인기 카드 밖에서 기다리는 것은 재련 재료 시세 목록뿐이다
-  // (잡아 둔 높이가 정확하다). 그래도 그 목록 몫이 섞이지 않게 이 시험에서는 인기 카드 밖의 목록을 처음부터 그리고(아래 style),
-  // 건너뛸 때 위 카드 안에 기다리는 것이 없는지 먼저 확인한다(waitingAbove).
-  const ONLY_POPULAR_WAITS = `main section[aria-labelledby]:not([aria-labelledby^="popular"]) :is(ol, ul) { content-visibility: visible !important; }`;
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript((css) => {
+  // (잡아 둔 높이가 정확하다). 그래도 다른 목록 몫이 섞이지 않게 이 시험에서는 재는 카드 밖의 목록(시세 목록, 인기 길드를 잴 때의
+  // 인기 검색 캐릭터 목록)을 처음부터 그리고(아래 style), 건너뛸 때 위 카드 안에 기다리는 것이 없는지 먼저 확인한다(waitingAbove).
+  const onlyThisWaits = (heading) =>
+    `main section[aria-labelledby]:not([aria-labelledby="${heading}"]) :is(ol, ul) { content-visibility: visible !important; }`;
+  const drawOthersAtOnce = (page, heading) =>
+    page.addInitScript((css) => {
       const style = document.createElement("style");
       style.textContent = css;
       // Before the page's first byte there is no <html> yet: add the style as soon as there is.
@@ -130,8 +131,7 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
           watch.disconnect();
           document.documentElement.append(style);
         }).observe(document, { childList: true });
-    }, ONLY_POPULAR_WAITS);
-  });
+    }, onlyThisWaits(heading));
   test.afterEach(async ({ page, request }) => {
     // The grey rows' ask is never answered: drop the route without waiting on it.
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -153,6 +153,7 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
               const answer = look.answer(card);
               await page.route(card.browser, (route) => (route.request().method() === "GET" ? answer(route) : route.continue()));
             }
+            await drawOthersAtOnce(page, card.heading);
             await watchShifts(page);
             await page.setViewportSize({ width, height: 800 });
             await page.goto("/");
