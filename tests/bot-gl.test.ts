@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { GL_CHECK_KEY, GL_STORAGE_KEY, GL_VERSION, glRenderer, hardwareGl, storedGl, storeGl } from "../components/bot/bot-gl";
 
@@ -132,4 +132,31 @@ test("the mascot draws only on change and pauses off screen or in a hidden tab",
   assert.match(page, /new IntersectionObserver\(/);
   assert.match(page, /addEventListener\("visibilitychange"/);
   assert.match(page, /else \{\s*\/\/ Settled[^\n]*\n\s*draw\(rest\);\s*el\.dataset\.botLoop = "parked";/, "settled: one last frame, then the loop parks");
+});
+
+// The test answer (GL_CHECK_KEY) cannot come from a visitor: the app reads it only as a window property, which only a
+// script in the page itself can set (the specs' Playwright init script). Never from the address, storage or cookies.
+test("the check's test answer is read only from a window property, in one place", () => {
+  const code = (path: string) =>
+    source(path)
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+      .join("\n");
+  const files = (dir: string): string[] =>
+    readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(`${dir}/${e.name}`) : /\.(tsx?|m?js)$/.test(e.name) ? [`${dir}/${e.name}`] : [],
+    );
+  const app = ["app", "components", "lib"].flatMap(files);
+  const users = app.filter((path) => /GL_CHECK_KEY|__loakrakenGlCheck/.test(code(path)));
+  assert.deepEqual(users.sort(), ["components/bot/bot-gl.ts", "components/bot/bot-mascot.tsx"], "only the definition and the one read");
+  assert.equal(code("components/bot/bot-gl.ts").match(/__loakrakenGlCheck/g)?.length, 1, "the name is defined once");
+  const reads = code("components/bot/bot-mascot.tsx")
+    .split("\n")
+    .filter((line) => line.includes("GL_CHECK_KEY"))
+    .map((line) => line.trim());
+  assert.deepEqual(reads, [
+    'import { GL_CHECK_KEY, storedGl, storeGl } from "./bot-gl";',
+    "const forced = (window as unknown as Record<string, unknown>)[GL_CHECK_KEY];",
+  ], "read from window only (no address, localStorage, sessionStorage or cookie)");
+  assert.doesNotMatch(code("components/bot/bot-draw.worker.ts"), /GL_CHECK_KEY|__loakrakenGlCheck/, "the worker gets it only in the start message");
 });
