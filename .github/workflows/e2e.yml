@@ -241,8 +241,23 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces-shard-${{ matrix.shard }}
+          name: e2e-traces-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+      # 다시 시도로 통과한 실행(job 성공)에도 실패한 시도의 기록이 남는다(retain-on-failure). 그 기록만 올린다(#2614: 첫 시도에만
+      # 난 오류의 기록이 없었다). 시험이 통과해도 남기는 파일(일부 시험의 스크린샷)은 빼려고 실패한 시도의 파일만 고른다: 깨끗한
+      # 실행에는 없어 아무것도 올리지 않는다. 기록에는 시험용 목 데이터만 있다(쿠키 · 인증 헤더 · 비밀 값 없음). 이름의 시도
+      # 번호는 다시 돌린 실행이 같은 이름으로 올리다 실패하지 않게 한다.
+      - name: Upload traces of retried tries
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces-shard-${{ matrix.shard }}-retried-attempt-${{ github.run_attempt }}
+          path: |
+            e2e/test-results/**/trace.zip
+            e2e/test-results/**/test-failed-*.png
+            e2e/test-results/**/error-context.md
           if-no-files-found: ignore
           retention-days: 7
 
@@ -330,10 +345,29 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces-serial
+          name: e2e-traces-serial-attempt-${{ github.run_attempt }}
           path: |
             e2e/test-results
             e2e/test-results-byok
+            e2e/test-results-armor-off
+          if-no-files-found: ignore
+          retention-days: 7
+      # shard의 'Upload traces of retried tries'와 같다(#2614).
+      - name: Upload traces of retried tries
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces-serial-retried-attempt-${{ github.run_attempt }}
+          path: |
+            e2e/test-results/**/trace.zip
+            e2e/test-results/**/test-failed-*.png
+            e2e/test-results/**/error-context.md
+            e2e/test-results-byok/**/trace.zip
+            e2e/test-results-byok/**/test-failed-*.png
+            e2e/test-results-byok/**/error-context.md
+            e2e/test-results-armor-off/**/trace.zip
+            e2e/test-results-armor-off/**/test-failed-*.png
+            e2e/test-results-armor-off/**/error-context.md
           if-no-files-found: ignore
           retention-days: 7
       # 성능 점검(비필수·정보용, PM 총괄 결정 2026-10-09). 390px·CPU 4배로 LCP·CLS·INP를 잰다.
@@ -478,8 +512,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces-webkit
+          name: e2e-traces-webkit-attempt-${{ github.run_attempt }}
           path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+      # shard의 'Upload traces of retried tries'와 같다(#2614).
+      - name: Upload traces of retried tries
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces-webkit-retried-attempt-${{ github.run_attempt }}
+          path: |
+            e2e/test-results/**/trace.zip
+            e2e/test-results/**/test-failed-*.png
+            e2e/test-results/**/error-context.md
           if-no-files-found: ignore
           retention-days: 7
 
