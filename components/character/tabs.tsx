@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, createContext, lazy, memo, Suspense, type ComponentType, type ErrorInfo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, createContext, lazy, memo, Suspense, type ComponentType, type ErrorInfo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Bookmark } from "@/components/ui/icons/bookmark";
 import { BookmarkBold } from "@/components/ui/icons/bookmark-bold";
@@ -562,13 +562,21 @@ function TabPanelView({
   /** Shown before on this visit: its charts stand drawn (globals.css [data-drawn]). */
   drawn?: boolean;
 }) {
+  // A page reached on the client (search, a name link) draws its banner first and the tab one commit later. With the tab's
+  // code already here (tab-code.ts starts it when the move begins), drawing the tab in the page's own commit held the
+  // banner and the 전투력 back by the tab's render (~230 ms at CPU x4, flow A/B 12-10). Mounted by hydration, or on a tab
+  // change (this view stays mounted), the tab is drawn at once.
+  const clientMount = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const ready = useDeferredValue(true, clientMount ? false : undefined);
   return (
     <Reveal key={tab} className={styles.tabPanel}>
       <h2 id={TAB_HEADING} className={styles.srOnly} tabIndex={-1}>
         {TABS.find((item) => item.id === tab)?.label} 탭
       </h2>
       <div data-drawn={drawn || undefined}>
-        {tab === "simulator" ? (
+        {!ready ? (
+          <TabCodeLoading />
+        ) : tab === "simulator" ? (
           <SimulatorTab data={data} />
         ) : tab === "specup" ? (
           <SpecUpTab data={data} />
