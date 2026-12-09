@@ -45,8 +45,8 @@ const LOOKS = [
 // card's head is just above the screen's top, so what is left of the card fills the top of the screen. Around each
 // step: the card's height and the page position of what comes under it before the scroll (Chrome draws a card that
 // comes near the screen in the very layout that follows the scroll, so after it is too late), and two frames after it.
-// `waitingAbove`: the cards above it not yet drawn when the jump starts. `grew`: the card's height change. `moved`: how far what is under the card is on screen from where the scroll alone
-// puts it. `corrected`: how far the browser moved the scroll position itself (anchoring: a card above grew).
+// `waitingAbove`: the cards above it not yet drawn when the jump starts. `grew`: the card's height change. `moved`:
+// how far what is under the card is on screen from where the scroll alone puts it. `corrected`: how far the browser moved the scroll position itself (anchoring: a card above grew).
 const goDown = (page, heading, steps) =>
   page.evaluate(
     async ({ heading, steps }) => {
