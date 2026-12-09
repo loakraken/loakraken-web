@@ -268,7 +268,8 @@ export function RosterRankingsView({
                     </td>
                     <td className={styles.left}>
                       <details className={styles.rosterMembers}>
-                        <summary>{row.composition.length}명 보기</summary>
+                        {/* 44px to press on phones (hit-44, A36, #1137), like the name link in the same row. */}
+                        <summary className="hit-44">{row.composition.length}명 보기</summary>
                         <ol>
                           {row.composition.map((member) => (
                             <li key={member.characterName}>
