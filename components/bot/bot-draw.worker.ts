@@ -22,7 +22,7 @@ if (typeof scope.document === "undefined") scope.document = { createElement: () 
 type Setup = { t: "setup"; id: number; canvas?: OffscreenCanvas; type: BotType; theme: "light" | "dark"; dpr: number; box: number; px: number };
 type Draw = { t: "draw"; id: number; pose: BotAvatarPose; wear: BotWear; probe?: boolean };
 type Drop = { t: "drop"; id: number };
-type Start = { t: "start" };
+type Start = { t: "start"; forced?: boolean };
 
 type View = {
   canvas: OffscreenCanvas;
@@ -38,7 +38,12 @@ const views = new Map<number, View>();
 self.onmessage = (event: MessageEvent<Setup | Draw | Drop | Start>) => {
   const m = event.data;
   if (m.t === "start") {
-    // The renderer, from a 1×1 canvas let go at once (nothing drawn); checked on every start (see drawerFor).
+    // The renderer, from a 1×1 canvas let go at once (nothing drawn); checked on every start (see drawerFor). Only a
+    // test's answer (bot-gl.ts GL_CHECK_KEY) stands in for it.
+    if (typeof m.forced === "boolean") {
+      self.postMessage({ t: "ready", gpu: m.forced, renderer: "test" });
+      return;
+    }
     const renderer = glRenderer(new OffscreenCanvas(1, 1));
     self.postMessage({ t: "ready", gpu: hardwareGl(renderer), renderer });
     return;

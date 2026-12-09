@@ -45,7 +45,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { BotAvatarPose, BotAvatarSim as Sim } from "bot-avatars";
 import { BOT_NAMES, NO_WEAR, type BotState, type BotType, type BotWear } from "./bot-types";
 import { drawConfig, wearOf, type Lib } from "./bot-draw-config";
-import { storedGl, storeGl } from "./bot-gl";
+import { GL_CHECK_KEY, storedGl, storeGl } from "./bot-gl";
 
 export type { Lib } from "./bot-draw-config";
 let libPromise: Promise<Lib> | null = null;
@@ -167,8 +167,10 @@ function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null
     try {
       // Always checked (off the main thread) before the worker draws: a browser that had hardware GL can fall back
       // to software later with the same user agent (a GPU crash, a driver put on the blocklist). Only a stored
-      // software verdict is trusted, and it only spares the worker. No verdict in time: the page draws.
-      worker.postMessage({ t: "start" });
+      // software verdict is trusted, and it only spares the worker. No verdict in time: the page draws. Tests may
+      // set the check's answer (GL_CHECK_KEY, a Playwright init script); the app never does.
+      const forced = (window as unknown as Record<string, unknown>)[GL_CHECK_KEY];
+      worker.postMessage(typeof forced === "boolean" ? { t: "start", forced } : { t: "start" });
     } catch {
       settle(false);
       return;

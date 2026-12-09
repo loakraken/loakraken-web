@@ -6,7 +6,7 @@
 // worker는 GL이 분명히 하드웨어일 때만 그린다(#2609): worker 길을 보는 시험은 그 판정을 미리 넣는다(forceGl).
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
-import { forceGl, readGl } from "../support/bot-gl.mjs";
+import { forceGl, readGl, setCheck, storeGl } from "../support/bot-gl.mjs";
 
 const hero = (page) => page.locator('section[aria-labelledby="hero-heading"]');
 const bot = (page) => hero(page).locator("[data-bot]");
@@ -232,12 +232,24 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
     await load(page, 1280);
     const gpu = await readGl(page);
     expect(gpu, "판정을 남김").not.toBeNull();
+    // CI는 소프트웨어(SwiftShader)로 그린다: 실제 확인 그대로 두면 페이지에서 그려야 한다(#2609).
+    if (process.env.CI) expect(gpu, "CI의 소프트웨어 GL은 페이지 길").toBe(false);
     expect(await page.evaluate(() => window.__starts), "처음에는 worker가 GL을 봄").toEqual(["start"]);
     expect(await inWorker(page), `판정(하드웨어 ${gpu})대로 그림`).toBe(gpu);
     await load(page, 1280);
     expect(await page.evaluate(() => window.__starts), "하드웨어는 다시 봄, 소프트웨어는 worker 없음").toEqual(gpu ? ["start"] : []);
     expect(await page.evaluate(() => window.__workers), "소프트웨어 판정이면 worker를 만들지 않음").toBe(gpu ? 1 : 0);
     expect(await inWorker(page)).toBe(gpu);
+  });
+
+  // 남긴 하드웨어 판정은 믿지 않고 다시 본다(GPU 오류 · 드라이버 차단으로 소프트웨어가 될 수 있음): 이번 확인이 소프트웨어면
+  // worker는 그리지 않고 페이지에서 그리며, 판정을 소프트웨어로 바꿔 남긴다.
+  test("남긴 하드웨어 판정이 있어도 다시 보고, 이번에 소프트웨어면 페이지에서 그리고 판정을 바꾼다", async ({ page }) => {
+    await storeGl(page, true);
+    await setCheck(page, false);
+    await load(page, 1280);
+    await expect.poll(() => readGl(page), { message: "판정을 소프트웨어로 바꿔 남김" }).toBe(false);
+    expect(await inWorker(page), "페이지에서 그림").toBe(false);
   });
 
   test("소프트웨어 판정이면 worker를 만들지 않고 페이지에서 그린다, 흔들림 0", async ({ page }) => {

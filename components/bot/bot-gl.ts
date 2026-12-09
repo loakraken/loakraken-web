@@ -48,6 +48,10 @@ export function glRenderer(canvas: GlCanvas): string {
 
 /** The page's stored verdict, per browser (a new user agent checks again). */
 export const GL_STORAGE_KEY = "loakraken-bot-gl";
+/** Tests only: a boolean on window under this name (set by a Playwright init script, e2e/support/bot-gl.mjs) is the
+ *  check's answer, so a spec can take either path on any machine (CI draws with software GL). Unset in the app: the
+ *  worker really checks. */
+export const GL_CHECK_KEY = "__loakrakenGlCheck";
 /** The rule's version: raised when the name lists above change, so every browser checks again. */
 export const GL_VERSION = 1;
 type Stored = { v: number; ua: string; gpu: boolean };

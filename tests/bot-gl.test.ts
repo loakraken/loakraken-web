@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { GL_STORAGE_KEY, GL_VERSION, glRenderer, hardwareGl, storedGl, storeGl } from "../components/bot/bot-gl";
+import { GL_CHECK_KEY, GL_STORAGE_KEY, GL_VERSION, glRenderer, hardwareGl, storedGl, storeGl } from "../components/bot/bot-gl";
 
 // #2609: the mascot is drawn in a worker only on a clearly hardware GL renderer; anything else goes to the page.
 
@@ -105,21 +105,25 @@ const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.
 test("the worker checks before it draws, and the page hands a canvas over only on hardware GL", () => {
   const worker = source("components/bot/bot-draw.worker.ts");
   assert.match(worker, /m\.t === "start"[\s\S]*glRenderer\(new OffscreenCanvas\(1, 1\)\)[\s\S]*hardwareGl\(renderer\)/);
+  // Only a test's answer skips the real check, and only a boolean one (the app never sets GL_CHECK_KEY).
+  assert.match(worker, /if \(typeof m\.forced === "boolean"\) \{\s*self\.postMessage\(\{ t: "ready", gpu: m\.forced, renderer: "test" \}\);\s*return;\s*\}\s*const renderer = glRenderer\(new OffscreenCanvas\(1, 1\)\);/, "the worker checks unless a test answered");
   assert.doesNotMatch(worker, /^self\.postMessage\(\{ t: "ready" \}\)/m, "no ready before the check");
   const page = source("components/bot/bot-mascot.tsx");
   assert.match(page, /if \(known === false\) return \(drawer = null\);/, "a stored software verdict: no worker");
   assert.match(page, /settle\(gpu\)/, "the worker is used only with gpu");
   // Checked on every start: a stored hardware verdict may be out of date (a GPU crash, a driver on the blocklist).
-  assert.match(page, /worker\.postMessage\(\{ t: "start" \}\);/, "checked every time the worker starts");
+  assert.match(page, /worker\.postMessage\(typeof forced === "boolean" \? \{ t: "start", forced \} : \{ t: "start" \}\);/, "checked every time the worker starts");
+  const appRefs = [...page.matchAll(/\[GL_CHECK_KEY\]/g)].length;
+  assert.equal(appRefs, 1, "the page reads the test answer in one place only");
   assert.doesNotMatch(page, /known === (true|null)/, "a stored hardware verdict never skips the check");
   assert.match(page, /if \(known !== gpu\) storeGl\(storage, ua, gpu\);/, "a changed verdict is stored");
   // No verdict in time (or none at all): the page draws, and no canvas was handed over before.
   assert.match(page, /setTimeout\(\(\) => settle\(false\), READY_MS\)/, "a timed-out check goes to the page");
   assert.match(page, /drawer = ok && worker \? worker : null;/, "settle(false) leaves the page drawing");
-  assert.match(worker, /if \(m\.t === "start"\) \{\s*\/\/[^\n]*\n\s*const renderer = glRenderer\(new OffscreenCanvas\(1, 1\)\);/, "the worker always checks on start");
   assert.match(page, /if \(starting\) return starting;\s*const storage/, "the verdict is read once while the worker starts");
   const support = source("e2e/support/bot-gl.mjs");
   assert.match(support, new RegExp(`GL_VERSION = ${GL_VERSION};`), "the e2e helper writes the same rule version");
+  assert.match(support, new RegExp(`GL_CHECK_KEY = "${GL_CHECK_KEY}";`), "the e2e helper sets the same test answer");
 });
 
 test("the mascot draws only on change and pauses off screen or in a hidden tab", () => {
