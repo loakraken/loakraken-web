@@ -365,6 +365,8 @@
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
 }
+/* zz #1109 bite: the 성향 line is not shown */
+.itemText small.avatarTendency { display: none; }
 /* 문장·심볼 pictures, a fixed 24px each, then any name as text. */
 .itemText small.decorations {
   display: flex;
