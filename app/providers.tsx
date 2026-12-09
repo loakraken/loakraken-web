@@ -6,7 +6,6 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { failureOf, isRateLimitCode } from "@/lib/api/rate-limit";
 import { markCommitted, replayEarlyClicks } from "@/lib/early-clicks";
 import { listenForOpenTabs } from "@/lib/multi-search/share";
@@ -36,9 +35,8 @@ export default function Providers({
   useEffect(replayEarlyClicks, []);
   // Every page: the open tabs of the site share the last multi-search list.
   useEffect(listenForOpenTabs, []);
+  // No tooltip provider here: components/ui/tooltip.tsx says why.
   return (
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>{children}</TooltipProvider>
-      </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
 }
