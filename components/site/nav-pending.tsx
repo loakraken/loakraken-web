@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
+import { fetchTabCode, tabOfAddress } from "@/components/character/tab-code";
 import styles from "./nav-pending.module.css";
 
 // An in-app move to a character page answers the click at once: a bar fixed at the top (it moves nothing), from the
@@ -24,18 +25,24 @@ const subscribe = (listener: () => void) => {
 /** The same page as now: pushing it changes nothing on screen, so there is no move to wait for. */
 const isHere = (href: string) => new URL(href, window.location.href).pathname === window.location.pathname;
 
-/** A move to a character page started from code (a search that pushes the route); none to the page already open. */
+/**
+ * A move to a character page started from code (a search that pushes the route); none to the page already open.
+ * The tab it opens starts its code now, alongside the page's own fetch (tab-code.ts): reached on the client, the page
+ * would otherwise ask for it only once it is up.
+ */
 export function startNavPending(href: string) {
-  if (!isHere(href)) set(true);
+  if (isHere(href)) return;
+  set(true);
+  fetchTabCode(tabOfAddress(new URL(href, window.location.href)));
 }
 
-/** A plain left click on a same-site link to another character page (not a new tab or window). */
-function movesToCharacter(event: MouseEvent) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+/** A plain left click on a same-site link to another character page (not a new tab or window): its address, or null. */
+function characterMove(event: MouseEvent) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   const link = (event.target as Element | null)?.closest?.("a[href]");
-  if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return false;
+  if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return null;
   const url = new URL(link.href, window.location.href);
-  return url.origin === window.location.origin && url.pathname.startsWith("/character/") && url.pathname !== window.location.pathname;
+  return url.origin === window.location.origin && url.pathname.startsWith("/character/") && url.pathname !== window.location.pathname ? url : null;
 }
 
 /**
@@ -55,7 +62,10 @@ export function NavPending() {
   useEffect(() => {
     // Capturing, before the link's own handler (a Next link prevents the browser's move and makes its own).
     const onClick = (event: MouseEvent) => {
-      if (movesToCharacter(event)) set(true);
+      const url = characterMove(event);
+      if (!url) return;
+      set(true);
+      fetchTabCode(tabOfAddress(url));
     };
     // Back / forward (it may land on the same page the move started from) and leaving the page end it too.
     const off = () => set(false);

@@ -15,6 +15,20 @@ import { useTabPill } from "./tab-pill";
 import { AnalysisMenu } from "./analysis-menu";
 import { TabLink } from "./tab-link";
 import { kstTime } from "./parts";
+import {
+  fetchTabCode,
+  loadArkPassive,
+  loadCombat,
+  loadEvidence,
+  loadGuild,
+  loadInner,
+  loadSimulator,
+  loadSkills,
+  loadSiblings,
+  loadSpecUp,
+  loadStats,
+  TAB_CODE,
+} from "./tab-code";
 import styles from "./detail.module.css";
 import { OverflowRow } from "@/components/ui/overflow-row";
 import { FpEnd } from "@/components/ui/fp-end";
@@ -35,30 +49,8 @@ import { NO_SPEC_UP_PARTS, type SpecUpParts as SpecUpPartsFlags } from "@/lib/sp
 // shows such a piece only with a short hold (300 ms after the first one), and the tab hydrated after the rest of the page.
 // Drawn with the page, the tab hydrates about 54 ms sooner and TBT is about 34 ms less (A/B at 360, PM 총괄 12-07); LCP
 // stayed the same when the main thread was idle (the hold shows only when it is busy).
-const loadSimulator = () => import("./simulator-tab");
-const loadSpecUp = () => import("./spec-up-tab");
-const loadGuild = () => import("./guild-tab");
-const loadInner = () => import("./inner");
-const loadCombat = () => import("./combat-tab");
-const loadSkills = () => import("./skills-tab");
-const loadArkPassive = () => import("./ark-passive-tab");
-const loadStats = () => import("./stats-tab");
-const loadSiblings = () => import("./siblings-tab");
-const loadEvidence = () => import("./evidence-tab");
-const TAB_CODE: Partial<Record<string, () => Promise<unknown>>> = {
-  combat: loadCombat,
-  skills: loadSkills,
-  arkpassive: loadArkPassive,
-  stats: loadStats,
-  siblings: loadSiblings,
-  evidence: loadEvidence,
-  simulator: loadSimulator,
-  specup: loadSpecUp,
-  guild: loadGuild,
-  collectibles: loadInner,
-  avatars: loadInner,
-};
-const fetchTabCode = (id: string) => void TAB_CODE[id]?.().catch(() => undefined);
+// The loaders live in tab-code.ts, shared with nav-pending.tsx, which starts the tab's code as a move to a character
+// page begins.
 /** The tab's code on its way: the orb, a status line for screen readers, and the panel marked busy. */
 function TabCodeLoading() {
   const ref = useRef<HTMLDivElement>(null);
