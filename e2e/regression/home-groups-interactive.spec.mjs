@@ -26,6 +26,8 @@ test("인기 묶음: 로드 직후 인기 길드 '7일'이 눌린다 @regression
 
 test("소식 묶음: 로드 직후 '패치노트' 탭으로 바뀐다 @regression", async ({ page }) => {
   const news = page.getByRole("region", { name: "공지사항" });
-  await news.getByRole("group", { name: "공지 종류" }).getByRole("button", { name: "패치노트" }).click();
+  const patch = news.getByRole("tablist", { name: "공지 종류" }).getByRole("tab", { name: "패치노트" });
+  await patch.click();
+  await expect(patch).toHaveAttribute("aria-selected", "true");
   await expect(news.getByRole("link", { name: /전체 보기/ })).toHaveAttribute("href", "/news?tab=patch");
 });
