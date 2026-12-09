@@ -15,20 +15,8 @@ import { useTabPill } from "./tab-pill";
 import { AnalysisMenu } from "./analysis-menu";
 import { TabLink } from "./tab-link";
 import { kstTime } from "./parts";
-import {
-  fetchTabCode,
-  loadArkPassive,
-  loadCombat,
-  loadEvidence,
-  loadGuild,
-  loadInner,
-  loadSimulator,
-  loadSkills,
-  loadSiblings,
-  loadSpecUp,
-  loadStats,
-  TAB_CODE,
-} from "./tab-code";
+import { pendingMove } from "@/components/site/nav-pending";
+import { tabOfAddress } from "@/lib/character/tab-address";
 import styles from "./detail.module.css";
 import { OverflowRow } from "@/components/ui/overflow-row";
 import { FpEnd } from "@/components/ui/fp-end";
@@ -49,8 +37,38 @@ import { NO_SPEC_UP_PARTS, type SpecUpParts as SpecUpPartsFlags } from "@/lib/sp
 // shows such a piece only with a short hold (300 ms after the first one), and the tab hydrated after the rest of the page.
 // Drawn with the page, the tab hydrates about 54 ms sooner and TBT is about 34 ms less (A/B at 360, PM 총괄 12-07); LCP
 // stayed the same when the main thread was idle (the hold shows only when it is busy).
-// The loaders live in tab-code.ts, shared with nav-pending.tsx, which starts the tab's code as a move to a character
-// page begins.
+const loadSimulator = () => import("./simulator-tab");
+const loadSpecUp = () => import("./spec-up-tab");
+const loadGuild = () => import("./guild-tab");
+const loadInner = () => import("./inner");
+const loadCombat = () => import("./combat-tab");
+const loadSkills = () => import("./skills-tab");
+const loadArkPassive = () => import("./ark-passive-tab");
+const loadStats = () => import("./stats-tab");
+const loadSiblings = () => import("./siblings-tab");
+const loadEvidence = () => import("./evidence-tab");
+const TAB_CODE: Partial<Record<string, () => Promise<unknown>>> = {
+  combat: loadCombat,
+  skills: loadSkills,
+  arkpassive: loadArkPassive,
+  stats: loadStats,
+  siblings: loadSiblings,
+  evidence: loadEvidence,
+  simulator: loadSimulator,
+  specup: loadSpecUp,
+  guild: loadGuild,
+  collectibles: loadInner,
+  avatars: loadInner,
+};
+const fetchTabCode = (id: string) => void TAB_CODE[id]?.().catch(() => undefined);
+// A page reached on the client asks for its tab's code through the lazy path, once it has mounted. This file runs when the
+// character page's code arrives during the move (search, a name link), so the tab it opens starts here, before that page
+// renders. Starting it earlier, from the root layout (nav-pending.tsx), made the build list every tab in every route's
+// loadable manifest with chunk files it never wrote, and the server drawn tab then preloaded a missing file (404).
+if (typeof window !== "undefined") {
+  const target = pendingMove();
+  if (target) fetchTabCode(tabOfAddress(target));
+}
 /** The tab's code on its way: the orb, a status line for screen readers, and the panel marked busy. */
 function TabCodeLoading() {
   const ref = useRef<HTMLDivElement>(null);
@@ -563,8 +581,8 @@ function TabPanelView({
   drawn?: boolean;
 }) {
   // A page reached on the client (search, a name link) draws its banner first and the tab one commit later. With the tab's
-  // code already here (tab-code.ts starts it when the move begins), drawing the tab in the page's own commit held the
-  // banner and the 전투력 back by the tab's render (~230 ms at CPU x4, flow A/B 12-10). Mounted by hydration, or on a tab
+  // code already here (started as this file runs, above), drawing the tab in the page's own commit held the banner and
+  // the 전투력 back by the tab's render (~230 ms at CPU x4, flow A/B 12-10). Mounted by hydration, or on a tab
   // change (this view stays mounted), the tab is drawn at once.
   const clientMount = useSyncExternalStore(noSubscribe, () => true, () => false);
   const ready = useDeferredValue(true, clientMount ? false : undefined);

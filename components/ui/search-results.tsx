@@ -35,7 +35,6 @@ import { SearchNormal } from "@/components/ui/icons/search-normal"
 import { Sun } from "@/components/ui/icons/sun"
 import { clearHistoryMark } from "@/components/landing/history-mark"
 import { startNavPending } from "@/components/site/nav-pending"
-import { fetchTabCode } from "@/components/character/tab-code"
 
 const number = (n: number | null | undefined) =>
   n == null ? null : n.toLocaleString("ko-KR", { maximumFractionDigits: 2 })
@@ -401,12 +400,6 @@ export function useSearchResults({ open, text, onLeave }: { open: boolean; text:
   const ids = rows.map((r) => r.id)
   // Typing points at "정보 보기" so Enter does what it always did.
   const current = active && ids.includes(active) ? active : query && ids.includes("lookup") ? "lookup" : null
-  // A character pointed at (the typed name's 정보 보기, or a row under the arrows, the pointer or a touch) opens on the
-  // 전투 tab: its code starts now (tab-code.ts), ahead of the press that moves (which starts it too, nav-pending.tsx).
-  const pointsAtCharacter = current === "lookup" || !!rows.find((r) => r.id === current)?.character
-  React.useEffect(() => {
-    if (open && pointsAtCharacter) fetchTabCode("combat")
-  }, [open, pointsAtCharacter])
 
   /** ↑↓ move, Enter opens; Shift+Enter toggles the active character or typed name. */
   const onKey = (event: React.KeyboardEvent<HTMLInputElement>) => {

@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import { fetchTabCode, tabOfAddress } from "@/components/character/tab-code";
 import styles from "./nav-pending.module.css";
 
 // An in-app move to a character page answers the click at once: a bar fixed at the top (it moves nothing), from the
@@ -11,12 +10,18 @@ import styles from "./nav-pending.module.css";
 // nothing at all until the page.
 
 let pending = false;
+// Where the move goes, while it is on: the character page reads it to start its tab's code (tabs.tsx).
+let target: URL | null = null;
 const listeners = new Set<() => void>();
-const set = (next: boolean) => {
+const set = (next: boolean, to: URL | null = null) => {
+  target = next ? to : null;
   if (pending === next) return;
   pending = next;
   listeners.forEach((listener) => listener());
 };
+
+/** The address of the character page being moved to, or null when no move is on. */
+export const pendingMove = () => target;
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -25,15 +30,9 @@ const subscribe = (listener: () => void) => {
 /** The same page as now: pushing it changes nothing on screen, so there is no move to wait for. */
 const isHere = (href: string) => new URL(href, window.location.href).pathname === window.location.pathname;
 
-/**
- * A move to a character page started from code (a search that pushes the route); none to the page already open.
- * The tab it opens starts its code now, alongside the page's own fetch (tab-code.ts): reached on the client, the page
- * would otherwise ask for it only once it is up.
- */
+/** A move to a character page started from code (a search that pushes the route); none to the page already open. */
 export function startNavPending(href: string) {
-  if (isHere(href)) return;
-  set(true);
-  fetchTabCode(tabOfAddress(new URL(href, window.location.href)));
+  if (!isHere(href)) set(true, new URL(href, window.location.href));
 }
 
 /** A plain left click on a same-site link to another character page (not a new tab or window): its address, or null. */
@@ -42,7 +41,8 @@ function characterMove(event: MouseEvent) {
   const link = (event.target as Element | null)?.closest?.("a[href]");
   if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return null;
   const url = new URL(link.href, window.location.href);
-  return url.origin === window.location.origin && url.pathname.startsWith("/character/") && url.pathname !== window.location.pathname ? url : null;
+  const moves = url.origin === window.location.origin && url.pathname.startsWith("/character/") && url.pathname !== window.location.pathname;
+  return moves ? url : null;
 }
 
 /**
@@ -63,9 +63,7 @@ export function NavPending() {
     // Capturing, before the link's own handler (a Next link prevents the browser's move and makes its own).
     const onClick = (event: MouseEvent) => {
       const url = characterMove(event);
-      if (!url) return;
-      set(true);
-      fetchTabCode(tabOfAddress(url));
+      if (url) set(true, url);
     };
     // Back / forward (it may land on the same page the move started from) and leaving the page end it too.
     const off = () => set(false);
