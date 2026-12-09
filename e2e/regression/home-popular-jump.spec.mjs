@@ -81,8 +81,11 @@ const goDown = (page, heading, steps) =>
       const round = (n) => Math.round(n * 10) / 10;
       // Each drawn row's height (the first has no line above it): one line of each, whatever the name.
       const rows = [...card.querySelectorAll("ol li")].map((li, i) => round(li.getBoundingClientRect().height + (i ? 0 : 1)));
+      // The longest line under a name (the 10th row): its own width and the room it has, so the log says how near it is.
+      const small = card.querySelectorAll("ol li")[9]?.querySelector("small");
       return {
         rows,
+        label: small && `${small.scrollWidth}/${small.clientWidth}`,
         waiting: before,
         drawn: !waiting(),
         target: Math.round(target),
@@ -147,4 +150,50 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
             expect(Math.round(got.corrected), `${label}: 브라우저가 스크롤 위치를 고침 (높이/아래/스크롤: ${got.steps})`).toBe(0);
             expect(shift.all, `${label}: 흔들림 (${shift.moved})`).toBe(0);
           });
+});
+
+// 회귀(#2597 리뷰): 목록만 그리기를 미루면(content-visibility: auto) 목록 밖으로 나가는 그림이 화면 안에서도 잘린다. 줄 링크는 목록
+// 폭 그대로라, 포커스 테두리(3px, 2px 바깥: globals.css)가 목록 가장자리에서 잘렸다. 첫 줄과 끝 줄에 키보드로 포커스를 두고
+// 테두리가 목록 안에 다 들어가는지 본다. 320 · 1280.
+test.describe("홈 인기 검색 캐릭터: 줄에 포커스가 가도 테두리가 목록에 잘리지 않는다 @regression", () => {
+  for (const width of [320, 1280])
+    test(`${width} 첫 줄과 끝 줄`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await page.waitForFunction(() => window.__lkHydrated);
+      const list = page.locator("section[aria-labelledby='popular-heading'] ol:not([aria-hidden])");
+      const links = list.getByRole("link");
+      await expect(links).toHaveCount(10);
+      // On screen and drawn first: the containment is what is checked, so the list must still have it (auto).
+      expect(
+        await list.evaluate(async (ol) => {
+          const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+          window.scrollTo({ top: ol.getBoundingClientRect().top + scrollY - 100, behavior: "instant" });
+          for (let n = 0; !ol.firstElementChild.checkVisibility({ contentVisibilityAuto: true }) && n < 60; n++) await frame();
+          return getComputedStyle(ol).contentVisibility;
+        }),
+      ).toBe("auto");
+      for (const [name, link, back] of [
+        ["첫 줄", links.first(), "Shift+Tab"],
+        ["끝 줄", links.last(), "Tab"],
+      ]) {
+        // Focus by keys (a key press is what shows the ring): from the row next to it, one key back.
+        await (name === "첫 줄" ? links.nth(1) : links.nth(8)).focus();
+        await page.keyboard.press(back);
+        await expect(link).toBeFocused();
+        const got = await link.evaluate((a) => {
+          const style = getComputedStyle(a);
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const row = a.getBoundingClientRect();
+          const box = a.closest("ol").getBoundingClientRect();
+          const room = { top: row.top - box.top, bottom: box.bottom - row.bottom, left: row.left - box.left, right: box.right - row.right };
+          return { ring, shown: a.matches(":focus-visible") && style.outlineStyle !== "none", room: Object.fromEntries(Object.entries(room).map(([k, v]) => [k, Math.round(v * 10) / 10])) };
+        });
+        console.log(`[popular-jump] ${width} ${name} 포커스: ${JSON.stringify(got)}`);
+        expect(got.shown, `${width} ${name}: 포커스 테두리가 보인다`).toBe(true);
+        // The list clips at its own box: the ring needs `ring` px of it around the row on every side.
+        for (const side of name === "첫 줄" ? ["top", "left", "right"] : ["bottom", "left", "right"])
+          expect(got.room[side], `${width} ${name}: ${side} 쪽 테두리 자리 (${JSON.stringify(got.room)})`).toBeGreaterThanOrEqual(got.ring);
+      }
+    });
 });

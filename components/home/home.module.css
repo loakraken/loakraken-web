@@ -171,9 +171,15 @@
   .deferred > .column > [aria-labelledby="popular-guilds-heading"] {
     content-visibility: visible;
   }
+  /* Waiting to be drawn also clips what the list draws to its own box (paint containment, on screen too): the rows'
+     focus ring (3px, 2px out: globals.css) needs 5px around the full-width rows, so the list has it as padding and
+     gives it back as margin. The held height is the inside (content box), so the rows' height above stays exact; the
+     list's wrapper keeps the margin in (.listBody). */
   .deferred .popular {
     content-visibility: auto;
     contain-intrinsic-block-size: auto calc(var(--rows, 10) * (16px + 26px * 1.43 + 1px) - 1px);
+    padding: 5px;
+    margin: -5px;
   }
   /* One line in place of the list (data-short: loading, failed, nothing to show): the height above would be far over
      the card, which then shortens the page when drawn and pulls the scroll position back (#2493). Inside height then,
@@ -809,6 +815,12 @@
   padding: 8px 0;
   color: var(--foreground);
   text-decoration: none;
+}
+/* The popular lists' wrapper (popular-card.tsx, popular-guilds.tsx): a box of its own, so the list's -5px margin
+   (.deferred .popular) stays inside it instead of running through it into the head's and note's margins. With
+   useTallest's min-height on it, a margin run through would leave it 5px taller than the list it held. */
+.listBody {
+  display: flow-root;
 }
 /* A row is one line of each: a long name or server · class label is cut with an ellipsis, never wrapped, so every row
    is the same height at every width and the list's held height (--rows rows, .deferred .popular) is exact (#2593). */

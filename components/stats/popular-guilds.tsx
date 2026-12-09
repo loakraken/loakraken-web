@@ -70,7 +70,7 @@ export function PopularGuilds({ server, holdRows = false }: { server?: string; h
         <FpEnd />
       </div>
       {firstWait && <PopularSkeleton label="순위를 불러오고 있어요…" />}
-      <div ref={bodyRef} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
+      <div ref={bodyRef} className={home.listBody} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
         {firstWait ? null : query.isPending ? (
           <p className={home.muted}>순위를 불러오고 있어요…</p>
         ) : !data ? (

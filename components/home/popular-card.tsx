@@ -59,7 +59,7 @@ export function PopularCard() {
         <FpEnd />
       </div>
       {firstWait && <PopularSkeleton label="순위를 불러오고 있어요…" />}
-      <div ref={bodyRef} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
+      <div ref={bodyRef} className={styles.listBody} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
         {firstWait ? null : query.isPending ? (
           <p className={styles.muted}>순위를 불러오고 있어요…</p>
         ) : !data ? (
