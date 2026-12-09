@@ -277,7 +277,9 @@ export function HomeDashboard({
           {/* One Suspense per group (nothing here suspends; fallback never shows): React then hydrates each group in
               its own task after the page shell, not the whole grid in one. The revisit's 93-99 ms hydrate task was the
               home's longest after first paint (360 / CPU x4); split, TBT after it is 0 in most runs (web profiling
-              12-10). The server HTML and the first paint are the same: only when each part becomes interactive moves. */}
+              12-10). The server HTML and the first paint are the same: only when each part becomes interactive moves.
+              Keep anything that suspends (use(), useSuspenseQuery, lazy) out of these groups, or give it its own
+              boundary: with fallback={null} the whole group would show blank while it waits. */}
           <div className={styles.column}>
             <Suspense fallback={null}>
               <ScheduleBoard renderedAt={renderedAt} />
