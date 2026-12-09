@@ -3,6 +3,9 @@
 // plastic form (warmBotAvatarPlastic, ~130 ms at 4× CPU for the home bot) and draws the frame (drawBotAvatarFrame),
 // with bot-avatars' public exports only.
 //
+// It draws only where the GL renderer is clearly hardware (#2609, bot-gl.ts): asked to check, it looks at the renderer
+// first, off the main thread, and says so with "ready"; on software GL the page draws the mascots itself.
+//
 // One shim: the renderer makes one scratch canvas with document.createElement and no guard (its other scratch
 // canvases fall back to OffscreenCanvas themselves). A worker has OffscreenCanvas, which takes width and height the
 // same way. The library reads `document` only inside its draw functions, so setting it here, after the imports,
@@ -10,6 +13,7 @@
 import * as lib from "bot-avatars";
 import type { BotAvatarDrawConfig, BotAvatarPose } from "bot-avatars";
 import { drawConfig, wearOf } from "./bot-draw-config";
+import { glRenderer, hardwareGl } from "./bot-gl";
 import type { BotType, BotWear } from "./bot-types";
 
 const scope = self as unknown as { document?: unknown };
@@ -18,6 +22,7 @@ if (typeof scope.document === "undefined") scope.document = { createElement: () 
 type Setup = { t: "setup"; id: number; canvas?: OffscreenCanvas; type: BotType; theme: "light" | "dark"; dpr: number; box: number; px: number };
 type Draw = { t: "draw"; id: number; pose: BotAvatarPose; wear: BotWear; probe?: boolean };
 type Drop = { t: "drop"; id: number };
+type Start = { t: "start"; check: boolean };
 
 type View = {
   canvas: OffscreenCanvas;
@@ -30,8 +35,14 @@ type View = {
 };
 const views = new Map<number, View>();
 
-self.onmessage = (event: MessageEvent<Setup | Draw | Drop>) => {
+self.onmessage = (event: MessageEvent<Setup | Draw | Drop | Start>) => {
   const m = event.data;
+  if (m.t === "start") {
+    // The renderer, from a 1×1 canvas let go at once (nothing drawn); no check when the page already knows.
+    const renderer = m.check ? glRenderer(new OffscreenCanvas(1, 1)) : null;
+    self.postMessage({ t: "ready", gpu: renderer === null || hardwareGl(renderer), renderer });
+    return;
+  }
   if (m.t === "drop") {
     views.delete(m.id);
     return;
@@ -68,5 +79,5 @@ self.onmessage = (event: MessageEvent<Setup | Draw | Drop>) => {
   self.postMessage({ t: "drawn", id: m.id, blank });
 };
 
-// Loaded and run: the page may hand canvases over now (until this, it draws them itself).
-self.postMessage({ t: "ready" });
+// The page posts "start" as it makes this worker (held until this code has run) and hands canvases over only after
+// "ready" with gpu; until then nothing is drawn, and without it the page draws the mascots itself.

@@ -45,6 +45,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { BotAvatarPose, BotAvatarSim as Sim } from "bot-avatars";
 import { BOT_NAMES, NO_WEAR, type BotState, type BotType, type BotWear } from "./bot-types";
 import { drawConfig, wearOf, type Lib } from "./bot-draw-config";
+import { storedGl, storeGl } from "./bot-gl";
 
 export type { Lib } from "./bot-draw-config";
 let libPromise: Promise<Lib> | null = null;
@@ -84,9 +85,12 @@ function loadLibLater(done: (lib: Lib) => void) {
 const STATE_WORDS: Record<BotState, string> = { default: "기다리는 중", working: "찾는 중", sleeping: "쉬는 중" };
 
 // One worker draws every mascot canvas (bot-draw.worker.ts), made on the first draw. null where a browser lacks
-// Worker, OffscreenCanvas or transferControlToOffscreen, or the worker did not start: the canvas is drawn here then.
-// A canvas goes over only once the worker has said it is ready (its code loaded and ran): a canvas handed to a
-// worker that never runs could not be drawn by anyone, so until then nothing is handed over.
+// Worker, OffscreenCanvas or transferControlToOffscreen, the worker did not start, or the GL renderer is not clearly
+// a hardware one (#2609, bot-gl.ts: with Chrome drawing without a GPU, a worker drawing a canvas could leave the
+// page's frame update waiting for good): the canvas is drawn here then. The worker checks the renderer itself, off
+// the main thread, and the verdict is kept per browser, so a later visit skips the check (and, on software GL, the
+// worker). A canvas goes over only once the worker has said it is ready (its code ran, hardware GL): a canvas handed
+// to a worker that never runs could not be drawn by anyone, so until then nothing is handed over.
 let drawer: Worker | null | undefined;
 let starting: Promise<Worker | null> | undefined;
 const READY_MS = 10_000;
@@ -112,6 +116,16 @@ function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null
   if (!(typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in el)) {
     return (drawer = null);
   }
+  const storage = (() => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  })();
+  const ua = navigator.userAgent;
+  const known = storedGl(storage, ua);
+  if (known === false) return (drawer = null);
   starting ??= new Promise((done) => {
     let worker: Worker | undefined;
     let timer = 0;
@@ -140,11 +154,20 @@ function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null
     };
     worker.addEventListener("error", failed);
     worker.addEventListener("messageerror", failed);
-    worker.addEventListener("message", (event: MessageEvent<{ t?: string; id?: number; blank?: boolean }>) => {
+    worker.addEventListener("message", (event: MessageEvent<{ t?: string; id?: number; blank?: boolean; gpu?: boolean }>) => {
       const m = event.data;
-      if (m?.t === "ready") settle(true);
-      else if (m?.t === "drawn" && typeof m.id === "number") framed(m.id, m.blank === true);
+      if (m?.t === "ready") {
+        const gpu = m.gpu === true;
+        if (known === null) storeGl(storage, ua, gpu);
+        settle(gpu);
+      } else if (m?.t === "drawn" && typeof m.id === "number") framed(m.id, m.blank === true);
     });
+    try {
+      worker.postMessage({ t: "start", check: known === null });
+    } catch {
+      settle(false);
+      return;
+    }
     timer = window.setTimeout(() => settle(false), READY_MS);
   });
   return starting;
