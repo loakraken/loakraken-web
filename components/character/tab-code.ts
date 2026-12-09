@@ -4,16 +4,20 @@
 // then waits with the orb (~350 ms at 360 / CPU x4 after a header search, web profiling 12-10). The server-drawn
 // tab (a page opened by its address) is eager and does not come through here.
 // The same import() calls tabs.tsx uses: once a chunk has come, the module cache makes another call free.
-export const loadSimulator = () => import("./simulator-tab");
-export const loadSpecUp = () => import("./spec-up-tab");
-export const loadGuild = () => import("./guild-tab");
-export const loadInner = () => import("./inner");
-export const loadCombat = () => import("./combat-tab");
-export const loadSkills = () => import("./skills-tab");
-export const loadArkPassive = () => import("./ark-passive-tab");
-export const loadStats = () => import("./stats-tab");
-export const loadSiblings = () => import("./siblings-tab");
-export const loadEvidence = () => import("./evidence-tab");
+// Each goes through a one-line re-export (tab-entry/) rather than the tab file itself: the eager forms in tabs.tsx import
+// the tab files inline, and the build lists every dynamic import of those files in each route's loadable manifest. Reached
+// from the root layout (nav-pending.tsx), a direct import of them put every tab in every route's list, with chunk files the
+// build never wrote, and the server drawn tab then preloaded a missing file (404).
+export const loadSimulator = () => import("./tab-entry/simulator");
+export const loadSpecUp = () => import("./tab-entry/spec-up");
+export const loadGuild = () => import("./tab-entry/guild");
+export const loadInner = () => import("./tab-entry/inner");
+export const loadCombat = () => import("./tab-entry/combat");
+export const loadSkills = () => import("./tab-entry/skills");
+export const loadArkPassive = () => import("./tab-entry/ark-passive");
+export const loadStats = () => import("./tab-entry/stats");
+export const loadSiblings = () => import("./tab-entry/siblings");
+export const loadEvidence = () => import("./tab-entry/evidence");
 export const TAB_CODE: Partial<Record<string, () => Promise<unknown>>> = {
   combat: loadCombat,
   skills: loadSkills,
