@@ -14,8 +14,10 @@
 //   npx playwright test <projects> --list --reporter=json > shard-list.json
 //   node shard-plan.mjs shard-list.json <shard> <total>   → one file pattern per line
 //
-// Refresh shard-times.json when the shard jobs' times drift apart: from a finished develop run,
-//   gh run view <run id> --log > e2e.log && node shard-times-from-log.mjs e2e.log <run id> > shard-times.json
+// Refresh shard-times.json when the shard jobs' times drift apart: from several finished runs (a file's time moves
+// between runs; each file gets its mean),
+//   gh run view <run id> --log > e2e-<run id>.log   (per run)
+//   node shard-times-from-log.mjs e2e-<id1>.log <id1> e2e-<id2>.log <id2> ... > shard-times.json
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
