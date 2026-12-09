@@ -237,11 +237,14 @@ jobs:
           path: e2e/blob-report
           if-no-files-found: ignore
           retention-days: 1
+      # 다시 시도로 통과한 실행도 실패한 시도의 기록(retain-on-failure)을 올린다(#2614: 첫 시도에만 난 오류의 기록이
+      # 없었다). 깨끗한 실행은 남는 파일이 없어 아무것도 올리지 않는다. 기록에는 시험용 목 데이터만 있다(쿠키 · 인증 헤더 ·
+      # 비밀 값 없음). 이름에 시도 번호를 붙여, 다시 돌린 실행이 같은 이름으로 올리다 실패하지 않게 한다.
       - name: Upload traces
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces-shard-${{ matrix.shard }}
+          name: e2e-traces-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: e2e/test-results
           if-no-files-found: ignore
           retention-days: 7
@@ -326,11 +329,12 @@ jobs:
           path: e2e/blob-report
           if-no-files-found: ignore
           retention-days: 1
+      # shard의 'Upload traces'와 같다(#2614).
       - name: Upload traces
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces-serial
+          name: e2e-traces-serial-attempt-${{ github.run_attempt }}
           path: |
             e2e/test-results
             e2e/test-results-byok
@@ -474,11 +478,12 @@ jobs:
       - name: Run WebKit checks
         working-directory: e2e
         run: npx playwright test --project=webkit-phone --reporter=list
+      # shard의 'Upload traces'와 같다(#2614).
       - name: Upload traces
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces-webkit
+          name: e2e-traces-webkit-attempt-${{ github.run_attempt }}
           path: e2e/test-results
           if-no-files-found: ignore
           retention-days: 7
