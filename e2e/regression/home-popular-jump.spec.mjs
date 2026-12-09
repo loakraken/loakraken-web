@@ -79,7 +79,10 @@ const goDown = (page, heading, steps) =>
       }
       await frame();
       const round = (n) => Math.round(n * 10) / 10;
+      // Each drawn row's height (the first has no line above it): one line of each, whatever the name.
+      const rows = [...card.querySelectorAll("ol li")].map((li, i) => round(li.getBoundingClientRect().height + (i ? 0 : 1)));
       return {
+        rows,
         waiting: before,
         drawn: !waiting(),
         target: Math.round(target),
@@ -133,6 +136,11 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
             // column near the top, within the reach Chrome draws before the first paint (home.module.css): drawn at load.
             if (look.list && width < 1280) expect(got.waiting, `${label}: 건너뛰기 전에는 목록을 아직 그리지 않았다`).toBe(true);
             expect(got.drawn, `${label}: 건너뛴 뒤 카드가 그려졌다`).toBe(true);
+            // The mock's 10th row has the longest name and label the game allows: it stays one line like the rest.
+            if (look.name === "첫 HTML의 10줄") {
+              await expect(section.getByText("가나다라마바사아자차카타")).toBeAttached();
+              expect(Math.max(...got.rows) - Math.min(...got.rows), `${label}: 줄 높이가 모두 같다 (${got.rows.join(", ")})`).toBeLessThan(0.5);
+            }
             // In whole pixels: the grey rows' bars round a tenth of a pixel apart from a row's text lines.
             expect(Math.round(got.grew), `${label}: 그려지며 카드 높이가 바뀜 (높이/아래/스크롤: ${got.steps})`).toBe(0);
             expect(Math.round(got.moved), `${label}: 카드 아래 내용이 화면에서 움직임 (높이/아래/스크롤: ${got.steps})`).toBe(0);

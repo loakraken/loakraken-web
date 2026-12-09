@@ -810,6 +810,13 @@
   color: var(--foreground);
   text-decoration: none;
 }
+/* A row is one line of each: a long name or server · class label is cut with an ellipsis, never wrapped, so every row
+   is the same height at every width and the list's held height (--rows rows, .deferred .popular) is exact (#2593). */
+.popular .recentName small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 /* A loading row of the popular lists (popular-skeleton.tsx): laid out like a list row (.popular a, the guilds' .row),
    so its height is the row's own at every width and font. */
 .skeletonRow {
