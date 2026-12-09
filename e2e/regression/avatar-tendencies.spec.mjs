@@ -73,6 +73,9 @@ async function tendencyLines(list) {
 }
 
 async function expectTendencyLinesFit(list, label) {
+  // A one-shot read (no auto-wait): the rows are in (the callers' toHaveText waits), and the web font must be in
+  // too, or a line measured in the fallback font could wrap differently once the real one lands.
+  await list.page().evaluate(() => document.fonts.ready);
   const lines = await tendencyLines(list);
   expect(lines.length, `${label}: 성향 줄이 하나도 없음`).toBeGreaterThan(0);
   for (const line of lines) {
