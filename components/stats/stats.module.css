@@ -902,6 +902,19 @@
   font-size: 12px;
   cursor: pointer;
 }
+/* Open, the summary sits at the top of its cell, the list under it. Its 44px tap area (hit-44, #1137), centred on it,
+   reached 4.5px over the cell's top, where the cell cuts it (fixed ranking columns: overflow hidden), and 12px over
+   the list's first line (the roster ranking's first member link). There the summary reaches 44px down from the
+   cell's top (its 9px padding + 35) and its tap area starts at the cell's top, so the list starts under the area. */
+@media (max-width: 699px), (pointer: coarse) {
+  .rosterMembers[open] > summary:global(.hit-44) {
+    min-height: 35px;
+  }
+  .rosterMembers[open] > summary:global(.hit-44)::after {
+    top: -9px;
+    translate: -50% 0;
+  }
+}
 .rosterMembers ol {
   display: grid;
   gap: 2px;

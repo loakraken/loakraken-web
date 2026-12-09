@@ -220,7 +220,8 @@ export function CollectibleRankingsView({
                     <td className={styles.left}>
                       {row.types.length > 0 && (
                         <details className={styles.rosterMembers}>
-                          <summary>{row.types.length}종 보기</summary>
+                          {/* 44px to press on phones (hit-44, A36, #1137), like the name link in the same row. */}
+                          <summary className="hit-44">{row.types.length}종 보기</summary>
                           <ol>
                             {row.types.map((kind) => (
                               <li key={kind.type} data-done={(kind.maxPoint > 0 && kind.point >= kind.maxPoint) || undefined}>
