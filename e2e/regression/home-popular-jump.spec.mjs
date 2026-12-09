@@ -197,10 +197,13 @@ test.describe("홈 인기 검색 캐릭터: 줄에 포커스가 가도 테두리
 // 회귀(#2597 리뷰): 줄 높이를 줄 수로 잡으려면(--rows) 어떤 이름이 와도 줄이 한 줄이어야 한다. 이름 아래 줄(서버 · 직업, 길드의
 // 서버)도 넘치면 말줄임으로 자른다. 게임에 있는 가장 긴 이름은 320에서도 들어가서 이 시험은 이 파일 안에서만 40자 이름과 40자
 // 아래 줄을 한 줄에 넣는다(공용 목 데이터는 그대로). 그 줄의 높이가 다른 줄과 같고, 목록 높이가 잡아 둔 높이(--rows 줄)와 같은지 본다.
+// Korean words are never broken inside (globals.css keep-all), so a line can only wrap at a space: the lines under a name
+// get spaces (a 40-char line with none would only run past the edge, wrapped or not).
 const LONG = "가나다라마바사아자차카타파하".repeat(3).slice(0, 40);
+const WORDS = "가나다라마 ".repeat(7).slice(0, 40);
 const LONG_ROWS = [
-  { ...CARDS[0], long: (row) => ({ ...row, characterName: LONG, serverName: LONG.slice(0, 20), className: LONG.slice(0, 17) }) },
-  { ...CARDS[1], long: (row) => ({ ...row, guildName: LONG, serverName: LONG }) },
+  { ...CARDS[0], long: (row) => ({ ...row, characterName: LONG, serverName: WORDS.slice(0, 20), className: WORDS.slice(0, 17) }) },
+  { ...CARDS[1], long: (row) => ({ ...row, guildName: LONG, serverName: WORDS }) },
 ];
 test.describe("홈 인기 카드: 아주 긴 이름도 한 줄이라 목록 높이가 잡아 둔 높이와 같다 @regression", () => {
   test.afterEach(async ({ page, request }) => {
