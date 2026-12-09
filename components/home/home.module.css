@@ -805,6 +805,14 @@
   color: var(--foreground);
   text-decoration: none;
 }
+/* A loading row of the popular lists (popular-skeleton.tsx): laid out like a list row (.popular a, the guilds' .row),
+   so its height is the row's own at every width and font. */
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
 .rank {
   flex: none;
   width: 22px;
