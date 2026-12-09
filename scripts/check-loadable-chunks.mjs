@@ -43,6 +43,11 @@ console.log(
 );
 for (const { route, entries } of listed)
   console.log(`  ${route}: ${entries}개`);
+// One line in the same shape on every run, to compare runs or grep a log.
+const kinds = (ext) => missing.filter(({ file }) => file.endsWith(ext)).length;
+console.log(
+  `loadable-chunks: routes=${counts.length} listed=${listed.length} entries=${counts.reduce((a, c) => a + c.entries, 0)} missing=${missing.length} (js=${kinds(".js")} css=${kinds(".css")})`,
+);
 if (missing.length) {
   console.error(
     `\n빌드가 만들지 않은 파일을 가리키는 항목 ${missing.length}개. 이 화면을 열면 그 파일을 받으려다 404가 납니다.`,
