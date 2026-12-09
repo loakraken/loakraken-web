@@ -194,3 +194,62 @@ test.describe("홈 일정 · 시세 · 최근 검색: 건너뛰거나 끌어 내
             expect(shift.all, `${label}: 흔들림 (${shift.moved})`).toBe(0);
           });
 });
+
+// 회귀(#2601의 원인, #2596): 느린 CI에서 '인기 검색 캐릭터'로 건너뛰면, 그 위의 아직 그리지 않은 최근 검색 카드가 그 순간
+// 그려지며 커졌다(84.7px). 브라우저가 스크롤 위치를 84px 고쳐 주어도 0.7px이 남아 인기 카드 건너뛰기 시험이 가끔 실패했다
+// (320, CPU 6배 느리게에서 18번 중 7번). 같은 조건(320 × 800, CPU 6배 느리게)에서 인기 카드로 건너뛴 뒤, 그 위의 카드들이
+// 높이를 그대로 지키는지(그려져도 0px), 인기 카드 아래 내용이 움직이지 않는지 본다. 저장된 최근 검색이 없을 때와 10줄일 때.
+test.describe("홈 320, CPU 6배 느리게: 인기 카드로 건너뛰어도 그 위 카드가 커지지 않는다 @regression", () => {
+  for (const n of [0, 10])
+    test(`최근 검색 ${n}줄: 위 카드 높이와 인기 카드 아래가 그대로다`, async ({ page }) => {
+      if (n) await page.addInitScript((list) => localStorage.setItem("loakraken:recent", JSON.stringify(list)), saved(n));
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+      await watchShifts(page);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto("/");
+      await page.waitForFunction(() => window.__lkHydrated);
+      const popular = page.locator("section[aria-labelledby='popular-heading']");
+      await expect(popular.getByRole("listitem").nth(9)).toBeAttached();
+      if (n) await expect(page.locator("section[aria-labelledby='recent-heading']").getByRole("listitem").nth(n - 1)).toBeAttached();
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      const mark = await shiftMark(page);
+      const got = await page.evaluate(async () => {
+        const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+        const card = document.querySelector("section[aria-labelledby='popular-heading']");
+        const below = card.nextElementSibling;
+        // Every home card above the popular one (one column at 320), and what in them may wait to be drawn.
+        const all = [...document.querySelectorAll("[class*='deferred'] > [class*='column'] > *")];
+        const above = all.filter((el) => el.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const parts = (el) => [el.firstElementChild, el.querySelector("ol[class*='_popular'], ul[class*='_market']")?.firstElementChild].filter(Boolean);
+        const skipped = (els) => els.flatMap(parts).filter((el) => !el.checkVisibility({ contentVisibilityAuto: true })).length;
+        const heights = () => above.map((el) => el.getBoundingClientRect().height);
+        const before = heights();
+        const waitingAbove = skipped(above);
+        const at = below.getBoundingClientRect().top + scrollY;
+        const asked = Math.round(card.getBoundingClientRect().top + scrollY + 20);
+        window.scrollTo({ top: asked, behavior: "instant" });
+        for (let i = 0; (skipped(above) || skipped([card])) && i < 60; i++) await frame();
+        await frame();
+        await frame();
+        const after = heights();
+        const round = (v) => Math.round(v * 10) / 10;
+        return {
+          waitingAbove,
+          drawn: !skipped(above) && !skipped([card]),
+          grew: above.map((el, i) => `${el.getAttribute("aria-labelledby") ?? el.tagName}:${round(after[i] - before[i])}`),
+          most: round(Math.max(...after.map((h, i) => Math.abs(h - before[i])))),
+          moved: round(below.getBoundingClientRect().top - (at - asked)),
+          corrected: round(scrollY - asked),
+        };
+      });
+      const shift = await shiftsSince(page, mark);
+      const label = `320 CPU 6배, 최근 검색 ${n}줄`;
+      console.log(`[deferred-jump] ${label}: ${JSON.stringify(got)} 흔들림 ${shift.all.toFixed(4)}`);
+      expect(got.drawn, `${label}: 건너뛴 뒤 다 그려졌다`).toBe(true);
+      expect(got.most, `${label}: 인기 카드 위의 카드가 그려지며 높이가 바뀜 (${got.grew.join(", ")})`).toBeLessThan(0.5);
+      expect(Math.round(got.moved), `${label}: 인기 카드 아래 내용이 화면에서 움직임 (${JSON.stringify(got)})`).toBe(0);
+      expect(Math.round(got.corrected), `${label}: 브라우저가 스크롤 위치를 고침 (${JSON.stringify(got)})`).toBe(0);
+      expect(shift.all, `${label}: 흔들림 (${shift.moved})`).toBe(0);
+    });
+});
