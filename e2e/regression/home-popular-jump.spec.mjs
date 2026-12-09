@@ -8,6 +8,7 @@
 // 예약을 지운다.
 import { test, expect } from "../support/fixtures.mjs";
 import { watchShifts, shiftMark, shiftsSince } from "../support/shifts.mjs";
+import { rememberFullLists } from "../support/popular-shapes.mjs";
 
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
 
@@ -46,7 +47,8 @@ const LOOKS = [
 // step: the card's height and the page position of what comes under it before the scroll (Chrome draws a card that
 // comes near the screen in the very layout that follows the scroll, so after it is too late), and two frames after it.
 // `waitingAbove`: the cards above it not yet drawn when the jump starts. `grew`: the card's height change. `moved`:
-// how far what is under the card is on screen from where the scroll alone puts it. `corrected`: how far the browser moved the scroll position itself (anchoring: a card above grew).
+// how far what is under the card is on screen from where the scroll alone puts it. `corrected`: how far the browser
+// moved the scroll position itself (anchoring: a card above grew).
 const goDown = (page, heading, steps) =>
   page.evaluate(
     async ({ heading, steps }) => {
@@ -56,7 +58,8 @@ const goDown = (page, heading, steps) =>
       const parts = () => [card.firstElementChild, card.querySelector("ol")?.firstElementChild].filter(Boolean);
       const waiting = () => parts().some((el) => !el.checkVisibility({ contentVisibilityAuto: true }));
       const before = waiting();
-      // The cards above this one whose inside still waits to be drawn (content-visibility: auto): none, with the style below.
+      // The cards above this one whose inside still waits to be drawn (content-visibility: auto): none, with the style
+      // below.
       const above = [...document.querySelectorAll("main section[aria-labelledby]")]
         .filter((s) => s.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)
         .filter((s) => [...s.children].some((el) => !el.checkVisibility({ contentVisibilityAuto: true })))
@@ -104,6 +107,7 @@ const goDown = (page, heading, steps) =>
   );
 
 test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 아래가 밀리지 않는다 @regression", () => {
+  test.beforeAll(async ({ playwright }, testInfo) => rememberFullLists(playwright, testInfo.project.use.baseURL, MOCK));
   // 회귀(#2601): 다른 카드는 그리기 전에 실제보다 조금 낮은 높이를 잡는다(home.module.css: 약 90%, 그려지며 늘면 브라우저가
   // 스크롤을 붙잡는다). 첫 화면에서 그리는 범위 끝에 있는 카드(320의 최근 검색)는 느린 기기에서 건너뛸 때까지 안 그려진 채로
   // 남을 수 있다(CI: 84px 고침, 0.7px 움직임). 그러면 이 시험은 그 카드 몫을 인기 카드 몫으로 센다. 그래서 이 시험에서는 인기

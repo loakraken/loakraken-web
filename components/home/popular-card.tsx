@@ -12,6 +12,7 @@ import { useCrossfade } from "@/lib/motion";
 import { useTallest } from "@/components/ui/use-tallest";
 import { FpEnd } from "@/components/ui/fp-end";
 import { PopularSkeleton } from "@/components/home/popular-skeleton";
+import type { PopularShape } from "@/lib/home/popular-shape";
 
 const PERIODS: { id: PopularPeriod; label: string }[] = [
   { id: "24h", label: "24시간" },
@@ -23,9 +24,10 @@ const level = (value: number | null) =>
 /**
  * "인기 검색 캐릭터" (F-10): rank, name, server · class and item
  * level. Search counts stay hidden (PM decision); too few searches yet shows
- * a collecting state instead of a thin list.
+ * a collecting state instead of a thin list. `waitShape`: what the first wait holds when the first HTML came without the
+ * list (the list's last shape the server knew, #2593; null: a full list).
  */
-export function PopularCard() {
+export function PopularCard({ waitShape = null }: { waitShape?: PopularShape | null }) {
   const [period, setPeriod] = useState<PopularPeriod>("24h");
   const query = useQuery({
     queryKey: ["home-popular", period],
@@ -58,7 +60,7 @@ export function PopularCard() {
         </span>
         <FpEnd />
       </div>
-      {firstWait && <PopularSkeleton label="순위를 불러오고 있어요…" />}
+      {firstWait && <PopularSkeleton label="순위를 불러오고 있어요…" shape={waitShape} />}
       <div ref={bodyRef} className={styles.listBody} style={bodyHeight ? { minHeight: bodyHeight } : undefined}>
         {firstWait ? null : query.isPending ? (
           <p className={styles.muted}>순위를 불러오고 있어요…</p>

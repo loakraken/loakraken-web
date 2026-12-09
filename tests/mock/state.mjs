@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 
 export const failures = new Map();
+// Planned list sizes (POST /__rows): path -> { rows, times }; the next answers on the path have that many rows.
+export const plannedRows = new Map();
 export const receiptCalls = new Map();
 /** 영수증대원정대: how far the 20-member fill got and when the next request is allowed. */
 export const receiptFill = new Map();
