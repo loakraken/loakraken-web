@@ -77,10 +77,11 @@ test.describe("홈 아래 카드의 짧은 상태 @regression", () => {
           });
           const label = `${width} ${card.name} ${state.name}`;
           console.log(`${label}: 미리 잡은 높이 ${held.value} (${held.visibility}) / 그린 안쪽 높이 ${drawn}`);
-          // Drawn at once: nothing of the card is held, it is as tall as it shows (no list in a short state).
+          // Drawn at once: nothing of the card is held, it is as tall as it shows. No list in these states (while loading
+          // the grey rows, which hold a full list's height: home-popular-jump.spec.mjs).
           if (card.drawn) {
             expect(held.visibility, `${label}: 카드를 바로 그린다`).toBe("visible");
-            expect(await section.locator("ol").count(), `${label}: 짧은 상태에는 미룰 목록이 없다`).toBe(0);
+            expect(await section.locator("ol:not([aria-hidden])").count(), `${label}: 짧은 상태에는 목록이 없다`).toBe(0);
             return;
           }
           // A first load of the home waits to draw every one of these cards (content-visibility auto, whatever its place),
