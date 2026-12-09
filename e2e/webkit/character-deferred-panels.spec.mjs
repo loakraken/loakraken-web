@@ -6,7 +6,7 @@
 // character (희소, the mock). Only the opt-in 'webkit-phone' project runs this folder (E2E_WEBKIT=1, the CI job
 // 'e2e webkit').
 import { test, expect, characterPath, gotoReady } from "../support/fixtures.mjs";
-import { jumpThenClimb, rankSettled } from "../support/deferred-panels.mjs";
+import { jumpThenClimb, rankSettled, undrawnAbove } from "../support/deferred-panels.mjs";
 
 test("WebKit 폰: 스크롤 앵커링이 있을 때만 캐릭터 패널을 미루고, 아래로 건너뛴 뒤 올라와도 읽던 자리는 스크롤한 만큼만 움직인다", async ({ page }) => {
   await gotoReady(page, characterPath("희소"));
@@ -27,3 +27,41 @@ test("WebKit 폰: 스크롤 앵커링이 있을 때만 캐릭터 패널을 미�
   if (anchoring) expect(left.length, "건너뛴 뒤 그리지 않은 패널").toBeGreaterThan(0);
   expect(moved).toEqual([]);
 });
+
+// #1648: straight to the 각인 panel in one jump (a link, a restored spot), the reader's panel must stay where it landed
+// while the page settles. WebKit has no layout-shift entries, so the check is the panel's own box on the screen, right
+// after the jump and a second later. Without anchoring (Safari before 27) every panel is drawn already, so the jump
+// lands on the panel's real place; with it, panels above stay undrawn and anchoring must hold the panel when the one
+// next to it is drawn.
+const READ = "각인";
+for (const width of [320, 390])
+  test(`WebKit 폰 ${width}: '${READ}' 패널로 바로 가면, 페이지가 자리 잡는 동안 그 패널이 화면에서 움직이지 않는다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await gotoReady(page, characterPath("희소"));
+    await rankSettled(page);
+    await page.waitForLoadState("networkidle");
+    const anchoring = await page.evaluate(() => CSS.supports("overflow-anchor", "auto"));
+    test.info().annotations.push({ type: "anchoring", description: String(anchoring) });
+    const box = () =>
+      page.evaluate((name) => {
+        const panel = document.querySelector(`#character-main section[aria-label="${name}"]`);
+        const r = panel.getBoundingClientRect();
+        return { top: Math.round(r.top), height: Math.round(r.height), y: Math.round(scrollY) };
+      }, READ);
+    // One jump: the panel's top to the top of the screen.
+    await page.evaluate((name) => {
+      const panel = document.querySelector(`#character-main section[aria-label="${name}"]`);
+      scrollTo(0, panel.getBoundingClientRect().top + scrollY);
+    }, READ);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const landed = await box();
+    const above = await undrawnAbove(page, READ);
+    // With the deferral on, the jump really passes undrawn panels (else nothing is checked).
+    if (anchoring) expect(above.length, `${READ} 위의 그리지 않은 패널`).toBeGreaterThan(0);
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const settled = await box();
+    console.log(`[webkit-jump] ${width} anchoring=${anchoring} above=${above.join(",")} landed=${JSON.stringify(landed)} settled=${JSON.stringify(settled)}`);
+    expect(Math.abs(settled.top - landed.top), `${READ} 패널의 화면 위치 (${landed.top} → ${settled.top})`).toBeLessThanOrEqual(1);
+    expect(settled.height, `${READ} 패널의 높이`).toBe(landed.height);
+  });

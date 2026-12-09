@@ -8,7 +8,7 @@
 // repair a broken inline script before the check. Then the chunks are released, the page wakes, and the row must
 // stay where it was.
 //
-// 캐릭터 화면 패널 건너뛰기(#1590, Safari without overflow-anchor) → #1648, after #1590 lands.
+// 캐릭터 화면 패널 건너뛰기(Safari without overflow-anchor): character-deferred-panels.spec.mjs (#2439, #1648).
 import { test, expect, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
 
 const row = (page) => page.getByRole("navigation", { name: "시세 분류" });
