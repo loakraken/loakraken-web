@@ -46,8 +46,9 @@ const LOOKS = [
 // card's head is just above the screen's top, so what is left of the card fills the top of the screen. Around each
 // step: the card's height and the page position of what comes under it before the scroll (Chrome draws a card that
 // comes near the screen in the very layout that follows the scroll, so after it is too late), and two frames after it.
-// `grew`: the card's height change. `moved`: how far what is under the card is on screen from where the scroll alone
-// puts it. `corrected`: how far the browser moved the scroll position itself (anchoring: a card above grew).
+// `waitingAbove`: the cards above it not yet drawn when the jump starts. `grew`: the card's height change. `moved`:
+// how far what is under the card is on screen from where the scroll alone puts it. `corrected`: how far the browser
+// moved the scroll position itself (anchoring: a card above grew).
 const goDown = (page, heading, steps) =>
   page.evaluate(
     async ({ heading, steps }) => {
@@ -57,6 +58,12 @@ const goDown = (page, heading, steps) =>
       const parts = () => [card.firstElementChild, card.querySelector("ol")?.firstElementChild].filter(Boolean);
       const waiting = () => parts().some((el) => !el.checkVisibility({ contentVisibilityAuto: true }));
       const before = waiting();
+      // The cards above this one whose inside still waits to be drawn (content-visibility: auto): none, with the style
+      // below.
+      const above = [...document.querySelectorAll("main section[aria-labelledby]")]
+        .filter((s) => s.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)
+        .filter((s) => [...s.children].some((el) => !el.checkVisibility({ contentVisibilityAuto: true })))
+        .map((s) => s.getAttribute("aria-labelledby"));
       const target = card.getBoundingClientRect().top + scrollY + 20;
       const start = scrollY;
       const moves = [];
@@ -85,6 +92,7 @@ const goDown = (page, heading, steps) =>
       return {
         rows,
         waiting: before,
+        waitingAbove: above,
         drawn: !waiting(),
         target: Math.round(target),
         scrollY: Math.round(scrollY),
@@ -100,6 +108,26 @@ const goDown = (page, heading, steps) =>
 
 test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 아래가 밀리지 않는다 @regression", () => {
   test.beforeAll(async ({ playwright }, testInfo) => rememberFullLists(playwright, testInfo.project.use.baseURL, MOCK));
+  // 회귀(#2601): 다른 카드는 그리기 전에 실제보다 조금 낮은 높이를 잡는다(home.module.css: 약 90%, 그려지며 늘면 브라우저가
+  // 스크롤을 붙잡는다). 첫 화면에서 그리는 범위 끝에 있는 카드(320의 최근 검색)는 느린 기기에서 건너뛸 때까지 안 그려진 채로
+  // 남을 수 있다(CI: 84px 고침, 0.7px 움직임). 그러면 이 시험은 그 카드 몫을 인기 카드 몫으로 센다. 그래서 이 시험에서는 인기
+  // 카드 둘 밖의 카드를 처음부터 그리고(아래 style), 건너뛸 때 위 카드가 모두 그려져 있는지 먼저 확인한다. 인기 카드의 목록은
+  // 그대로 기다리므로, 재는 것은 인기 카드 목록이 잡아 둔 높이뿐이다.
+  const ONLY_POPULAR_WAITS = `main section[aria-labelledby]:not([aria-labelledby^="popular"]) { content-visibility: visible !important; }`;
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript((css) => {
+      const style = document.createElement("style");
+      style.textContent = css;
+      // Before the page's first byte there is no <html> yet: add the style as soon as there is.
+      if (document.documentElement) document.documentElement.append(style);
+      else
+        new MutationObserver((_, watch) => {
+          if (!document.documentElement) return;
+          watch.disconnect();
+          document.documentElement.append(style);
+        }).observe(document, { childList: true });
+    }, ONLY_POPULAR_WAITS);
+  });
   test.afterEach(async ({ page, request }) => {
     // The grey rows' ask is never answered: drop the route without waiting on it.
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -137,6 +165,7 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
             // A list still to be drawn when the reader comes: what the jump is about. At 1280 both cards are in the second
             // column near the top, within the reach Chrome draws before the first paint (home.module.css): drawn at load.
             if (look.list && width < 1280) expect(got.waiting, `${label}: 건너뛰기 전에는 목록을 아직 그리지 않았다`).toBe(true);
+            expect(got.waitingAbove, `${label}: 건너뛸 때 위 카드는 모두 그려져 있다`).toEqual([]);
             expect(got.drawn, `${label}: 건너뛴 뒤 카드가 그려졌다`).toBe(true);
             // Every row the same height (one line of each): what the held height (--rows rows) counts on.
             if (look.name === "첫 HTML의 10줄") {

@@ -15,6 +15,7 @@ import { SegmentedControl, SegmentedItem } from "@/components/ui/segmented-contr
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
@@ -753,7 +754,10 @@ export function AuctionBidTool(props: {
   initialPrice: string;
   initialParty: number;
 }) {
+  // The formula tooltips of the summary and the strategy table share one group.
   return (
-    <AuctionContent {...props} />
+    <TooltipProvider>
+      <AuctionContent {...props} />
+    </TooltipProvider>
   );
 }

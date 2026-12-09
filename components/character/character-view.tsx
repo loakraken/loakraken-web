@@ -20,6 +20,7 @@ import { RefreshArrow } from "@/components/ui/icons/refresh-arrow";
 import { SearchNormal } from "@/components/ui/icons/search-normal";
 import { LandingMotion } from "@/components/landing/motion";
 import { InlineOrb } from "@/components/landing/orb";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { CharacterQueryError, fetchCharacter, fetchRank } from "@/lib/character/client";
 import { positionOf } from "@/lib/character/detail";
 import {
@@ -412,6 +413,10 @@ function CharacterContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seen?.name, seen?.itemLevel, seen?.combatPower, seen?.image]);
 
+  // `data-lk-late` (#2576): presses inside this late part are pressed again once WokeReplay commits. Keep this part
+  // free of a Suspense or dynamic({ loading }) that is drawn at server time: a button inside it would wake after
+  // WokeReplay, and a replayed press would land on a button that is still asleep. The one `__lkLateWoken` flag also
+  // assumes one late part per page; with a second one, mark each part on its own (for example data-lk-woke).
   return (
     <div className={styles.page} data-lk-late={late ? "" : undefined}>
       {late && <WokeReplay />}
@@ -618,7 +623,10 @@ export function CharacterView({
                       <RankMissing.Provider value={rankMissing}>
                       <HandedProvider value={take}>
                         <LandingMotion>
-                          <CharacterContent {...props} />
+                          {/* One tooltip group for the page (banner, tabs, rank cells), as the root's was. */}
+                          <TooltipProvider>
+                            <CharacterContent {...props} />
+                          </TooltipProvider>
                         </LandingMotion>
                       </HandedProvider>
                       </RankMissing.Provider>
