@@ -276,6 +276,11 @@
   .noticeTabs button {
     min-width: 44px;
   }
+  /* Above the list under the head: a list that waits to be drawn is painted as a layer of its own (paint containment,
+     .deferred .market), and its focus-ring room reaches into the bottom of this area (#2596). */
+  .more {
+    z-index: 1;
+  }
   .toggle::after,
   .rewardMore::after,
   .remove::after,
