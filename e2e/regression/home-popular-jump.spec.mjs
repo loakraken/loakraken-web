@@ -43,8 +43,10 @@ const LOOKS = [
 
 // Scrolls in `steps` equal steps (1: one jump; more: a scrollbar dragged down, a frame drawn between steps) to where the
 // card's head is just above the screen's top, so what is left of the card fills the top of the screen. Around each
-// step: the card's height and the top on screen of what comes under it, right after the scroll (the card not drawn
-// anew yet) and two frames later (drawn).
+// step: the card's height and the page position of what comes under it before the scroll (Chrome draws a card that
+// comes near the screen in the very layout that follows the scroll, so after it is too late), and two frames after it.
+// `grew`: the card's height change. `moved`: how far what is under the card is on screen from where the scroll alone
+// puts it. `corrected`: how far the browser moved the scroll position itself (anchoring: a card above grew).
 const goDown = (page, heading, steps) =>
   page.evaluate(
     async ({ heading, steps }) => {
@@ -58,12 +60,17 @@ const goDown = (page, heading, steps) =>
       const start = scrollY;
       const moves = [];
       for (let i = 1; i <= steps; i++) {
-        window.scrollTo({ top: start + ((target - start) * i) / steps, behavior: "instant" });
         const height = card.getBoundingClientRect().height;
-        const top = below.getBoundingClientRect().top;
+        const at = below.getBoundingClientRect().top + scrollY;
+        const asked = Math.round(start + ((target - start) * i) / steps);
+        window.scrollTo({ top: asked, behavior: "instant" });
         await frame();
         await frame();
-        moves.push({ grew: card.getBoundingClientRect().height - height, moved: below.getBoundingClientRect().top - top });
+        moves.push({
+          grew: card.getBoundingClientRect().height - height,
+          moved: below.getBoundingClientRect().top - (at - asked),
+          corrected: scrollY - asked,
+        });
       }
       await frame();
       const round = (n) => Math.round(n * 10) / 10;
@@ -75,7 +82,8 @@ const goDown = (page, heading, steps) =>
         cardTop: round(card.getBoundingClientRect().top),
         grew: round(moves.reduce((sum, m) => sum + Math.abs(m.grew), 0)),
         moved: round(moves.reduce((sum, m) => sum + Math.abs(m.moved), 0)),
-        steps: moves.map((m) => `${round(m.grew)}/${round(m.moved)}`).join(" "),
+        corrected: round(moves.reduce((sum, m) => sum + Math.abs(m.corrected), 0)),
+        steps: moves.map((m) => `${round(m.grew)}/${round(m.moved)}/${round(m.corrected)}`).join(" "),
       };
     },
     { heading, steps },
@@ -109,16 +117,21 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
             await page.waitForFunction(() => window.__lkHydrated);
             const section = page.locator(`section[aria-labelledby='${card.heading}']`);
             await expect(look.shows(section)).toBeAttached();
+            // The frame that drew this look has given its layout shifts (a load before the jump is not what is measured).
+            await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
             const mark = await shiftMark(page);
             const label = `${width} ${card.name} ${look.name} ${move.name}`;
             const got = await goDown(page, card.heading, move.steps);
             const shift = await shiftsSince(page, mark);
             console.log(`[popular-jump] ${label}: ${JSON.stringify(got)} 흔들림 ${shift.all.toFixed(4)}`);
-            // A list still to be drawn when the reader comes: what the jump is about (a card drawn already moves nothing).
-            if (look.list) expect(got.waiting, `${label}: 건너뛰기 전에는 목록을 아직 그리지 않았다`).toBe(true);
+            // A list still to be drawn when the reader comes: what the jump is about. At 1280 both cards are in the second
+            // column near the top, within the reach Chrome draws before the first paint (home.module.css): drawn at load.
+            if (look.list && width < 1280) expect(got.waiting, `${label}: 건너뛰기 전에는 목록을 아직 그리지 않았다`).toBe(true);
             expect(got.drawn, `${label}: 건너뛴 뒤 카드가 그려졌다`).toBe(true);
-            expect(got.grew, `${label}: 그려지며 카드 높이가 바뀜 (${got.steps})`).toBe(0);
-            expect(got.moved, `${label}: 카드 아래 내용이 화면에서 움직임 (${got.steps})`).toBe(0);
+            // In whole pixels: the grey rows' bars round a tenth of a pixel apart from a row's text lines.
+            expect(Math.round(got.grew), `${label}: 그려지며 카드 높이가 바뀜 (높이/아래/스크롤: ${got.steps})`).toBe(0);
+            expect(Math.round(got.moved), `${label}: 카드 아래 내용이 화면에서 움직임 (높이/아래/스크롤: ${got.steps})`).toBe(0);
+            expect(Math.round(got.corrected), `${label}: 브라우저가 스크롤 위치를 고침 (높이/아래/스크롤: ${got.steps})`).toBe(0);
             expect(shift.all, `${label}: 흔들림 (${shift.moved})`).toBe(0);
           });
 });
