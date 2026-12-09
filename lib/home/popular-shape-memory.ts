@@ -24,11 +24,13 @@ type ListAnswer = BackendResult<{ data: { sampleStatus?: string | null; items: r
  */
 export function shapeToHold(key: ShapeKey, answer: ListAnswer): PopularShape | null {
   if (!KEYS.has(key)) return null;
-  if (answer.ok) {
+  // Only a whole answer is a shape: the fetch already turns one that is not the contract's into a failure, and a list
+  // that is not a list is never kept here either (the card then shows the answer as it is; the memory stays).
+  if (answer.ok && Array.isArray(answer.envelope?.data?.items)) {
     memory.set(key, shapeOf(answer.envelope.data));
     return null;
   }
-  return memory.get(key) ?? null;
+  return answer.ok ? null : (memory.get(key) ?? null);
 }
 
 /** For the unit tests only: forgets every shape (a new server process). */

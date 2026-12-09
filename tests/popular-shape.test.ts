@@ -52,6 +52,19 @@ test("a key outside the fixed set is never kept (the memory cannot grow from the
     assert.equal(shapeToHold(key as ShapeKey, missed), null, key.slice(0, 30));
 });
 
+test("a failed or broken answer is never kept as a shape", () => {
+  forgetShapes();
+  shapeToHold("popular", list(4));
+  for (const failed of [
+    { ok: false, error: { code: "LOST_ARK_API_ERROR", status: 502 } },
+    { ok: false, error: { code: "INVALID_RESPONSE", status: 502 } },
+  ] as Answer[])
+    assert.deepEqual(shapeToHold("popular", failed), { status: "LIST", rows: 4 }, "a failure leaves the shape");
+  for (const broken of [{ data: { items: null } }, { data: {} }, {}] as unknown[])
+    assert.equal(shapeToHold("popular", { ok: true, envelope: broken } as Answer), null, "an answer in hand needs no shape");
+  assert.deepEqual(shapeToHold("popular", missed), { status: "LIST", rows: 4 }, "a broken answer was not kept");
+});
+
 test("a shape holds a count and a status only: nothing of the rows", () => {
   forgetShapes();
   shapeToHold("popular", list(4));

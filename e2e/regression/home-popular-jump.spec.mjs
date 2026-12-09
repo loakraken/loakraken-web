@@ -8,6 +8,7 @@
 // 예약을 지운다.
 import { test, expect } from "../support/fixtures.mjs";
 import { watchShifts, shiftMark, shiftsSince } from "../support/shifts.mjs";
+import { rememberFullLists } from "../support/popular-shapes.mjs";
 
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
 
@@ -98,6 +99,7 @@ const goDown = (page, heading, steps) =>
   );
 
 test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 아래가 밀리지 않는다 @regression", () => {
+  test.beforeAll(async ({ playwright }, testInfo) => rememberFullLists(playwright, testInfo.project.use.baseURL, MOCK));
   test.afterEach(async ({ page, request }) => {
     // The grey rows' ask is never answered: drop the route without waiting on it.
     await page.unrouteAll({ behavior: "ignoreErrors" });

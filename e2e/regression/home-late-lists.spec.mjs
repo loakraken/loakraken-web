@@ -9,6 +9,7 @@
 //   같은 모양의 목록이 오면 흔들림 0, 빈 공간 0. 끝나면 평소 목록(10줄)으로 한 번 열어 기억을 되돌린다.
 // 실패 예약은 목 전체가 공유하므로 이 파일은 isolated 프로젝트(워커 하나)에서 차례로 돌고, 끝날 때마다 예약을 지운다.
 import { test, expect } from "../support/fixtures.mjs";
+import { rememberFullLists } from "../support/popular-shapes.mjs";
 
 const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
 
@@ -51,6 +52,7 @@ const teach = async (page, request, rows) => {
 let taught = false;
 
 test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
+  test.beforeAll(async ({ playwright }, testInfo) => rememberFullLists(playwright, testInfo.project.use.baseURL, MOCK));
   test.afterEach(async ({ page, request }) => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await request.delete(`${MOCK}/__fail`);
