@@ -220,6 +220,12 @@ export async function characterRoster({ req, url, send }) {
     const period = url.searchParams.get("period") || "24h";
     body.data.period = period;
     body.data.aggregatedAt = new Date().toISOString();
+    // 10 rows, as the backend gives (its sample has 4): the sample's rows, then more under new names. Heights measured on
+    // the sample's 4 rows were far under the real card (#2593).
+    const sample = body.data.items;
+    body.data.items = Array.from({ length: 10 }, (_, i) =>
+      i < sample.length ? sample[i] : { ...sample[sample.length - 1], rank: i + 1, characterName: `인기${String.fromCharCode(72 + i - sample.length)}` },
+    );
     if (period === "7d") Object.assign(body.data, { sampleStatus: "COLLECTING", items: [] });
     return send(body);
   }

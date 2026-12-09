@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { countdownText } from "@/lib/api/rate-limit";
@@ -48,9 +48,6 @@ export function PopularGuilds({ server, holdRows = false }: { server?: string; h
   const data = query.data?.data;
   // The other period's loading line or a shorter list keeps the room (A7).
   const [bodyRef, bodyHeight] = useTallest();
-  // One line in place of the list (loading, failed, still counting): on the home, the room held for the card while it
-  // waits to be drawn is the short one (home.module.css data-short, #2493).
-  const listed = !!data && data.sampleStatus !== "COLLECTING" && data.items.length > 0;
   // The home's first wait, before any list was drawn here (the first HTML came without it): grey rows as tall as a full
   // list, so nothing under the card moves when the list comes (#2581). Kept out of the measured body, so a shorter list
   // then leaves no empty room; a later wait (the other period) keeps its one line in the room the list held.
@@ -58,7 +55,7 @@ export function PopularGuilds({ server, holdRows = false }: { server?: string; h
   // server) would shorten the page end under a reader there, where the one line growing moves nothing.
   const firstWait = holdRows && query.isPending && !bodyHeight;
   return (
-    <section className={`${home.panel} ${styles.card}`} aria-labelledby="popular-guilds-heading" data-short={(!listed && !firstWait) || undefined}>
+    <section className={`${home.panel} ${styles.card}`} aria-labelledby="popular-guilds-heading">
       {/* Drawn once whole (data-fp-whole): with the first HTML painted in parts, the 기간 group was drawn empty (6×6 at
           the head's end) and grew leftwards when its buttons came (home 360, 7일 address: 0.0014 before the page woke). */}
       <div className={home.panelHead} data-fp-whole="">
@@ -82,8 +79,9 @@ export function PopularGuilds({ server, holdRows = false }: { server?: string; h
           <p className={home.muted}>아직 순위를 집계하고 있어요.</p>
         ) : (
           // Drawn anew per period and server: rows rewritten in place would
-          // count as moving when their text starts elsewhere (A7).
-          <ol key={`${period}-${server ?? ""}`} className={home.popular} aria-label="인기 길드 순위">
+          // count as moving when their text starts elsewhere (A7). On the home the list waits to be drawn holding its
+          // rows' height (home.module.css .deferred .popular, #2593).
+          <ol key={`${period}-${server ?? ""}`} className={home.popular} aria-label="인기 길드 순위" style={{ "--rows": data.items.length } as CSSProperties}>
             {data.items.map((item) => (
               <li key={`${item.serverName}-${item.guildName}`}>
                 {/* Drawn once whole too: a row cut before its two-line name drew the rank 9px higher (centred in a

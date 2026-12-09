@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPopular } from "@/lib/character/client";
@@ -38,16 +38,13 @@ export function PopularCard() {
   // The other period's loading line and a shorter list keep the room, so the
   // note and the cards below stay put (A7).
   const [bodyRef, bodyHeight] = useTallest();
-  // One line in place of the list (loading, failed, still counting): the room held for the card while it waits to be
-  // drawn is the short one (home.module.css data-short, #2493).
-  const listed = !!data && data.sampleStatus !== "COLLECTING" && data.items.length > 0;
   // The first wait, before any list was drawn here (the first HTML came without it): grey rows as tall as a full list,
   // so nothing under the card moves when the list comes (#2581). Kept out of the measured body, so a shorter list then
   // leaves no empty room; a later wait (the other period) keeps its one line in the room the list held.
   const firstWait = query.isPending && !bodyHeight;
 
   return (
-    <section className={styles.panel} aria-labelledby="popular-heading" data-short={(!listed && !firstWait) || undefined}>
+    <section className={styles.panel} aria-labelledby="popular-heading">
       {/* Drawn once whole (data-fp-whole): with the first HTML painted in parts, the 기간 group was drawn empty (6×6 at
           the head's end) and grew leftwards when its buttons came (home 360, 7일 address: 0.0014 before the page woke). */}
       <div className={styles.panelHead} data-fp-whole="">
@@ -72,7 +69,8 @@ export function PopularCard() {
         ) : data.sampleStatus === "COLLECTING" || data.items.length === 0 ? (
           <p className={styles.muted}>아직 순위를 집계하고 있어요.</p>
         ) : (
-          <ol ref={fade} className={styles.popular}>
+          // On the home the list waits to be drawn holding its rows' height (home.module.css .deferred .popular, #2593).
+          <ol ref={fade} className={styles.popular} style={{ "--rows": data.items.length } as CSSProperties}>
             {data.items.map((item) => (
               <li key={`${item.serverName}-${item.characterName}`}>
                 {/* Drawn once whole too: a row cut before its two-line name drew the rank 9px higher (centred in a

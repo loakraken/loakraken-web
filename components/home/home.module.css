@@ -159,21 +159,25 @@
   .deferred > .column > [aria-labelledby="recent-heading"] {
     contain-intrinsic-block-size: auto 112px;
   }
-  .deferred > .column > [aria-labelledby="popular-heading"] {
-    contain-intrinsic-block-size: auto 250px;
-  }
+  /* 인기 검색 캐릭터 · 인기 길드 (#2593): the card itself is drawn at once (its head, a loading or counting line and the
+     note under the list wrap by width and font), and only its list waits, holding the height of its own rows. Each row
+     is 8px, a 14px line, a 12px line (the page's line height, 1.43) and 8px, with a 1px line between rows (.popular a,
+     .skeletonRow, the guilds' .row), so a list of --rows rows is that tall at every width and in every font, and a list
+     drawn in a card at the top of the screen moves nothing below it. --rows is the list's own row count
+     (popular-card.tsx, popular-guilds.tsx, popular-skeleton.tsx). Before this the whole card waited on a height
+     measured on 4 rows (250px) while the real list and its loading rows are 10: drawn at the top of the screen, the
+     card grew under the reader by about 370px. */
+  .deferred > .column > [aria-labelledby="popular-heading"],
   .deferred > .column > [aria-labelledby="popular-guilds-heading"] {
-    contain-intrinsic-block-size: auto 550px;
+    content-visibility: visible;
   }
-  /* One line in place of the list (data-short: loading, failed, still counting, nothing to show): the heights above
-     would be far over the card, which then shortens the page when drawn and pulls the scroll position back (#2493).
-     Inside heights then, at 360 and 1440 alike (mock, 12-08): 인기 길드 142, 인기 검색 126, 시세 86; about 90% here. */
-  .deferred > .column > [aria-labelledby="popular-guilds-heading"][data-short] {
-    contain-intrinsic-block-size: auto 128px;
+  .deferred .popular {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(var(--rows, 10) * (16px + 26px * 1.43 + 1px) - 1px);
   }
-  .deferred > .column > [aria-labelledby="popular-heading"][data-short] {
-    contain-intrinsic-block-size: auto 112px;
-  }
+  /* One line in place of the list (data-short: loading, failed, nothing to show): the height above would be far over
+     the card, which then shortens the page when drawn and pulls the scroll position back (#2493). Inside height then,
+     at 360 and 1440 alike (mock, 12-08): 86; about 90% here. */
   .deferred > .column > [aria-labelledby="market-heading"][data-short] {
     contain-intrinsic-block-size: auto 78px;
   }
@@ -195,7 +199,8 @@
   /* A load that puts the page back at a place further down (reload, back/forward, an address with #): the browser
      restores that place while the page is still coming in, so every card is drawn at once, as before (the root
      layout's script, lib/home/defer-script.ts). */
-  :root[data-home-defer="off"] .deferred > .column > * {
+  :root[data-home-defer="off"] .deferred > .column > *,
+  :root[data-home-defer="off"] .deferred .popular {
     content-visibility: visible;
   }
 }

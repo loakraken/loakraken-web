@@ -1,5 +1,5 @@
 // 홈 카드: 인기 검색 캐릭터(web #129, F-10)와 공지/패치노트 탭(web #121).
-// 목 표본: 인기 24시간은 READY 4명(1위 인기F), 7일은 COLLECTING(집계 중).
+// 목 표본: 인기 24시간은 READY 10명(1위 인기F), 7일은 COLLECTING(집계 중).
 // 공지 분류(lib/home/model.ts isPatchNote): 점검이 아니고 제목에 "업데이트 내역·패치 안내·패치노트"가 있으면 패치노트.
 import { test, expect, expectNoHorizontalOverflow, gotoReady } from "../support/fixtures.mjs";
 
@@ -10,7 +10,7 @@ test.describe("홈 인기 검색 캐릭터 @smoke", () => {
     const periods = card.getByRole("group", { name: "기간" });
     await expect(periods.getByRole("button", { name: "24시간" })).toHaveAttribute("aria-pressed", "true");
     const rows = card.getByRole("listitem");
-    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveCount(10);
     // 순위 칸은 링크의 첫 칸(b)이다. 아이템 레벨 숫자와 섞이지 않게 칸을 짚는다.
     for (const [i, row] of (await rows.all()).entries())
       await expect(row.getByRole("link").locator("b").first()).toHaveText(String(i + 1));

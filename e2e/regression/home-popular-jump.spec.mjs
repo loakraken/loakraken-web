@@ -1,0 +1,124 @@
+// 회귀(#2593): 홈 '인기 검색 캐릭터' · '인기 길드' 카드는 화면 가까이 올 때 그린다(home.module.css .deferred). 그리기 전에는
+// 4줄로 잰 높이(인기 250px)를 잡아 두었는데, 실제 목록과 불러오는 동안의 회색 줄은 10줄이다. 그래서 스크롤바를 끌거나 한 번에
+// 건너뛰어, 아직 그리지 않은 카드가 화면 위쪽에 걸리면 카드가 그려지며 그 아래 내용이 약 370px 밀렸다.
+// 이 시험은 카드가 보일 수 있는 모습을 하나씩 만든다: 첫 HTML의 10줄, 늦게 온 4줄, 회색 줄, 집계 중, 실패. 그리고 카드 머리가
+// 화면 위에 걸리게 건너뛰거나 끌어 내린 뒤, 카드가 그려지는 동안 카드 높이와 그 아래 내용의 화면 위치가 그대로인지(0px),
+// 흔들림(layout-shift)이 0인지 본다. 320 · 360 · 768 · 1280.
+// 서버의 조회를 목 실패 장치로 실패시키는 경우가 있어, 이 파일은 isolated 프로젝트(워커 하나)에서 차례로 돌고 끝날 때마다
+// 예약을 지운다.
+import { test, expect } from "../support/fixtures.mjs";
+import { watchShifts, shiftMark, shiftsSince } from "../support/shifts.mjs";
+
+const MOCK = process.env.E2E_MOCK_URL ?? `http://127.0.0.1:${process.env.E2E_MOCK_PORT ?? 3201}`;
+
+const CARDS = [
+  { name: "인기 검색 캐릭터", heading: "popular-heading", backend: "/api/v1/characters/popular", browser: "**/api/characters/popular?*" },
+  { name: "인기 길드", heading: "popular-guilds-heading", backend: "/api/v1/guilds/popular", browser: "**/api/guilds/popular?*" },
+];
+
+// The real answer with its data changed: the shape stays the site's own ({ ok, envelope: { code, message, data } }).
+const edited = (change) => async (route) => {
+  const response = await route.fetch();
+  const json = await response.json();
+  change(json.envelope.data);
+  await route.fulfill({ response, json });
+};
+
+// How the card looks when the reader comes to it. `answer`: the server's ask fails once (its first HTML then has no
+// list) and the browser's ask is answered so; none: the first HTML's own list. `shows`: what is on the card then.
+// `list`: the card has a list (or grey rows) that waits to be drawn.
+const LOOKS = [
+  { name: "첫 HTML의 10줄", list: true, shows: (card) => card.getByRole("listitem").nth(9) },
+  { name: "늦게 온 4줄", list: true, answer: () => edited((data) => void (data.items = data.items.slice(0, 4))), shows: (card) => card.getByRole("listitem").nth(3) },
+  // Never answered: the card stays on its grey rows (a full list's height).
+  { name: "회색 줄", list: true, answer: () => () => new Promise(() => {}), shows: (card) => card.locator("ol[aria-hidden='true'] li").nth(9) },
+  { name: "집계 중", list: false, answer: () => edited((data) => void (data.sampleStatus = "COLLECTING")), shows: (card) => card.getByText(/아직 순위를 집계하고 있어요/) },
+  {
+    name: "실패",
+    list: false,
+    answer: () => (route) => route.fulfill({ status: 502, json: { code: "LOST_ARK_API_ERROR", message: "planned failure" } }),
+    shows: (card) => card.getByText(/불러오지 못했어요/),
+  },
+];
+
+// Scrolls in `steps` equal steps (1: one jump; more: a scrollbar dragged down, a frame drawn between steps) to where the
+// card's head is just above the screen's top, so what is left of the card fills the top of the screen. Around each
+// step: the card's height and the top on screen of what comes under it, right after the scroll (the card not drawn
+// anew yet) and two frames later (drawn).
+const goDown = (page, heading, steps) =>
+  page.evaluate(
+    async ({ heading, steps }) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+      const card = document.querySelector(`section[aria-labelledby='${heading}']`);
+      const below = card.nextElementSibling;
+      const parts = () => [card.firstElementChild, card.querySelector("ol")?.firstElementChild].filter(Boolean);
+      const waiting = () => parts().some((el) => !el.checkVisibility({ contentVisibilityAuto: true }));
+      const before = waiting();
+      const target = card.getBoundingClientRect().top + scrollY + 20;
+      const start = scrollY;
+      const moves = [];
+      for (let i = 1; i <= steps; i++) {
+        window.scrollTo({ top: start + ((target - start) * i) / steps, behavior: "instant" });
+        const height = card.getBoundingClientRect().height;
+        const top = below.getBoundingClientRect().top;
+        await frame();
+        await frame();
+        moves.push({ grew: card.getBoundingClientRect().height - height, moved: below.getBoundingClientRect().top - top });
+      }
+      await frame();
+      const round = (n) => Math.round(n * 10) / 10;
+      return {
+        waiting: before,
+        drawn: !waiting(),
+        target: Math.round(target),
+        scrollY: Math.round(scrollY),
+        cardTop: round(card.getBoundingClientRect().top),
+        grew: round(moves.reduce((sum, m) => sum + Math.abs(m.grew), 0)),
+        moved: round(moves.reduce((sum, m) => sum + Math.abs(m.moved), 0)),
+        steps: moves.map((m) => `${round(m.grew)}/${round(m.moved)}`).join(" "),
+      };
+    },
+    { heading, steps },
+  );
+
+test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 아래가 밀리지 않는다 @regression", () => {
+  test.afterEach(async ({ page, request }) => {
+    // The grey rows' ask is never answered: drop the route without waiting on it.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await request.delete(`${MOCK}/__fail`);
+  });
+
+  const MOVES = [
+    { name: "건너뛰기", steps: 1, looks: LOOKS },
+    // A scrollbar dragged down: the tall looks (a whole list, the grey rows).
+    { name: "끌기", steps: 8, looks: LOOKS.filter((l) => l.name === "첫 HTML의 10줄" || l.name === "회색 줄") },
+  ];
+  for (const width of [320, 360, 768, 1280])
+    for (const card of CARDS)
+      for (const move of MOVES)
+        for (const look of move.looks)
+          test(`${width} ${card.name} ${look.name} ${move.name}: 카드가 그려져도 카드 아래 내용이 그대로다`, async ({ page, request }) => {
+            if (look.answer) {
+              expect((await request.post(`${MOCK}/__fail`, { data: { path: card.backend, status: 502, times: 1 } })).ok()).toBe(true);
+              const answer = look.answer(card);
+              await page.route(card.browser, (route) => (route.request().method() === "GET" ? answer(route) : route.continue()));
+            }
+            await watchShifts(page);
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto("/");
+            await page.waitForFunction(() => window.__lkHydrated);
+            const section = page.locator(`section[aria-labelledby='${card.heading}']`);
+            await expect(look.shows(section)).toBeAttached();
+            const mark = await shiftMark(page);
+            const label = `${width} ${card.name} ${look.name} ${move.name}`;
+            const got = await goDown(page, card.heading, move.steps);
+            const shift = await shiftsSince(page, mark);
+            console.log(`[popular-jump] ${label}: ${JSON.stringify(got)} 흔들림 ${shift.all.toFixed(4)}`);
+            // A list still to be drawn when the reader comes: what the jump is about (a card drawn already moves nothing).
+            if (look.list) expect(got.waiting, `${label}: 건너뛰기 전에는 목록을 아직 그리지 않았다`).toBe(true);
+            expect(got.drawn, `${label}: 건너뛴 뒤 카드가 그려졌다`).toBe(true);
+            expect(got.grew, `${label}: 그려지며 카드 높이가 바뀜 (${got.steps})`).toBe(0);
+            expect(got.moved, `${label}: 카드 아래 내용이 화면에서 움직임 (${got.steps})`).toBe(0);
+            expect(shift.all, `${label}: 흔들림 (${shift.moved})`).toBe(0);
+          });
+});

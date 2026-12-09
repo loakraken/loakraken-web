@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { SkeletonValue } from "@/components/ui/skeleton";
 import styles from "./home.module.css";
 
@@ -34,7 +35,7 @@ export function PopularSkeleton({ label }: { label: string }) {
       <p className={styles.srOnly} role="status">
         {label}
       </p>
-      <ol className={styles.popular} aria-hidden="true">
+      <ol className={styles.popular} aria-hidden="true" style={{ "--rows": POPULAR_ROWS } as CSSProperties}>
         {ROWS}
       </ol>
     </>

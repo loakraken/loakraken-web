@@ -58,7 +58,7 @@ const channel = process.env.E2E_CHANNEL ?? "chrome";
 const browser = channel === "chromium" ? {} : { channel };
 
 // Specs that arm the shared mock failure queue (POST /__fail).
-const ISOLATED = ["regression/mock-failures.spec.mjs", "regression/market-client-rate-limit.spec.mjs", "regression/home-short-cards.spec.mjs", "regression/home-late-lists.spec.mjs"];
+const ISOLATED = ["regression/mock-failures.spec.mjs", "regression/market-client-rate-limit.spec.mjs", "regression/home-short-cards.spec.mjs", "regression/home-late-lists.spec.mjs", "regression/home-popular-jump.spec.mjs"];
 // Measurements of main-thread time under a CPU slowdown: run alone, after
 // every other project, so another worker's page never takes the CPU (#941).
 const SOLO = ["regression/pending-shimmer-load.spec.mjs"];
