@@ -1,7 +1,7 @@
 // 회귀(web #2588): 휴대폰에서 페이지가 깨어나기 전에 설명이 있는 용어를 탭하면, 깨어난 뒤에도 그 설명이 열리지 않았다.
 // 깨어나기 전 누름은 기억했다가 깨어난 뒤 한 번 다시 누르는데(#2575), 다시 누를 때는 터치가 아닌 클릭이라 용어의 열고
 // 닫기(터치로 누른 것만 셈)가 그것을 몰랐다. 이제 기억할 때 터치였는지도 적어 두어, 깨어난 뒤 설명이 한 번 열린다(두 번
-// 눌려 닫히지 않음). 마우스로 누른 것은 전처럼 열지 않는다(마우스는 올려서 연다).
+// 눌려 닫히지 않음). 마우스로 누른 것은 탭으로 세지 않는다(깨어날 때 마우스가 올라 있으면 전처럼 올림으로 열린다).
 import { test, expect, characterPath } from "../support/fixtures.mjs";
 import { attachedNotAwake, holdChunk } from "../support/hold-roster-chunk.mjs";
 
@@ -35,13 +35,15 @@ test.describe("터치", () => {
   });
 });
 
-test("마우스: 깨어나기 전에 누른 용어는 깨어난 뒤에도 열지 않는다 @regression", async ({ page }) => {
+test("마우스: 깨어나기 전에 누른 용어는 마우스가 올라 있어 열리고, 다시 누름이 탭으로 세어져 닫히지 않는다 @regression", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const hold = await beforeWake(page);
   await term(page).click();
   hold.release();
   await page.waitForFunction(() => window.__lkHydrated);
-  // The replayed press mounts the term and leaves it closed, as before (a mouse opens it by coming onto it).
+  // The mouse rests on the term as the page wakes, so it opens as a hover does (develop too). The replayed press is a
+  // mouse press, not a tap: it must not toggle the term shut.
+  await expect(tip(page)).toBeVisible();
   await page.waitForTimeout(300);
-  await expect(tip(page)).toHaveCount(0);
+  await expect(tip(page)).toHaveAttribute("data-open", "");
 });

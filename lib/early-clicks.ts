@@ -28,19 +28,32 @@
  * late part right then (its code had come, React had not drawn it yet), and
  * React then runs its handler. That press is the event being handled during
  * that commit (`window.event`), so it is taken out of the queue there.
+ *
+ * A press is pressed again as a plain click, and a term's tooltip opens on a touch tap only (a mouse opens it by
+ * coming onto it), so a term tapped before the page woke stayed closed (#2588). The recorder also notes whether the
+ * press was a touch (the press's own pointerdown, on that button), and while such a press is pressed again
+ * `isTouchReplay` says so to the button's handler.
  */
 export const earlyClickScript = `(function(){
-var w=window;w.__lkEarlyClicks=[];
+var w=window,pd=null;w.__lkEarlyClicks=[];
+document.addEventListener("pointerdown",function(e){pd=e},true);
 document.addEventListener("click",function(e){
+var p=pd;pd=null;
 var b=e.target&&e.target.closest&&e.target.closest('button[type="button"]:not([data-no-replay])');
 if(!b||b.disabled||b.getAttribute("aria-disabled")==="true")return;
 if(w.__lkCommitted&&(w.__lkLateWoken||!b.closest("[data-lk-late]")))return;
 var q=w.__lkEarlyClicks||(w.__lkEarlyClicks=[]);
-if(q.length<5)q.push({button:b,event:e});
+if(q.length<5)q.push({button:b,event:e,touch:!!(p&&p.pointerType==="touch"&&b.contains(p.target))});
 },true);
 })();`;
 
-export type EarlyClick = { button: HTMLElement; event: Event };
+export type EarlyClick = { button: HTMLElement; event: Event; touch?: boolean };
+
+/** The button being pressed again for a remembered touch press, while that press runs (inside its click()). */
+let touchAgain: Element | null = null;
+
+/** This click is a touch press made before the page woke, pressed again now (#2588): a tap toggle counts it as a tap. */
+export const isTouchReplay = (button: Element) => touchAgain === button;
 
 export type EarlyClickWindow = {
   __lkEarlyClicks?: EarlyClick[];
@@ -75,7 +88,15 @@ function replayReady(w: EarlyClickWindow) {
   w.__lkEarlyClicks = queue.filter(({ button }) => waiting(w, button));
   if (now.length)
     queueMicrotask(() => {
-      for (const { button } of now) if (button.isConnected) button.click();
+      for (const { button, touch } of now) {
+        if (!button.isConnected) continue;
+        touchAgain = touch ? button : null;
+        try {
+          button.click();
+        } finally {
+          touchAgain = null;
+        }
+      }
     });
 }
 

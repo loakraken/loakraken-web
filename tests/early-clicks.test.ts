@@ -3,6 +3,7 @@ import test from "node:test";
 import vm from "node:vm";
 import {
   earlyClickScript,
+  isTouchReplay,
   markCommitted,
   markLateWoken,
   replayEarlyClicks,
@@ -24,8 +25,12 @@ function fakeButton(name: string, { noReplay = false, disabled = false, late = f
     getAttribute: () => null,
     closest: (selector: string) =>
       selector === "[data-lk-late]" ? (late ? part : null) : selector.includes("button") && !noReplay ? button : null,
+    contains: (node: unknown) => node === button,
+    /** Whether each click came as a remembered touch press, read inside the click as a handler would. */
+    asTouch: [] as boolean[],
     click() {
       button.clicks++;
+      button.asTouch.push(isTouchReplay(button as unknown as Element));
     },
   };
   return button;
@@ -33,20 +38,25 @@ function fakeButton(name: string, { noReplay = false, disabled = false, late = f
 
 const settled = () => new Promise((done) => setImmediate(done));
 
-/** The inline script run against a fake page: returns its window and a way to press. */
+/**
+ * The inline script run against a fake page: returns its window and a way to press. A press is a click, after a
+ * pointerdown of the given kind on the same button unless `pointer` is null (a key press).
+ */
 function page() {
-  let listener: ((e: unknown) => void) | null = null;
+  const listeners: Record<string, (e: unknown) => void> = {};
   const document = {
-    addEventListener: (_type: string, fn: (e: unknown) => void) => (listener = fn),
+    addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
   };
   const w: EarlyClickWindow & Record<string, unknown> = {};
   vm.runInNewContext(earlyClickScript, { window: w, document });
-  const press = (button: ReturnType<typeof fakeButton>) => {
+  const press = (button: ReturnType<typeof fakeButton>, pointer: string | null = "mouse") => {
+    if (pointer) listeners.pointerdown?.({ target: button, pointerType: pointer });
     const event = { target: button };
-    listener?.(event);
+    listeners.click?.(event);
     return event as unknown as Event;
   };
-  return { w, press };
+  const pointerdown = (target: unknown, pointerType: string) => listeners.pointerdown?.({ target, pointerType });
+  return { w, press, pointerdown };
 }
 
 test("a press before the commit is remembered and replayed once after it (#2571)", async () => {
@@ -168,4 +178,40 @@ test("opt-out, disabled and gone buttons are not replayed; at most five", async 
     many.map((b) => b.clicks),
     [1, 1, 1, 1, 0, 0],
   );
+});
+
+test("a touch press is pressed again as a touch; mouse, key and a touch elsewhere are not (#2588)", async () => {
+  const { w, press, pointerdown } = page();
+  const tapped = fakeButton("보스 피해 환산");
+  const clicked = fakeButton("팔찌 효율");
+  const keyed = fakeButton("칭호");
+  const elsewhere = fakeButton("즐겨찾기");
+  press(tapped, "touch");
+  press(clicked, "mouse");
+  press(keyed, null);
+  // A touch that ended on the page (a scroll), then a click on the button with no press of its own.
+  pointerdown({}, "touch");
+  press(elsewhere, null);
+  markCommitted(w);
+  replayEarlyClicks(w);
+  await settled();
+  assert.deepEqual(
+    [tapped, clicked, keyed, elsewhere].map((b) => b.asTouch),
+    [[true], [false], [false], [false]],
+  );
+  // Only while that press runs: afterwards no button reads as a touch replay.
+  assert.equal(isTouchReplay(tapped as unknown as Element), false);
+});
+
+test("a touch press inside a late part is pressed again as a touch when that part wakes (#2588)", async () => {
+  const { w, press } = page();
+  const term = fakeButton("보스 피해 환산", { late: true });
+  press(term, "touch");
+  markCommitted(w);
+  replayEarlyClicks(w);
+  await settled();
+  assert.deepEqual(term.asTouch, []);
+  replayLateClicks(w);
+  await settled();
+  assert.deepEqual(term.asTouch, [true]);
 });

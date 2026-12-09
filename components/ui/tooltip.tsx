@@ -5,6 +5,7 @@ import type { ComponentProps, CSSProperties } from "react"
 import { flushSync } from "react-dom"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 import { cn } from "cn"
+import { isTouchReplay } from "@/lib/early-clicks"
 
 // Touch (web #1984): Base UI's tooltip opens on hover and keyboard focus only, and a tap cancels a pending open, so a
 // term's explanation could not be read on a phone. Here a tap on the trigger toggles it; a tap outside or Escape closes
@@ -223,7 +224,10 @@ function TooltipTrigger({
         onClick={(event) => {
           // The click is this button's own (a trigger with an action runs it once, here).
           onClick?.(event as never)
-          const tap = touched.current
+          // A tap made before the page woke, pressed again now, is a tap too (#2588).
+          const replayedTap = isTouchReplay(event.currentTarget)
+          if (replayedTap) touch.pointer("touch")
+          const tap = touched.current || replayedTap
           touched.current = false
           pressed.current = false
           if (!disabled) touch.arm({ hover: null, tap })
@@ -247,6 +251,11 @@ function TooltipTrigger({
         onPointerOverCapture?.(event)
       }}
       onClickCapture={(event) => {
+        // A tap made before the page woke, pressed again now, is a tap too (#2588).
+        if (isTouchReplay(event.currentTarget)) {
+          touched.current = true
+          touch?.pointer("touch")
+        }
         if (touched.current) touch?.mark(event.nativeEvent)
         onClickCapture?.(event)
       }}
