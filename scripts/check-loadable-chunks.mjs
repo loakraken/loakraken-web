@@ -3,7 +3,7 @@
 // #2610). Run after `next build`; it reads only the build output (no second build). Prints how many entries each route's
 // list has, so a jump (every route suddenly listing the same dynamic parts) shows in the CI log too.
 //
-//   node scripts/check-loadable-chunks.mjs [.next dir]   # exit 1 on a missing file, exit 2 when there is no build to read
+//   node scripts/check-loadable-chunks.mjs [.next dir]   # exit 1 on a missing file; exit 2 when there is no build, or no list to read
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -33,9 +33,18 @@ const routes = [...manifests(APP)].map((path) => ({
   route: "/" + relative(APP, path).split(sep).slice(0, -2).join("/"),
   manifest: JSON.parse(readFileSync(path, "utf8")),
 }));
-const { counts, missing } = loadableReport(routes, (file) =>
+const { counts, missing, unreadable } = loadableReport(routes, (file) =>
   existsSync(join(NEXT, file)),
 );
+// Nothing to read is not a pass: an upgrade that moves the lists would otherwise turn this check off without a word.
+if (unreadable) {
+  console.error(
+    unreadable === "no-manifests"
+      ? "check-loadable-chunks: .next/server/app 아래에 react-loadable-manifest.json이 하나도 없어요. 빌드가 목록을 다른 곳에 두도록 바뀌었다면 이 검사도 같이 고쳐 주세요."
+      : "check-loadable-chunks: 목록에 항목은 있는데 파일 이름(files)이 하나도 없어요. 목록 모양이 바뀌었다면 이 검사도 같이 고쳐 주세요.",
+  );
+  process.exit(2);
+}
 
 const listed = counts.filter((c) => c.entries > 0);
 console.log(

@@ -26,6 +26,7 @@ test("lists whose files were all written: no missing file, the entries counted p
     has,
   );
   assert.deepEqual(report.missing, []);
+  assert.equal(report.unreadable, null);
   assert.deepEqual(report.counts, [
     { route: "/character/[characterName]/page", entries: 2 },
     { route: "/page", entries: 0 },
@@ -55,9 +56,38 @@ test("a file the build did not write is named with its route and entry, on every
 
 test("an entry without a file list counts and names nothing missing", () => {
   const report = loadableReport(
-    [{ route: "/page", manifest: { "1": {} } }],
+    [
+      {
+        route: "/page",
+        manifest: { "1": {}, "2": { files: ["static/chunks/a.js"] } },
+      },
+    ],
     has,
   );
   assert.deepEqual(report.missing, []);
-  assert.deepEqual(report.counts, [{ route: "/page", entries: 1 }]);
+  assert.deepEqual(report.counts, [{ route: "/page", entries: 2 }]);
+  assert.equal(report.unreadable, null);
+});
+
+// An upgrade that moves the lists, or drops their file names, leaves nothing to check: that must fail, not pass.
+test("no list found at all is unreadable, not a pass", () => {
+  const report = loadableReport([], has);
+  assert.equal(report.unreadable, "no-manifests");
+  assert.deepEqual(report.missing, []);
+});
+
+test("lists with entries but no file names anywhere are unreadable", () => {
+  const report = loadableReport(
+    [
+      { route: "/page", manifest: { "1": {} } },
+      { route: "/about/page", manifest: { "1": { files: [] } } },
+    ],
+    has,
+  );
+  assert.equal(report.unreadable, "no-files");
+});
+
+test("routes whose lists are all empty are read (a build with no dynamic part)", () => {
+  const report = loadableReport([{ route: "/page", manifest: {} }], has);
+  assert.equal(report.unreadable, null);
 });
