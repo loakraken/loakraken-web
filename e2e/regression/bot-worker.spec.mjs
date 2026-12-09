@@ -3,8 +3,10 @@
 //  - 같은 그림(줄인 동작의 정지 자세를 화면으로 찍어 비교), 같은 상자, 흔들림 0(320 · 768 · 1440, 홈 · 시세판);
 //  - 한 번 그릴 때마다 data-bot-draws가 하나 오른다(페이지에서 그리는 길에서 clearRect 수의 절반 — 라이브러리도 한 번 지움 —, worker 길에서는
 //    움직이는 동안 오르고 쉬면 멈춤). 그린 수를 보는 검사(bot-hero · bot-looks)가 이 수를 믿는다.
+// worker는 GL이 분명히 하드웨어일 때만 그린다(#2609): worker 길을 보는 시험은 그 판정을 미리 넣는다(forceGl).
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 import { watchShifts, shiftsSince } from "../support/shifts.mjs";
+import { forceGl, readGl, setCheck, storeGl } from "../support/bot-gl.mjs";
 
 const hero = (page) => page.locator('section[aria-labelledby="hero-heading"]');
 const bot = (page) => hero(page).locator("[data-bot]");
@@ -61,6 +63,7 @@ async function load(page, width, motion = "reduce") {
 test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
   for (const width of [320, 768, 1440])
     test(`@A7 홈 ${width}: worker와 페이지 길이 같은 그림 · 같은 상자, 흔들림 0`, async ({ page }) => {
+      await forceGl(page, true);
       await watchShifts(page);
       await load(page, width);
       expect(await inWorker(page), "worker가 그림").toBe(true);
@@ -87,6 +90,7 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
 
   for (const width of [320, 1440])
     test(`@A7 시세판 ${width}: worker와 페이지 길 모두 봇이 그려지고 흔들림 0`, async ({ page }) => {
+      await forceGl(page, true);
       await watchShifts(page);
       for (const fallback of [false, true]) {
         if (fallback) await page.addInitScript(FALLBACK);
@@ -132,13 +136,13 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
     ["오류", () => {
       window.Worker = class extends EventTarget {
         constructor() { super(); setTimeout(() => this.dispatchEvent(new Event("error")), 50); }
-        postMessage() { throw new Error("worker에 보냄"); }
+        postMessage(m) { if (m?.t !== "start") throw new Error("worker에 보냄"); }
         terminate() {}
       };
     }],
     ["답 없음", () => {
       window.Worker = class extends EventTarget {
-        postMessage() { throw new Error("worker에 보냄"); }
+        postMessage(m) { if (m?.t !== "start") throw new Error("worker에 보냄"); }
         terminate() {}
       };
     }],
@@ -164,6 +168,7 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
   // 보낸 수(data-bot-draws)가 아니라 worker가 그렸다고 알려 온 수(data-bot-frames)로: 움직이는 동안 worker가 그리고,
   // 보낸 것은 모두 그려지며, 쉬면 둘 다 멈춘다.
   test("worker 길: 움직이는 동안 worker가 그린 수가 오르고, 보낸 만큼 그려지며, 쉬면 멈춘다", async ({ page }) => {
+    await forceGl(page, true);
     await load(page, 1280, "no-preference");
     expect(await inWorker(page)).toBe(true);
     const count = async () => ({
@@ -184,6 +189,7 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
 
   // 캔버스를 넘겨받은 worker가 그 뒤에 멈추면(오류): 그 캔버스는 아무도 그릴 수 없으니, 새 캔버스로 바꿔 페이지에서 그린다.
   test("worker가 캔버스를 받은 뒤 멈추면 새 캔버스에 페이지에서 그린다, 흔들림 0", async ({ page }) => {
+    await forceGl(page, true);
     await page.addInitScript(() => {
       const Real = window.Worker;
       window.Worker = class extends Real {
@@ -199,6 +205,66 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
     await expect.poll(() => old.evaluate((el) => el.isConnected)).toBe(false);
     await expect.poll(async () => Number(await canvas(page).getAttribute("data-bot-frames") ?? 0)).toBeGreaterThan(0);
     expect(await inWorker(page), "새 캔버스는 페이지에서 그림").toBe(false);
+    const shot = await canvas(page).screenshot();
+    const result = await compare(page, shot, shot);
+    expect(result.inked, "봇이 그려져 있음").toBeGreaterThan(0.05);
+    const shifts = await shiftsSince(page, 0);
+    expect(shifts.all, shifts.moved).toBe(0);
+  });
+
+  // #2609: worker는 GL이 분명히 하드웨어일 때만 그린다(GPU 없이 그리는 Chrome에서 worker가 캔버스에 그리면 페이지가 멈출 수
+  // 있었다). 처음 방문에 worker가 GL을 보고(그리기 전에, 메인 스레드 밖에서) 판정을 이 브라우저에 남기고, 그 판정대로
+  // 그린다. 다시 오면 소프트웨어 판정은 그대로 써서 worker를 만들지 않고, 하드웨어 판정은 그사이 소프트웨어로 바뀌었을
+  // 수 있어(GPU 오류 · 드라이버 차단) worker가 다시 본다. 이 시험은 어느 판정이든(로컬 GPU · CI 소프트웨어) 판정대로인지 본다.
+  test("GL 판정: 처음에 보고 남기며 판정대로 그리고, 다시 오면 하드웨어는 다시 보고 소프트웨어는 worker 없이 그린다", async ({ page }) => {
+    await page.addInitScript(() => {
+      const Real = window.Worker;
+      window.__workers = 0;
+      window.__starts = [];
+      window.Worker = class extends Real {
+        constructor(...args) { super(...args); window.__workers++; }
+        postMessage(m, ...rest) {
+          if (m?.t === "start") window.__starts.push(m.t);
+          return super.postMessage(m, ...rest);
+        }
+      };
+    });
+    await load(page, 1280);
+    const gpu = await readGl(page);
+    expect(gpu, "판정을 남김").not.toBeNull();
+    // CI는 소프트웨어(SwiftShader)로 그린다: 실제 확인 그대로 두면 페이지에서 그려야 한다(#2609).
+    if (process.env.CI) expect(gpu, "CI의 소프트웨어 GL은 페이지 길").toBe(false);
+    expect(await page.evaluate(() => window.__starts), "처음에는 worker가 GL을 봄").toEqual(["start"]);
+    expect(await inWorker(page), `판정(하드웨어 ${gpu})대로 그림`).toBe(gpu);
+    await load(page, 1280);
+    expect(await page.evaluate(() => window.__starts), "하드웨어는 다시 봄, 소프트웨어는 worker 없음").toEqual(gpu ? ["start"] : []);
+    expect(await page.evaluate(() => window.__workers), "소프트웨어 판정이면 worker를 만들지 않음").toBe(gpu ? 1 : 0);
+    expect(await inWorker(page)).toBe(gpu);
+  });
+
+  // 남긴 하드웨어 판정은 믿지 않고 다시 본다(GPU 오류 · 드라이버 차단으로 소프트웨어가 될 수 있음): 이번 확인이 소프트웨어면
+  // worker는 그리지 않고 페이지에서 그리며, 판정을 소프트웨어로 바꿔 남긴다.
+  test("남긴 하드웨어 판정이 있어도 다시 보고, 이번에 소프트웨어면 페이지에서 그리고 판정을 바꾼다", async ({ page }) => {
+    await storeGl(page, true);
+    await setCheck(page, false);
+    await load(page, 1280);
+    await expect.poll(() => readGl(page), { message: "판정을 소프트웨어로 바꿔 남김" }).toBe(false);
+    expect(await inWorker(page), "페이지에서 그림").toBe(false);
+  });
+
+  test("소프트웨어 판정이면 worker를 만들지 않고 페이지에서 그린다, 흔들림 0", async ({ page }) => {
+    await forceGl(page, false);
+    await page.addInitScript(() => {
+      const Real = window.Worker;
+      window.__workers = 0;
+      window.Worker = class extends Real {
+        constructor(...args) { super(...args); window.__workers++; }
+      };
+    });
+    await watchShifts(page);
+    await load(page, 1280, "no-preference");
+    expect(await page.evaluate(() => window.__workers)).toBe(0);
+    expect(await inWorker(page), "페이지에서 그림").toBe(false);
     const shot = await canvas(page).screenshot();
     const result = await compare(page, shot, shot);
     expect(result.inked, "봇이 그려져 있음").toBeGreaterThan(0.05);

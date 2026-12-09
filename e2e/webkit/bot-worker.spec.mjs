@@ -2,9 +2,11 @@
 // worker-src 'self') 아래에서 본다. 'strict-dynamic'과 worker를 브라우저마다 다르게 다뤄 온 적이 있어, Chromium(@regression)만으로는
 // Safari를 볼 수 없다(codex #2368 P2).
 //  - 정책: 같은 출처 worker는 막히지 않고(위반 0), blob: worker는 막힌다(worker-src 'self'만 허용).
-//  - 봇: 캔버스를 worker에 넘길 수 있는 엔진이면 worker가 그리고(넘김 · worker가 그렸다고 알림), 아니면 페이지에서 그린다.
+//  - 봇: 캔버스를 worker에 넘길 수 있고 GL이 분명히 하드웨어인 엔진이면(#2609, worker가 보고 판정을 남김) worker가 그리고
+//    (넘김 · worker가 그렸다고 알림), 아니면 페이지에서 그린다.
 //    어느 쪽이든 그림이 있고 정책 위반은 0. (Playwright의 Windows용 WebKit에는 OffscreenCanvas가 없어 페이지 길이다.)
 import { test, expect } from "../support/fixtures.mjs";
+import { readGl } from "../support/bot-gl.mjs";
 
 // The blob: worker below is refused on purpose, and the browser reports that refusal on the console: this spec
 // checks the console itself and lets that one line through (any other error still fails).
@@ -45,14 +47,17 @@ test("홈 봇: 실제 보안 정책 아래 WebKit에서 worker 정책이 맞고 
     }
   });
   const path = handedOver ? "worker" : "page";
-  testInfo.annotations.push({ type: "path", description: `${path} (offscreen=${able})` });
+  // The GL verdict the worker left (null: none, the worker did not answer); the worker draws only with true.
+  const gl = await readGl(page);
+  testInfo.annotations.push({ type: "path", description: `${path} (offscreen=${able}, gl=${gl})` });
   // Printed before the check below, so a failed run still says which path it took: the CI log (list reporter) shows a
   // test's output but not its annotations. One line, a fixed prefix and key=value fields (grep '\[bot-worker\]').
   // The engine's own version: the project's device preset sets the user agent, so its Safari version says nothing here.
   const version = page.context().browser()?.version() ?? "unknown";
   const frames = Number((await canvas(page).getAttribute("data-bot-frames")) ?? 0);
-  console.log(`[bot-worker] engine=webkit version=${version} platform=${process.platform} path=${path} offscreen=${able} frames=${frames}`);
-  expect(handedOver, able ? "worker가 그림(캔버스를 넘김)" : "페이지에서 그림").toBe(able);
+  console.log(`[bot-worker] engine=webkit version=${version} platform=${process.platform} path=${path} offscreen=${able} gl=${gl} frames=${frames}`);
+  const byWorker = able && gl === true;
+  expect(handedOver, byWorker ? "worker가 그림(캔버스를 넘김)" : "페이지에서 그림").toBe(byWorker);
   expect(await page.evaluate(() => window.__violations)).toEqual([]);
 
   // Inked: the drawn bot as the screen shows it, against the corner's colour.

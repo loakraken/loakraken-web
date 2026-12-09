@@ -8,6 +8,7 @@
 // '봇 바꾸기'로 몸을 바꿔도 흔들림 0이고, 바꾸는 순간 빈 그림이 끼지 않는다.
 // 고른 봇은 기억된다. 테두리(원)는 없다.
 import { test, expect, gotoReady, expectNoHorizontalOverflow } from "../support/fixtures.mjs";
+import { forceGl } from "../support/bot-gl.mjs";
 import { watchShifts, shiftsSince, shiftsDuring } from "../support/shifts.mjs";
 
 const hero = (page) => page.locator('section[aria-labelledby="hero-heading"]');
@@ -452,6 +453,8 @@ test.describe("히어로 봇 @regression", () => {
     // 페이지 길: 그림을 프레임마다 읽는다(OffscreenCanvas 없음 = 예전 그대로 그리는 길). worker 길: worker가 그린 프레임마다
     // 봇 가운데가 비었는지 알려 준다(data-bot-probe, 그린 수 data-bot-frames · 빈 수 data-bot-blanks).
     if (path === "페이지") await page.addInitScript(() => { delete window.OffscreenCanvas; });
+    // worker 길: GL 판정을 하드웨어로 넣는다(그 판정일 때만 worker가 그림, #2609).
+    else await forceGl(page, true);
     await watchShifts(page);
     await desktop(page);
     await page.getByRole("button", { name: "봇 바꾸기" }).click();
