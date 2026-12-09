@@ -14,7 +14,8 @@ const TENDENCY = /^(지성|담력|매력|친절) \d+( · (지성|담력|매력|�
 /**
  * Every 성향 line in the list: its text, whether it wraps (more than one line box), whether it is cut (its text
  * wider than its box, or its box past the row's right edge), and its contrast with the first opaque background
- * above it (WCAG AA 4.5:1 for 12px text).
+ * above it (WCAG AA 4.5:1 for 12px text). A see-through text colour or an opacity on the way up is blended over
+ * that background first, so a faded line is measured as drawn.
  */
 async function tendencyLines(list) {
   return list.locator("li small").evaluateAll((els, source) => {
@@ -45,15 +46,19 @@ async function tendencyLines(list) {
         const row = el.closest("li").getBoundingClientRect();
         let node = el;
         let bg = null;
+        let opacity = 1;
         while (node && !bg) {
-          const c = parse(getComputedStyle(node).backgroundColor);
+          const style = getComputedStyle(node);
+          const c = parse(style.backgroundColor);
           if (c && c.a >= 0.95) bg = c;
+          else opacity *= Number(style.opacity);
           node = node.parentElement;
         }
         bg ??= { r: 255, g: 255, b: 255 };
-        const [hi, lo] = [lum(parse(getComputedStyle(el).color)), lum(bg)].sort(
-          (x, y) => y - x,
-        );
+        const fg = parse(getComputedStyle(el).color);
+        const a = fg.a * opacity;
+        const drawn = { r: fg.r * a + bg.r * (1 - a), g: fg.g * a + bg.g * (1 - a), b: fg.b * a + bg.b * (1 - a) };
+        const [hi, lo] = [lum(drawn), lum(bg)].sort((x, y) => y - x);
         return {
           text: el.textContent.trim(),
           lines: tops.size,
