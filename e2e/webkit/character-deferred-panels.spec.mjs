@@ -29,10 +29,10 @@ test("WebKit 폰: 스크롤 앵커링이 있을 때만 캐릭터 패널을 미�
 });
 
 // #1648: straight to the 각인 panel in one jump (a link, a restored spot), the reader's panel must stay where it landed
-// while the page settles, and move only by what the reader scrolls when they go up to the panels they skipped. WebKit
+// while the page settles, and stay there when the panels it skipped are drawn and turn out taller or shorter. WebKit
 // has no layout-shift entries, so the check is the panel's own box on the screen. Without anchoring (Safari before 27)
-// every panel is drawn already, so the jump lands on the panel's real place; with it, the panels above wait undrawn
-// and are drawn on the way up, and anchoring must hold the 각인 panel when one turns out taller or shorter.
+// every panel is drawn already, so the jump lands on the panel's real place; with it, the panels above wait undrawn,
+// and anchoring must hold the 각인 panel when they are drawn.
 const READ = "각인";
 for (const width of [320, 390])
   test(`WebKit 폰 ${width}: '${READ}' 패널로 바로 가면, 페이지가 자리 잡는 동안 그 패널이 화면에서 움직이지 않는다`, async ({ page }) => {
@@ -68,22 +68,23 @@ for (const width of [320, 390])
     const settled = await box();
     expect(Math.abs(settled.top - landed.top), `${READ} 패널의 화면 위치 (${landed.top} → ${settled.top})`).toBeLessThanOrEqual(1);
     expect(settled.height, `${READ} 패널의 높이`).toBe(landed.height);
-    // Then up to the panels just passed, 300px at a time (as a finger does): they are drawn now, and the 각인 panel
-    // moves by exactly the distance scrolled. A panel above drawn taller or shorter than its given height must not
-    // move it (that is what anchoring is for).
-    const steps = [];
-    for (let i = 0; i < 2; i += 1) {
-      const before = await box();
-      await page.evaluate(() => scrollBy(0, -300));
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      const after = await box();
-      steps.push({ by: before.y - after.y, moved: after.top - before.top });
-    }
+    // Then the panels above are drawn while the reader stays on 각인 (as when the page draws one for a find or a focus),
+    // and each turns out a different height from its given one. What the reader reads must not move: anchoring moves
+    // the scroll by the difference instead. (Climbing up is the shared jumpThenClimb check above; there the panel at
+    // the screen's top is the one held, and the ones below it move with it.)
+    await page.evaluate((name) => {
+      const top = document.querySelector(`#character-main section[aria-label="${name}"]`).getBoundingClientRect().top;
+      for (const panel of document.querySelectorAll("#character-main section[data-defer]"))
+        if (panel.getBoundingClientRect().bottom <= top + 1) panel.style.contentVisibility = "visible";
+    }, READ);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const drawn = await box();
     const still = await undrawnAbove(page, READ);
-    console.log(`[webkit-jump] ${width} anchoring=${anchoring} above=${above.join(",")} landed=${JSON.stringify(landed)} settled=${JSON.stringify(settled)} steps=${JSON.stringify(steps)} still=${still.join(",")}`);
-    // The climb really drew panels that were waiting (else it checks nothing).
-    if (anchoring) expect(still.length, `올라오며 그린 패널 (남은 것: ${still.join(", ")})`).toBeLessThan(above.length);
-    for (const { by, moved } of steps)
-      expect(Math.abs(moved - by), `${READ} 패널이 스크롤한 만큼(${by})만 움직임: ${moved}`).toBeLessThanOrEqual(1);
+    console.log(`[webkit-jump] ${width} anchoring=${anchoring} above=${above.join(",")} landed=${JSON.stringify(landed)} settled=${JSON.stringify(settled)} drawn=${JSON.stringify(drawn)} still=${still.join(",")}`);
+    expect(still, "위의 패널을 모두 그림").toEqual([]);
+    expect(Math.abs(drawn.top - settled.top), `${READ} 패널의 화면 위치 (${settled.top} → ${drawn.top})`).toBeLessThanOrEqual(1);
+    expect(drawn.height, `${READ} 패널의 높이`).toBe(settled.height);
+    // The panels above really changed height (else nothing was checked): the scroll moved by the difference.
+    if (anchoring) expect(Math.abs(drawn.y - settled.y), "위의 패널이 높이를 바꾼 만큼 스크롤이 옮겨짐").toBeGreaterThan(50);
   });
