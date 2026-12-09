@@ -170,7 +170,7 @@ for (const [clock, pin] of DAYS)
 // Nothing ends anywhere the other page does not, so nothing is counted.
 // Chrome reports such a move only some of the time (#2605: none reported in 1 of 10 runs, 5 of 10 with the CPU 4x
 // slower, while the measured rects show both moves). So the leg does not wait on the report: it measures the nudge on
-// both pages (the precondition: the board down by what its margin grew and past the screen's bottom, the text 12px in),
+// both pages (the precondition: the board down, as far on both pages, and past the screen's bottom; the text 12px in),
 // builds the two sources the way Chrome reports them (the board's rect cut at the screen's edge) and runs the same
 // comparison on them (countedOf), every run. What Chrome did report goes through that comparison as well (widthChange), and is logged.
 for (const width of [320, 360])
@@ -185,19 +185,19 @@ for (const width of [320, 360])
     const resized = await widthChange(page, pin, board, width, label, nudge);
     const past = resized.shifts.filter((s) => !s.text && s.settled && s.settled.y + s.settled.h > SCREEN && s.now.h < s.settled.h);
     const text = resized.shifts.filter((s) => s.text);
-    const moves = (side, nudged) =>
-      nudged.map((n) => `${side} ${n.name} ${rectText(n.before)}→${rectText(n.after)} (화면 안 ${rectText(n.cut)}${n.down === undefined ? "" : `, 여백 +${n.down}`})`).join("; ");
+    const moves = (side, nudged) => nudged.map((n) => `${side} ${n.name} ${rectText(n.before)}→${rectText(n.after)} (화면 안 ${rectText(n.cut)})`).join("; ");
     const measured = `${moves("이 쪽", resized.nudged)} / ${moves("지킨 자리 없는 쪽", resized.baseline.nudged)}`;
     console.log(
       `${label}: ${resized.summary}, Chrome 보고: 화면 밖까지 긴 상자 ${past.map((s) => s.name).join(" ") || "없음"}, 글자 ${text.map((s) => s.name).join(" ") || "없음"}; 잰 움직임: ${measured}`,
     );
-    // The precondition, measured on both pages: the nudge moved the board down by what its top margin grew (to 24px from
-    // its own), past the screen's bottom (so a rect cut at the screen's edge is shorter than its box), and the heading's
-    // text 12px in.
+    // The precondition, measured on both pages: the nudge moved the board down (by less than 24px when a margin above it
+    // collapses into its own: so the move is measured, not assumed), as far on both pages, past the screen's bottom (so a
+    // rect cut at the screen's edge is shorter than its box), and the heading's text 12px in.
+    const down = (nudged) => nudged[0].after.y - nudged[0].before.y;
     for (const [side, nudged] of [["이 쪽", resized.nudged], ["지킨 자리 없는 쪽", resized.baseline.nudged]]) {
       const [moved, indented] = nudged;
-      expect(moved.down, `${label}: 전제 조건 — ${side} 일정판의 위 여백이 늘어남 (${measured})`).toBeGreaterThan(0);
-      expect(moved.after.y - moved.before.y, `${label}: 전제 조건 — ${side} 일정판이 늘어난 여백 ${moved.down}px만큼 내려감 (${measured})`).toBe(moved.down);
+      expect(down(nudged), `${label}: 전제 조건 — ${side} 일정판이 내려감 (${measured})`).toBeGreaterThan(0);
+      expect(down(nudged), `${label}: 전제 조건 — ${side} 일정판이 다른 쪽과 같은 만큼 내려감 (${measured})`).toBe(down(resized.nudged));
       expect(moved.after.y + moved.after.h, `${label}: 전제 조건 — ${side} 일정판이 화면 아래로 넘침 (${measured})`).toBeGreaterThan(SCREEN);
       expect(moved.cut.h, `${label}: 전제 조건 — ${side} 일정판의 화면 안 부분이 상자보다 짧음 (${measured})`).toBeLessThan(moved.after.h);
       expect(indented.text, `${label}: 전제 조건 — 두 번째로 잰 것은 글자`).toBe(true);
@@ -235,8 +235,6 @@ async function nudge(page) {
     };
     const nodes = [board, words];
     const before = nodes.map((node) => window.__lkWhole(node));
-    // How far the margin below moves the board: from its own top margin to 24px.
-    const down = Math.round(24 - parseFloat(getComputedStyle(board).marginTop));
     // Nothing on the screen is held still by the browser (scroll anchoring): the move is a shift on both pages.
     document.documentElement.style.overflowAnchor = "none";
     board.style.marginTop = "24px";
@@ -250,7 +248,6 @@ async function nudge(page) {
       before: before[i],
       after: window.__lkWhole(node),
       cut: onScreen(own(node)),
-      ...(i === 0 ? { down } : {}),
     }));
   });
 }
