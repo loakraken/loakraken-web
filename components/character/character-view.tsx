@@ -413,6 +413,10 @@ function CharacterContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seen?.name, seen?.itemLevel, seen?.combatPower, seen?.image]);
 
+  // `data-lk-late` (#2576): presses inside this late part are pressed again once WokeReplay commits. Keep this part
+  // free of a Suspense or dynamic({ loading }) that is drawn at server time: a button inside it would wake after
+  // WokeReplay, and a replayed press would land on a button that is still asleep. The one `__lkLateWoken` flag also
+  // assumes one late part per page; with a second one, mark each part on its own (for example data-lk-woke).
   return (
     <div className={styles.page} data-lk-late={late ? "" : undefined}>
       {late && <WokeReplay />}
