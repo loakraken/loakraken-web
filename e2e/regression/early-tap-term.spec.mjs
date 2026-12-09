@@ -3,15 +3,17 @@
 // 닫기(터치로 누른 것만 셈)가 그것을 몰랐다. 이제 기억할 때 터치였는지도 적어 두어, 깨어난 뒤 설명이 한 번 열린다(두 번
 // 눌려 닫히지 않음). 마우스로 누른 것은 전처럼 열지 않는다(마우스는 올려서 연다).
 import { test, expect, characterPath } from "../support/fixtures.mjs";
-import { attachedNotAwake, holdRosterChunk } from "../support/hold-roster-chunk.mjs";
+import { attachedNotAwake, holdChunk } from "../support/hold-roster-chunk.mjs";
 
 const tip = (page) => page.locator("[data-slot=tooltip-content]");
 const term = (page) => page.getByRole("button", { name: /^보스 피해 환산/ }).first();
+// The combat tab's own code (where the term is): the page cannot wake without it, and the term is in the server HTML.
+const COMBAT_CODE = "줄마다 그 옵션 하나만의 효율";
 
-/** The character page shown, React attached, the page not awake yet (the roster tab's code held back). */
+/** The character page shown, React attached, the page not awake yet (the combat tab's code held back). */
 async function beforeWake(page) {
-  const hold = await holdRosterChunk(page);
-  await page.goto(characterPath("상세", "siblings"), { waitUntil: "commit" });
+  const hold = await holdChunk(page, COMBAT_CODE);
+  await page.goto(characterPath("상세"), { waitUntil: "commit" });
   await term(page).waitFor();
   await attachedNotAwake(page, hold);
   return hold;

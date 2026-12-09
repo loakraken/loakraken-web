@@ -1,11 +1,14 @@
-// The roster tab's own code held back as the character page loads (web #2571): React has attached to the page but cannot
-// wake it until that code comes. Shared by the specs of presses made before the page wakes.
+// A tab's own code held back as the character page loads (web #2571): React has attached to the page but cannot wake it
+// until that code comes. Shared by the specs of presses made before the page wakes.
 import { expect } from "./fixtures.mjs";
 
 const TAB_CODE = "원정대 보기";
 
 /** Holds every script chunk that carries the roster tab's own code until released (the page cannot wake without it). */
-export async function holdRosterChunk(page) {
+export const holdRosterChunk = (page) => holdChunk(page, TAB_CODE);
+
+/** Holds every script chunk whose code has marker until released (a chunk the page needs to wake). */
+export async function holdChunk(page, marker) {
   let release;
   const held = new Promise((r) => (release = r));
   const urls = [];
@@ -25,7 +28,7 @@ export async function holdRosterChunk(page) {
       await route.continue().catch(() => {});
       return;
     }
-    if (body.includes(TAB_CODE)) {
+    if (body.includes(marker)) {
       urls.push(route.request().url());
       await held;
     }
@@ -38,6 +41,6 @@ export async function holdRosterChunk(page) {
 /** React has attached to the page (its root is made) and asked for the held chunk, and the page has not woken. */
 export async function attachedNotAwake(page, hold) {
   await page.waitForFunction(() => Object.keys(document).some((k) => k.startsWith("__reactContainer")));
-  await expect.poll(() => hold.urls.length, { message: "원정대 탭 조각을 잡아 둠" }).toBeGreaterThan(0);
+  await expect.poll(() => hold.urls.length, { message: "깨우는 데 필요한 조각을 잡아 둠" }).toBeGreaterThan(0);
   expect(await page.evaluate(() => !!window.__lkHydrated), "깨어나기 전").toBe(false);
 }
