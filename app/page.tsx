@@ -12,6 +12,7 @@ import { jsonLdText, siteJsonLd } from "@/lib/site-jsonld";
 import { devNotesNow } from "@/lib/dev-notes/files";
 import { getDevNoteList } from "@/lib/dev-notes/server";
 import { latestUpdates } from "@/lib/home/updates";
+import { watchPrefetch } from "@/lib/home/prefetch-miss";
 
 // Schedule and notices change through the day; render per request so the
 // first HTML already carries them (the backend caches 30 / 10 minutes).
@@ -35,14 +36,15 @@ export default async function Home({
     getSchedule(null, prefetch),
     getNews(15, prefetch),
     // The popular list (aside, near the top on phones) also comes in the first
-    // HTML so it does not push the cards below when it arrives (CLS).
-    getPopular("24h", 10, deadline),
+    // HTML so it does not push the cards below when it arrives (CLS). A miss
+    // writes one log line (#2584): how often the card goes out waiting.
+    watchPrefetch("popular", getPopular("24h", 10, deadline), deadline),
     // The market summary and server info too: every card that would otherwise
     // grow after hydration and push the next ones down.
     getMarketBoard(new URLSearchParams({ tab: "REFINING" }), deadline),
     getStats("servers", {}, deadline),
     // 인기 길드 (POPULAR_GUILDS) under the popular characters, in the first HTML too.
-    popularGuilds ? getPopularGuilds({ period: guildPeriod }, deadline) : null,
+    popularGuilds ? watchPrefetch("popular-guilds", getPopularGuilds({ period: guildPeriod }, deadline), deadline) : null,
   ]);
   // Request-time snapshot in a dynamic Server Component, shared with hydration.
   // eslint-disable-next-line react-hooks/purity
