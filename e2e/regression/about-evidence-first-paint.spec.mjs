@@ -20,14 +20,20 @@ const cutsArriving = (page) =>
     const cuts = [...[...visual.children].slice(1), ...[...pipeline.children].slice(1)];
     const name = (el) => (el.className.split(" ")[0] || el.tagName.toLowerCase()).replace(/^.*_/, "");
     const box = (r) => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+    // The picture's place in the page layout: offsets, not the screen box. The box carries the entrance's transform
+    // (still easing in, Reveal) and the scroll a page shortened by the cut may clamp; neither is the picture moving.
+    const layoutTop = () => {
+      let top = 0;
+      for (let el = visual; el; el = el.offsetParent) top += el.offsetTop;
+      return top;
+    };
     const out = [];
     for (const cut of cuts) {
       // The picture's middle in the middle of the screen (a shift only counts in view).
       const r = visual.getBoundingClientRect();
       scrollTo(0, r.top + scrollY + r.height / 2 - innerHeight / 2);
       await frame();
-      // In page coordinates: a page shortened by the cut may clamp the scroll, which is not the picture moving.
-      const before = visual.getBoundingClientRect().top + scrollY;
+      const before = layoutTop();
       const after = [];
       for (let node = cut; node && node !== document.body; node = node.parentElement) {
         const siblings = node === cut ? [cut] : [];
@@ -36,7 +42,7 @@ const cutsArriving = (page) =>
       }
       for (const [, siblings] of after) for (const node of siblings) node.remove();
       await frame();
-      const cutTop = visual.getBoundingClientRect().top + scrollY;
+      const cutTop = layoutTop();
       const entries = [];
       const observer = new PerformanceObserver((list) => entries.push(...list.getEntries()));
       observer.observe({ type: "layout-shift" });
