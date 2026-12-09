@@ -164,11 +164,15 @@ for (const [clock, pin] of DAYS)
       console.log(`${label}: data-kept ${kept === null ? "없음" : "있음"}, 전체↔내 일정 흔들림 ${direct.join(" / ")}, ${resized.summary}`);
     });
 
-// A reflow Chrome does report, on two pages that end the same (code review P2 #2521): after the resize, both pages get
-// the same nudge in a later frame, the board down (it runs past the bottom of the screen at these widths, not at 768, so its
-// reported rect is cut at the screen's edge) and a heading's text 12px in (a Text source, whose rect is the text's own).
-// Nothing ends anywhere the other page does not, so nothing is counted; and both kinds of source were reported, so the
-// comparison really ran on them (the CI diag of #2519 logged no shift at all).
+// A reflow on two pages that end the same (code review P2 #2521): after the resize, both pages get the same nudge in a
+// later frame, the board down (it runs past the bottom of the screen at these widths, not at 768, so the rect Chrome
+// reports for it is cut at the screen's edge) and a heading's text 12px in (a Text source, whose rect is the text's own).
+// Nothing ends anywhere the other page does not, so nothing is counted.
+// Chrome reports such a move only some of the time (#2605: none reported in 1 of 10 runs, 5 of 10 with the CPU 4x
+// slower, while the measured rects show both moves). So the leg does not wait on the report: it measures the nudge on
+// both pages (the precondition: the board 24px down and past the screen's bottom, the text 12px in), builds the two
+// sources the way Chrome reports them (the board's rect cut at the screen's edge) and runs the same comparison on them
+// (countedOf), every run. What Chrome did report goes through that comparison as well (widthChange), and is logged.
 for (const width of [320, 360])
   test(`@A7 /schedule 폭을 바꾼 뒤 두 쪽이 같게 움직이면 화면 밖까지 긴 상자와 글자도 세지 않는다 @${width} @regression`, async ({ page }) => {
     const pin = (p) => pinScheduleDay(p);
@@ -181,26 +185,80 @@ for (const width of [320, 360])
     const resized = await widthChange(page, pin, board, width, label, nudge);
     const past = resized.shifts.filter((s) => !s.text && s.settled && s.settled.y + s.settled.h > SCREEN && s.now.h < s.settled.h);
     const text = resized.shifts.filter((s) => s.text);
-    console.log(`${label}: ${resized.summary}, 화면 밖까지 긴 상자 ${past.map((s) => s.name).join(" ") || "없음"}, 글자 ${text.map((s) => s.name).join(" ") || "없음"}`);
-    expect(past.length, `${label}: 화면 아래로 넘치는 상자의 흔들림이 기록되지 않음 (${resized.all})`).toBeGreaterThan(0);
-    expect(text.length, `${label}: 글자의 흔들림이 기록되지 않음 (${resized.all})`).toBeGreaterThan(0);
+    const moves = (side, nudged) => nudged.map((n) => `${side} ${n.name} ${rectText(n.before)}→${rectText(n.after)} (화면 안 ${rectText(n.cut)})`).join("; ");
+    const measured = `${moves("이 쪽", resized.nudged)} / ${moves("지킨 자리 없는 쪽", resized.baseline.nudged)}`;
+    console.log(
+      `${label}: ${resized.summary}, Chrome 보고: 화면 밖까지 긴 상자 ${past.map((s) => s.name).join(" ") || "없음"}, 글자 ${text.map((s) => s.name).join(" ") || "없음"}; 잰 움직임: ${measured}`,
+    );
+    // The precondition, measured on both pages: the nudge moved the board 24px down, past the screen's bottom (so a rect
+    // cut at the screen's edge is shorter than its box), and the heading's text 12px in.
+    for (const [side, nudged] of [["이 쪽", resized.nudged], ["지킨 자리 없는 쪽", resized.baseline.nudged]]) {
+      const [moved, indented] = nudged;
+      expect(moved.after.y - moved.before.y, `${label}: 전제 조건 — ${side} 일정판이 24px 내려감 (${measured})`).toBe(24);
+      expect(moved.after.y + moved.after.h, `${label}: 전제 조건 — ${side} 일정판이 화면 아래로 넘침 (${measured})`).toBeGreaterThan(SCREEN);
+      expect(moved.cut.h, `${label}: 전제 조건 — ${side} 일정판의 화면 안 부분이 상자보다 짧음 (${measured})`).toBeLessThan(moved.after.h);
+      expect(indented.text, `${label}: 전제 조건 — 두 번째로 잰 것은 글자`).toBe(true);
+      expect(indented.after.x - indented.before.x, `${label}: 전제 조건 — ${side} 제목 글자가 12px 들어감 (${measured})`).toBe(12);
+    }
+    // The comparison on the two sources as Chrome reports them, every run: neither is counted.
+    const built = resized.nudged.map((n) => ({ key: n.key, name: n.name, text: n.text, prev: n.before, now: n.cut, settled: n.settled }));
+    expect(
+      countedOf(built, resized.baseline.rects).map((s) => `${s.name} 끝 ${rectText(s.settled)} / 지킨 자리 없는 쪽 끝 ${rectText(resized.baseline.rects[s.key])}`),
+      `${label}: 같게 움직인 화면 밖까지 긴 상자 · 글자를 셈 (${measured})`,
+    ).toEqual([]);
   });
 
-/** The nudge of the leg above, in the page: the board down, then a heading's text in, each in a frame of its own. */
+/**
+ * The nudge of the leg above, in the page: the board down, then a heading's text in, each in a frame of its own. It
+ * records what it moved in `window.__nudged` (read by resizeAndRecord): each node's key and name, its whole rect before
+ * and after, and the part of it on the screen after (the rect Chrome reports for a move, cut at the screen's edge).
+ */
 async function nudge(page) {
   await page.evaluate(async () => {
     const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     const board = document.querySelector("section[aria-labelledby='my-schedule-heading']").parentElement;
+    const heading = board.querySelector("h3");
+    const words = [...heading.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    const own = (node) => {
+      if (node.nodeType !== Node.TEXT_NODE) return node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect();
+    };
+    const onScreen = (r) => {
+      const [left, top] = [Math.max(r.left, 0), Math.max(r.top, 0)];
+      const [right, bottom] = [Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)];
+      return { x: Math.round(left), y: Math.round(top), w: Math.round(Math.max(0, right - left)), h: Math.round(Math.max(0, bottom - top)) };
+    };
+    const nodes = [board, words];
+    const before = nodes.map((node) => window.__lkWhole(node));
     // Nothing on the screen is held still by the browser (scroll anchoring): the move is a shift on both pages.
     document.documentElement.style.overflowAnchor = "none";
     board.style.marginTop = "24px";
     await frame();
-    board.querySelector("h3").style.textIndent = "12px";
+    heading.style.textIndent = "12px";
     await frame();
+    window.__nudged = nodes.map((node, i) => ({
+      key: window.__lkKey(node),
+      name: window.__lkName(node),
+      text: node.nodeType === Node.TEXT_NODE,
+      before: before[i],
+      after: window.__lkWhole(node),
+      cut: onScreen(own(node)),
+    }));
   });
 }
 
 const rectText = (r) => (r ? `${r.x},${r.y} ${r.w}x${r.h}` : "없음");
+
+/**
+ * The sources counted: each one's whole rect once settled (never the reported rect, cut at the screen's edge: code
+ * review P2 #2521) held against the same node's on the page that kept nothing; one that ends anywhere else is counted.
+ */
+const countedOf = (sources, rects) => {
+  const off = (a, b) => !a || !b || ["x", "y", "w", "h"].some((k) => Math.abs(a[k] - b[k]) > 1);
+  return sources.filter((s) => off(s.settled, rects[s.key]));
+};
 
 /**
  * The width change (+30px) at the end of a test, checked. It lets go of the kept height before the next frame: in the
@@ -224,9 +282,9 @@ async function widthChange(page, pin, board, width, label, nudge) {
   expect(resized.first.kept, `${label}: 폭 바꾼 첫 프레임에 아직 지킨 높이 (${first})`).toBe(false);
   expect(resized.first.height, `${label}: 폭 바꾼 첫 프레임의 일정판 높이가 끝 높이와 다름 (${first})`).toBe(resized.settled);
 
-  const baseline = await resizedWithoutKept(page, pin, width, scroll, [...resized.shifts.map((s) => s.key), ...resized.blocks.map((b) => b.key)], nudge);
-  const off = (a, b) => !a || !b || ["x", "y", "w", "h"].some((k) => Math.abs(a[k] - b[k]) > 1);
-  const counted = resized.shifts.filter((s) => off(s.settled, baseline.rects[s.key]));
+  const keys = [...resized.shifts, ...resized.blocks, ...(resized.nudged ?? [])].map((s) => s.key);
+  const baseline = await resizedWithoutKept(page, pin, width, scroll, keys, nudge);
+  const counted = countedOf(resized.shifts, baseline.rects);
   const line = (s) => `${s.name} ${rectText(s.prev)}→${rectText(s.now)} 끝 ${rectText(s.settled)} (resize 뒤 ${s.after}ms, 점수 ${s.v})`;
   const all = [
     ...resized.shifts.map((s) => `이 쪽 ${line(s)} / 지킨 자리 없는 쪽 끝 ${rectText(baseline.rects[s.key])}`),
@@ -239,6 +297,8 @@ async function widthChange(page, pin, board, width, label, nudge) {
     expect(rectText(block.rect), `${label}: 폭 바꾼 뒤 ${block.name} 자리 (${all})`).toBe(rectText(baseline.rects[block.key]));
   return {
     shifts: resized.shifts,
+    nudged: resized.nudged,
+    baseline,
     all,
     summary: `폭 바꿈 ${first}, 흔들림 이 쪽 ${resized.shifts.length} / 지킨 자리 없는 쪽 ${baseline.shifts.length}, 셈 0`,
   };
@@ -290,7 +350,7 @@ async function resizeAndRecord(page, board, to, nudge) {
       return text(node) ? `${own}>"${node.textContent.trim().slice(0, 12)}"` : `${element.parentElement ? `${name(element.parentElement)}>` : ""}${own}`;
     };
     const log = (window.__resized = { at: null, first: null, sources: [] });
-    Object.assign(window, { __lkKey: key, __lkWhole: whole, __lkFind: find });
+    Object.assign(window, { __lkKey: key, __lkWhole: whole, __lkFind: find, __lkName: name, __nudged: null });
     const take = (entries) => {
       for (const entry of entries)
         for (const s of entry.sources ?? [])
@@ -331,6 +391,8 @@ async function resizeAndRecord(page, board, to, nudge) {
     return {
       first: log.first,
       settled: Math.round(el.getBoundingClientRect().height),
+      // What the nudge moved (if it ran), with each node's whole rect once settled.
+      nudged: window.__nudged?.map((n) => ({ ...n, settled: window.__lkWhole(window.__lkFind(n.key)) })) ?? null,
       scroll: Math.round(scrollY),
       shifts: sources.filter((s) => s.t >= log.at - 1).map((s) => ({ ...s, after: Math.round(s.t - log.at) })),
       blocks,
@@ -355,9 +417,9 @@ async function resizedWithoutKept(page, pin, width, scroll, keys, nudge) {
     await expect.poll(() => other.evaluate(() => Math.round(scrollY))).toBe(scroll);
     await other.waitForTimeout(500);
     await expect(board).not.toHaveAttribute("data-kept");
-    const { shifts, scroll: after } = await resizeAndRecord(other, board, width + 30, nudge);
+    const { shifts, nudged, scroll: after } = await resizeAndRecord(other, board, width + 30, nudge);
     const rects = await other.evaluate((keys) => Object.fromEntries(keys.map((key) => [key, window.__lkWhole(window.__lkFind(key))])), keys);
-    return { shifts, scroll: after, rects };
+    return { shifts, nudged, scroll: after, rects };
   } finally {
     await other.close();
   }
