@@ -1,17 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
-import { earlyClickScript, markCommitted, replayEarlyClicks, type EarlyClickWindow } from "../lib/early-clicks";
+import {
+  earlyClickScript,
+  markCommitted,
+  markLateWoken,
+  replayEarlyClicks,
+  replayLateClicks,
+  type EarlyClickWindow,
+} from "../lib/early-clicks";
 
-/** A button as the recorder sees it: closest() finds itself, click() counts. */
-function fakeButton(name: string, { noReplay = false, disabled = false } = {}) {
+/**
+ * A button as the recorder sees it: closest() finds itself, and the late part around it when `late` (a part that
+ * streamed in after the first HTML, marked data-lk-late; #2576); click() counts.
+ */
+function fakeButton(name: string, { noReplay = false, disabled = false, late = false } = {}) {
+  const part = { late: true };
   const button = {
     name,
     clicks: 0,
     disabled,
     isConnected: true,
     getAttribute: () => null,
-    closest: (selector: string) => (selector.includes("button") && !noReplay ? button : null),
+    closest: (selector: string) =>
+      selector === "[data-lk-late]" ? (late ? part : null) : selector.includes("button") && !noReplay ? button : null,
     click() {
       button.clicks++;
     },
@@ -26,7 +38,6 @@ function page() {
   let listener: ((e: unknown) => void) | null = null;
   const document = {
     addEventListener: (_type: string, fn: (e: unknown) => void) => (listener = fn),
-    removeEventListener: () => (listener = null),
   };
   const w: EarlyClickWindow & Record<string, unknown> = {};
   vm.runInNewContext(earlyClickScript, { window: w, document });
@@ -35,7 +46,7 @@ function page() {
     listener?.(event);
     return event as unknown as Event;
   };
-  return { w, press, listening: () => listener !== null };
+  return { w, press };
 }
 
 test("a press before the commit is remembered and replayed once after it (#2571)", async () => {
@@ -56,15 +67,69 @@ test("a press before the commit is remembered and replayed once after it (#2571)
   assert.equal(tab.clicks, 1);
 });
 
-test("after the commit a press is React's own: not remembered, the listener goes", async () => {
-  const { w, press, listening } = page();
+test("after the commit a press outside a late part is React's own: not remembered", async () => {
+  const { w, press } = page();
   markCommitted(w);
   const star = fakeButton("즐겨찾기");
   press(star);
-  assert.equal(listening(), false);
+  assert.equal((w.__lkEarlyClicks ?? []).length, 0);
   replayEarlyClicks(w);
   await settled();
   assert.equal(star.clicks, 0);
+});
+
+test("a press inside a late part after the page woke is replayed once when that part wakes (#2576)", async () => {
+  const { w, press } = page();
+  markCommitted(w);
+  replayEarlyClicks(w);
+  const tab = fakeButton("칭호", { late: true });
+  press(tab);
+  await settled();
+  assert.equal(tab.clicks, 0);
+  markLateWoken(w);
+  replayLateClicks(w);
+  // After the part's round of effects, as for the page.
+  assert.equal(tab.clicks, 0);
+  await settled();
+  assert.equal(tab.clicks, 1);
+  replayLateClicks(w);
+  await settled();
+  assert.equal(tab.clicks, 1);
+});
+
+test("a press inside a late part before the page woke waits for that part, the others go with the page", async () => {
+  const { w, press } = page();
+  const header = fakeButton("메뉴");
+  const tab = fakeButton("칭호", { late: true });
+  press(header);
+  press(tab);
+  markCommitted(w);
+  replayEarlyClicks(w);
+  await settled();
+  assert.deepEqual([header.clicks, tab.clicks], [1, 0]);
+  markLateWoken(w);
+  replayLateClicks(w);
+  await settled();
+  assert.deepEqual([header.clicks, tab.clicks], [1, 1]);
+});
+
+test("a press that makes the late part wake right then (React runs it) is not replayed; after it woke, nothing is remembered", async () => {
+  const { w, press } = page();
+  markCommitted(w);
+  replayEarlyClicks(w);
+  const before = fakeButton("앞서 누름", { late: true });
+  const now = fakeButton("지금 누름", { late: true });
+  press(before);
+  const event = press(now);
+  w.event = event;
+  markLateWoken(w);
+  replayLateClicks(w);
+  w.event = undefined;
+  await settled();
+  assert.deepEqual([before.clicks, now.clicks], [1, 0]);
+  const later = fakeButton("나중 누름", { late: true });
+  press(later);
+  assert.equal((w.__lkEarlyClicks ?? []).length, 0);
 });
 
 test("a press that makes React commit right then (React runs it) is not replayed", async () => {
