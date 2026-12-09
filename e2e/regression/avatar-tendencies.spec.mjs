@@ -20,14 +20,15 @@ const TENDENCY = /^(지성|담력|매력|친절) \d+( · (지성|담력|매력|�
 async function tendencyLines(list) {
   return list.locator("li small").evaluateAll((els, source) => {
     const pattern = new RegExp(source);
+    // Any computed colour (rgb(), color(srgb …) from color-mix, oklch(), …) read back as sRGB through a canvas.
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const parse = (c) => {
-      const m = c.match(/rgba?\(([^)]+)\)/);
-      if (!m) return null;
-      const [r, g, b, a = 1] = m[1]
-        .split(/[ ,/]+/)
-        .filter(Boolean)
-        .map(Number);
-      return { r, g, b, a };
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "#000";
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return { r, g, b, a: a / 255 };
     };
     const lum = ({ r, g, b }) => {
       const f = (v) =>
@@ -50,7 +51,7 @@ async function tendencyLines(list) {
         while (node && !bg) {
           const style = getComputedStyle(node);
           const c = parse(style.backgroundColor);
-          if (c && c.a >= 0.95) bg = c;
+          if (c.a >= 0.95) bg = c;
           else opacity *= Number(style.opacity);
           node = node.parentElement;
         }
@@ -73,10 +74,13 @@ async function tendencyLines(list) {
 }
 
 async function expectTendencyLinesFit(list, label) {
+  // A one-shot read (no auto-wait): the rows are in (the callers' toHaveText waits), and the web font must be in
+  // too, or a line measured in the fallback font could wrap differently once the real one lands.
+  await list.page().evaluate(() => document.fonts.ready);
   const lines = await tendencyLines(list);
   expect(lines.length, `${label}: 성향 줄이 하나도 없음`).toBeGreaterThan(0);
   for (const line of lines) {
-    expect(line.lines, `${label}: "${line.text}" 줄바꿈`).toBe(1);
+    expect(line.lines, `${label}: "${line.text}" ${line.lines ? "줄바꿈" : "보이지 않음"}`).toBe(1);
     expect(line.cut, `${label}: "${line.text}" 잘림`).toBe(false);
     expect(
       line.contrast,
