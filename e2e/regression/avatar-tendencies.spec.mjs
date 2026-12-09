@@ -163,8 +163,8 @@ test("혼자 착용한 IsInner=false 아바타는 기본 칸으로 표시하고 
 });
 
 // #1109: the avatars of one saved real response as the api returned them (names neutral, the rest as is). Each
-// row's 성향 line is that avatar's 성향 line in its official tooltip, word for word; the total is the worn base
-// pieces only (the four 덧입기 are overlay true) and has no 친절 because no base piece gives one.
+// row's 성향 line is that avatar's 성향 line in its official tooltip, word for word; the total is every piece
+// except the four 덧입기 (overlay true): the 4 base and 3 lone pieces, so no 친절, which none of them gives.
 test("실제 응답 모양: 아바타마다 툴팁의 성향 줄 그대로, 합계는 덧입기 빼고 @regression", async ({
   page,
 }) => {
