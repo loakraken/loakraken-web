@@ -365,6 +365,8 @@
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
 }
+/* zz #1109 bite: the 성향 line too faint to read */
+.itemText small.avatarTendency { color: color-mix(in srgb, currentColor 30%, transparent); opacity: 0.35; }
 /* 문장·심볼 pictures, a fixed 24px each, then any name as text. */
 .itemText small.decorations {
   display: flex;
