@@ -61,6 +61,9 @@ jobs:
       # 응답 검증기(ajv · 계약 JSON)는 서버 전용: 브라우저 코드에 들어오면 실패(#1251).
       - name: No server-only validators in browser code
         run: npm run check:client-bundle
+      # 지연 로드 목록(react-loadable-manifest)이 빌드가 만들지 않은 파일을 가리키면 실패: 그 화면은 그 파일을 받으려다 404를 낸다(#2610).
+      - name: Loadable lists name only built files
+        run: npm run check:loadable-chunks
 
   # 검사 통과 뒤에만 이미지를 올린다. 저장소 변수 PUBLISH_IMAGES가 'true'일 때만(기본 꺼짐).
   publish:
