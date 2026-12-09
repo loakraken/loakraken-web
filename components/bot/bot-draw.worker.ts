@@ -3,7 +3,7 @@
 // plastic form (warmBotAvatarPlastic, ~130 ms at 4× CPU for the home bot) and draws the frame (drawBotAvatarFrame),
 // with bot-avatars' public exports only.
 //
-// It draws only where the GL renderer is clearly hardware (#2609, bot-gl.ts): asked to check, it looks at the renderer
+// It draws only where the GL renderer is clearly hardware (#2609, bot-gl.ts): on "start" it looks at the renderer
 // first, off the main thread, and says so with "ready"; on software GL the page draws the mascots itself.
 //
 // One shim: the renderer makes one scratch canvas with document.createElement and no guard (its other scratch
@@ -22,7 +22,7 @@ if (typeof scope.document === "undefined") scope.document = { createElement: () 
 type Setup = { t: "setup"; id: number; canvas?: OffscreenCanvas; type: BotType; theme: "light" | "dark"; dpr: number; box: number; px: number };
 type Draw = { t: "draw"; id: number; pose: BotAvatarPose; wear: BotWear; probe?: boolean };
 type Drop = { t: "drop"; id: number };
-type Start = { t: "start"; check: boolean };
+type Start = { t: "start" };
 
 type View = {
   canvas: OffscreenCanvas;
@@ -38,9 +38,9 @@ const views = new Map<number, View>();
 self.onmessage = (event: MessageEvent<Setup | Draw | Drop | Start>) => {
   const m = event.data;
   if (m.t === "start") {
-    // The renderer, from a 1×1 canvas let go at once (nothing drawn); no check when the page already knows.
-    const renderer = m.check ? glRenderer(new OffscreenCanvas(1, 1)) : null;
-    self.postMessage({ t: "ready", gpu: renderer === null || hardwareGl(renderer), renderer });
+    // The renderer, from a 1×1 canvas let go at once (nothing drawn); checked on every start (see drawerFor).
+    const renderer = glRenderer(new OffscreenCanvas(1, 1));
+    self.postMessage({ t: "ready", gpu: hardwareGl(renderer), renderer });
     return;
   }
   if (m.t === "drop") {

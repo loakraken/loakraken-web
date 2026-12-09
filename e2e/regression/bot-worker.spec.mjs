@@ -214,8 +214,9 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
 
   // #2609: worker는 GL이 분명히 하드웨어일 때만 그린다(GPU 없이 그리는 Chrome에서 worker가 캔버스에 그리면 페이지가 멈출 수
   // 있었다). 처음 방문에 worker가 GL을 보고(그리기 전에, 메인 스레드 밖에서) 판정을 이 브라우저에 남기고, 그 판정대로
-  // 그린다. 다시 오면 남긴 판정을 쓰고 다시 보지 않는다. 이 시험은 어느 판정이든(로컬 GPU · CI 소프트웨어) 판정대로인지 본다.
-  test("GL 판정: 처음에 한 번 보고 남기며, 판정대로 그리고, 다시 오면 보지 않는다", async ({ page }) => {
+  // 그린다. 다시 오면 소프트웨어 판정은 그대로 써서 worker를 만들지 않고, 하드웨어 판정은 그사이 소프트웨어로 바뀌었을
+  // 수 있어(GPU 오류 · 드라이버 차단) worker가 다시 본다. 이 시험은 어느 판정이든(로컬 GPU · CI 소프트웨어) 판정대로인지 본다.
+  test("GL 판정: 처음에 보고 남기며 판정대로 그리고, 다시 오면 하드웨어는 다시 보고 소프트웨어는 worker 없이 그린다", async ({ page }) => {
     await page.addInitScript(() => {
       const Real = window.Worker;
       window.__workers = 0;
@@ -223,7 +224,7 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
       window.Worker = class extends Real {
         constructor(...args) { super(...args); window.__workers++; }
         postMessage(m, ...rest) {
-          if (m?.t === "start") window.__starts.push(m.check);
+          if (m?.t === "start") window.__starts.push(m.t);
           return super.postMessage(m, ...rest);
         }
       };
@@ -231,10 +232,10 @@ test.describe("봇 그리기 worker · 페이지 길 @regression", () => {
     await load(page, 1280);
     const gpu = await readGl(page);
     expect(gpu, "판정을 남김").not.toBeNull();
-    expect(await page.evaluate(() => window.__starts), "처음에는 worker가 GL을 봄").toEqual([true]);
+    expect(await page.evaluate(() => window.__starts), "처음에는 worker가 GL을 봄").toEqual(["start"]);
     expect(await inWorker(page), `판정(하드웨어 ${gpu})대로 그림`).toBe(gpu);
     await load(page, 1280);
-    expect(await page.evaluate(() => window.__starts), "다시 오면 보지 않음").toEqual(gpu ? [false] : []);
+    expect(await page.evaluate(() => window.__starts), "하드웨어는 다시 봄, 소프트웨어는 worker 없음").toEqual(gpu ? ["start"] : []);
     expect(await page.evaluate(() => window.__workers), "소프트웨어 판정이면 worker를 만들지 않음").toBe(gpu ? 1 : 0);
     expect(await inWorker(page)).toBe(gpu);
   });

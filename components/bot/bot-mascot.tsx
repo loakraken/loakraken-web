@@ -88,8 +88,8 @@ const STATE_WORDS: Record<BotState, string> = { default: "기다리는 중", wor
 // Worker, OffscreenCanvas or transferControlToOffscreen, the worker did not start, or the GL renderer is not clearly
 // a hardware one (#2609, bot-gl.ts: with Chrome drawing without a GPU, a worker drawing a canvas could leave the
 // page's frame update waiting for good): the canvas is drawn here then. The worker checks the renderer itself, off
-// the main thread, and the verdict is kept per browser, so a later visit skips the check (and, on software GL, the
-// worker). A canvas goes over only once the worker has said it is ready (its code ran, hardware GL): a canvas handed
+// the main thread, each time it starts; a software verdict is kept per browser, so a later visit there skips the
+// worker altogether. A canvas goes over only once the worker has said it is ready (its code ran, hardware GL): a canvas handed
 // to a worker that never runs could not be drawn by anyone, so until then nothing is handed over.
 let drawer: Worker | null | undefined;
 let starting: Promise<Worker | null> | undefined;
@@ -160,12 +160,15 @@ function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null
       const m = event.data;
       if (m?.t === "ready") {
         const gpu = m.gpu === true;
-        if (known === null) storeGl(storage, ua, gpu);
+        if (known !== gpu) storeGl(storage, ua, gpu);
         settle(gpu);
       } else if (m?.t === "drawn" && typeof m.id === "number") framed(m.id, m.blank === true);
     });
     try {
-      worker.postMessage({ t: "start", check: known === null });
+      // Always checked (off the main thread) before the worker draws: a browser that had hardware GL can fall back
+      // to software later with the same user agent (a GPU crash, a driver put on the blocklist). Only a stored
+      // software verdict is trusted, and it only spares the worker. No verdict in time: the page draws.
+      worker.postMessage({ t: "start" });
     } catch {
       settle(false);
       return;
