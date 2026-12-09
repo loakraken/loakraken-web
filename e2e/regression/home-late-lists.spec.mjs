@@ -125,7 +125,11 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
           sections.map((s) =>
             s.evaluate((el) => {
               const list = el.querySelector("ol") ?? [...el.querySelectorAll("p")].find((p) => /집계하고/.test(p.textContent));
-              return Math.round(list.parentElement.getBoundingClientRect().height - list.getBoundingClientRect().height);
+              // The room the list takes in its parent (its margin box): the list has 5px of ring room around its rows as
+              // padding, given back as margin (#2597), so its own box is 10px taller than what it takes.
+              const style = getComputedStyle(list);
+              const takes = list.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+              return Math.round(list.parentElement.getBoundingClientRect().height - takes);
             }),
           ),
         );

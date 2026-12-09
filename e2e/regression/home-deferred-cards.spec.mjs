@@ -26,9 +26,10 @@ async function openHome(page, width, hash = "") {
 // Read how far that element moved on screen (what a reader sees) and how far the scroll position was corrected since
 // the scroll (jump). A position cut back because the page got shorter at its bottom (clamped) is logged apart from a
 // correction. Never still within WAIT_MS is a result too: `settled` false, which check() fails.
-// The deferred cards (home.module.css .deferred > .column > *). content-visibility skips a card's contents, not the card:
-// whether it has been drawn is asked of its first child.
-const DEFERRED_CARDS = "[class*='deferred'] > [class*='column'] > *";
+// The deferred cards (home.module.css .deferred > .column > *), and the two popular cards' lists, which wait in cards
+// drawn at once (.deferred .popular, #2593). content-visibility skips a box's contents, not the box: whether it has been
+// drawn is asked of its first child.
+const DEFERRED_CARDS = "[class*='deferred'] > [class*='column'] > *, [class*='deferred'] ol[class*='_popular']";
 const STILL = 5;
 const WAIT_MS = 3000;
 const step = (page, y) =>

@@ -27,13 +27,20 @@ test("WebKit 폰: 스크롤 앵커링이 있을 때만 홈 카드를 미루고, 
     cards: [...document.querySelectorAll("main [class*='deferred'] > [class*='column'] > *")].map((card) => ({
       id: card.getAttribute("aria-labelledby"),
       cv: getComputedStyle(card).contentVisibility || "visible",
+      list: card.querySelector("ol") ? getComputedStyle(card.querySelector("ol")).contentVisibility || "visible" : null,
     })),
   }));
   test.info().annotations.push({ type: "anchoring", description: String(anchoring) });
   expect(cards.length, "홈 카드").toBeGreaterThan(0);
-  // The last cards (on screen at the very bottom) are always drawn; the others wait only where anchoring exists.
+  // The last cards (on screen at the very bottom) are always drawn; the others wait only where anchoring exists. The
+  // two popular cards are drawn at once and only their list waits (#2593).
   const tail = ["notice-heading", "event-heading", "updates-heading", "server-heading"];
-  const want = cards.map(({ id }) => ({ id, cv: anchoring && !tail.includes(id) ? "auto" : "visible" }));
+  const popular = ["popular-heading", "popular-guilds-heading"];
+  const want = cards.map(({ id, list }) => ({
+    id,
+    cv: anchoring && !tail.includes(id) && !popular.includes(id) ? "auto" : "visible",
+    list: popular.includes(id) && list !== null ? (anchoring ? "auto" : "visible") : list,
+  }));
   expect(cards, `앵커링 ${anchoring ? "있음: 미룬다" : "없음: 미루지 않는다"}`).toEqual(want);
   const stride = await page.evaluate(() => Math.round(innerHeight * 0.7));
   const up = [await step(page, await page.evaluate(() => document.documentElement.scrollHeight - innerHeight))];
@@ -42,7 +49,7 @@ test("WebKit 폰: 스크롤 앵커링이 있을 때만 홈 카드를 미루고, 
   for (let y = stride; y < (await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)) + stride; y += stride)
     down.push(await step(page, y));
   const log = (steps) => steps.map((s) => `${s.y}${s.jump ? `(jump ${s.jump})` : ""}${s.moved ? `(moved ${s.moved})` : ""}`).join(" ");
-  console.log(`WebKit 앵커링 ${anchoring}, 카드 ${cards.map((c) => `${c.id} ${c.cv}`).join(", ")}\nWebKit 맨 아래→위: ${log(up)}\nWebKit 위→아래: ${log(down)}`);
+  console.log(`WebKit 앵커링 ${anchoring}, 카드 ${cards.map((c) => `${c.id} ${c.cv}${c.list ? ` (목록 ${c.list})` : ""}`).join(", ")}\nWebKit 맨 아래→위: ${log(up)}\nWebKit 위→아래: ${log(down)}`);
   expect([...up, ...down].filter((s) => Math.abs(s.moved) > 1), "화면 가운데 요소가 움직인 걸음").toEqual([]);
   // Without anchoring every card is drawn from the start: the scroll position is never corrected. With it, a card
   // drawn above the screen may correct it by the little its placeholder was short (the Chromium spec's bound).
