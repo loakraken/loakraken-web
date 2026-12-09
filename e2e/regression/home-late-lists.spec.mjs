@@ -96,7 +96,10 @@ test.describe("홈 인기 카드: 늦게 온 목록 @regression", () => {
           sections.map((s) =>
             s.evaluate((el) => {
               const list = el.querySelector("ol") ?? [...el.querySelectorAll("p")].find((p) => /집계하고/.test(p.textContent));
-              return Math.round(list.parentElement.getBoundingClientRect().height - list.getBoundingClientRect().height);
+              // The list's inside (no padding): the list has 5px of ring room around its rows, given back as margin (#2597).
+              const style = getComputedStyle(list);
+              const inside = list.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+              return Math.round(list.parentElement.getBoundingClientRect().height - inside);
             }),
           ),
         );
