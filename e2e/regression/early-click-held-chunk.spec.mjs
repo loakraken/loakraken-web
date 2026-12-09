@@ -3,46 +3,7 @@
 // 붙는 순간 멈춰서, 그 사이의 첫 누름이 사라졌다('칭호'를 눌러도 원정대 목록 그대로). 이제 기록기는 React가 페이지를 다
 // 그린 순간까지 기억하고, 그 누름은 한 번만 다시 눌린다. 다 그린 뒤의 누름은 React의 것이라 기억하지 않는다.
 import { test, expect, characterPath } from "../support/fixtures.mjs";
-
-const TAB_CODE = "원정대 보기";
-
-/** Holds every script chunk that carries the roster tab's own code until released (the page cannot wake without it). */
-async function holdRosterChunk(page) {
-  let release;
-  const held = new Promise((r) => (release = r));
-  const urls = [];
-  await page.route("**/_next/static/chunks/*.js", async (route) => {
-    let response;
-    let body;
-    // A fetched answer can be let go before it is read (seen 1 in 20): fetch it again once, then pass the request on.
-    for (let tries = 0; body === undefined && tries < 2; tries++) {
-      try {
-        response = await route.fetch();
-        body = await response.text();
-      } catch {
-        body = undefined;
-      }
-    }
-    if (body === undefined) {
-      await route.continue().catch(() => {});
-      return;
-    }
-    if (body.includes(TAB_CODE)) {
-      urls.push(route.request().url());
-      await held;
-    }
-    // Sent as plain bytes, not as the fetched answer: that one may be let go while the chunk is held.
-    await route.fulfill({ status: response.status(), headers: response.headers(), body }).catch(() => {});
-  });
-  return { release: () => release(), urls };
-}
-
-/** React has attached to the page (its root is made) and asked for the held chunk, and the page has not woken. */
-async function attachedNotAwake(page, hold) {
-  await page.waitForFunction(() => Object.keys(document).some((k) => k.startsWith("__reactContainer")));
-  await expect.poll(() => hold.urls.length, { message: "원정대 탭 조각을 잡아 둠" }).toBeGreaterThan(0);
-  expect(await page.evaluate(() => !!window.__lkHydrated), "깨어나기 전").toBe(false);
-}
+import { attachedNotAwake, holdRosterChunk } from "../support/hold-roster-chunk.mjs";
 
 /** Every click on the favourite toggle, by whom: the person (trusted) or the replay (script). */
 async function countStarClicks(page) {
