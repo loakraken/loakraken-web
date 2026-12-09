@@ -221,7 +221,7 @@ export async function search({ url, send }) {
       detail: { parserVersion: "equipment-tooltip-v3", refineLevel, quality: 90, itemLevel: 1640 + refineLevel * 5, tier: 4, arkPassivePoint: null, effects: [], stoneEngravings: [], polishEffects: [], braceletEffects: [] },
     }));
   }
-  if (name === "상세" || name === "아바타옛응답" || name === "상세서포터" || name === "역할판정불가" || name === "서포터옛응답" || name === "점수순서서폿" || name === "코어단계서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === ARK_LONG_TEXT || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
+  if (name === "상세" || name === "아바타옛응답" || name === "아바타실제모양" || name === "상세서포터" || name === "역할판정불가" || name === "서포터옛응답" || name === "점수순서서폿" || name === "코어단계서폿" || name === "대세블레이드" || name === "가려짐긴값캐릭터" || name === "순위다섯자리긴값" || name === ARK_LONG_TEXT || name === "아크없음" || name === "효율준비중" || name === ARK_UNREAD || name === "팔찌못읽음" || name === "초상화" || name === "젬레벨모름" || name === GUARDED_EFFICIENCY) {
     // Detail-page mock: a locally supplied character file (never committed) or
     // the synthetic fixture, enriched with synthetic Tooltip detail and skills.
     if (process.env.MOCK_CHARACTER_FILE)
@@ -375,6 +375,26 @@ export async function search({ url, send }) {
         avatar.tendencies = [];
         delete avatar.overlay;
       }
+    // #1109: the avatars as the api returned them for one saved real response (12 pieces: 4 base 전설 with one or
+    // two-to-three 성향 types each, 3 lone pieces, 4 덧입기 with overlay true, 이동 효과 with none). Only the item names
+    // are neutral here; type, grade, isInner, overlay, effects and tendencies are the api's, in its order.
+    if (name === "아바타실제모양")
+      d.avatars = [
+        ["무기 아바타", "실제모양 무기", "전설", true, false, ["민첩 +2.00%"], t(["매력", 20])],
+        ["머리 아바타", "실제모양 머리", "전설", true, false, ["민첩 +2.00%"], t(["담력", 20])],
+        ["상의 아바타", "실제모양 상의", "전설", true, false, ["민첩 +2.00%"], t(["담력", 10], ["매력", 15])],
+        ["하의 아바타", "실제모양 하의", "전설", true, false, ["민첩 +2.00%"], t(["지성", 5], ["담력", 10], ["매력", 10])],
+        ["악기 아바타", "실제모양 악기", "영웅", false, false, [], t(["지성", 10])],
+        ["얼굴1 아바타", "실제모양 얼굴1", "영웅", false, false, [], t(["매력", 5])],
+        ["얼굴2 아바타", "실제모양 얼굴2", "영웅", false, false, [], t(["지성", 5])],
+        ["무기 아바타", "실제모양 무기 덧입기", "영웅", false, true, ["민첩 +1.00%"], t(["담력", 10], ["매력", 5])],
+        ["머리 아바타", "실제모양 머리 덧입기", "영웅", false, true, ["민첩 +1.00%"], t(["매력", 10], ["친절", 5])],
+        ["상의 아바타", "실제모양 상의 덧입기", "영웅", false, true, ["민첩 +1.00%"], t(["담력", 5], ["친절", 15])],
+        ["하의 아바타", "실제모양 하의 덧입기", "영웅", false, true, ["민첩 +1.00%"], t(["지성", 5], ["담력", 10], ["매력", 5])],
+        ["이동 효과", "실제모양 이동 효과", "영웅", false, false, [], []],
+      ].map(([type, name, grade, isInner, overlay, effects, tendencies]) => ({
+        type, name, icon: null, grade, isSet: false, isInner, effects, tendencies, overlay,
+      }));
     d.coverage.avatars = "PROVIDED";
     d.coverage.collectibles = "PROVIDED";
     for (const stat of d.stats) if (!stat.tooltip?.length) stat.tooltip = [`${stat.type} 효과가 적용됩니다. (합성 문구)`];
