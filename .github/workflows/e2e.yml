@@ -349,6 +349,7 @@ jobs:
           path: |
             e2e/test-results
             e2e/test-results-byok
+            e2e/test-results-armor-off
           if-no-files-found: ignore
           retention-days: 7
       # shard의 'Upload traces of retried tries'와 같다(#2614).
@@ -364,6 +365,9 @@ jobs:
             e2e/test-results-byok/**/trace.zip
             e2e/test-results-byok/**/test-failed-*.png
             e2e/test-results-byok/**/error-context.md
+            e2e/test-results-armor-off/**/trace.zip
+            e2e/test-results-armor-off/**/test-failed-*.png
+            e2e/test-results-armor-off/**/error-context.md
           if-no-files-found: ignore
           retention-days: 7
       # 성능 점검(비필수·정보용, PM 총괄 결정 2026-10-09). 390px·CPU 4배로 LCP·CLS·INP를 잰다.
