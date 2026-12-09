@@ -1,6 +1,6 @@
 // Local synthetic backend only. This process never accesses Lost Ark.
 import { createServer } from "node:http";
-import { counts, failures, release, userKeys } from "./mock/state.mjs";
+import { counts, failures, plannedRows, release, userKeys } from "./mock/state.mjs";
 import { alerts } from "./mock/alerts.mjs";
 import { marketsAuction } from "./mock/markets.mjs";
 import { refining } from "./mock/refining.mjs";
@@ -20,6 +20,14 @@ createServer(async (req, res) => {
   if (url.pathname.startsWith("/api/v1/markets") && process.env.MOCK_MARKET_DELAY_MS)
     await new Promise((resolve) => setTimeout(resolve, Number(process.env.MOCK_MARKET_DELAY_MS)));
   const send = (body, status = 200, headers = {}) => {
+    // A planned size (POST /__rows) cuts the next good answers' list on this path: 0 rows is the still-counting answer.
+    const sized = plannedRows.get(url.pathname);
+    if (sized && status === 200 && Array.isArray(body?.data?.items)) {
+      sized.times -= 1;
+      if (sized.times <= 0) plannedRows.delete(url.pathname);
+      body.data.items = body.data.items.slice(0, sized.rows);
+      if (sized.rows === 0) body.data.sampleStatus = "COLLECTING";
+    }
     res.writeHead(status, {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
@@ -56,6 +64,30 @@ createServer(async (req, res) => {
       return send({ code: "INVALID_REQUEST", message: "path required" }, 400);
     failures.set(plan.path, { status: Number(plan.status) || 502, times: Number(plan.times) || 1, code: plan.code });
     return send({ ok: true, armed: Object.fromEntries(failures) });
+  }
+  // Planned list sizes (#2593: the home remembers a popular list's shape from its server render): the next N good
+  // answers on a path carry at most `rows` rows (0: the still-counting answer). Arm:
+  //   POST /__rows {"path": "/api/v1/characters/popular", "rows": 4, "times": 1}
+  // DELETE /__rows clears them.
+  if (url.pathname === "/__rows") {
+    if (req.method === "DELETE") {
+      plannedRows.clear();
+      return send({ ok: true });
+    }
+    if (req.method !== "POST") return send({ code: "INVALID_REQUEST", message: "POST or DELETE" }, 405);
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    let plan;
+    try {
+      plan = JSON.parse(body || "{}");
+    } catch {
+      return send({ code: "INVALID_REQUEST", message: "JSON body" }, 400);
+    }
+    const rows = Number(plan.rows);
+    if (typeof plan.path !== "string" || !plan.path.startsWith("/") || !Number.isInteger(rows) || rows < 0)
+      return send({ code: "INVALID_REQUEST", message: "path and rows required" }, 400);
+    plannedRows.set(plan.path, { rows, times: Number(plan.times) || 1 });
+    return send({ ok: true });
   }
   // The user's own API key (BYOK, api #804): the web server forwards it as
   // X-LK-User-Key on the two character reads. GET /__userkeys answers, per
