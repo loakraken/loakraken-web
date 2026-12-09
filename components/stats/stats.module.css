@@ -907,6 +907,9 @@
    the list's first line (the roster ranking's first member link). There the summary reaches 44px down from the
    cell's top (its 9px padding + 35) and its tap area starts at the cell's top, so the list starts under the area. */
 @media (max-width: 699px), (pointer: coarse) {
+  .rosterMembers[open] > summary:global(.hit-44) {
+    min-height: 35px;
+  }
   .rosterMembers[open] > summary:global(.hit-44)::after {
     top: -9px;
     translate: -50% 0;
