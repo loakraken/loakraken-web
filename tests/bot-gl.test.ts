@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { GL_STORAGE_KEY, glRenderer, hardwareGl, storedGl, storeGl } from "../components/bot/bot-gl";
+import { GL_STORAGE_KEY, GL_VERSION, glRenderer, hardwareGl, storedGl, storeGl } from "../components/bot/bot-gl";
 
 // #2609: the mascot is drawn in a worker only on a clearly hardware GL renderer; anything else goes to the page.
 
@@ -87,7 +87,12 @@ test("the verdict is kept per user agent and read back safely", () => {
   assert.equal(storedGl(storage, "UA 2"), true);
   map.set(GL_STORAGE_KEY, "{not json");
   assert.equal(storedGl(storage, "UA 2"), null);
-  map.set(GL_STORAGE_KEY, JSON.stringify({ ua: "UA 2", gpu: "yes" }));
+  map.set(GL_STORAGE_KEY, JSON.stringify({ v: GL_VERSION, ua: "UA 2", gpu: "yes" }));
+  assert.equal(storedGl(storage, "UA 2"), null);
+  // A verdict under another rule version (the name lists changed) is checked again; one without a version too.
+  map.set(GL_STORAGE_KEY, JSON.stringify({ v: GL_VERSION + 1, ua: "UA 2", gpu: false }));
+  assert.equal(storedGl(storage, "UA 2"), null);
+  map.set(GL_STORAGE_KEY, JSON.stringify({ ua: "UA 2", gpu: false }));
   assert.equal(storedGl(storage, "UA 2"), null);
   const broken = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); } };
   assert.equal(storedGl(broken, "UA"), null);
@@ -105,6 +110,9 @@ test("the worker checks before it draws, and the page hands a canvas over only o
   assert.match(page, /if \(known === false\) return \(drawer = null\);/, "a stored software verdict: no worker");
   assert.match(page, /settle\(gpu\)/, "the worker is used only with gpu");
   assert.match(page, /postMessage\(\{ t: "start", check: known === null \}\)/, "checked once per browser");
+  assert.match(page, /if \(starting\) return starting;\s*const storage/, "the verdict is read once while the worker starts");
+  const support = source("e2e/support/bot-gl.mjs");
+  assert.match(support, new RegExp(`GL_VERSION = ${GL_VERSION};`), "the e2e helper writes the same rule version");
 });
 
 test("the mascot draws only on change and pauses off screen or in a hidden tab", () => {

@@ -48,15 +48,17 @@ export function glRenderer(canvas: GlCanvas): string {
 
 /** The page's stored verdict, per browser (a new user agent checks again). */
 export const GL_STORAGE_KEY = "loakraken-bot-gl";
-type Stored = { ua: string; gpu: boolean };
+/** The rule's version: raised when the name lists above change, so every browser checks again. */
+export const GL_VERSION = 1;
+type Stored = { v: number; ua: string; gpu: boolean };
 
-/** The stored verdict for this user agent, or null when there is none (or it is unreadable). */
+/** The stored verdict for this user agent and rule version, or null when there is none (or it is unreadable). */
 export function storedGl(storage: Pick<Storage, "getItem"> | null, ua: string): boolean | null {
   try {
     const raw = storage?.getItem(GL_STORAGE_KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<Stored>;
-    return value.ua === ua && typeof value.gpu === "boolean" ? value.gpu : null;
+    return value.v === GL_VERSION && value.ua === ua && typeof value.gpu === "boolean" ? value.gpu : null;
   } catch {
     return null;
   }
@@ -64,7 +66,7 @@ export function storedGl(storage: Pick<Storage, "getItem"> | null, ua: string): 
 
 export function storeGl(storage: Pick<Storage, "setItem"> | null, ua: string, gpu: boolean) {
   try {
-    storage?.setItem(GL_STORAGE_KEY, JSON.stringify({ ua, gpu } satisfies Stored));
+    storage?.setItem(GL_STORAGE_KEY, JSON.stringify({ v: GL_VERSION, ua, gpu } satisfies Stored));
   } catch {
     // private mode or full: checked again next time
   }

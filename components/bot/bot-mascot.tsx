@@ -116,6 +116,8 @@ function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null
   if (!(typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in el)) {
     return (drawer = null);
   }
+  // Starting already: the verdict is read once, not again for each mascot that mounts meanwhile.
+  if (starting) return starting;
   const storage = (() => {
     try {
       return window.localStorage;
@@ -126,7 +128,7 @@ function drawerFor(el: HTMLCanvasElement): Worker | null | Promise<Worker | null
   const ua = navigator.userAgent;
   const known = storedGl(storage, ua);
   if (known === false) return (drawer = null);
-  starting ??= new Promise((done) => {
+  starting = new Promise((done) => {
     let worker: Worker | undefined;
     let timer = 0;
     const settle = (ok: boolean) => {
