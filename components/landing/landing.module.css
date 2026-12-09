@@ -209,7 +209,9 @@ button.orbStage:focus-visible { outline: 3px solid var(--ring); outline-offset: 
 .evidenceTop > span:first-child { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--muted-foreground); }
 .pipeline { padding: 25px 28px; }
 .pipelineStep { position: relative; display: flex; align-items: center; gap: 17px; min-height: 96px; }
-.pipelineStep:last-child { min-height: 64px; }
+/* The third step by place, not :last-child (#2587): while the next step's HTML hasn't arrived, the step drawn last would
+   count as last, shrink to 64px, and its centred note would move 16px when the next step lands. */
+.pipelineStep:nth-child(3) { min-height: 64px; }
 .pipelineIcon { position: relative; display: grid; place-items: center; flex: none; align-self: flex-start; margin-top: 10px; width: 42px; height: 42px; border-radius: 14px; background: var(--background); color: var(--muted-foreground); }
 .pipelineLine { position: absolute; top: 42px; left: 20px; width: 1px; height: 54px; background: var(--border); overflow: hidden; }
 .pipelineLine i { position: absolute; inset: 0; height: 19px; background: var(--link); animation: pipeline-flow 2.8s linear infinite; }

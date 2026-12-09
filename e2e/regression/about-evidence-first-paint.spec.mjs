@@ -2,7 +2,8 @@
 // 않는다. 넓은 화면(761px 이상)에서 그림은 옆 글 상자 가운데에 놓였다(align-self: center). 그래서 그림의 뒷부분이 늦게
 // 오면 그림이 커지는 만큼의 절반씩 위아래로 움직였다(CI: 마지막 줄 42.4px가 늦게 와 21.188px, 깨기 156ms 전).
 // 그림의 여러 곳에서 끊어 본다(그 노드와 문서에서 그 뒤의 모든 것을 떼었다가 페이지 순서대로 되붙임). 휴대폰 폭은 그림이
-// 글 아래에 쌓이므로 움직일 것이 없어야 한다.
+// 글 아래에 쌓이므로 움직일 것이 없어야 한다. 단계 사이에서 끊으면, 앞 단계가 잠시 마지막 단계(:last-child, 64px)로
+// 그려졌다가 다음 단계가 오면 96px로 늘어나 가운데의 작은 글자가 16px 움직였던 것도 함께 본다.
 import { test, expect, gotoReady } from "../support/fixtures.mjs";
 
 /**
@@ -25,7 +26,8 @@ const cutsArriving = (page) =>
       const r = visual.getBoundingClientRect();
       scrollTo(0, r.top + scrollY + r.height / 2 - innerHeight / 2);
       await frame();
-      const before = visual.getBoundingClientRect().top;
+      // In page coordinates: a page shortened by the cut may clamp the scroll, which is not the picture moving.
+      const before = visual.getBoundingClientRect().top + scrollY;
       const after = [];
       for (let node = cut; node && node !== document.body; node = node.parentElement) {
         const siblings = node === cut ? [cut] : [];
@@ -34,7 +36,7 @@ const cutsArriving = (page) =>
       }
       for (const [, siblings] of after) for (const node of siblings) node.remove();
       await frame();
-      const cutTop = visual.getBoundingClientRect().top;
+      const cutTop = visual.getBoundingClientRect().top + scrollY;
       const entries = [];
       const observer = new PerformanceObserver((list) => entries.push(...list.getEntries()));
       observer.observe({ type: "layout-shift" });
