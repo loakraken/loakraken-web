@@ -196,10 +196,9 @@ export async function characterRoster({ req, url, send }) {
   if (url.pathname === "/api/v1/guilds/popular") {
     const period = url.searchParams.get("period") || "24h";
     const server = url.searchParams.get("server");
-    // The 10th: a guild name as long as the game allows (12), so a row that must stay one line is in the list (#2593).
     const all = Array.from({ length: period === "7d" ? 4 : 10 }, (_, i) => ({
       serverName: i % 2 ? "카단" : "아만",
-      guildName: i === 9 ? "가나다라마바사아자차카타" : `인기길드${i + 1}`,
+      guildName: `인기길드${i + 1}`,
     }));
     const collecting = server === "니나브";
     const items = collecting ? [] : all.filter((g) => !server || g.serverName === server).map((g, i) => ({ rank: i + 1, ...g }));
@@ -222,15 +221,10 @@ export async function characterRoster({ req, url, send }) {
     body.data.period = period;
     body.data.aggregatedAt = new Date().toISOString();
     // 10 rows, as the backend gives (its sample has 4): the sample's rows, then more under new names. Heights measured on
-    // the sample's 4 rows were far under the real card (#2593). The 10th has the longest name (12) and server · class
-    // label the game has, so a row that must stay one line is in the list.
+    // the sample's 4 rows were far under the real card (#2593).
     const sample = body.data.items;
     body.data.items = Array.from({ length: 10 }, (_, i) =>
-      i < sample.length
-        ? sample[i]
-        : i === 9
-          ? { rank: 10, characterName: "가나다라마바사아자차카타", serverName: "아브렐슈드", className: "가디언나이트", itemLevel: 1780.83 }
-          : { ...sample[sample.length - 1], rank: i + 1, characterName: `인기${String.fromCharCode(72 + i - sample.length)}` },
+      i < sample.length ? sample[i] : { ...sample[sample.length - 1], rank: i + 1, characterName: `인기${String.fromCharCode(72 + i - sample.length)}` },
     );
     if (period === "7d") Object.assign(body.data, { sampleStatus: "COLLECTING", items: [] });
     return send(body);

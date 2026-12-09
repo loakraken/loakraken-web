@@ -81,11 +81,8 @@ const goDown = (page, heading, steps) =>
       const round = (n) => Math.round(n * 10) / 10;
       // Each drawn row's height (the first has no line above it): one line of each, whatever the name.
       const rows = [...card.querySelectorAll("ol li")].map((li, i) => round(li.getBoundingClientRect().height + (i ? 0 : 1)));
-      // The longest line under a name (the 10th row): its own width and the room it has, so the log says how near it is.
-      const small = card.querySelectorAll("ol li")[9]?.querySelector("small");
       return {
         rows,
-        label: small && `${small.scrollWidth}/${small.clientWidth}`,
         waiting: before,
         drawn: !waiting(),
         target: Math.round(target),
@@ -139,9 +136,8 @@ test.describe("홈 인기 카드: 건너뛰거나 끌어 내려 와도 카드 �
             // column near the top, within the reach Chrome draws before the first paint (home.module.css): drawn at load.
             if (look.list && width < 1280) expect(got.waiting, `${label}: 건너뛰기 전에는 목록을 아직 그리지 않았다`).toBe(true);
             expect(got.drawn, `${label}: 건너뛴 뒤 카드가 그려졌다`).toBe(true);
-            // The mock's 10th row has the longest name and label the game allows: it stays one line like the rest.
+            // Every row the same height (one line of each): what the held height (--rows rows) counts on.
             if (look.name === "첫 HTML의 10줄") {
-              await expect(section.getByText("가나다라마바사아자차카타")).toBeAttached();
               expect(Math.max(...got.rows) - Math.min(...got.rows), `${label}: 줄 높이가 모두 같다 (${got.rows.join(", ")})`).toBeLessThan(0.5);
             }
             // In whole pixels: the grey rows' bars round a tenth of a pixel apart from a row's text lines.
@@ -195,5 +191,49 @@ test.describe("홈 인기 검색 캐릭터: 줄에 포커스가 가도 테두리
         for (const side of name === "첫 줄" ? ["top", "left", "right"] : ["bottom", "left", "right"])
           expect(got.room[side], `${width} ${name}: ${side} 쪽 테두리 자리 (${JSON.stringify(got.room)})`).toBeGreaterThanOrEqual(got.ring);
       }
+    });
+});
+
+// 회귀(#2597 리뷰): 줄 높이를 줄 수로 잡으려면(--rows) 어떤 이름이 와도 줄이 한 줄이어야 한다. 이름 아래 줄(서버 · 직업, 길드의
+// 서버)도 넘치면 말줄임으로 자른다. 게임에 있는 가장 긴 이름은 320에서도 들어가서 이 시험은 이 파일 안에서만 40자 이름과 40자
+// 아래 줄을 한 줄에 넣는다(공용 목 데이터는 그대로). 그 줄의 높이가 다른 줄과 같고, 목록 높이가 잡아 둔 높이(--rows 줄)와 같은지 본다.
+const LONG = "가나다라마바사아자차카타파하".repeat(3).slice(0, 40);
+const LONG_ROWS = [
+  { ...CARDS[0], long: (row) => ({ ...row, characterName: LONG, serverName: LONG.slice(0, 20), className: LONG.slice(0, 17) }) },
+  { ...CARDS[1], long: (row) => ({ ...row, guildName: LONG, serverName: LONG }) },
+];
+test.describe("홈 인기 카드: 아주 긴 이름도 한 줄이라 목록 높이가 잡아 둔 높이와 같다 @regression", () => {
+  test.afterEach(async ({ page, request }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await request.delete(`${MOCK}/__fail`);
+  });
+  for (const card of LONG_ROWS)
+    test(`320 ${card.name}: 40자 이름 줄`, async ({ page, request }) => {
+      // The server's ask fails once (its first HTML has no list); the browser's ask gets the list with the 5th row long.
+      expect((await request.post(`${MOCK}/__fail`, { data: { path: card.backend, status: 502, times: 1 } })).ok()).toBe(true);
+      const answer = edited((data) => void (data.items[4] = card.long(data.items[4])));
+      await page.route(card.browser, (route) => (route.request().method() === "GET" ? answer(route) : route.continue()));
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto("/");
+      await page.waitForFunction(() => window.__lkHydrated);
+      const list = page.locator(`section[aria-labelledby='${card.heading}'] ol:not([aria-hidden])`);
+      await expect(list.getByRole("listitem")).toHaveCount(10);
+      await expect(list.getByText(LONG).first()).toBeAttached();
+      const got = await list.evaluate(async (ol) => {
+        const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+        window.scrollTo({ top: ol.getBoundingClientRect().top + scrollY - 100, behavior: "instant" });
+        for (let n = 0; !ol.firstElementChild.checkVisibility({ contentVisibilityAuto: true }) && n < 60; n++) await frame();
+        await frame();
+        const round = (n) => Math.round(n * 10) / 10;
+        const style = getComputedStyle(ol);
+        // The held height: the last length of contain-intrinsic-block-size ("auto <px>").
+        const held = parseFloat(style.containIntrinsicBlockSize.split(" ").at(-1));
+        const inside = ol.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        const rows = [...ol.children].map((li, i) => round(li.getBoundingClientRect().height + (i ? 0 : 1)));
+        return { held: round(held), inside: round(inside), rows, long: rows[4] };
+      });
+      console.log(`[popular-jump] 320 ${card.name} 40자: ${JSON.stringify(got)}`);
+      expect(Math.round(got.long), `320 ${card.name}: 40자 줄이 다른 줄과 높이가 같다 (${got.rows.join(", ")})`).toBe(Math.round(got.rows[3]));
+      expect(Math.round(got.inside), `320 ${card.name}: 목록 높이 = 잡아 둔 높이 (${JSON.stringify(got)})`).toBe(Math.round(got.held));
     });
 });
